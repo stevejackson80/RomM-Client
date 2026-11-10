@@ -1,0 +1,37 @@
+name: Emulator sources
+
+# Emulators are downloaded from upstream projects at install time ("latest"), so a renamed release asset or a
+# removed libretro core would break installs without any change here. This checks that every source still
+# resolves, weekly and on demand.
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  check:
+    name: Check download sources
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Check every emulator and libretro core resolves
+        env:
+          ROMM_NETWORK_TESTS: "1"
+          # Raises the GitHub API rate limit for release lookups (sent to api.github.com only).
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          dotnet test tests/RommFrontend.Tests --configuration Release
+          --filter "FullyQualifiedName~Every_emulator_source|FullyQualifiedName~Every_retroarch_core"

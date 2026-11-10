@@ -9,11 +9,28 @@ public sealed class NetworkTests(ITestOutputHelper output)
 {
     private static bool Enabled => Environment.GetEnvironmentVariable("ROMM_NETWORK_TESTS") == "1";
 
+    /// <summary>
+    /// Adds the GITHUB_TOKEN (when present, e.g. in Actions) to api.github.com requests only, to lift the anonymous
+    /// rate limit. Other hosts (dolphin-emu.org, the libretro buildbot, release downloads) never see the token.
+    /// </summary>
+    private sealed class GitHubApiAuthHandler : DelegatingHandler
+    {
+        public GitHubApiAuthHandler() : base(new HttpClientHandler()) { }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var token = Environment.GetEnvironmentVariable("GITHUB_TOKEN");
+            if (!string.IsNullOrEmpty(token) && request.RequestUri?.Host == "api.github.com")
+                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            return base.SendAsync(request, ct);
+        }
+    }
+
     [Fact]
     public async Task Every_emulator_source_resolves_to_a_downloadable_url()
     {
         if (!Enabled) return;
-        using var http = new HttpClient();
+        using var http = new HttpClient(new GitHubApiAuthHandler());
         http.DefaultRequestHeaders.UserAgent.ParseAdd("RommFrontend-tests/1.0");
         foreach (var e in EmulatorCatalog.All)
         {

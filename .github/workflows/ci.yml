@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to the same branch/PR supersedes a run that is still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build-test:
+    name: Build and test
+    # The app is WPF, so it can only build and run on Windows.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore
+        run: dotnet restore RommFrontend.sln
+
+      - name: Build (warnings are errors)
+        run: dotnet build RommFrontend.sln --configuration Release --no-restore -warnaserror
+
+      - name: Test
+        run: >
+          dotnet test RommFrontend.sln --configuration Release --no-build
+          --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
+
+      - name: Test summary
+        if: always()
+        shell: pwsh
+        run: |
+          $trx = Get-ChildItem TestResults -Filter *.trx -Recurse | Select-Object -First 1
+          if (-not $trx) { "### Tests`nNo results were produced." | Out-File $env:GITHUB_STEP_SUMMARY -Append; exit 0 }
+          [xml]$x = Get-Content $trx.FullName
+          $c = $x.TestRun.ResultSummary.Counters
+          "### Tests`n| Total | Passed | Failed | Skipped |`n|---|---|---|---|`n| $($c.total) | $($c.passed) | $($c.failed) | $($c.notExecuted) |" |
+            Out-File $env:GITHUB_STEP_SUMMARY -Append
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults
+          if-no-files-found: ignore
+
+  publish:
+    name: Publish app
+    needs: build-test
+    # Only for what lands on main (or a manual run); pull requests just build and test.
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # Framework-dependent: needs the .NET 10 Desktop Runtime on the target PC, keeping the download small.
+      - name: Publish
+        run: >
+          dotnet publish src/RommFrontend.App/RommFrontend.App.csproj
+          --configuration Release --runtime win-x64 --self-contained false --output publish
+
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: RommFrontend-win-x64
+          path: publish
+          retention-days: 14
