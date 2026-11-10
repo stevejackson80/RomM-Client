@@ -32,6 +32,11 @@ public partial class SetupView : UserControl, IView
         OnTokenToggled(null, null!);
     }
 
+    public void OnDeviceChanged(InputSource device) =>
+        Intro.Text = device == InputSource.KeyboardMouse
+            ? $"Enter your server details. Type in each field and press {ButtonLabels.Name(device, Glyph.Confirm)} to move to the next one."
+            : $"Enter your server details. Press {ButtonLabels.Name(device, Glyph.Confirm)} on a field to open the on-screen keyboard.";
+
     public void OnShown() => Dispatcher.BeginInvoke(() => Keyboard.Focus(string.IsNullOrEmpty(UrlBox.Text) ? UrlBox : ConnectButton));
 
     private void OnTokenToggled(object? sender, RoutedEventArgs e)

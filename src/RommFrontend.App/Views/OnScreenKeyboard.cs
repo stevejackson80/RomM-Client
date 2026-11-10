@@ -117,7 +117,15 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
                 {
                     Text = key.Label, FontSize = key.Kind == Kind.Char ? 24 : 18, FontWeight = FontWeights.SemiBold,
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                    TextAlignment = TextAlignment.Center,
                 };
+                // On a pad, name the button that triggers each special key (e.g. "Space / Triangle").
+                if (device != InputSource.KeyboardMouse && ShortcutFor(key.Kind) is { } shortcut)
+                {
+                    key.Text.Inlines.Add(new System.Windows.Documents.LineBreak());
+                    key.Text.Inlines.Add(new System.Windows.Documents.Run(ButtonLabels.Name(device, shortcut))
+                    { FontSize = 11, FontWeight = FontWeights.Normal });
+                }
                 key.Visual = new Border
                 {
                     Height = 52, Margin = new Thickness(3, 0, 3, 0), CornerRadius = new CornerRadius(8),
@@ -170,6 +178,15 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
             Child = root,
         };
     }
+
+    private static Glyph? ShortcutFor(Kind kind) => kind switch
+    {
+        Kind.Shift => Glyph.PageLeft,
+        Kind.Space => Glyph.Options,
+        Kind.Backspace => Glyph.Search,
+        Kind.Done => Glyph.Menu,
+        _ => null,
+    };
 
     // ------------------------------------------------------------------ state
 

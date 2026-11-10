@@ -48,6 +48,7 @@ public partial class PlatformsView : UserControl, IView
         new("Move", Glyph.Move),
         new("Open", Glyph.Confirm),
         new("Menu", Glyph.Menu),
+        new("Quit", Glyph.Back),
     ];
 
     public PlatformsView(AppServices svc, MainWindow host)
@@ -55,6 +56,13 @@ public partial class PlatformsView : UserControl, IView
         InitializeComponent();
         _svc = svc;
         _host = host;
+    }
+
+    public void OnDeviceChanged(InputSource device)
+    {
+        var menu = ButtonLabels.Name(device, Glyph.Menu);
+        MenuButton.Content = HintBar.Caption("Menu", Glyph.Menu, device, icon: "☰");
+        EmptyText.Text = $"No games yet. Press {menu}, then choose Sync library.";
     }
 
     public void OnShown() => Reload();
@@ -186,7 +194,8 @@ public partial class PlatformsView : UserControl, IView
             case InputAction.PageLeft: for (var i = 0; i < 3; i++) MoveVertical(-1); return true;
             case InputAction.PageRight: for (var i = 0; i < 3; i++) MoveVertical(1); return true;
             case InputAction.Accept: Open(); return true;
-            case InputAction.Options or InputAction.Menu or InputAction.Back: _ = _host.ShowMainMenuAsync(); return true;
+            case InputAction.Options or InputAction.Menu: _ = _host.ShowMainMenuAsync(); return true;
+            case InputAction.Back: _ = _host.ConfirmQuitAsync(); return true; // exiting only asks to exit
         }
         return false;
     }

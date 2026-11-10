@@ -46,6 +46,23 @@ public sealed class HintBar : ContentControl
         Content = row;
     }
 
+    /// <summary>The icon (Xbox/PlayStation button or keycap) for a control on the given device.</summary>
+    public static FrameworkElement ButtonVisual(InputSource device, Glyph glyph) => Visual(ButtonLabels.Token(device, glyph));
+
+    /// <summary>Button/label content such as  ▶ Play [Enter]  with the real glyph instead of text in brackets.</summary>
+    public static StackPanel Caption(string text, Glyph glyph, InputSource device, string? icon = null, double fontSize = 22)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        if (icon != null)
+            row.Children.Add(new TextBlock { Text = icon, FontSize = fontSize, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = text, FontSize = fontSize, VerticalAlignment = VerticalAlignment.Center });
+        var visual = ButtonVisual(device, glyph);
+        visual.Margin = new Thickness(12, 0, 0, 0);
+        visual.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(visual);
+        return row;
+    }
+
     // ---------------------------------------------------------------- glyph visuals
 
     private static FrameworkElement Visual(string token) => token switch

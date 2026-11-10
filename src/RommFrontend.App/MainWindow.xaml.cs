@@ -26,7 +26,12 @@ public partial class MainWindow : Window
         Play = new PlayService(svc, this);
         _input = new InputRouter(this);
         _input.ActionRaised += OnAction;
-        _input.ActiveDeviceChanged += _ => ShowHints();
+        // Clicking the dimmed area outside the menu closes it, like any menu.
+        DialogLayer.MouseLeftButtonDown += (_, e) =>
+        {
+            if (e.OriginalSource == DialogLayer && _dialogs.Count > 0 && _dialogs.Peek() is MenuPanel m) m.Handle(InputAction.Back);
+        };
+        _input.ActiveDeviceChanged += d => { ShowHints(); (ViewHost.Content as IView)?.OnDeviceChanged(d); };
         PreviewMouseDown += (_, _) => _input.NotifyMouseUsed();
         PreviewKeyDown += (_, e) => { if (e.Key == Key.F11) { ApplyFullscreen(!IsFullscreen); e.Handled = true; } };
         // A physical keyboard types into the on-screen keyboard when it is open.
@@ -125,7 +130,7 @@ public partial class MainWindow : Window
     private void Show(UserControl view)
     {
         ViewHost.Content = view;
-        if (view is IView v) { _hints = v.Hints; ShowHints(); v.OnShown(); }
+        if (view is IView v) { _hints = v.Hints; ShowHints(); v.OnDeviceChanged(_input.ActiveDevice); v.OnShown(); }
     }
 
     private void OnAction(InputAction action)
@@ -156,15 +161,19 @@ public partial class MainWindow : Window
 
         // The keyboard sits at the bottom with a lighter scrim so the list behind stays visible while typing.
         var keyboard = top is OnScreenKeyboard;
-        DialogHost.VerticalAlignment = keyboard ? VerticalAlignment.Bottom : VerticalAlignment.Center;
+        var menu = top is MenuPanel; // the menu is a full-height panel docked to the right edge
+        DialogHost.HorizontalAlignment = menu ? HorizontalAlignment.Right : HorizontalAlignment.Center;
+        DialogHost.VerticalAlignment = menu ? VerticalAlignment.Stretch : keyboard ? VerticalAlignment.Bottom : VerticalAlignment.Center;
         DialogHost.Margin = keyboard ? new Thickness(0, 0, 0, 24) : new Thickness(0);
         DialogLayer.Background = new System.Windows.Media.SolidColorBrush(
-            System.Windows.Media.Color.FromArgb(keyboard ? (byte)0x66 : (byte)0xCC, 0, 0, 0));
+            System.Windows.Media.Color.FromArgb(keyboard ? (byte)0x66 : menu ? (byte)0x99 : (byte)0xCC, 0, 0, 0));
 
         _input.CaptureText = top is ITextSink; // a physical keyboard then types into the on-screen keyboard
     }
 
     /// <summary>True when the last input came from a gamepad, so text entry should use the on-screen keyboard.</summary>
+    public InputSource ActiveDevice => _input.ActiveDevice;
+
     public bool UsingController => _input.ActiveDevice != InputSource.KeyboardMouse;
 
     public async Task<KeyboardResult> ShowKeyboardAsync(KeyboardOptions options)
@@ -176,9 +185,13 @@ public partial class MainWindow : Window
     }
 
     /// <returns>Chosen option index, or -1 if dismissed with Back.</returns>
-    public async Task<int> ChoiceAsync(string title, string message, params string[] options)
+    public Task<int> ChoiceAsync(string title, string message, params string[] options) =>
+        ChoiceAsync(title, message, 0, options);
+
+    /// <param name="defaultIndex">Which option starts highlighted (use the safe choice for destructive questions).</param>
+    public async Task<int> ChoiceAsync(string title, string message, int defaultIndex, string[] options)
     {
-        var dlg = new ChoiceDialog(title, message, options);
+        var dlg = new ChoiceDialog(title, message, options, _input.ActiveDevice, defaultIndex);
         PushDialog(dlg);
         try { return await dlg.Result; }
         finally { PopDialog(); }
@@ -187,7 +200,7 @@ public partial class MainWindow : Window
     public ProgressDialog BeginProgress(string title)
     {
         ProgressDialog? dlg = null;
-        dlg = new ProgressDialog(title, () => PopDialog());
+        dlg = new ProgressDialog(title, () => PopDialog(), _input.ActiveDevice);
         PushDialog(dlg);
         return dlg;
     }
@@ -265,17 +278,48 @@ public partial class MainWindow : Window
         finally { _platforms?.Reload(); }
     }
 
+    private bool _menuOpen;
+
+    /// <summary>The main menu: a vertical panel of actions. Quitting asks its own short confirmation.</summary>
     public async Task ShowMainMenuAsync()
     {
-        var size = _svc.Cache.GetCacheSizeBytes() / 1048576.0;
-        var pick = await ChoiceAsync("Menu", $"Cache size: {size:0.#} MB", "Sync library", "Server settings", "Toggle fullscreen", "Quit", "Close");
-        switch (pick)
+        if (_menuOpen) return;
+        _menuOpen = true;
+        try
         {
-            case 0: await SyncAsync(silentOnFailure: false); break;
-            case 1: Navigate(new SetupView(_svc, this)); break;
-            case 2: ApplyFullscreen(!IsFullscreen); break;
-            case 3: Application.Current.Shutdown(); break;
+            var snap = _svc.Library.Current;
+            var server = Uri.TryCreate(_svc.Settings.ServerUrl, UriKind.Absolute, out var u) ? u.Host : _svc.Settings.ServerUrl;
+            var items = new List<MenuEntry>
+            {
+                new("", "Sync library", snap is null ? "Not synced yet" : $"Last: {snap.SyncedAt.LocalDateTime:d MMM HH:mm}"),
+                new("", "Server settings", server),
+                new("", "Fullscreen", IsFullscreen ? "On" : "Off"),
+                new("", "Quit", null, Danger: true),
+            };
+            var size = _svc.Cache.GetCacheSizeBytes() / 1048576.0;
+            var panel = new MenuPanel("Menu", items, $"Downloaded games and BIOS: {size:0.#} MB", _input.ActiveDevice);
+
+            PushDialog(panel);
+            int pick;
+            try { pick = await panel.Result; }
+            finally { PopDialog(); }
+
+            switch (pick)
+            {
+                case 0: await SyncAsync(silentOnFailure: false); break;
+                case 1: Navigate(new SetupView(_svc, this)); break;
+                case 2: ApplyFullscreen(!IsFullscreen); break;
+                case 3: await ConfirmQuitAsync(); break;
+            }
         }
+        finally { _menuOpen = false; }
+    }
+
+    /// <summary>Asks one question only: quit or stay. Starts on "Stay" so a stray press can't exit.</summary>
+    public async Task ConfirmQuitAsync()
+    {
+        var pick = await ChoiceAsync("Quit RomM Frontend?", "Your library and downloaded games are kept for next time.", 1, ["Quit", "Stay"]);
+        if (pick == 0) Application.Current.Shutdown();
     }
 
     protected override void OnClosed(EventArgs e)

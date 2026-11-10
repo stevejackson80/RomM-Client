@@ -25,7 +25,8 @@ games, then downloads, caches and plays ROMs locally, installing and configuring
 | X / F3 | Search: on-screen keyboard with live matches on a controller, type-ahead dropdown on a keyboard |
 | Y / F4 | Game options (remove from cache) |
 | LB / RB, PgUp / PgDn | Jump to previous / next letter |
-| Start / F10 | Menu: sync, server settings, fullscreen, quit |
+| Start / F10 | Menu panel: sync library, server settings, fullscreen, quit |
+| B / Esc on the library screen | Quit (asks only "Quit or Stay", defaulting to Stay) |
 | F11 | Toggle fullscreen |
 
 Quit a RetroArch game with Start+Select on the pad. Other emulators use their own exit keys (Esc).

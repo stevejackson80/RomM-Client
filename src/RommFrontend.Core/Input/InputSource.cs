@@ -9,6 +9,10 @@ public enum Glyph { Move, Confirm, Back, Search, Options, PageLeft, PageRight, M
 /// <summary>Names the physical button behind a <see cref="Glyph"/> for each device family.</summary>
 public static class ButtonLabels
 {
+    /// <summary>Human-readable name for use in sentences and button captions ("Cross", "A", "Enter", "D-pad").</summary>
+    public static string Name(InputSource device, Glyph glyph) =>
+        glyph == Glyph.Move ? (device == InputSource.KeyboardMouse ? "Arrow keys" : "D-pad") : Token(device, glyph);
+
     /// <summary>
     /// Stable token for the button: "A", "Cross", "Enter"... The UI turns tokens into icons or keycaps.
     /// Must stay in sync with the bindings in InputRouter / SonyPadMapper.

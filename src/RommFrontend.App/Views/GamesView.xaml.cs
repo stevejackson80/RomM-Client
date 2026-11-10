@@ -51,6 +51,18 @@ public partial class GamesView : UserControl, IView
         ApplyFilter("");
     }
 
+    /// <summary>Captions name the buttons of whatever the player is using right now.</summary>
+    public void OnDeviceChanged(InputSource device)
+    {
+        BackButton.Content = HintBar.Caption("Back", Glyph.Back, device, icon: "←");
+        PlayButton.Content = HintBar.Caption("Play", Glyph.Confirm, device, icon: "▶");
+        SearchPlaceholder.Children.Clear();
+        SearchPlaceholder.Children.Add(new TextBlock { Text = "Search games…", FontSize = 20, Foreground = (System.Windows.Media.Brush)FindResource("Muted"), VerticalAlignment = VerticalAlignment.Center });
+        var searchGlyph = HintBar.ButtonVisual(device, Glyph.Search);
+        searchGlyph.Margin = new Thickness(12, 0, 0, 0);
+        SearchPlaceholder.Children.Add(searchGlyph);
+    }
+
     public void OnShown()
     {
         foreach (var g in _all) g.Cached = _svc.Cache.IsRomCached(g.Rom);

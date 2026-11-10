@@ -37,8 +37,9 @@ public sealed class ChoiceDialog : ContentControl, IInputHandler
 
     public Task<int> Result => _tcs.Task;
 
-    public ChoiceDialog(string title, string message, string[] options)
+    public ChoiceDialog(string title, string message, string[] options, InputSource device, int defaultIndex = 0)
     {
+        _index = Math.Clamp(defaultIndex, 0, options.Length - 1);
         var stack = new StackPanel();
         stack.Children.Add(DialogUi.Text(title, 34));
         stack.Children.Add(DialogUi.Text(message, 20, muted: true));
@@ -52,6 +53,12 @@ public sealed class ChoiceDialog : ContentControl, IInputHandler
             return b;
         }).ToArray();
         stack.Children.Add(row);
+        // Same button icons as the footer legend (Xbox / PlayStation glyphs or keycaps), not plain text.
+        var legend = new HintBar { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
+        legend.Render(options.Length == 1
+            ? [new("Continue", Glyph.Confirm)]
+            : [new("Choose", Glyph.Move), new("Select", Glyph.Confirm), new("Close", Glyph.Back)], device);
+        stack.Children.Add(legend);
         Content = DialogUi.Card(stack);
         Highlight();
     }
@@ -85,7 +92,7 @@ public sealed class ProgressDialog : ContentControl, IInputHandler, IProgress<(s
 
     public CancellationToken Token => _cts.Token;
 
-    public ProgressDialog(string title, Action onClose)
+    public ProgressDialog(string title, Action onClose, InputSource device)
     {
         _onClose = onClose;
         _stage = DialogUi.Text("Starting…", 20, muted: true);
@@ -94,9 +101,11 @@ public sealed class ProgressDialog : ContentControl, IInputHandler, IProgress<(s
         stack.Children.Add(DialogUi.Text(title, 30));
         stack.Children.Add(_stage);
         stack.Children.Add(_bar);
-        var cancel = new Button { Content = "Cancel", HorizontalAlignment = HorizontalAlignment.Left, Focusable = false, Margin = new Thickness(0, 4, 0, 0) };
+        var cancel = new Button { Content = "Cancel", Focusable = false, VerticalAlignment = VerticalAlignment.Center };
         cancel.Click += (_, _) => _cts.Cancel();
-        stack.Children.Add(cancel);
+        var legend = new HintBar { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        legend.Render([new("Cancel", Glyph.Back)], device);
+        stack.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0), Children = { cancel, legend } });
         Content = DialogUi.Card(stack);
     }
 

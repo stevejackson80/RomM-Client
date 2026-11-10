@@ -4,7 +4,7 @@
     <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="760">
         <StackPanel>
             <TextBlock Text="Connect to RomM" FontSize="48" FontWeight="SemiBold" Margin="0,0,0,8"/>
-            <TextBlock Text="Enter your server details. Select a field to type, or to open the on-screen keyboard."
+            <TextBlock x:Name="Intro" Text="Enter your server details."
                        Style="{StaticResource Hint}" Margin="0,0,0,28"/>
 
             <TextBlock Text="Server URL" Style="{StaticResource Hint}" Margin="0,0,0,4"/>
