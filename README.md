@@ -1,5 +1,7 @@
 # RomM Frontend
 
+[![CI](https://github.com/stevejackson80/RomM-Client/actions/workflows/ci.yml/badge.svg)](https://github.com/stevejackson80/RomM-Client/actions/workflows/ci.yml)
+
 A fullscreen, controller-driven Windows client for a [RomM](https://romm.app) server. It syncs your platforms and
 games, then downloads, caches and plays ROMs locally, installing and configuring the emulators for you.
 
@@ -84,3 +86,16 @@ A list of matching games sits beside it; move right off the keyboard to pick one
 behind filters live as you type. The connect screen uses the same keyboard for the server URL and credentials.
 With a keyboard or mouse you type directly into the search box and get a dropdown of matches (Up/Down, then Enter).
 Every typed word must appear in the title, so "mario 3" finds "Super Mario Bros. 3".
+
+## Continuous integration
+
+GitHub Actions (`.github/workflows`), all on Windows runners because the app is WPF:
+
+- **CI** (`ci.yml`): on pushes to `main` and every pull request it restores, builds Release with warnings treated as
+  errors, runs the tests (summary on the run page, `.trx` attached), and on `main` publishes the app as a
+  `RommFrontend-win-x64` artifact (framework-dependent: needs the .NET 10 Desktop Runtime).
+- **Emulator sources** (`emulator-sources.yml`): weekly and on demand, checks that every emulator download and
+  libretro core still resolves, so an upstream rename is noticed before it breaks an install.
+- **Dependabot** keeps NuGet packages and the actions themselves up to date.
+
+`global.json` pins the SDK (10.0.100, rolling forward within the feature band) so CI and local builds match.
