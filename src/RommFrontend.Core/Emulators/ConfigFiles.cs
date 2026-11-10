@@ -1,0 +1,73 @@
+using System.Text;
+
+namespace RommFrontend.Core.Emulators;
+
+/// <summary>Patches a flat <c>key = "value"</c> file (RetroArch's retroarch.cfg), preserving everything else.</summary>
+public sealed class FlatCfg
+{
+    private readonly List<string> _lines;
+    private readonly string _path;
+
+    public FlatCfg(string path)
+    {
+        _path = path;
+        _lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : new();
+    }
+
+    public void Set(string key, string value)
+    {
+        var line = $"{key} = \"{value}\"";
+        var i = _lines.FindIndex(l => l.StartsWith(key + " ", StringComparison.Ordinal) || l.StartsWith(key + "=", StringComparison.Ordinal));
+        if (i >= 0) _lines[i] = line; else _lines.Add(line);
+    }
+
+    public void Save()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+        File.WriteAllLines(_path, _lines, new UTF8Encoding(false));
+    }
+}
+
+/// <summary>Patches a sectioned INI (<c>[Section]</c> / <c>Key = Value</c>), preserving everything else.</summary>
+public sealed class IniFile
+{
+    private readonly List<string> _lines;
+    private readonly string _path;
+
+    public IniFile(string path)
+    {
+        _path = path;
+        _lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : new();
+    }
+
+    public void Set(string section, string key, string value)
+    {
+        var header = $"[{section}]";
+        var s = _lines.FindIndex(l => l.Trim().Equals(header, StringComparison.OrdinalIgnoreCase));
+        if (s < 0)
+        {
+            if (_lines.Count > 0 && _lines[^1].Length > 0) _lines.Add("");
+            _lines.Add(header);
+            _lines.Add($"{key} = {value}");
+            return;
+        }
+        var end = s + 1;
+        while (end < _lines.Count && !_lines[end].TrimStart().StartsWith('[')) end++;
+        for (var i = s + 1; i < end; i++)
+        {
+            var t = _lines[i].Split('=', 2);
+            if (t.Length == 2 && t[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))
+            {
+                _lines[i] = $"{key} = {value}";
+                return;
+            }
+        }
+        _lines.Insert(end, $"{key} = {value}");
+    }
+
+    public void Save()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+        File.WriteAllLines(_path, _lines, new UTF8Encoding(false));
+    }
+}

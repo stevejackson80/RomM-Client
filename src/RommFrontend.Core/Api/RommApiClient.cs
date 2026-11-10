@@ -1,0 +1,206 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
+
+namespace RommFrontend.Core.Api;
+
+public sealed class RommApiException(string message, HttpStatusCode? status = null, Exception? inner = null)
+    : Exception(message, inner)
+{
+    public HttpStatusCode? StatusCode { get; } = status;
+}
+
+/// <summary>
+/// Thin client for the RomM REST API. Supports username/password (OAuth2 password grant,
+/// falling back to HTTP Basic) and RomM client API tokens (sent as Bearer).
+/// </summary>
+public sealed class RommApiClient : IDisposable
+{
+    private const string Scopes = "me.read roms.read platforms.read firmware.read assets.read";
+    private readonly HttpClient _http;
+    private readonly string _baseUrl;
+    private readonly string? _username;
+    private readonly string? _secret;
+    private readonly bool _secretIsToken;
+    private readonly SemaphoreSlim _authLock = new(1, 1);
+    private bool _authenticated;
+
+    public RommApiClient(string serverUrl, string? username, string? secret, bool secretIsToken, HttpMessageHandler? handler = null)
+    {
+        _baseUrl = NormalizeUrl(serverUrl);
+        _username = username;
+        _secret = secret;
+        _secretIsToken = secretIsToken;
+        _http = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
+        _http.Timeout = Timeout.InfiniteTimeSpan; // downloads can be long; use cancellation tokens
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("RommFrontend/1.0");
+    }
+
+    public string BaseUrl => _baseUrl;
+
+    public static string NormalizeUrl(string url)
+    {
+        url = url.Trim().TrimEnd('/');
+        if (!url.Contains("://")) url = "http://" + url;
+        return url;
+    }
+
+    public async Task EnsureAuthenticatedAsync(CancellationToken ct = default)
+    {
+        if (_authenticated) return;
+        await _authLock.WaitAsync(ct);
+        try
+        {
+            if (_authenticated) return;
+            if (_secretIsToken)
+            {
+                _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _secret);
+            }
+            else
+            {
+                try { await LoginWithTokenAsync(ct); }
+                catch (RommApiException) when (!string.IsNullOrEmpty(_username))
+                {
+                    // Older servers / token endpoint disabled: use HTTP Basic.
+                    var raw = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{_username}:{_secret}"));
+                    _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", raw);
+                }
+            }
+            _authenticated = true;
+        }
+        finally { _authLock.Release(); }
+    }
+
+    private async Task LoginWithTokenAsync(CancellationToken ct)
+    {
+        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "password",
+            ["username"] = _username ?? "",
+            ["password"] = _secret ?? "",
+            ["scope"] = Scopes,
+        });
+        using var resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/token") { Content = content }, ct);
+        var body = await resp.Content.ReadAsStringAsync(ct);
+        if (!resp.IsSuccessStatusCode)
+            throw new RommApiException($"Login failed ({(int)resp.StatusCode}). Check username/password.", resp.StatusCode);
+        using var doc = JsonDocument.Parse(body);
+        var token = doc.RootElement.GetProperty("access_token").GetString();
+        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+    }
+
+    private async Task<HttpResponseMessage> SendRawAsync(Func<HttpRequestMessage> make, CancellationToken ct,
+        HttpCompletionOption option = HttpCompletionOption.ResponseContentRead)
+    {
+        try { return await _http.SendAsync(make(), option, ct); }
+        catch (HttpRequestException ex) { throw new RommApiException($"Cannot reach {_baseUrl}: {ex.Message}", null, ex); }
+    }
+
+    private async Task<T> GetJsonAsync<T>(string path, CancellationToken ct)
+    {
+        await EnsureAuthenticatedAsync(ct);
+        using var resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Get, _baseUrl + path), ct);
+        if (!resp.IsSuccessStatusCode)
+            throw new RommApiException($"GET {path} failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
+        await using var s = await resp.Content.ReadAsStreamAsync(ct);
+        return (await JsonSerializer.DeserializeAsync<T>(s, cancellationToken: ct))!;
+    }
+
+    public async Task<bool> TestConnectionAsync(CancellationToken ct = default)
+    {
+        await GetJsonAsync<JsonElement>("/api/platforms", ct);
+        return true;
+    }
+
+    public Task<List<RommPlatform>> GetPlatformsAsync(CancellationToken ct = default) =>
+        GetJsonAsync<List<RommPlatform>>("/api/platforms", ct);
+
+    /// <summary>Pages through every ROM. Handles both paged ({items,total}) and bare-array responses.</summary>
+    public async Task<List<RommRom>> GetAllRomsAsync(IProgress<(int done, int total)>? progress = null, CancellationToken ct = default)
+    {
+        const int pageSize = 500;
+        var all = new List<RommRom>();
+        for (var offset = 0; ; offset += pageSize)
+        {
+            var el = await GetJsonAsync<JsonElement>($"/api/roms?limit={pageSize}&offset={offset}&order_by=name&order_dir=asc", ct);
+            List<RommRom> items; int total;
+            if (el.ValueKind == JsonValueKind.Array)
+            {
+                items = el.Deserialize<List<RommRom>>() ?? new();
+                total = items.Count < pageSize ? offset + items.Count : int.MaxValue;
+            }
+            else
+            {
+                var page = el.Deserialize<RommPage<RommRom>>() ?? new();
+                items = page.Items; total = page.Total;
+            }
+            all.AddRange(items);
+            progress?.Report((all.Count, total == int.MaxValue ? all.Count : total));
+            if (items.Count == 0 || items.Count < pageSize || all.Count >= total) break;
+        }
+        return all;
+    }
+
+    public Task<List<RommFirmware>> GetFirmwareAsync(int platformId, CancellationToken ct = default) =>
+        GetJsonAsync<List<RommFirmware>>($"/api/firmware?platform_id={platformId}", ct);
+
+    public string RomContentPath(RommRom rom) =>
+        $"/api/roms/{rom.Id}/content/{Uri.EscapeDataString(rom.FsName)}";
+
+    public string FirmwareContentPath(RommFirmware fw) =>
+        $"/api/firmware/{fw.Id}/content/{Uri.EscapeDataString(fw.FileName)}";
+
+    /// <summary>Resolve a server-relative resource (cover art etc.) to an absolute URL.</summary>
+    public string ResolveAsset(string pathOrUrl)
+    {
+        if (pathOrUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return pathOrUrl;
+        // Servers return either a full "/assets/romm/resources/..." path or a bare resource-relative one.
+        var path = pathOrUrl.StartsWith("/assets/", StringComparison.Ordinal)
+            ? pathOrUrl
+            : "/assets/romm/resources/" + pathOrUrl.TrimStart('/');
+        return _baseUrl + path.Replace(" ", "%20");
+    }
+
+    /// <summary>Streams a server path to <paramref name="destination"/> with progress.</summary>
+    public async Task DownloadAsync(string pathOrUrl, string destination, IProgress<(long done, long? total)>? progress, CancellationToken ct)
+    {
+        await EnsureAuthenticatedAsync(ct);
+        var url = pathOrUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? pathOrUrl : _baseUrl + pathOrUrl;
+        using var resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Get, url), ct, HttpCompletionOption.ResponseHeadersRead);
+        if (!resp.IsSuccessStatusCode)
+            throw new RommApiException($"Download failed: {(int)resp.StatusCode} {resp.ReasonPhrase} ({pathOrUrl})", resp.StatusCode);
+        await HttpDownload.CopyToFileAsync(resp, destination, progress, ct);
+    }
+
+    public void Dispose() { _http.Dispose(); _authLock.Dispose(); }
+}
+
+public static class HttpDownload
+{
+    /// <summary>Writes to destination + ".part" then atomically renames, so partial files are never mistaken for cache hits.</summary>
+    public static async Task CopyToFileAsync(HttpResponseMessage resp, string destination,
+        IProgress<(long done, long? total)>? progress, CancellationToken ct)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        var part = destination + ".part";
+        var total = resp.Content.Headers.ContentLength;
+        try
+        {
+            await using (var src = await resp.Content.ReadAsStreamAsync(ct))
+            await using (var dst = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
+            {
+                var buf = new byte[81920];
+                long done = 0; int n; var last = Environment.TickCount64;
+                while ((n = await src.ReadAsync(buf, ct)) > 0)
+                {
+                    await dst.WriteAsync(buf.AsMemory(0, n), ct);
+                    done += n;
+                    if (Environment.TickCount64 - last > 100) { progress?.Report((done, total)); last = Environment.TickCount64; }
+                }
+                progress?.Report((done, total));
+            }
+            File.Move(part, destination, overwrite: true);
+        }
+        catch { try { File.Delete(part); } catch { } throw; }
+    }
+}

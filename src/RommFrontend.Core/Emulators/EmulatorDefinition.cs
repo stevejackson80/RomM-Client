@@ -1,0 +1,81 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using RommFrontend.Core.Storage;
+
+namespace RommFrontend.Core.Emulators;
+
+/// <summary>Where an emulator package comes from. Resolved at install time so "latest" stays latest.</summary>
+public abstract record DownloadSource
+{
+    public abstract Task<(string Url, string FileName)> ResolveAsync(HttpClient http, CancellationToken ct);
+}
+
+public sealed record DirectUrl(string Url) : DownloadSource
+{
+    public override Task<(string, string)> ResolveAsync(HttpClient http, CancellationToken ct) =>
+        Task.FromResult((Url, Path.GetFileName(new Uri(Url).AbsolutePath)));
+}
+
+/// <summary>Latest GitHub release asset whose name matches <see cref="AssetPattern"/>.</summary>
+public sealed record GitHubAsset(string Repo, string AssetPattern) : DownloadSource
+{
+    public override async Task<(string, string)> ResolveAsync(HttpClient http, CancellationToken ct)
+    {
+        using var doc = await http.GetFromJsonAsync<JsonDocument>($"https://api.github.com/repos/{Repo}/releases/latest", ct)
+                        ?? throw new InvalidOperationException("Empty GitHub response");
+        var rx = new Regex(AssetPattern, RegexOptions.IgnoreCase);
+        foreach (var a in doc.RootElement.GetProperty("assets").EnumerateArray())
+        {
+            var name = a.GetProperty("name").GetString()!;
+            if (rx.IsMatch(name)) return (a.GetProperty("browser_download_url").GetString()!, name);
+        }
+        throw new InvalidOperationException($"No asset matching /{AssetPattern}/ in latest release of {Repo}");
+    }
+}
+
+/// <summary>Dolphin publishes its own update feed rather than GitHub releases.</summary>
+public sealed record DolphinLatest : DownloadSource
+{
+    public override async Task<(string, string)> ResolveAsync(HttpClient http, CancellationToken ct)
+    {
+        using var doc = await http.GetFromJsonAsync<JsonDocument>("https://dolphin-emu.org/update/latest/beta", ct)
+                        ?? throw new InvalidOperationException("Empty Dolphin response");
+        foreach (var a in doc.RootElement.GetProperty("artifacts").EnumerateArray())
+        {
+            var url = a.GetProperty("url").GetString()!;
+            if (Regex.IsMatch(url, @"-x64\.7z$")) return (url, Path.GetFileName(url));
+        }
+        throw new InvalidOperationException("No Windows x64 build in the Dolphin feed");
+    }
+}
+
+public sealed class LaunchContext
+{
+    public required string RomPath { get; init; }
+    public required string InstallDir { get; init; }
+    public required string ExePath { get; init; }
+    public required string PlatformSlug { get; init; }
+    public string? CorePath { get; init; }
+    public required IReadOnlyList<string> BiosFiles { get; init; }
+    public required AppPaths Paths { get; init; }
+}
+
+/// <summary>Describes one emulator: how to get it, configure it, and start it.</summary>
+public sealed class EmulatorDefinition
+{
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required DownloadSource Source { get; init; }
+    public required string ExeName { get; init; }
+    /// <summary>Approximate download size shown in the install prompt.</summary>
+    public string ApproxSize { get; init; } = "";
+    /// <summary>Canonical platform keys this emulator handles (see <see cref="PlatformCatalog"/>).</summary>
+    public required string[] Platforms { get; init; }
+    /// <summary>Called before every launch; must be idempotent. Writes portable markers, config, BIOS.</summary>
+    public Action<LaunchContext>? Configure { get; init; }
+    public required Func<LaunchContext, string> BuildArguments { get; init; }
+    /// <summary>Optional async pre-launch step (e.g. RPCS3 firmware install).</summary>
+    public Func<LaunchContext, CancellationToken, Task>? Prepare { get; init; }
+    public bool IsRetroArch { get; init; }
+}

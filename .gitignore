@@ -1,0 +1,121 @@
+## Visual Studio / .NET .gitignore
+## Based on the standard GitHub VisualStudio template, plus project-specific entries at the bottom.
+
+# User-specific files
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+
+# Visual Studio cache / options directory
+.vs/
+.vscode/
+.idea/
+
+# Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+# Publish output
+publish/
+PublishScripts/
+*.pubxml
+*.pubxml.user
+*.publishproj
+
+# Test results
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+*.trx
+coverage*.json
+coverage*.xml
+*.coverage
+*.coveragexml
+TestResults/
+.NET*CoreTestResults/
+
+# MSBuild / compiler leftovers
+*.binlog
+*.log
+*.tmp
+*.tmp_proj
+*_wpftmp.csproj
+*.pdb
+*.ilk
+*.obj
+*.pch
+*.idb
+*.tlog
+*.lastbuildstate
+*.vspscc
+*.vssscc
+.builds
+*.pidb
+*.svclog
+*.scc
+
+# NuGet
+*.nupkg
+*.snupkg
+**/[Pp]ackages/*
+!**/[Pp]ackages/build/
+*.nuget.props
+*.nuget.targets
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# ReSharper / Rider / other tooling
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user
+.JustCode
+*.sln.iml
+
+# Code coverage / profiling
+*.dotCover
+*.psess
+*.vsp
+*.vspx
+*.sap
+
+# Windows / editor junk
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+*~
+*.swp
+
+# Local secrets and settings (never commit credentials or API tokens)
+*.secrets.json
+secrets.json
+appsettings.Development.json
+.env
+.env.*
+
+# ---------------------------------------------------------------------------
+# Project-specific
+# ---------------------------------------------------------------------------
+
+# App data folder created next to the executable at runtime: settings (with encrypted
+# credentials), synced library, cached ROMs/BIOS, installed emulators, saves.
+data/
+
+# Claude Code local state and scratch
+.claude/

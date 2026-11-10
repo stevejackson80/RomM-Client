@@ -1,0 +1,140 @@
+using System.Diagnostics;
+using RommFrontend.Core.Storage;
+
+namespace RommFrontend.Core.Emulators;
+
+public sealed record EmulatorRequirement(EmulatorDefinition Emulator, string PlatformSlug, string? Core, bool Installed);
+
+/// <summary>Resolves, installs, configures and launches emulators.</summary>
+public sealed class EmulatorManager(AppPaths paths, AppSettings settings)
+{
+    private static readonly HttpClient Http = CreateHttp();
+
+    private static HttpClient CreateHttp()
+    {
+        var h = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+        h.DefaultRequestHeaders.UserAgent.ParseAdd("RommFrontend/1.0");
+        return h;
+    }
+
+    public string InstallDir(EmulatorDefinition e) => Path.Combine(paths.Emulators, e.Id);
+
+    public string? FindExe(EmulatorDefinition e)
+    {
+        var dir = InstallDir(e);
+        if (!Directory.Exists(dir)) return null;
+        return Directory.EnumerateFiles(dir, e.ExeName, SearchOption.AllDirectories).FirstOrDefault();
+    }
+
+    private static string? CoreFor(EmulatorDefinition e, string platformSlug) =>
+        e.IsRetroArch && PlatformCatalog.RetroArchCores.TryGetValue(PlatformCatalog.Canonical(platformSlug), out var c) ? c : null;
+
+    private string? CorePath(EmulatorDefinition e, string platformSlug) =>
+        CoreFor(e, platformSlug) is { } c ? Path.Combine(InstallDir(e), "cores", c + ".dll") : null;
+
+    public EmulatorRequirement? GetRequirement(string platformSlug)
+    {
+        var e = EmulatorCatalog.ForPlatform(platformSlug, settings.EmulatorOverrides);
+        if (e is null) return null;
+        var core = CoreFor(e, platformSlug);
+        var installed = FindExe(e) != null && (core is null || File.Exists(CorePath(e, platformSlug)));
+        return new EmulatorRequirement(e, platformSlug, core, installed);
+    }
+
+    public async Task InstallAsync(EmulatorRequirement req, IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
+    {
+        var e = req.Emulator;
+        var dir = InstallDir(e);
+
+        if (FindExe(e) is null)
+        {
+            progress?.Report(($"Locating {e.Name}…", double.NaN));
+            var (url, fileName) = await e.Source.ResolveAsync(Http, ct);
+            await DownloadAndExtractAsync(url, fileName, dir, $"Downloading {e.Name}", progress, ct);
+            if (FindExe(e) is null)
+                throw new InvalidOperationException($"{e.Name} was installed but {e.ExeName} was not found in the package.");
+
+            if (e.IsRetroArch)
+                await DownloadAndExtractAsync("https://buildbot.libretro.com/assets/frontend/info.zip", "info.zip",
+                    Path.Combine(dir, "info"), "Downloading core info", progress, ct, flatten: false);
+        }
+
+        if (req.Core is { } core && !File.Exists(CorePath(e, req.PlatformSlug)))
+            await DownloadAndExtractAsync($"https://buildbot.libretro.com/nightly/windows/x86_64/latest/{core}.dll.zip",
+                core + ".dll.zip", Path.Combine(dir, "cores"), $"Downloading core {core}", progress, ct, flatten: false);
+    }
+
+    private async Task DownloadAndExtractAsync(string url, string fileName, string destDir, string label,
+        IProgress<(string, double)>? progress, CancellationToken ct, bool flatten = true)
+    {
+        // Stage inside the data folder (same volume as the destination) so the final step is a cheap move.
+        var tmpDir = Path.Combine(paths.Downloads, "install-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tmpDir);
+        try
+        {
+            var archive = Path.Combine(tmpDir, AppPaths.Safe(fileName));
+            using (var resp = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct))
+            {
+                resp.EnsureSuccessStatusCode();
+                var p = new Progress<(long done, long? total)>(x =>
+                    progress?.Report((label, x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
+                await Api.HttpDownload.CopyToFileAsync(resp, archive, p, ct);
+            }
+            progress?.Report(("Extracting " + fileName, double.NaN));
+            var staging = Path.Combine(tmpDir, "x");
+            await Task.Run(() => CacheService.ExtractArchive(archive, staging, ct), ct);
+            File.Delete(archive); // free the download before the move
+
+            // Packages often wrap everything in one top-level folder; strip it.
+            var root = staging;
+            while (flatten)
+            {
+                var dirs = Directory.GetDirectories(root);
+                if (Directory.GetFiles(root).Length == 0 && dirs.Length == 1) root = dirs[0]; else break;
+            }
+            if (Directory.Exists(destDir)) CopyDirectory(root, destDir); // merging (e.g. adding a core)
+            else
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(destDir)!);
+                Directory.Move(root, destDir);
+            }
+        }
+        finally { try { Directory.Delete(tmpDir, true); } catch { } }
+    }
+
+    private static void CopyDirectory(string src, string dst)
+    {
+        Directory.CreateDirectory(dst);
+        foreach (var f in Directory.GetFiles(src, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Combine(dst, Path.GetRelativePath(src, f));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(f, target, overwrite: true);
+        }
+    }
+
+    /// <summary>Configures the emulator and starts the game. The returned process exits when the player quits.</summary>
+    public async Task<Process> LaunchAsync(EmulatorRequirement req, string romPath, IReadOnlyList<string> biosFiles, CancellationToken ct)
+    {
+        var e = req.Emulator;
+        var exe = FindExe(e) ?? throw new InvalidOperationException($"{e.Name} is not installed.");
+        var ctx = new LaunchContext
+        {
+            RomPath = romPath,
+            InstallDir = Path.GetDirectoryName(exe)!,
+            ExePath = exe,
+            PlatformSlug = req.PlatformSlug,
+            CorePath = CorePath(e, req.PlatformSlug),
+            BiosFiles = biosFiles,
+            Paths = paths,
+        };
+        e.Configure?.Invoke(ctx);
+        if (e.Prepare != null) await e.Prepare(ctx, ct);
+
+        var args = e.BuildArguments(ctx);
+        if (settings.ExtraArgs.TryGetValue(e.Id, out var extra) && !string.IsNullOrWhiteSpace(extra)) args += " " + extra;
+
+        var psi = new ProcessStartInfo(exe, args) { WorkingDirectory = ctx.InstallDir, UseShellExecute = false };
+        return Process.Start(psi) ?? throw new InvalidOperationException($"Failed to start {e.Name}.");
+    }
+}

@@ -1,0 +1,209 @@
+using System.Diagnostics;
+using RommFrontend.Core.Storage;
+
+namespace RommFrontend.Core.Emulators;
+
+/// <summary>Built-in emulator definitions. Standalone emulators are run in portable mode so all config lives in our install dir.</summary>
+public static class EmulatorCatalog
+{
+    private static string Q(string s) => "\"" + s + "\"";
+
+    private static void CopyBios(IEnumerable<string> files, string destDir)
+    {
+        Directory.CreateDirectory(destDir);
+        foreach (var f in files)
+        {
+            var dest = Path.Combine(destDir, Path.GetFileName(f));
+            if (!File.Exists(dest) || new FileInfo(dest).Length != new FileInfo(f).Length)
+                File.Copy(f, dest, overwrite: true);
+        }
+    }
+
+    private static void Touch(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        if (!File.Exists(path)) File.WriteAllText(path, "");
+    }
+
+    public static readonly EmulatorDefinition RetroArch = new()
+    {
+        Id = "retroarch",
+        Name = "RetroArch",
+        IsRetroArch = true,
+        Source = new DirectUrl("https://buildbot.libretro.com/nightly/windows/x86_64/RetroArch.7z"),
+        ExeName = "retroarch.exe",
+        ApproxSize = "~200 MB",
+        Platforms = PlatformCatalog.RetroArchCores.Keys.ToArray(),
+        Configure = ctx =>
+        {
+            CopyBios(ctx.BiosFiles, Path.Combine(ctx.InstallDir, "system"));
+            // BIOS for cores that look in a subfolder (e.g. Dreamcast "dc") is also flattened by name above.
+            var cfg = new FlatCfg(Path.Combine(ctx.InstallDir, "retroarch.cfg"));
+            cfg.Set("video_fullscreen", "true");
+            cfg.Set("video_windowed_fullscreen", "true");
+            cfg.Set("system_directory", Path.Combine(ctx.InstallDir, "system"));
+            cfg.Set("savefile_directory", Path.Combine(ctx.Paths.Root, "saves", "retroarch"));
+            cfg.Set("savestate_directory", Path.Combine(ctx.Paths.Root, "states", "retroarch"));
+            // RetroArch's default WASAPI driver fails on devices that expose only a multichannel (e.g. 7.1)
+            // shared-mode format: audio is then disabled, nothing throttles the core, and games run far too fast.
+            // XAudio2 negotiates stereo through Windows' mixer and works on those devices.
+            cfg.Set("audio_driver", "xaudio");
+            cfg.Set("audio_enable", "true");
+            cfg.Set("audio_mute_enable", "false");
+            cfg.Set("audio_sync", "true");   // audio pacing keeps emulation at the correct speed
+            cfg.Set("video_vsync", "true");
+            // The SDL3 joypad driver recognises real gamepads (Xbox, DualShock/DualSense, Switch Pro) and lists
+            // them ahead of other joystick-class devices such as vJoy, flight sticks and throttles. With the
+            // default DirectInput driver those devices take player 1 and the actual pad ends up as player 2,
+            // so games appear to ignore it. RetroArch falls back to DirectInput if SDL3 can't start.
+            cfg.Set("input_joypad_driver", "sdl3");
+            cfg.Set("input_autodetect_enable", "true");
+            cfg.Set("config_save_on_exit", "false");
+            cfg.Set("quit_press_twice", "false");
+            cfg.Set("menu_driver", "ozone");
+            cfg.Set("input_quit_gamepad_combo", "2"); // Start+Select exits
+            cfg.Set("libretro_directory", Path.Combine(ctx.InstallDir, "cores"));
+            cfg.Set("libretro_info_path", Path.Combine(ctx.InstallDir, "info"));
+            cfg.Save();
+            Directory.CreateDirectory(Path.Combine(ctx.Paths.Root, "saves", "retroarch"));
+            Directory.CreateDirectory(Path.Combine(ctx.Paths.Root, "states", "retroarch"));
+        },
+        BuildArguments = ctx => $"-L {Q(ctx.CorePath!)} --fullscreen {Q(ctx.RomPath)}",
+    };
+
+    public static readonly IReadOnlyList<EmulatorDefinition> Standalone =
+    [
+        new()
+        {
+            Id = "duckstation", Name = "DuckStation", ApproxSize = "~30 MB",
+            Source = new GitHubAsset("stenzek/duckstation", @"^duckstation-windows-x64-release\.zip$"),
+            ExeName = "duckstation-qt-x64-ReleaseLTCG.exe",
+            Platforms = ["psx"],
+            Configure = ctx =>
+            {
+                Touch(Path.Combine(ctx.InstallDir, "portable.txt"));
+                CopyBios(ctx.BiosFiles, Path.Combine(ctx.InstallDir, "bios"));
+                var ini = new IniFile(Path.Combine(ctx.InstallDir, "settings.ini"));
+                ini.Set("Main", "SetupWizardIncomplete", "false");
+                ini.Set("Main", "StartFullscreen", "true");
+                ini.Set("BIOS", "SearchDirectory", "bios");
+                ini.Save();
+            },
+            BuildArguments = ctx => $"-batch -fullscreen -- {Q(ctx.RomPath)}",
+        },
+        new()
+        {
+            Id = "pcsx2", Name = "PCSX2", ApproxSize = "~100 MB",
+            Source = new GitHubAsset("PCSX2/pcsx2", @"windows-x64-Qt\.7z$"),
+            ExeName = "pcsx2-qt.exe",
+            Platforms = ["ps2"],
+            Configure = ctx =>
+            {
+                Touch(Path.Combine(ctx.InstallDir, "portable.txt"));
+                var bios = Path.Combine(ctx.InstallDir, "bios");
+                CopyBios(ctx.BiosFiles, bios);
+                var ini = new IniFile(Path.Combine(ctx.InstallDir, "inis", "PCSX2.ini"));
+                ini.Set("UI", "SetupWizardIncomplete", "false");
+                ini.Set("UI", "StartFullscreen", "true");
+                var main = Directory.Exists(bios)
+                    ? Directory.EnumerateFiles(bios, "*.bin").OrderByDescending(f => new FileInfo(f).Length).FirstOrDefault()
+                    : null;
+                if (main != null) ini.Set("Filenames", "BIOS", Path.GetFileName(main));
+                ini.Save();
+            },
+            BuildArguments = ctx => $"-batch -fullscreen -- {Q(ctx.RomPath)}",
+        },
+        new()
+        {
+            Id = "dolphin", Name = "Dolphin", ApproxSize = "~25 MB",
+            Source = new DolphinLatest(),
+            ExeName = "Dolphin.exe",
+            Platforms = ["ngc", "wii"],
+            Configure = ctx =>
+            {
+                Touch(Path.Combine(ctx.InstallDir, "portable.txt"));
+                var ini = new IniFile(Path.Combine(ctx.InstallDir, "User", "Config", "Dolphin.ini"));
+                ini.Set("Display", "Fullscreen", "True");
+                ini.Set("Interface", "ConfirmStop", "False");
+                ini.Set("Interface", "UsePanicHandlers", "False");
+                ini.Save();
+            },
+            BuildArguments = ctx => $"--batch --exec={Q(ctx.RomPath)}",
+        },
+        new()
+        {
+            Id = "ppsspp", Name = "PPSSPP", ApproxSize = "~40 MB",
+            Source = new GitHubAsset("hrydgard/ppsspp", @"Windows-x64\.zip$"),
+            ExeName = "PPSSPPWindows64.exe",
+            Platforms = ["psp"],
+            Configure = ctx =>
+            {
+                var ini = new IniFile(Path.Combine(ctx.InstallDir, "memstick", "PSP", "SYSTEM", "ppsspp.ini"));
+                ini.Set("General", "FirstRun", "False");
+                ini.Set("General", "CheckForNewVersion", "False");
+                ini.Set("Graphics", "FullScreen", "True");
+                ini.Save();
+            },
+            BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen",
+        },
+        new()
+        {
+            Id = "melonds", Name = "melonDS", ApproxSize = "~15 MB",
+            Source = new GitHubAsset("melonDS-emu/melonDS", @"windows-x86_64\.zip$"),
+            ExeName = "melonDS.exe",
+            Platforms = ["nds"],
+            Configure = ctx => CopyBios(ctx.BiosFiles, ctx.InstallDir), // bios7/bios9/firmware.bin next to exe (portable)
+            BuildArguments = ctx => $"-f {Q(ctx.RomPath)}",
+        },
+        new()
+        {
+            Id = "azahar", Name = "Azahar (3DS)", ApproxSize = "~60 MB",
+            Source = new GitHubAsset("azahar-emu/azahar", @"^azahar-windows-msvc-[\d.]+\.zip$"),
+            ExeName = "azahar.exe",
+            Platforms = ["3ds"],
+            Configure = ctx => Directory.CreateDirectory(Path.Combine(ctx.InstallDir, "user")), // portable mode
+            BuildArguments = ctx => $"{Q(ctx.RomPath)} -f",
+        },
+        new()
+        {
+            Id = "cemu", Name = "Cemu (Wii U)", ApproxSize = "~25 MB",
+            Source = new GitHubAsset("Cemu-Project/Cemu", @"windows-x64\.zip$"),
+            ExeName = "Cemu.exe",
+            Platforms = ["wiiu"],
+            Configure = ctx => Directory.CreateDirectory(Path.Combine(ctx.InstallDir, "portable")),
+            BuildArguments = ctx => $"-f -g {Q(ctx.RomPath)}",
+        },
+        new()
+        {
+            Id = "rpcs3", Name = "RPCS3 (PS3)", ApproxSize = "~40 MB",
+            Source = new GitHubAsset("RPCS3/rpcs3-binaries-win", @"win64_msvc\.7z$"),
+            ExeName = "rpcs3.exe",
+            Platforms = ["ps3"],
+            // PS3 "BIOS" is the official PS3UPDAT.PUP; RPCS3 must install it once before games run.
+            Prepare = async (ctx, ct) =>
+            {
+                var marker = Path.Combine(ctx.InstallDir, ".firmware-installed");
+                var pup = ctx.BiosFiles.FirstOrDefault(f => f.EndsWith(".pup", StringComparison.OrdinalIgnoreCase));
+                if (pup is null || File.Exists(marker)) return;
+                using var p = Process.Start(new ProcessStartInfo(ctx.ExePath, $"--installfw {Q(pup)}")
+                { WorkingDirectory = ctx.InstallDir, UseShellExecute = false })!;
+                await p.WaitForExitAsync(ct);
+                if (p.ExitCode == 0) File.WriteAllText(marker, "");
+            },
+            BuildArguments = ctx => $"--no-gui {Q(ctx.RomPath)}",
+        },
+    ];
+
+    public static IEnumerable<EmulatorDefinition> All => Standalone.Prepend(RetroArch);
+
+    public static EmulatorDefinition? ById(string id) => All.FirstOrDefault(e => e.Id == id);
+
+    /// <summary>Picks the emulator for a platform: user override first, else a standalone, else RetroArch.</summary>
+    public static EmulatorDefinition? ForPlatform(string platformSlug, IReadOnlyDictionary<string, string>? overrides = null)
+    {
+        if (overrides != null && overrides.TryGetValue(platformSlug, out var id) && ById(id) is { } o) return o;
+        var key = PlatformCatalog.Canonical(platformSlug);
+        return Standalone.FirstOrDefault(e => e.Platforms.Contains(key))
+               ?? (RetroArch.Platforms.Contains(key) ? RetroArch : null);
+    }
+}

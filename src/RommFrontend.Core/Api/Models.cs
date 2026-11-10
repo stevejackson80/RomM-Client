@@ -1,0 +1,74 @@
+using System.Text.Json.Serialization;
+
+namespace RommFrontend.Core.Api;
+
+public sealed class RommFirmware
+{
+    [JsonPropertyName("id")] public int Id { get; set; }
+    [JsonPropertyName("file_name")] public string FileName { get; set; } = "";
+    [JsonPropertyName("file_size_bytes")] public long FileSizeBytes { get; set; }
+    [JsonPropertyName("md5_hash")] public string? Md5Hash { get; set; }
+    [JsonPropertyName("is_verified")] public bool IsVerified { get; set; }
+    [JsonPropertyName("platform_id")] public int PlatformId { get; set; }
+}
+
+public sealed class RommPlatform
+{
+    [JsonPropertyName("id")] public int Id { get; set; }
+    [JsonPropertyName("slug")] public string Slug { get; set; } = "";
+    [JsonPropertyName("fs_slug")] public string? FsSlug { get; set; }
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("display_name")] public string? DisplayName { get; set; }
+    [JsonPropertyName("custom_name")] public string? CustomName { get; set; }
+    [JsonPropertyName("rom_count")] public int RomCount { get; set; }
+    [JsonPropertyName("family_name")] public string? FamilyName { get; set; }
+    [JsonPropertyName("generation")] public int? Generation { get; set; }
+    [JsonPropertyName("firmware")] public List<RommFirmware> Firmware { get; set; } = new();
+
+    [JsonIgnore] public string Title => new[] { CustomName, DisplayName, Name }.FirstOrDefault(s => !string.IsNullOrWhiteSpace(s)) ?? Slug;
+}
+
+public sealed class RommRomFile
+{
+    [JsonPropertyName("id")] public int Id { get; set; }
+    [JsonPropertyName("file_name")] public string FileName { get; set; } = "";
+    [JsonPropertyName("file_size_bytes")] public long FileSizeBytes { get; set; }
+    [JsonPropertyName("category")] public string? Category { get; set; }
+}
+
+public sealed class RommRom
+{
+    [JsonPropertyName("id")] public int Id { get; set; }
+    [JsonPropertyName("platform_id")] public int PlatformId { get; set; }
+    [JsonPropertyName("platform_slug")] public string? PlatformSlug { get; set; }
+    [JsonPropertyName("name")] public string? Name { get; set; }
+    [JsonPropertyName("fs_name")] public string FsName { get; set; } = "";
+    [JsonPropertyName("fs_name_no_ext")] public string? FsNameNoExt { get; set; }
+    [JsonPropertyName("fs_size_bytes")] public long FsSizeBytes { get; set; }
+    [JsonPropertyName("summary")] public string? Summary { get; set; }
+    [JsonPropertyName("path_cover_small")] public string? PathCoverSmall { get; set; }
+    [JsonPropertyName("path_cover_large")] public string? PathCoverLarge { get; set; }
+    [JsonPropertyName("url_cover")] public string? UrlCover { get; set; }
+    [JsonPropertyName("has_multiple_files")] public bool HasMultipleFiles { get; set; }
+    [JsonPropertyName("files")] public List<RommRomFile> Files { get; set; } = new();
+    [JsonPropertyName("regions")] public List<string> Regions { get; set; } = new();
+
+    [JsonIgnore] public string Title => !string.IsNullOrWhiteSpace(Name) ? Name! : (FsNameNoExt ?? FsName);
+}
+
+public sealed class RommPage<T>
+{
+    [JsonPropertyName("items")] public List<T> Items { get; set; } = new();
+    [JsonPropertyName("total")] public int Total { get; set; }
+    [JsonPropertyName("limit")] public int Limit { get; set; }
+    [JsonPropertyName("offset")] public int Offset { get; set; }
+}
+
+/// <summary>Snapshot of the synced library, persisted so the client works offline.</summary>
+public sealed class LibrarySnapshot
+{
+    public DateTimeOffset SyncedAt { get; set; }
+    public string ServerUrl { get; set; } = "";
+    public List<RommPlatform> Platforms { get; set; } = new();
+    public List<RommRom> Roms { get; set; } = new();
+}

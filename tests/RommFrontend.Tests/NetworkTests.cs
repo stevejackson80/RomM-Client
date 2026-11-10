@@ -1,0 +1,61 @@
+using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Storage;
+using Xunit.Abstractions;
+
+namespace RommFrontend.Tests;
+
+/// <summary>Hits the real internet. Run with ROMM_NETWORK_TESTS=1.</summary>
+public sealed class NetworkTests(ITestOutputHelper output)
+{
+    private static bool Enabled => Environment.GetEnvironmentVariable("ROMM_NETWORK_TESTS") == "1";
+
+    [Fact]
+    public async Task Every_emulator_source_resolves_to_a_downloadable_url()
+    {
+        if (!Enabled) return;
+        using var http = new HttpClient();
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("RommFrontend-tests/1.0");
+        foreach (var e in EmulatorCatalog.All)
+        {
+            var (url, name) = await e.Source.ResolveAsync(http, default);
+            using var head = await http.SendAsync(new HttpRequestMessage(HttpMethod.Head, url));
+            output.WriteLine($"{e.Id}: {name} -> {(int)head.StatusCode} {head.Content.Headers.ContentLength / 1048576} MB");
+            Assert.True(head.IsSuccessStatusCode, $"{e.Id} {url}");
+        }
+    }
+
+    [Fact]
+    public async Task Every_retroarch_core_exists_on_the_buildbot()
+    {
+        if (!Enabled) return;
+        using var http = new HttpClient();
+        foreach (var core in PlatformCatalog.RetroArchCores.Values.Distinct())
+        {
+            using var head = await http.SendAsync(new HttpRequestMessage(HttpMethod.Head,
+                $"https://buildbot.libretro.com/nightly/windows/x86_64/latest/{core}.dll.zip"));
+            output.WriteLine($"{core}: {(int)head.StatusCode}");
+            Assert.True(head.IsSuccessStatusCode, core);
+        }
+    }
+
+    [Theory]
+    [InlineData("psx")]
+    [InlineData("ngc")]
+    [InlineData("snes")]
+    public async Task Real_install_produces_a_launchable_exe(string platform)
+    {
+        if (!Enabled) return;
+        var root = Path.Combine(Path.GetTempPath(), "romm-net-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var paths = new AppPaths(root); paths.EnsureCreated();
+            var mgr = new EmulatorManager(paths, new AppSettings());
+            var req = mgr.GetRequirement(platform)!;
+            Assert.False(req.Installed);
+            await mgr.InstallAsync(req, null, default);
+            Assert.True(mgr.GetRequirement(platform)!.Installed);
+            output.WriteLine(mgr.FindExe(req.Emulator));
+        }
+        finally { try { Directory.Delete(root, true); } catch { } }
+    }
+}

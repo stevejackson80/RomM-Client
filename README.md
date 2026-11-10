@@ -1,0 +1,77 @@
+# RomM Frontend
+
+A fullscreen, controller-driven Windows client for a [RomM](https://romm.app) server. It syncs your platforms and
+games, then downloads, caches and plays ROMs locally, installing and configuring the emulators for you.
+
+- .NET 10, WPF (`src/RommFrontend.App`), logic in `src/RommFrontend.Core`
+- Run: `dotnet run --project src/RommFrontend.App`
+- Test: `dotnet test` (set `ROMM_NETWORK_TESTS=1` to also hit the real emulator download sources)
+
+## Using it
+
+1. First launch asks for the server URL and either username/password or a RomM client API token.
+   Credentials are stored encrypted with Windows DPAPI (current user only).
+2. The library syncs on start and is saved to disk, so browsing works offline.
+3. Pick a platform, then a game, and press **A**. If the platform's emulator is missing you are asked
+   before anything is downloaded; it is then installed and configured automatically.
+4. BIOS/firmware the server holds for the platform is downloaded as needed, and the ROM is cached.
+   Cached games launch with no network.
+
+| Input | Action |
+|---|---|
+| D-pad / left stick, arrows | Navigate |
+| A / Enter | Select / Play |
+| B / Esc | Back |
+| X / F3 | Search (games list) |
+| Y / F4 | Game options (remove from cache) |
+| LB / RB, PgUp / PgDn | Jump to previous / next letter |
+| Start / F10 | Menu: sync, server settings, fullscreen, quit |
+| F11 | Toggle fullscreen |
+
+Quit a RetroArch game with Start+Select on the pad. Other emulators use their own exit keys (Esc).
+
+## Data layout (`data` folder next to the executable)
+
+`settings.json`, `library.json`, `covers\`, `cache\roms\<platform>\<id>\`, `cache\bios\<platform>\`,
+`emulators\<id>\` (portable installs, config lives inside), `saves\`, `states\`.
+
+## Emulators
+
+| Platforms | Emulator |
+|---|---|
+| PS1 | DuckStation |
+| PS2 | PCSX2 |
+| PS3 | RPCS3 (installs `PS3UPDAT.PUP` from RomM firmware on first run) |
+| GameCube, Wii | Dolphin |
+| Wii U | Cemu |
+| 3DS | Azahar |
+| DS | melonDS |
+| PSP | PPSSPP |
+| NES, SNES, N64, GB/GBC/GBA, Genesis/SMS/Game Gear/Sega CD, 32X, Saturn, Dreamcast, Atari, Lynx, Jaguar, PC Engine, Neo Geo, arcade, 3DO, WonderSwan, and more | RetroArch + libretro core |
+
+Add or change emulators in `Core/Emulators/EmulatorCatalog.cs` and platform aliases in `PlatformCatalog.cs`.
+Nintendo Switch is intentionally not included.
+
+## Known limits
+
+- Controller text entry uses the Windows on-screen keyboard (`osk.exe`).
+- Emulator config is written only for the keys needed to launch fullscreen with BIOS found; it does not map controllers.
+- Emulator versions are resolved at install time ("latest"); upstream packaging changes can break the catalog entry.
+
+Delete the `data` folder to reset everything. The app must be installed somewhere it can write to
+(not `C:\Program Files`).
+
+## Application icon
+
+`src/RommFrontend.App/Assets/app.ico` holds 12 sizes (16, 20, 24, 32, 40, 48, 64, 72, 80, 96, 128, 256 px), each drawn
+natively from vector geometry rather than scaled down, with simplified artwork at the smallest sizes.
+Regenerate it (plus a 1024 px master PNG and a contact sheet) with:
+
+```
+dotnet run --project tools/IconGen -- src/RommFrontend.App/Assets
+```
+
+## Button hints
+
+The footer legend follows whatever you used last: Xbox pads show coloured A/B/X/Y and LB/RB, PlayStation pads show
+Cross/Circle/Square/Triangle and L1/R1, and keyboard or mouse shows keycaps. Before any input it picks the connected pad.

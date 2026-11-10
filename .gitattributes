@@ -1,0 +1,17 @@
+# Normalise line endings; keep Windows-only scripts as CRLF.
+* text=auto
+
+*.cs      text diff=csharp
+*.csproj  text
+*.sln     text eol=crlf
+*.xaml    text
+*.md      text diff=markdown
+*.json    text
+*.props   text
+*.targets text
+
+# Binary assets
+*.ico binary
+*.png binary
+*.jpg binary
+*.gif binary

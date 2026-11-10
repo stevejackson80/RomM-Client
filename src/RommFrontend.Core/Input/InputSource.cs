@@ -1,0 +1,46 @@
+namespace RommFrontend.Core.Input;
+
+/// <summary>Which kind of input the player is currently using; drives which button names/icons we show.</summary>
+public enum InputSource { KeyboardMouse, Xbox, PlayStation }
+
+/// <summary>Logical controls the UI refers to in its hint bar, independent of the physical device.</summary>
+public enum Glyph { Move, Confirm, Back, Search, Options, PageLeft, PageRight, Menu }
+
+/// <summary>Names the physical button behind a <see cref="Glyph"/> for each device family.</summary>
+public static class ButtonLabels
+{
+    /// <summary>
+    /// Stable token for the button: "A", "Cross", "Enter"... The UI turns tokens into icons or keycaps.
+    /// Must stay in sync with the bindings in InputRouter / SonyPadMapper.
+    /// </summary>
+    public static string Token(InputSource device, Glyph glyph) => (device, glyph) switch
+    {
+        (InputSource.Xbox, Glyph.Confirm) => "A",
+        (InputSource.Xbox, Glyph.Back) => "B",
+        (InputSource.Xbox, Glyph.Search) => "X",
+        (InputSource.Xbox, Glyph.Options) => "Y",
+        (InputSource.Xbox, Glyph.PageLeft) => "LB",
+        (InputSource.Xbox, Glyph.PageRight) => "RB",
+        (InputSource.Xbox, Glyph.Menu) => "Menu",
+        (InputSource.Xbox, Glyph.Move) => "DPad",
+
+        (InputSource.PlayStation, Glyph.Confirm) => "Cross",
+        (InputSource.PlayStation, Glyph.Back) => "Circle",
+        (InputSource.PlayStation, Glyph.Search) => "Square",
+        (InputSource.PlayStation, Glyph.Options) => "Triangle",
+        (InputSource.PlayStation, Glyph.PageLeft) => "L1",
+        (InputSource.PlayStation, Glyph.PageRight) => "R1",
+        (InputSource.PlayStation, Glyph.Menu) => "Options",
+        (InputSource.PlayStation, Glyph.Move) => "DPad",
+
+        (_, Glyph.Confirm) => "Enter",
+        (_, Glyph.Back) => "Esc",
+        (_, Glyph.Search) => "F3",
+        (_, Glyph.Options) => "F4",
+        (_, Glyph.PageLeft) => "PgUp",
+        (_, Glyph.PageRight) => "PgDn",
+        (_, Glyph.Menu) => "F10",
+        (_, Glyph.Move) => "Arrows",
+        _ => glyph.ToString(),
+    };
+}

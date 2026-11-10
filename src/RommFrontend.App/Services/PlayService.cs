@@ -1,0 +1,64 @@
+using RommFrontend.Core.Api;
+using RommFrontend.Core.Emulators;
+
+namespace RommFrontend.App.Services;
+
+/// <summary>Orchestrates: emulator install (with consent) → BIOS → ROM → configure → launch.</summary>
+public sealed class PlayService(AppServices services, MainWindow ui)
+{
+    public async Task PlayAsync(RommRom rom)
+    {
+        var platform = services.Library.Current?.Platforms.FirstOrDefault(p => p.Id == rom.PlatformId);
+        if (platform is null)
+        {
+            await ui.ChoiceAsync("Unknown platform", "This game's platform is missing from the local library. Try syncing.", "OK");
+            return;
+        }
+
+        var req = services.Emulators.GetRequirement(platform.Slug);
+        if (req is null)
+        {
+            await ui.ChoiceAsync("No emulator available",
+                $"There is no built-in emulator for {platform.Title} ({platform.Slug}).", "OK");
+            return;
+        }
+
+        try
+        {
+            if (!req.Installed)
+            {
+                var what = req.Core is null ? req.Emulator.Name : $"{req.Emulator.Name} with the {req.Core} core";
+                var choice = await ui.ChoiceAsync("Emulator required",
+                    $"{platform.Title} games need {what} ({req.Emulator.ApproxSize}).\n\n" +
+                    "It will be downloaded from its official source and configured automatically.",
+                    "Install", "Cancel");
+                if (choice != 0) return;
+
+                using var install = ui.BeginProgress($"Installing {req.Emulator.Name}");
+                await services.Emulators.InstallAsync(req, install, install.Token);
+            }
+
+            string romPath;
+            IReadOnlyList<string> bios;
+            using (var prep = ui.BeginProgress(rom.Title))
+            {
+                bios = await services.Cache.EnsureFirmwareAsync(platform, prep, prep.Token);
+                romPath = await services.Cache.EnsureRomAsync(rom, prep, prep.Token);
+            }
+
+            ui.SetGameRunning(true);
+            try
+            {
+                using var proc = await services.Emulators.LaunchAsync(req, romPath, bios, CancellationToken.None);
+                await proc.WaitForExitAsync();
+            }
+            finally { ui.SetGameRunning(false); }
+        }
+        catch (OperationCanceledException) { /* user cancelled */ }
+        catch (Exception ex)
+        {
+            ui.SetGameRunning(false);
+            await ui.ChoiceAsync("Could not start game", ex.Message, "OK");
+        }
+    }
+}
