@@ -36,6 +36,9 @@ public sealed class InputRouter : IDisposable
     public InputSource ActiveDevice { get; private set; } = InputSource.KeyboardMouse;
     public event Action<InputSource>? ActiveDeviceChanged;
 
+    /// <summary>True while a dialog wants raw typing (an on-screen keyboard is open).</summary>
+    public bool CaptureText { get; set; }
+
     private bool _deviceChosen; // true once the player has actually used something
 
     private void SetDevice(InputSource device, bool byUser)
@@ -73,6 +76,7 @@ public sealed class InputRouter : IDisposable
         if (!Enabled) return;
         SetDevice(InputSource.KeyboardMouse, byUser: true);
         var inText = Keyboard.FocusedElement is TextBoxBase or PasswordBox;
+        var typing = inText || CaptureText; // Space, Backspace and '/' are characters here, not controls
         InputAction? a = e.Key switch
         {
             Key.Up => InputAction.Up,
@@ -80,12 +84,12 @@ public sealed class InputRouter : IDisposable
             Key.Left when !inText => InputAction.Left,
             Key.Right when !inText => InputAction.Right,
             Key.Enter => InputAction.Accept,
-            Key.Space when !inText => InputAction.Accept,
-            Key.Escape or Key.Back when !inText || e.Key == Key.Escape => InputAction.Back,
+            Key.Space when !typing => InputAction.Accept,
+            Key.Escape or Key.Back when !typing || e.Key == Key.Escape => InputAction.Back,
             Key.PageUp => InputAction.PageLeft,
             Key.PageDown => InputAction.PageRight,
             Key.F3 => InputAction.Search,
-            Key.Oem2 when !inText => InputAction.Search, // '/'
+            Key.Oem2 when !typing => InputAction.Search, // '/'
             Key.F4 => InputAction.Options,
             Key.F10 => InputAction.Menu,
             _ => null,

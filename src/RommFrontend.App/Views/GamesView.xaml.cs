@@ -6,6 +6,7 @@ using System.Windows.Media.Imaging;
 using RommFrontend.App.Input;
 using RommFrontend.App.Services;
 using RommFrontend.Core.Api;
+using RommFrontend.Core.Library;
 
 namespace RommFrontend.App.Views;
 
@@ -61,7 +62,7 @@ public partial class GamesView : UserControl, IView
     private void ApplyFilter(string text, bool keepSelection = false)
     {
         var q = text.Trim();
-        var items = q.Length == 0 ? _all : _all.Where(g => g.Title.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+        var items = q.Length == 0 ? _all : _all.Where(g => GameSearch.Rank(g.Title, q) >= 0).ToList();
         List.ItemsSource = items;
         EmptyText.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         SubTitle.Text = q.Length == 0 ? $"{_all.Count} games" : $"{items.Count} of {_all.Count} games matching “{q}”";
@@ -74,6 +75,62 @@ public partial class GamesView : UserControl, IView
     {
         SearchPlaceholder.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         ApplyFilter(SearchBox.Text);
+        UpdateDropdown();
+    }
+
+    // ---------- suggestions (dropdown while typing on a keyboard, side list in the on-screen keyboard) ----------
+
+    private IReadOnlyList<Suggestion> Suggest(string text) =>
+        GameSearch.Best(_all, g => g.Title, text, 8)
+            .Select(g => new Suggestion(g.Title, g.Rom.Regions.Count > 0 ? string.Join(", ", g.Rom.Regions) : FormatSize(g.Rom.FsSizeBytes), g))
+            .ToList();
+
+    private void UpdateDropdown()
+    {
+        if (!SearchBox.IsKeyboardFocused || SearchBox.Text.Trim().Length == 0) { SuggestPopup.IsOpen = false; return; }
+        var matches = Suggest(SearchBox.Text);
+        SuggestList.ItemsSource = matches;
+        SuggestList.SelectedIndex = matches.Count > 0 ? 0 : -1;
+        SuggestPopup.IsOpen = matches.Count > 0;
+    }
+
+    private void OnSearchFocus(object sender, KeyboardFocusChangedEventArgs e) => UpdateDropdown();
+
+    private void OnSearchLostFocus(object sender, KeyboardFocusChangedEventArgs e) => SuggestPopup.IsOpen = false;
+
+    private void OnSuggestClick(object sender, MouseButtonEventArgs e)
+    {
+        if (MouseHelpers.ItemAt(SuggestList, e.OriginalSource) is Suggestion s) PickSuggestion(s);
+    }
+
+    private void MoveSuggestion(int delta)
+    {
+        if (SuggestList.Items.Count == 0) return;
+        SuggestList.SelectedIndex = Math.Clamp(SuggestList.SelectedIndex + delta, 0, SuggestList.Items.Count - 1);
+        SuggestList.ScrollIntoView(SuggestList.SelectedItem);
+    }
+
+    /// <summary>Jump straight to a game: clear the filter so it sits in the full list, then select it.</summary>
+    private void PickSuggestion(Suggestion s)
+    {
+        if (s.Tag is not GameItem g) return;
+        SuggestPopup.IsOpen = false;
+        SearchBox.Text = "";
+        HideSearch(false);
+        List.SelectedItem = g;
+        List.ScrollIntoView(g);
+    }
+
+    private async Task EditWithKeyboardAsync()
+    {
+        var result = await _host.ShowKeyboardAsync(new KeyboardOptions
+        {
+            Title = $"Search {_platform.Title}",
+            Initial = SearchBox.Text,
+            Suggest = Suggest,
+            TextChanged = text => SearchBox.Text = text, // the list behind filters live as you type
+        });
+        if (result.Picked != null) PickSuggestion(result.Picked);
     }
 
     private void OnDoubleClick(object sender, MouseButtonEventArgs e)
@@ -208,14 +265,29 @@ public partial class GamesView : UserControl, IView
         var searching = SearchBox.IsKeyboardFocused;
         switch (action)
         {
-            case InputAction.Up: if (searching) HideSearch(false); Move(-1); return true;
-            case InputAction.Down: if (searching) HideSearch(false); Move(1); return true;
+            case InputAction.Up:
+                if (searching && SuggestPopup.IsOpen) { MoveSuggestion(-1); return true; }
+                if (searching) HideSearch(false);
+                Move(-1);
+                return true;
+            case InputAction.Down:
+                if (searching && SuggestPopup.IsOpen) { MoveSuggestion(1); return true; }
+                if (searching) HideSearch(false);
+                Move(1);
+                return true;
             case InputAction.PageLeft: JumpLetter(-1); return true;
             case InputAction.PageRight: JumpLetter(1); return true;
-            case InputAction.Search: ShowSearch(); return true;
+            case InputAction.Search:
+                // Controller: on-screen keyboard. Keyboard/mouse: type straight into the box (with the dropdown).
+                if (_host.UsingController) _ = EditWithKeyboardAsync(); else ShowSearch();
+                return true;
             case InputAction.Options: _ = ShowOptionsAsync(); return true;
             case InputAction.Accept:
-                if (searching) HideSearch(false); else _ = PlaySelectedAsync();
+                if (searching)
+                {
+                    if (SuggestPopup.IsOpen && SuggestList.SelectedItem is Suggestion s) PickSuggestion(s); else HideSearch(false);
+                }
+                else _ = PlaySelectedAsync();
                 return true;
             case InputAction.Back:
                 if (searching || SearchBox.Text.Length > 0) HideSearch(true); else _host.GoBack();

@@ -1,5 +1,4 @@
 using RommFrontend.Core.Input;
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -71,7 +70,7 @@ public partial class SetupView : UserControl, IView
                 {
                     case Button b: b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); break;
                     case CheckBox c: c.IsChecked = c.IsChecked != true; break;
-                    case TextBox or PasswordBox: OpenOnScreenKeyboard(); break;
+                    case TextBox or PasswordBox: _ = EditFieldAsync((Control)Keyboard.FocusedElement); break;
                 }
                 return true;
             case InputAction.Back:
@@ -90,9 +89,22 @@ public partial class SetupView : UserControl, IView
         if (current < 0) Keyboard.Focus(_order[0]);
     }
 
-    private static void OpenOnScreenKeyboard()
+    /// <summary>Controller: open the on-screen keyboard for the field. Keyboard: Enter just moves to the next field.</summary>
+    private async Task EditFieldAsync(Control field)
     {
-        try { Process.Start(new ProcessStartInfo("osk.exe") { UseShellExecute = true }); }
-        catch (Exception) { /* no OSK available; physical keyboard still works */ }
+        var index = Array.IndexOf(_order, field);
+        if (!_host.UsingController) { Step(index, +1); return; }
+
+        var masked = field is PasswordBox;
+        var result = await _host.ShowKeyboardAsync(new KeyboardOptions
+        {
+            Title = field == UrlBox ? "Server URL" : field == UserBox ? "Username" : SecretLabel.Text,
+            Initial = field is PasswordBox p ? p.Password : ((TextBox)field).Text,
+            Masked = masked,
+        });
+
+        if (field is PasswordBox pb) pb.Password = result.Text; else ((TextBox)field).Text = result.Text;
+        Keyboard.Focus(field);
+        Step(index, +1); // carry on to the next field
     }
 }

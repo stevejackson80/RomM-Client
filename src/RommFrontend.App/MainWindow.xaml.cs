@@ -29,6 +29,15 @@ public partial class MainWindow : Window
         _input.ActiveDeviceChanged += _ => ShowHints();
         PreviewMouseDown += (_, _) => _input.NotifyMouseUsed();
         PreviewKeyDown += (_, e) => { if (e.Key == Key.F11) { ApplyFullscreen(!IsFullscreen); e.Handled = true; } };
+        // A physical keyboard types into the on-screen keyboard when it is open.
+        PreviewTextInput += (_, e) =>
+        {
+            if (_dialogs.Count > 0 && _dialogs.Peek() is ITextSink sink) { sink.TypeText(e.Text); e.Handled = true; }
+        };
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Back && _dialogs.Count > 0 && _dialogs.Peek() is ITextSink sink) { sink.Backspace(); e.Handled = true; }
+        };
 
         // Cursor is hidden for couch use but reappears on mouse movement, and hides again when idle
         // or when the keyboard/controller takes over.
@@ -130,15 +139,40 @@ public partial class MainWindow : Window
     private void PushDialog(ContentControl dialog)
     {
         _dialogs.Push(dialog);
-        DialogHost.Content = dialog;
-        DialogLayer.Visibility = Visibility.Visible;
+        ShowTopDialog();
     }
 
     private void PopDialog()
     {
         _dialogs.Pop();
-        DialogHost.Content = _dialogs.Count > 0 ? _dialogs.Peek() : null;
-        DialogLayer.Visibility = _dialogs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowTopDialog();
+    }
+
+    private void ShowTopDialog()
+    {
+        var top = _dialogs.Count > 0 ? _dialogs.Peek() : null;
+        DialogHost.Content = top;
+        DialogLayer.Visibility = top is null ? Visibility.Collapsed : Visibility.Visible;
+
+        // The keyboard sits at the bottom with a lighter scrim so the list behind stays visible while typing.
+        var keyboard = top is OnScreenKeyboard;
+        DialogHost.VerticalAlignment = keyboard ? VerticalAlignment.Bottom : VerticalAlignment.Center;
+        DialogHost.Margin = keyboard ? new Thickness(0, 0, 0, 24) : new Thickness(0);
+        DialogLayer.Background = new System.Windows.Media.SolidColorBrush(
+            System.Windows.Media.Color.FromArgb(keyboard ? (byte)0x66 : (byte)0xCC, 0, 0, 0));
+
+        _input.CaptureText = top is ITextSink; // a physical keyboard then types into the on-screen keyboard
+    }
+
+    /// <summary>True when the last input came from a gamepad, so text entry should use the on-screen keyboard.</summary>
+    public bool UsingController => _input.ActiveDevice != InputSource.KeyboardMouse;
+
+    public async Task<KeyboardResult> ShowKeyboardAsync(KeyboardOptions options)
+    {
+        var osk = new OnScreenKeyboard(options, _input.ActiveDevice);
+        PushDialog(osk);
+        try { return await osk.Result; }
+        finally { PopDialog(); }
     }
 
     /// <returns>Chosen option index, or -1 if dismissed with Back.</returns>

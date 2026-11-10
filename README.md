@@ -22,7 +22,7 @@ games, then downloads, caches and plays ROMs locally, installing and configuring
 | D-pad / left stick, arrows | Navigate |
 | A / Enter | Select / Play |
 | B / Esc | Back |
-| X / F3 | Search (games list) |
+| X / F3 | Search: on-screen keyboard with live matches on a controller, type-ahead dropdown on a keyboard |
 | Y / F4 | Game options (remove from cache) |
 | LB / RB, PgUp / PgDn | Jump to previous / next letter |
 | Start / F10 | Menu: sync, server settings, fullscreen, quit |
@@ -75,3 +75,11 @@ dotnet run --project tools/IconGen -- src/RommFrontend.App/Assets
 
 The footer legend follows whatever you used last: Xbox pads show coloured A/B/X/Y and LB/RB, PlayStation pads show
 Cross/Circle/Square/Triangle and L1/R1, and keyboard or mouse shows keycaps. Before any input it picks the connected pad.
+
+## Search and text entry
+
+On a controller, X opens an on-screen keyboard (D-pad to move, A types, X backspace, Y space, LB shift, Start done).
+A list of matching games sits beside it; move right off the keyboard to pick one and jump straight to it. The game list
+behind filters live as you type. The connect screen uses the same keyboard for the server URL and credentials.
+With a keyboard or mouse you type directly into the search box and get a dropdown of matches (Up/Down, then Enter).
+Every typed word must appear in the title, so "mario 3" finds "Super Mario Bros. 3".
