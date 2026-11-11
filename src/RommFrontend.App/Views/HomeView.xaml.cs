@@ -99,7 +99,6 @@ public partial class HomeView : UserControl, IView, IReloadable
 
         Tile((stats?.Roms ?? snap.Roms.Count).ToString("N0"), "games");
         Tile((stats?.Platforms ?? snap.Platforms.Count).ToString("N0"), "platforms");
-        if (stats is { TotalFilesizeBytes: > 0 }) Tile(Format.Bytes(stats.TotalFilesizeBytes), "library size");
         if (stats is { Saves: > 0 }) Tile(stats.Saves.ToString("N0"), "saves");
         if (stats is { States: > 0 }) Tile(stats.States.ToString("N0"), "save states");
         if (played > 0) Tile(StatsFormat.Duration(played), "played");
