@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Publishes the core library ahead of time and runs a short check of what AOT puts at risk (JSON, settings, secrets, HTTP).
+    Run: dotnet publish tools/AotSmoke -c Release -r <win-x64|linux-x64>   then start the produced executable.
+    It is not part of the solution, so ordinary builds never need a native toolchain.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\RommFrontend.Core\RommFrontend.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -18,7 +18,7 @@ public sealed class EmulatorEnvironmentTests : IDisposable
         Assert.Equal("0", azahar.Environment!["SDL_DIRECTINPUT_ENABLED"]);
     }
 
-    [Fact]
+    [WindowsFact]
     public async Task An_emulators_environment_variables_reach_its_process()
     {
         var paths = new AppPaths(_root);

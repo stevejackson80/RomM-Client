@@ -19,7 +19,7 @@ public sealed class AsciiLaunchPathTests : IDisposable
     public void Names_are_reduced_to_plain_ASCII_keeping_the_extension(string name, string expected) =>
         Assert.Equal(expected, AsciiLaunchPath.AsciiName(name));
 
-    [Fact]
+    [WindowsFact]
     public void A_plain_path_is_handed_over_untouched()
     {
         var file = Path.Combine(_dir, "Plain Game.gba");
@@ -28,7 +28,7 @@ public sealed class AsciiLaunchPathTests : IDisposable
         Assert.Single(Directory.GetFiles(_dir));
     }
 
-    [Fact]
+    [WindowsFact]
     public void An_accented_file_gets_a_plain_alias_beside_it_with_the_same_content()
     {
         var file = Path.Combine(_dir, "Pokémon Emerald Version.gba");
@@ -42,7 +42,7 @@ public sealed class AsciiLaunchPathTests : IDisposable
         Assert.Equal("emerald", File.ReadAllText(file));            // the real file is untouched
     }
 
-    [Fact]
+    [WindowsFact]
     public void Launching_twice_reuses_the_alias()
     {
         var file = Path.Combine(_dir, "Pokémon.gba");
@@ -55,7 +55,7 @@ public sealed class AsciiLaunchPathTests : IDisposable
         Assert.Equal(2, Directory.GetFiles(_dir).Length);
     }
 
-    [Fact]
+    [WindowsFact]
     public void A_stale_alias_of_a_different_file_is_replaced()
     {
         var file = Path.Combine(_dir, "Pokémon.gba");
@@ -65,7 +65,7 @@ public sealed class AsciiLaunchPathTests : IDisposable
         Assert.Equal("new version", File.ReadAllText(AsciiLaunchPath.Resolve(file)));
     }
 
-    [Fact]
+    [WindowsFact]
     public void A_cue_sheet_alias_still_finds_the_tracks_beside_it()
     {
         File.WriteAllText(Path.Combine(_dir, "Track 01.bin"), "data");

@@ -1,3 +1,4 @@
+using RommFrontend.Core.Json;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -23,7 +24,6 @@ public sealed record SaveCheck(bool Online, IReadOnlyList<SaveStatus> Items)
 public sealed class SaveSyncService
 {
     private const int KeepBackups = 5;
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     private readonly AppPaths _paths;
     private readonly Func<RommApiClient?> _client;
@@ -259,13 +259,13 @@ public sealed class SaveSyncService
 
     public int PendingCount { get { lock (_gate) return LoadPending().Count; } }
 
-    private sealed record PendingGame(int RomId, List<SaveItem> Items);
+    internal sealed record PendingGame(int RomId, List<SaveItem> Items);
 
     private string PendingFile => Path.Combine(_paths.Root, "saves-pending.json");
 
     private List<PendingGame> LoadPending()
     {
-        try { if (File.Exists(PendingFile)) return JsonSerializer.Deserialize<List<PendingGame>>(File.ReadAllText(PendingFile)) ?? new(); }
+        try { if (File.Exists(PendingFile)) return CoreJson.DeserializeIndented<List<PendingGame>>(File.ReadAllText(PendingFile)) ?? new(); }
         catch (Exception ex) when (ex is JsonException or IOException) { }
         return new();
     }
@@ -275,7 +275,7 @@ public sealed class SaveSyncService
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(PendingFile)!);
-            File.WriteAllText(PendingFile, JsonSerializer.Serialize(list, Json));
+            File.WriteAllText(PendingFile, CoreJson.SerializeIndented(list));
         }
         catch (IOException) { }
     }
@@ -370,7 +370,7 @@ public sealed class SaveSyncService
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(_manifestFile)!);
                 var tmp = _manifestFile + ".tmp";
-                File.WriteAllText(tmp, JsonSerializer.Serialize(_records, Json));
+                File.WriteAllText(tmp, CoreJson.SerializeIndented(_records));
                 File.Move(tmp, _manifestFile, overwrite: true);
             }
             catch (IOException) { /* the next sync just re-compares */ }
@@ -382,7 +382,7 @@ public sealed class SaveSyncService
         try
         {
             if (File.Exists(_manifestFile))
-                return JsonSerializer.Deserialize<Dictionary<string, SyncRecord>>(File.ReadAllText(_manifestFile)) ?? new();
+                return CoreJson.DeserializeIndented<Dictionary<string, SyncRecord>>(File.ReadAllText(_manifestFile)) ?? new();
         }
         catch (Exception ex) when (ex is JsonException or IOException) { }
         return new();

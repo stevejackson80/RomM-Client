@@ -40,7 +40,7 @@ public sealed class EmulatorSavesTests : IDisposable
     [Fact]
     public void DuckStation_gets_one_memory_card_per_game_named_after_the_game_file()
     {
-        var ctx = Context("duckstation", "C:\\cache\\Crash Bandicoot.chd");
+        var ctx = Context("duckstation", Path.Combine(Path.GetTempPath(), "Crash Bandicoot.chd"));
         var items = EmulatorCatalog.ById("duckstation")!.SaveItems!(ctx);
 
         var card = items.Single(i => i.Kind == SaveKind.Save);

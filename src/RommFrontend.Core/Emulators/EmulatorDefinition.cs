@@ -9,6 +9,13 @@ namespace RommFrontend.Core.Emulators;
 /// <summary>Where an emulator package comes from. Resolved at install time so "latest" stays latest.</summary>
 public abstract record DownloadSource
 {
+    /// <summary>Downloads and parses a JSON document (a release feed) without reflection.</summary>
+    protected static async Task<JsonDocument> GetDocumentAsync(HttpClient http, string url, CancellationToken ct)
+    {
+        await using var stream = await http.GetStreamAsync(url, ct);
+        return await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+    }
+
     public abstract Task<(string Url, string FileName)> ResolveAsync(HttpClient http, CancellationToken ct);
 }
 
@@ -23,8 +30,7 @@ public sealed record GitHubAsset(string Repo, string AssetPattern) : DownloadSou
 {
     public override async Task<(string, string)> ResolveAsync(HttpClient http, CancellationToken ct)
     {
-        using var doc = await http.GetFromJsonAsync<JsonDocument>($"https://api.github.com/repos/{Repo}/releases/latest", ct)
-                        ?? throw new InvalidOperationException("Empty GitHub response");
+        using var doc = await GetDocumentAsync(http, $"https://api.github.com/repos/{Repo}/releases/latest", ct);
         var rx = new Regex(AssetPattern, RegexOptions.IgnoreCase);
         foreach (var a in doc.RootElement.GetProperty("assets").EnumerateArray())
         {
@@ -40,8 +46,7 @@ public sealed record DolphinLatest : DownloadSource
 {
     public override async Task<(string, string)> ResolveAsync(HttpClient http, CancellationToken ct)
     {
-        using var doc = await http.GetFromJsonAsync<JsonDocument>("https://dolphin-emu.org/update/latest/beta", ct)
-                        ?? throw new InvalidOperationException("Empty Dolphin response");
+        using var doc = await GetDocumentAsync(http, "https://dolphin-emu.org/update/latest/beta", ct);
         foreach (var a in doc.RootElement.GetProperty("artifacts").EnumerateArray())
         {
             var url = a.GetProperty("url").GetString()!;

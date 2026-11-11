@@ -30,6 +30,7 @@ public static class AsciiLaunchPath
     /// </summary>
     public static string Resolve(string path)
     {
+        if (!OperatingSystem.IsWindows()) return path;   // only the Windows build of RetroArch chokes on non-ASCII paths
         if (IsAscii(path)) return path;
 
         var dir = Path.GetDirectoryName(path) ?? "";

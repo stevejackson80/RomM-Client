@@ -32,7 +32,6 @@ public sealed class AppPaths
 
     public static string Safe(string name)
     {
-        foreach (var c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
-        return name;
+        return new string(name.Select(c => RommFrontend.Core.Emulators.EmulatorSaves.IsUnsafeInFileName(c) ? '_' : c).ToArray());
     }
 }

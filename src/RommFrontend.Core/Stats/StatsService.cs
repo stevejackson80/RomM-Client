@@ -1,3 +1,4 @@
+using RommFrontend.Core.Json;
 using System.Text.Json;
 using RommFrontend.Core.Api;
 
@@ -12,7 +13,6 @@ public sealed class StatsService
     /// <summary>Anything shorter than this is a mis-click rather than a play session.</summary>
     public static readonly TimeSpan MinSession = TimeSpan.FromSeconds(10);
 
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
     private readonly string _file;
     private readonly Func<string?> _deviceId;
     private readonly object _gate = new();
@@ -96,7 +96,7 @@ public sealed class StatsService
 
     private List<PlaySessionEntry> Load()
     {
-        try { if (File.Exists(_file)) return JsonSerializer.Deserialize<List<PlaySessionEntry>>(File.ReadAllText(_file)) ?? new(); }
+        try { if (File.Exists(_file)) return CoreJson.Deserialize<List<PlaySessionEntry>>(File.ReadAllText(_file)) ?? new(); }
         catch (Exception ex) when (ex is JsonException or IOException) { }
         return new();
     }
@@ -107,7 +107,7 @@ public sealed class StatsService
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
             var tmp = _file + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(_pending, Json));
+            File.WriteAllText(tmp, CoreJson.Serialize(_pending));
             File.Move(tmp, _file, overwrite: true);
         }
         catch (IOException) { }
