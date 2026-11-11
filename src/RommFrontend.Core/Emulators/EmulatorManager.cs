@@ -148,6 +148,24 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings)
         return e.SaveItems(BuildContext(req, exe, romPath, [], romId));
     }
 
+    /// <summary>Runs the emulator's after-start step (if it has one). Never throws: it is a convenience on top of playing.</summary>
+    public async Task AfterStartAsync(EmulatorRequirement req, string romPath, int romId, Process process, CancellationToken ct)
+    {
+        var e = req.Emulator;
+        if (e.AfterStart is null || FindExe(e) is not { } exe) return;
+        try { await e.AfterStart(BuildContext(req, exe, romPath, [], romId), process, ct); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { /* the game still plays */ }
+    }
+
+    /// <summary>Runs the emulator's before-stop step (if it has one) so the frontend can close it afterwards. Never throws.</summary>
+    public async Task BeforeStopAsync(EmulatorRequirement req, string romPath, int romId, Process process, CancellationToken ct)
+    {
+        var e = req.Emulator;
+        if (e.BeforeStop is null || FindExe(e) is not { } exe) return;
+        try { await e.BeforeStop(BuildContext(req, exe, romPath, [], romId), process, ct); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { /* close it anyway */ }
+    }
+
     /// <summary>For "start fresh": removes this game's save data from the emulator's own folders so it really begins from nothing.</summary>
     public void ClearEmulatorSaves(EmulatorRequirement req, string romPath, int romId)
     {

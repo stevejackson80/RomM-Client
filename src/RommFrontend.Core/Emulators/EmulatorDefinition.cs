@@ -96,6 +96,10 @@ public sealed class EmulatorDefinition
     public Func<LaunchContext, IReadOnlyList<SaveItem>>? SaveItems { get; init; }
     /// <summary>Before launch: put this game's synced save data where the emulator reads it (for emulators with one shared save folder).</summary>
     public Action<LaunchContext>? RestoreSaves { get; init; }
+    /// <summary>Right after the emulator starts (e.g. to load a saved state once the game is running). Must not throw.</summary>
+    public Func<LaunchContext, System.Diagnostics.Process, CancellationToken, Task>? AfterStart { get; init; }
+    /// <summary>Just before the frontend closes the emulator (e.g. to save a state, for emulators that cannot do it themselves).</summary>
+    public Func<LaunchContext, System.Diagnostics.Process, CancellationToken, Task>? BeforeStop { get; init; }
     /// <summary>For "start fresh": remove this game's save data from the emulator's own folders (run before the synced store is cleared).</summary>
     public Action<LaunchContext>? ClearSaves { get; init; }
     /// <summary>After the game closes (given when it started): gather the files it wrote into this game's own save store.</summary>

@@ -9,6 +9,9 @@ namespace RommFrontend.App.Services;
 public sealed class PlayService(AppServices services, MainWindow ui)
 {
     private System.Diagnostics.Process? _running;
+    private EmulatorRequirement? _runningReq;
+    private string _runningRomPath = "";
+    private int _runningRomId;
 
     private static string When(DateTimeOffset t) => t.ToLocalTime().ToString("d MMM yyyy HH:mm");
 
@@ -103,10 +106,21 @@ public sealed class PlayService(AppServices services, MainWindow ui)
     {
         var proc = _running;
         if (proc is null) return;
+        var req = _runningReq;
+        var romPath = _runningRomPath;
+        var romId = _runningRomId;
         _ = Task.Run(async () =>
         {
             try
             {
+                if (proc.HasExited) return;
+                if (req is not null)
+                {
+                    // e.g. save a state first, for emulators that can't do it when they close
+                    using var cap = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                    try { await services.Emulators.BeforeStopAsync(req, romPath, romId, proc, cap.Token); }
+                    catch (OperationCanceledException) { }
+                }
                 if (proc.HasExited) return;
                 proc.CloseMainWindow();
                 using var grace = new CancellationTokenSource(TimeSpan.FromSeconds(4));
@@ -176,6 +190,10 @@ public sealed class PlayService(AppServices services, MainWindow ui)
             {
                 using var proc = await services.Emulators.LaunchAsync(req, romPath, bios, CancellationToken.None, rom.Id);
                 _running = proc;
+                _runningReq = req;
+                _runningRomPath = romPath;
+                _runningRomId = rom.Id;
+                _ = services.Emulators.AfterStartAsync(req, romPath, rom.Id, proc, CancellationToken.None);
                 _ = WindowFocus.BringToFrontAsync(proc); // the app has just minimised itself, so the emulator would open behind
                 try { await proc.WaitForExitAsync(); }
                 finally { _running = null; }

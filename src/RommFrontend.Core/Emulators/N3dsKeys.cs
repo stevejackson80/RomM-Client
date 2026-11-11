@@ -39,6 +39,30 @@ public static class N3dsRom
         catch (IOException) { return null; }
     }
 
+    /// <summary>The game's title ID (e.g. 0x000400000007AF00), which names its save and state files; null if it can't be read.</summary>
+    public static ulong? ProgramId(string path)
+    {
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        try
+        {
+            using var f = File.OpenRead(path);
+            long ncchStart = 0;
+            if (ext is ".3ds" or ".cci")
+            {
+                var header = new byte[0x200];
+                if (f.Read(header, 0, header.Length) != header.Length || !Magic(header, NcchMagicOffset, "NCSD")) return null;
+                ncchStart = BitConverter.ToUInt32(header, 0x120) * 0x200L;
+            }
+            else if (ext != ".cxi") return null;
+
+            var ncch = new byte[0x200];
+            f.Seek(ncchStart, SeekOrigin.Begin);
+            if (f.Read(ncch, 0, ncch.Length) != ncch.Length || !Magic(ncch, NcchMagicOffset, "NCCH")) return null;
+            return BitConverter.ToUInt64(ncch, 0x118);
+        }
+        catch (IOException) { return null; }
+    }
+
     private static bool Magic(byte[] data, int offset, string text) =>
         text.Select((c, i) => data[offset + i] == (byte)c).All(x => x);
 }
