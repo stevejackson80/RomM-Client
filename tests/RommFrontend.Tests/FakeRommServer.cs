@@ -49,7 +49,8 @@ public sealed class FakeRommServer : IDisposable
     public string? LastPropsBody;
     public string? LastPropsQuery;
     public int? LastPropsRomId;
-    public bool StatsUnavailable; // simulates an old server / missing scope: stats endpoints answer 403
+    public bool StatsUnavailable;
+    public bool FranchisesUnavailable;   // the automatic franchise collections fail, to test a half-failed refresh // simulates an old server / missing scope: stats endpoints answer 403
     private readonly object _statsGate = new();
 
     public FakeRommServer()
@@ -114,13 +115,13 @@ public sealed class FakeRommServer : IDisposable
                 var offset = int.Parse(q["offset"] ?? "0"); var limit = int.Parse(q["limit"] ?? "50");
                 var all = new object[]
                 {
-                    new { id = 10, platform_id = 1, platform_slug = "psx", name = "Multi Disc", fs_name = "Multi Disc", has_multiple_files = true,
+                    new { id = 10, created_at = "2026-03-01T10:00:00Z", platform_id = 1, platform_slug = "psx", name = "Multi Disc", fs_name = "Multi Disc", has_multiple_files = true,
                           files = new[] { new { id = 1, file_name = "game.bin" }, new { id = 2, file_name = "game.cue" } } },
-                    new { id = 11, platform_id = 1, platform_slug = "psx", name = "Single", fs_name = "single.chd", has_multiple_files = false, files = Array.Empty<object>() },
-                    new { id = 12, platform_id = 2, platform_slug = "snes", fs_name = "Zelda (U).sfc", has_multiple_files = false, files = Array.Empty<object>() },
-                    new { id = 20, platform_id = 1, platform_slug = "psx", name = "Chakan", fs_name = "Chakan.SMD", fs_extension = "SMD", ss_id = 133, has_multiple_files = false, files = Array.Empty<object>() },
-                    new { id = 21, platform_id = 1, platform_slug = "psx", name = "Chakan", fs_name = "Chakan.gs0", fs_extension = "gs0", ss_id = 133, has_multiple_files = false, files = Array.Empty<object>() },
-                    new { id = 170, platform_id = 1, platform_slug = "psx", name = "Road Rash", fs_name = "Road Rash", has_multiple_files = false,
+                    new { id = 11, created_at = "2026-03-05T10:00:00Z", platform_id = 1, platform_slug = "psx", name = "Single", fs_name = "single.chd", has_multiple_files = false, files = Array.Empty<object>() },
+                    new { id = 12, created_at = "2026-03-03T10:00:00Z", platform_id = 2, platform_slug = "snes", fs_name = "Zelda (U).sfc", has_multiple_files = false, files = Array.Empty<object>() },
+                    new { id = 20, created_at = "2026-03-09T10:00:00Z", platform_id = 1, platform_slug = "psx", name = "Chakan", fs_name = "Chakan.SMD", fs_extension = "SMD", ss_id = 133, has_multiple_files = false, files = Array.Empty<object>() },
+                    new { id = 21, created_at = "2026-03-09T10:00:00Z", platform_id = 1, platform_slug = "psx", name = "Chakan", fs_name = "Chakan.gs0", fs_extension = "gs0", ss_id = 133, has_multiple_files = false, files = Array.Empty<object>() },
+                    new { id = 170, created_at = "2026-03-07T10:00:00Z", platform_id = 1, platform_slug = "psx", name = "Road Rash", fs_name = "Road Rash", has_multiple_files = false,
                           has_nested_single_file = true, has_soundtrack = true, files = Array.Empty<object>(),
                           rom_user = new { id = 5, last_played = "2026-01-02T10:15:00Z", backlogged = false, now_playing = true, hidden = false, is_main_sibling = false,
                                            rating = 8, difficulty = 3, completion = 40, status = "incomplete" } },
@@ -141,6 +142,31 @@ public sealed class FakeRommServer : IDisposable
                 else res.StatusCode = 404;
             }
             else if (path.StartsWith("/api/saves") || path.StartsWith("/api/states")) HandleAssets(ctx, path, Json);
+            else if (path == "/api/stats") Json(new { PLATFORMS = 3, ROMS = 6, SAVES = 2, STATES = 1, SCREENSHOTS = 0, TOTAL_FILESIZE_BYTES = 123456789L });
+            else if (path == "/api/recommendations")
+                Json(new object[]
+                {
+                    new { rom = new { id = 11 }, score = 0.9, reasons = new[] { new { facet = "genre", value = "RPG" } }, seed_rom_id = 10, seed_rom_name = "Multi Disc" },
+                    new { rom = new { id = 999 }, score = 0.95, reasons = Array.Empty<object>(), seed_rom_id = (int?)null, seed_rom_name = (string?)null },   // a game this library does not have
+                    new { rom = new { id = 12 }, score = 0.5, reasons = new[] { new { facet = "franchise", value = "Zelda" } }, seed_rom_id = (int?)null, seed_rom_name = (string?)null },
+                });
+            else if (path == "/api/collections")
+                Json(new object[] { new { id = 1, name = "Favourites", description = "", rom_ids = new[] { 10, 11, 999 }, rom_count = 3, path_covers_small = Array.Empty<string>() } });
+            else if (path == "/api/collections/smart") Json(Array.Empty<object>());
+            else if (path == "/api/collections/virtual")
+            {
+                var type = System.Web.HttpUtility.ParseQueryString(ctx.Request.Url!.Query)["type"];
+                if (type == "franchise" && FranchisesUnavailable) { res.StatusCode = 500; return; }
+                if (type == "genre")
+                    Json(new object[]
+                    {
+                        new { id = "Z2VucmU6UGxhdGZvcm0=", name = "Platform", type = "genre", rom_ids = new[] { 12, 20, 21 }, rom_count = 3, path_covers_small = Array.Empty<string>() },
+                        new { id = "Z2VucmU6RW1wdHk=", name = "Nothing here", type = "genre", rom_ids = new[] { 998 }, rom_count = 1, path_covers_small = Array.Empty<string>() },
+                    });
+                else if (type == "franchise")
+                    Json(new object[] { new { id = "ZnI6U29uaWM=", name = "Sonic", type = "franchise", rom_ids = new[] { 170 }, rom_count = 1, path_covers_small = Array.Empty<string>() } });
+                else Json(Array.Empty<object>());
+            }
             else if (path == "/api/users/me") Json(new { id = 1, username = "ijacks", role = "admin" });
             else if (path == "/api/play-sessions") HandlePlaySessions(ctx, Json);
             else if (path.StartsWith("/api/roms/") && path.EndsWith("/props")) HandleProps(ctx, path, Json);

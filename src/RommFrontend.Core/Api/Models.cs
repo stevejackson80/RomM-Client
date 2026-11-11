@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using RommFrontend.Core.Library;
 using RommFrontend.Core.Stats;
 
 namespace RommFrontend.Core.Api;
@@ -73,6 +74,9 @@ public sealed class RommRom
 
     /// <summary>Your own record for this game on the server: status, completion, rating, last played...</summary>
     [JsonPropertyName("rom_user")] public RommRomUser? RomUser { get; set; }
+
+    /// <summary>When the game was added to the server (for "Recently added").</summary>
+    [JsonPropertyName("created_at")] public DateTimeOffset? CreatedAt { get; set; }
     [JsonPropertyName("files")] public List<RommRomFile> Files { get; set; } = new();
     [JsonPropertyName("regions")] public List<string> Regions { get; set; } = new();
 
@@ -118,4 +122,13 @@ public sealed class LibrarySnapshot
 
     /// <summary>Total time played per game (from the server's play sessions), by ROM id.</summary>
     public Dictionary<int, PlayTimeStat> Playtime { get; set; } = new();
+
+    /// <summary>Collections from the server: the player's own, smart ones, and the automatic genre / franchise / company ones.</summary>
+    public List<RommCollection> Collections { get; set; } = new();
+
+    /// <summary>The server's library totals (games, saves, states, size), when it could be asked.</summary>
+    public RommStats? Stats { get; set; }
+
+    /// <summary>Games the server suggests.</summary>
+    public List<RommRecommendation> Recommendations { get; set; } = new();
 }

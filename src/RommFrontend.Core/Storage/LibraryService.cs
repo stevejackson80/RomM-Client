@@ -54,6 +54,7 @@ public sealed class LibraryService(AppPaths paths)
 
         Current = snap;
         await RefreshPlaytimeAsync(client, ct, save: false);
+        await RefreshHomeDataAsync(client, ct, save: false);
         await SaveAsync(ct);
         status?.Report($"Synced {platforms.Count} platforms, {roms.Count} games.");
         return snap;
@@ -70,6 +71,39 @@ public sealed class LibraryService(AppPaths paths)
             return true;
         }
         catch (RommApiException) { return false; } // an older server, or a token without the stats scope
+    }
+
+    /// <summary>
+    /// Reads the data the Home and Collections pages show: totals, suggestions and collections. Each part is optional: one the
+    /// server can't provide (an older RomM, a missing permission) keeps its previous value rather than failing the sync.
+    /// </summary>
+    public async Task<bool> RefreshHomeDataAsync(RommApiClient client, CancellationToken ct, bool save = true)
+    {
+        if (Current is null) return false;
+        var any = false;
+
+        try { Current.Stats = await client.GetStatsAsync(ct); any = true; } catch (RommApiException) { }
+        try { Current.Recommendations = await client.GetRecommendationsAsync(24, ct); any = true; } catch (RommApiException) { }
+
+        var collections = new List<RommCollection>();
+        var complete = true;
+        async Task Add(string kind, Func<Task<List<RommCollection>>> get)
+        {
+            try
+            {
+                var list = await get();
+                foreach (var c in list) c.Kind = kind;
+                collections.AddRange(list);
+            }
+            catch (RommApiException) { complete = false; }
+        }
+        await Add(CollectionKind.Mine, () => client.GetCollectionsAsync(ct));
+        await Add(CollectionKind.Smart, () => client.GetSmartCollectionsAsync(ct));
+        foreach (var type in CollectionKind.Virtual) await Add(type, () => client.GetVirtualCollectionsAsync(type, ct));
+        if (complete) { Current.Collections = collections; any = true; }   // never replace a good list with a half-failed one
+
+        if (any && save) await SaveAsync(ct);
+        return any;
     }
 
     /// <summary>Stores the server's answer after you change a game's status, rating etc. so every screen shows it straight away.</summary>

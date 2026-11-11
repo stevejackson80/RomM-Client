@@ -1,0 +1,123 @@
+using RommFrontend.Core.Api;
+using RommFrontend.Core.Library;
+using RommFrontend.Core.Storage;
+
+namespace RommFrontend.Tests;
+
+public sealed class HomeDataTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-home-" + Guid.NewGuid().ToString("N"));
+    private readonly FakeRommServer _server = new();
+    private readonly AppPaths _paths;
+    private readonly RommApiClient _client;
+
+    public HomeDataTests()
+    {
+        _paths = new AppPaths(_root);
+        _paths.EnsureCreated();
+        _client = new RommApiClient(_server.Url, "u", "p", false);
+    }
+
+    public void Dispose() { _client.Dispose(); _server.Dispose(); try { Directory.Delete(_root, true); } catch { } }
+
+    private async Task<LibrarySnapshot> SyncAsync() => await new LibraryService(_paths).SyncAsync(_client, null, default);
+
+    [Fact]
+    public async Task Sync_brings_in_the_servers_totals_suggestions_and_collections_and_keeps_them_offline()
+    {
+        var snap = await SyncAsync();
+
+        Assert.Equal(6, snap.Stats!.Roms);
+        Assert.Equal(123456789L, snap.Stats.TotalFilesizeBytes);
+        Assert.Equal(3, snap.Recommendations.Count);
+        Assert.Contains(snap.Collections, c => c.Kind == CollectionKind.Mine && c.Name == "Favourites");
+        Assert.Contains(snap.Collections, c => c.Kind == CollectionKind.Genre && c.Name == "Platform");
+
+        var reloaded = new LibraryService(_paths).LoadCached()!;
+        Assert.Equal(6, reloaded.Stats!.Roms);
+        Assert.Equal(snap.Collections.Count, reloaded.Collections.Count);
+        Assert.Equal(3, reloaded.Recommendations.Count);
+    }
+
+    [Fact]
+    public async Task Collections_keep_their_kind_even_though_the_server_does_not_say_which_list_they_came_from()
+    {
+        var snap = await SyncAsync();
+        Assert.Equal(CollectionKind.Franchise, snap.Collections.Single(c => c.Name == "Sonic").Kind);
+        Assert.Equal("franchise:Sonic", snap.Collections.Single(c => c.Name == "Sonic").Key);
+    }
+
+    [Fact]
+    public async Task Sections_follow_the_web_clients_order_and_hide_empty_ones()
+    {
+        var snap = await SyncAsync();
+        var sections = LibraryViews.Sections(snap);
+
+        Assert.Equal(["My collections", "Genres", "Franchises"], sections.Select(s => s.Heading));   // no smart, company, mode or series
+        Assert.DoesNotContain(sections.SelectMany(s => s.Collections), c => c.Name == "Nothing here");   // none of its games are in this library
+    }
+
+    [Fact]
+    public async Task A_collections_games_are_the_ones_the_library_shows_each_once_and_in_name_order()
+    {
+        var snap = await SyncAsync();
+
+        var favourites = LibraryViews.Roms(snap, snap.Collections.Single(c => c.Name == "Favourites"));
+        Assert.Equal(["Multi Disc", "Single"], favourites.Select(r => r.Title));                 // 999 is not in this library
+
+        // Chakan has two files on the server (a save file and the game); the library folds them into one entry.
+        var platform = LibraryViews.Roms(snap, snap.Collections.Single(c => c.Name == "Platform"));
+        Assert.Single(platform, r => r.Title == "Chakan");
+    }
+
+    [Fact]
+    public async Task Recently_added_lists_the_newest_games_first()
+    {
+        var snap = await SyncAsync();
+        var recent = LibraryViews.RecentlyAdded(snap, 3);
+        Assert.Equal(3, recent.Count);
+        Assert.True(recent[0].CreatedAt >= recent[1].CreatedAt && recent[1].CreatedAt >= recent[2].CreatedAt);
+        Assert.Equal("Chakan", recent[0].Title);                                                 // added on the 9th
+    }
+
+    [Fact]
+    public async Task Recommended_skips_games_this_library_doesnt_have_and_explains_why()
+    {
+        var snap = await SyncAsync();
+        var picks = LibraryViews.Recommended(snap, 10);
+
+        Assert.Equal([11, 12], picks.Select(p => p.Rom.Id));                                    // 999 is not here; the rest are best first
+        Assert.Equal("Because of Multi Disc", picks[0].Recommendation.Why);
+        Assert.Equal("Zelda", picks[1].Recommendation.Why);
+    }
+
+    [Fact]
+    public async Task A_collection_list_that_half_failed_never_replaces_a_good_one()
+    {
+        var snap = await SyncAsync();
+        var before = snap.Collections.Count;
+
+        _server.FranchisesUnavailable = true;
+        var lib = new LibraryService(_paths);
+        lib.LoadCached();
+        await lib.RefreshHomeDataAsync(_client, default);
+
+        Assert.Equal(before, lib.Current!.Collections.Count);                                    // still the complete list from before
+        Assert.Contains(lib.Current.Collections, c => c.Name == "Sonic");
+    }
+
+    [Fact]
+    public async Task A_server_without_these_endpoints_still_syncs_the_library()
+    {
+        _server.StatsUnavailable = true;
+        var snap = await SyncAsync();
+        Assert.NotEmpty(snap.Roms);
+    }
+
+    [Fact]
+    public void Collection_headings_are_named_like_the_web_client()
+    {
+        Assert.Equal("Game modes", CollectionKind.Heading(CollectionKind.Mode));
+        Assert.Equal("Companies", CollectionKind.Heading(CollectionKind.Company));
+    }
+}
