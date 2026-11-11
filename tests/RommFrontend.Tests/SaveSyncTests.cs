@@ -247,6 +247,20 @@ public sealed class SaveSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task A_state_that_was_just_uploaded_is_in_step_when_looked_at_again()
+    {
+        // Regression: the upload response and the later listing report the same time to different precision.
+        var svc = Service();
+        WriteLocal(StateFile, "resume point");
+        await svc.PushChangesAsync(Rom, [StateItem], default);
+
+        var check = await Service().InspectAsync(Rom, [StateItem], default);   // e.g. the next time the game is launched
+
+        Assert.Equal(SaveAction.None, check.Items[0].Action);
+        Assert.Empty(check.NeedingChoice);                                     // so the player is not asked anything
+    }
+
+    [Fact]
     public async Task A_folder_save_travels_as_a_zip_and_comes_back_as_a_folder()
     {
         var folder = Path.Combine(_root, "work", "SAVEDATA", "ULUS10041");
@@ -337,5 +351,40 @@ public sealed class SaveSyncTests : IDisposable
         var a = EmulatorCatalog.RetroArch.SaveItems!(Context(install, "C:\\x\\Tetris.gb", 1));
         var b = EmulatorCatalog.RetroArch.SaveItems!(Context(install, "C:\\x\\Tetris.nes", 2));
         Assert.NotEqual(a[0].LocalPath, b[0].LocalPath);
+    }
+}
+
+public sealed class SyncStampTests
+{
+    [Fact]
+    public void The_same_server_copy_is_recognised_whether_the_time_has_microseconds_or_not()
+    {
+        // What the real server did: "...:37.7137990+00:00" in the upload response, "...:37+00:00" in the listing.
+        var response = DateTimeOffset.Parse("2026-11-11T15:06:37.7137990+00:00");
+        var listing = DateTimeOffset.Parse("2026-11-11T15:06:37+00:00");
+        Assert.True(SyncStamp.Same(SyncStamp.FromTime(response, 20670502), SyncStamp.FromTime(listing, 20670502)));
+    }
+
+    [Fact]
+    public void Stamps_saved_by_an_earlier_version_still_match_the_new_ones()
+    {
+        var oldFormat = "2026-11-11T15:06:37.7137990+00:00|20670502";
+        Assert.True(SyncStamp.Same(oldFormat, SyncStamp.FromTime(DateTimeOffset.Parse("2026-11-11T15:06:37+00:00"), 20670502)));
+    }
+
+    [Fact]
+    public void A_different_size_or_a_later_time_is_a_different_copy()
+    {
+        var t = DateTimeOffset.Parse("2026-11-11T15:06:37+00:00");
+        Assert.False(SyncStamp.Same(SyncStamp.FromTime(t, 100), SyncStamp.FromTime(t, 101)));
+        Assert.False(SyncStamp.Same(SyncStamp.FromTime(t, 100), SyncStamp.FromTime(t.AddMinutes(5), 100)));
+    }
+
+    [Fact]
+    public void Content_hashes_are_compared_exactly()
+    {
+        Assert.True(SyncStamp.Same("abc123", "abc123"));
+        Assert.False(SyncStamp.Same("abc123", "abc124"));
+        Assert.False(SyncStamp.Same(null, "abc123"));
     }
 }
