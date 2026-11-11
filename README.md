@@ -2,17 +2,18 @@
 
 [![CI](https://github.com/stevejackson80/RomM-Client/actions/workflows/ci.yml/badge.svg)](https://github.com/stevejackson80/RomM-Client/actions/workflows/ci.yml)
 
-A fullscreen, controller-driven Windows client for a [RomM](https://romm.app) server. It syncs your platforms and
-games, then downloads, caches and plays ROMs locally, installing and configuring the emulators for you.
+A fullscreen, controller-driven client for a [RomM](https://romm.app) server, for Windows and Linux. It syncs your platforms
+and games, then downloads, caches and plays ROMs locally, installing and configuring the emulators for you.
 
-- .NET 10, WPF (`src/RommFrontend.App`), logic in `src/RommFrontend.Core`
-- Run: `dotnet run --project src/RommFrontend.App`
+- .NET 10 with Avalonia (`src/RommFrontend.Desktop`), logic in `src/RommFrontend.Core`; builds natively (ahead of time) for Windows and Linux
+- Run: `dotnet run --project src/RommFrontend.Desktop`
 - Test: `dotnet test` (set `ROMM_NETWORK_TESTS=1` to also hit the real emulator download sources)
 
 ## Using it
 
 1. First launch asks for the server URL and either username/password or a RomM client API token.
-   Credentials are stored encrypted with Windows DPAPI (current user only).
+   Credentials are stored encrypted: Windows DPAPI (current user only) on Windows, a key file with owner-only permissions in
+   `~/.config/romm-frontend` on Linux.
 2. The library syncs on start and is saved to disk, so browsing works offline.
 3. Pick a platform, then a game, and press **A**. If the platform's emulator is missing you are asked
    before anything is downloaded; it is then installed and configured automatically.
@@ -49,6 +50,8 @@ row of platforms to reach it, then Accept to play.
 
 ## Emulators
 
+On Linux only the RetroArch row applies; it is installed as the official AppImage (unpacked once) with its cores.
+
 | Platforms | Emulator |
 |---|---|
 | PS1 | DuckStation |
@@ -66,7 +69,7 @@ Nintendo Switch is intentionally not included.
 
 ## Known limits
 
-- Controller text entry uses the Windows on-screen keyboard (`osk.exe`).
+- On Linux, games are played with RetroArch (retro consoles) only; the standalone emulators in the table below are Windows only for now.
 - Emulator config is written only for the keys needed to launch fullscreen with BIOS found; it does not map controllers.
 - Emulator versions are resolved at install time ("latest"); upstream packaging changes can break the catalog entry.
 
@@ -75,12 +78,12 @@ Delete the `data` folder to reset everything. The app must be installed somewher
 
 ## Application icon
 
-`src/RommFrontend.App/Assets/app.ico` holds 12 sizes (16, 20, 24, 32, 40, 48, 64, 72, 80, 96, 128, 256 px), each drawn
+`src/RommFrontend.Desktop/Assets/app.ico` holds 12 sizes (16, 20, 24, 32, 40, 48, 64, 72, 80, 96, 128, 256 px), each drawn
 natively from vector geometry rather than scaled down, with simplified artwork at the smallest sizes.
 Regenerate it (plus a 1024 px master PNG and a contact sheet) with:
 
 ```
-dotnet run --project tools/IconGen -- src/RommFrontend.App/Assets
+dotnet run --project tools/IconGen -- src/RommFrontend.Desktop/Assets
 ```
 
 ## Button hints
@@ -98,11 +101,12 @@ Every typed word must appear in the title, so "mario 3" finds "Super Mario Bros.
 
 ## Continuous integration
 
-GitHub Actions (`.github/workflows`), all on Windows runners because the app is WPF:
+GitHub Actions (`.github/workflows`):
 
 - **CI** (`ci.yml`): on pushes to `main` and every pull request it restores, builds Release with warnings treated as
-  errors, runs the tests (summary on the run page, `.trx` attached), and on `main` publishes the app as a
-  `RommFrontend-win-x64` artifact (framework-dependent: needs the .NET 10 Desktop Runtime).
+  errors, runs the tests (summary on the run page, `.trx` attached) on Windows, and runs them on Linux too. It also
+  compiles the app natively for `win-x64` and `linux-x64`, checks that controller and sound support load, and on `main`
+  uploads those builds as `RommFrontend-native-<rid>` artifacts.
 - **Emulator sources** (`emulator-sources.yml`): weekly and on demand, checks that every emulator download and
   libretro core still resolves, so an upstream rename is noticed before it breaks an install.
 - **Dependabot** keeps NuGet packages and the actions themselves up to date.
@@ -118,11 +122,10 @@ with the platform's colour. The options menu (Y / F4) is a vertical menu of per-
 **Soundtracks.** If a game has audio files on the RomM server (RomM's `soundtrack` category, e.g. the three Road Rash
 games), the detail panel shows a soundtrack card. Press R2 / RT / F6 (or the card's button) to play it:
 
-- It is **streamed** from the server, so nothing is downloaded and you can start instantly. The app runs a small
-  loopback-only helper (127.0.0.1, random port, unguessable per-file token) that adds your login and forwards
-  byte-range requests, because Windows' media player can't send an Authorization header itself.
-- If streaming fails, that track is **cached** and played from disk. "Save soundtrack for offline" in the options menu
-  caches it on purpose, and cached tracks play with no server.
+- MP3 tracks start playing while they download, so you can start almost instantly; the file is kept in the cache as it
+  arrives. Other formats (OGG, WAV) are downloaded first, then played.
+- Cached tracks play from disk with no server. "Save soundtrack for offline" in the options menu
+  caches it on purpose.
 - Playback continues while you browse (the footer shows what is playing; click it to pause) and stops when a game
   launches, since the emulator then owns the audio. R2 / RT / F6 pauses or resumes from any screen.
 
