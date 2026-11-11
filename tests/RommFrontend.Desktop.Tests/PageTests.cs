@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.VisualTree;
 using RommFrontend.Core.Input;
 using RommFrontend.Desktop.Views;
+using RommFrontend.Desktop;
 
 namespace RommFrontend.Desktop.Tests;
 
@@ -12,7 +13,7 @@ public sealed class PageTests
 {
     private static MainWindow Open(int tab = 0)
     {
-        var window = new MainWindow(Fixture.Services) { Width = 1440, Height = 900 };
+        var window = new MainWindow(Fixture.Services, new Services.SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(tab);
         Settle();

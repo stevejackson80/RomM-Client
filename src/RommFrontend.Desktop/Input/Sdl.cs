@@ -41,16 +41,19 @@ internal static partial class Sdl
 
     private static bool _resolverSet;
 
+    private static void EnsureResolver()
+    {
+        if (_resolverSet) return;
+        _resolverSet = true;
+        NativeLibrary.SetDllImportResolver(typeof(Sdl).Assembly, Resolve);
+    }
+
     /// <summary>Loads SDL and starts its controller support. False if SDL isn't available on this system.</summary>
     public static bool TryInit()
     {
         try
         {
-            if (!_resolverSet)
-            {
-                _resolverSet = true;
-                NativeLibrary.SetDllImportResolver(typeof(Sdl).Assembly, Resolve);
-            }
+            EnsureResolver();
             // Controllers keep working while a game has the screen (the quit chord is watched then).
             SDL_SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
             return SDL_Init(InitGamepad);
@@ -74,6 +77,23 @@ internal static partial class Sdl
             if (NativeLibrary.TryLoad(candidate, assembly, path, out handle)) return handle;
         }
         return 0;
+    }
+
+    /// <summary>Starts SDL's audio support (separate from controllers). False if SDL isn't available.</summary>
+    public static bool TryInitAudio(out string? problem)
+    {
+        try
+        {
+            EnsureResolver();
+            if (SdlAudioNative.SDL_InitSubSystem(SdlAudioNative.InitAudio)) { problem = null; return true; }
+            problem = "No sound device is available.";   // SDL loaded, but found nothing to play through
+            return false;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
+        {
+            problem = "Sound isn't available: the SDL3 library could not be loaded.";
+            return false;
+        }
     }
 
     public static void Quit() => SDL_Quit();

@@ -9,6 +9,8 @@
     <InternalsVisibleTo Include="RommFrontend.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="NLayer" Version="3.0.1" />
+    <PackageReference Include="NVorbis" Version="0.10.5" />
     <PackageReference Include="SharpCompress" Version="0.50.8" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
   </ItemGroup>

@@ -11,11 +11,27 @@ internal static class Program
         // "RommFrontend --controllers" lists the controllers the app can see, then exits (a quick way to check support).
         if (args.Contains("--controllers")) return ListControllers();
 
+        // "RommFrontend --audio" opens the sound device and plays a moment of silence (a quick way to check sound support).
+        if (args.Contains("--audio")) return CheckAudio();
+
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;
     }
 
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
+
+    private static int CheckAudio()
+    {
+        using var output = new SdlAudioOutput();
+        if (!output.Open(44100, 2, out var problem))
+        {
+            Console.WriteLine("Sound is not available: " + problem);
+            return 1;
+        }
+        output.Write(new float[44100 / 5 * 2]);
+        Console.WriteLine("Sound device opened.");
+        return 0;
+    }
 
     private static int ListControllers()
     {

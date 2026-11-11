@@ -9,6 +9,7 @@ using RommFrontend.Core.Api;
 using RommFrontend.Core.Input;
 using RommFrontend.Core.Library;
 using RommFrontend.Desktop.Input;
+using RommFrontend.Desktop.Services;
 using RommFrontend.Desktop.Ui;
 using RommFrontend.Desktop.Views;
 
@@ -27,6 +28,9 @@ public partial class MainWindow : Window
     private bool _barFocused;
     private InputSource _device = InputSource.KeyboardMouse;
     private GamepadInput? _pads;
+
+    /// <summary>Plays a game's soundtrack; one for the whole app, shown in the footer while it plays.</summary>
+    internal SoundtrackPlayer Soundtrack { get; }
     private IReadOnlyList<Hint> _hints = [];
 
     private const int SearchTab = 3;
@@ -41,10 +45,15 @@ public partial class MainWindow : Window
     /// <summary>For the designer and tests that build their own window.</summary>
     public MainWindow() : this(AppServices.Create()) { }
 
-    public MainWindow(AppServices svc)
+    public MainWindow(AppServices svc) : this(svc, new SoundtrackPlayer(svc)) { }
+
+    internal MainWindow(AppServices svc, SoundtrackPlayer soundtrack)
     {
         InitializeComponent();
         _svc = svc;
+        Soundtrack = soundtrack;
+        Soundtrack.Changed += UpdateNowPlaying;
+        NowPlaying.PointerReleased += (_, _) => Soundtrack.TogglePause();
         Tabs.PageClicked += i => { if (_dialogs.Count == 0 && _stack.Count <= 1) ShowTab(i); };
         Tabs.MenuClicked += () => { if (_dialogs.Count == 0) _ = ShowMainMenuAsync(); };
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
@@ -138,6 +147,9 @@ public partial class MainWindow : Window
         if (OnMainPage && _barFocused) { HandleBar(action); return; }
         var handled = (ViewHost.Content as IInputHandler)?.Handle(action) ?? false;
         if (!handled && OnMainPage) HandleMainPage(action);
+
+        // The soundtrack button works on every screen: a view that doesn't use it leaves it to pause/resume.
+        if (!handled && action == InputAction.Soundtrack) Soundtrack.TogglePause();
     }
 
     private void ToggleFullscreen()
@@ -256,6 +268,30 @@ public partial class MainWindow : Window
             case InputAction.Down or InputAction.Accept or InputAction.Back: FocusBar(false); break;
             case InputAction.Menu: _ = ShowMainMenuAsync(); break;
         }
+    }
+
+    // ---------- soundtrack now-playing ----------
+
+    private void UpdateNowPlaying()
+    {
+        var s = Soundtrack;
+        if (!s.IsActive)
+        {
+            NowPlaying.IsVisible = false;
+            if (s.Error != null) StatusText.Text = "Soundtrack: " + s.Error;
+            return;
+        }
+
+        var name = s.Rom is null ? "" : s.Rom.Title;
+        var track = s.TrackCount > 1 ? $"  ·  track {s.TrackIndex + 1}/{s.TrackCount}" : "";
+        var time = s.Duration > TimeSpan.Zero ? $"  {Clock(s.Position)} / {Clock(s.Duration)}" : s.State == SoundtrackState.Loading ? $"  {s.Source.ToLowerInvariant()}…" : "";
+        NowPlayingIcon.Content = Icons.Make(s.State == SoundtrackState.Paused ? "pause" : s.State == SoundtrackState.Playing ? "volume" : "music", 18, Palette.Accent, 1.8);
+        NowPlayingText.Text = $"{name}{track}{time}";
+        NowPlayingBar.Value = s.Duration > TimeSpan.Zero ? Math.Clamp(s.Position.TotalSeconds / s.Duration.TotalSeconds, 0, 1) : 0;
+        NowPlayingBar.IsVisible = s.Duration > TimeSpan.Zero;
+        NowPlaying.IsVisible = true;
+
+        static string Clock(TimeSpan t) => t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
     }
 
     // ---------- dialogs ----------
@@ -429,6 +465,7 @@ public partial class MainWindow : Window
                 new("sync", "Sync library", snap is null ? "Not synced yet" : $"Last: {snap.SyncedAt.LocalDateTime:d MMM HH:mm}"),
                 new("server", "Server settings", server),
                 new("fullscreen", "Fullscreen", WindowState == WindowState.FullScreen ? "On" : "Off"),
+                new("music", "Autoplay soundtracks", _svc.Settings.AutoplaySoundtrack ? "On" : "Off"),
                 new("power", "Quit", null, Danger: true),
             };
             var pick = await ShowMenuAsync("Menu", items, null);
@@ -438,7 +475,11 @@ public partial class MainWindow : Window
                 case 0: await SyncAsync(silentOnFailure: false); break;
                 case 1: Navigate(new SetupView(_svc, this)); break;
                 case 2: ToggleFullscreen(); break;
-                case 3: await ConfirmQuitAsync(); break;
+                case 3:
+                    _svc.Settings.AutoplaySoundtrack = !_svc.Settings.AutoplaySoundtrack;
+                    _svc.SaveSettings();
+                    break;
+                case 4: await ConfirmQuitAsync(); break;
             }
         }
         finally { _menuOpen = false; }
@@ -454,6 +495,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _pads?.Dispose();
+        Soundtrack.Dispose();
         _svc.Client?.Dispose();
         base.OnClosed(e);
     }

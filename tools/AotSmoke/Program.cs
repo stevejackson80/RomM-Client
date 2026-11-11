@@ -26,6 +26,25 @@ try
     new PlayHistory(historyFile).Record(42);
     Check("history round trip", new PlayHistory(historyFile).Recent(5).Any(e => e.RomId == 42));
 
+    // Audio decoding (managed MP3, OGG and WAV decoders).
+    foreach (var (file, rate, channels) in new[] { ("tone.mp3", 44100, 2), ("tone.ogg", 44100, 2), ("tone.wav", 22050, 1) })
+    {
+        try
+        {
+            using var source = RommFrontend.Core.Audio.PcmSources.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", file));
+            var buffer = new float[4096];
+            var total = 0; var peak = 0f; int n;
+            while ((n = source.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                total += n;
+                for (var i = 0; i < n; i++) peak = Math.Max(peak, Math.Abs(buffer[i]));
+            }
+            var seconds = (double)total / channels / rate;
+            Check($"decodes {file}", source.SampleRate == rate && source.Channels == channels && seconds is > 0.9 and < 1.2 && peak > 0.05f);
+        }
+        catch (Exception ex) { Console.WriteLine(ex); Check($"decodes {file}", false); }
+    }
+
     // The API client against a tiny local server: HTTP plus reading the server's JSON.
     using var listener = new HttpListener();
     var url = "http://127.0.0.1:" + Random.Shared.Next(20000, 40000) + "/";

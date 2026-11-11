@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using RommFrontend.Core.Input;
 using RommFrontend.Desktop.Views;
+using RommFrontend.Desktop;
 
 namespace RommFrontend.Desktop.Tests;
 
@@ -9,7 +10,7 @@ public sealed class KeyboardTests
 {
     private static MainWindow Open(int tab = 0)
     {
-        var window = new MainWindow(Fixture.Services) { Width = 1440, Height = 900 };
+        var window = new MainWindow(Fixture.Services, new Services.SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(tab);
         Settle();
@@ -111,5 +112,23 @@ public sealed class KeyboardTests
         w.OnAction(InputAction.Search);
         Settle();
         Assert.False(w.HasDialogOpen);
+    });
+
+    [Fact]
+    public void Enter_on_a_suggestion_jumps_to_that_game_in_the_full_list() => Headless.Run(() =>
+    {
+        var w = Open(3);
+        var page = (GamesView)w.FindControl<ContentControl>("ViewHost")!.Content!;
+        var box = page.GetVisualDescendants().OfType<TextBox>().First();
+        box.Focus();
+        Settle();
+        box.Text = "chrono";
+        Settle();
+        w.OnAction(InputAction.Accept);
+        Settle();
+
+        var list = page.GetVisualDescendants().OfType<ListBox>().First(l => l.ItemCount == 9);
+        Assert.Equal("Chrono Trigger", ((GameItem)list.SelectedItem!).Title);   // selected in the full, unfiltered list
+        Assert.Equal("", box.Text);
     });
 }

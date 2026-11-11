@@ -11,6 +11,16 @@
         <Border Grid.Row="2" Background="#161B22" Padding="32,10">
             <DockPanel>
                 <TextBlock x:Name="StatusText" DockPanel.Dock="Right" Foreground="#8B949E" FontSize="16" VerticalAlignment="Center"/>
+                <!-- Soundtrack now-playing (only visible while something is playing); click to pause/resume -->
+                <Border x:Name="NowPlaying" DockPanel.Dock="Right" IsVisible="False" Margin="0,0,28,0" Background="#21262D"
+                        CornerRadius="16" Padding="14,3" Cursor="Hand">
+                    <StackPanel Orientation="Horizontal">
+                        <ContentControl x:Name="NowPlayingIcon" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="NowPlayingText" FontSize="14" VerticalAlignment="Center"/>
+                        <ProgressBar x:Name="NowPlayingBar" Width="110" Height="4" Margin="14,0,0,0" VerticalAlignment="Center"
+                                     Minimum="0" Maximum="1" Foreground="#58A6FF" Background="#33FFFFFF" BorderThickness="0"/>
+                    </StackPanel>
+                </Border>
                 <ui:HintBar x:Name="HintBar"/>
             </DockPanel>
         </Border>

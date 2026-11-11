@@ -130,6 +130,18 @@ jobs:
           $p = Start-Process app-native/RommFrontend.exe -ArgumentList '--controllers' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Controller support did not load (exit code $($p.ExitCode))" }
 
+      # Opens SDL's sound output with its silent "dummy" driver, since build machines have no sound device.
+      - name: Check sound output opens (Linux)
+        if: runner.os == 'Linux'
+        run: SDL_AUDIODRIVER=dummy ./app-native/RommFrontend --audio
+
+      - name: Check sound output opens (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          $env:SDL_AUDIODRIVER = 'dummy'
+          $p = Start-Process app-native/RommFrontend.exe -ArgumentList '--audio' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Sound output did not open (exit code $($p.ExitCode))" }
+
       - name: Upload the native app
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7

@@ -24,7 +24,7 @@ namespace RommFrontend.Desktop.Views;
 /// A list of games with a search box and a detail panel: one platform's games, a collection's games, or the whole library
 /// (the Search page). The detail panel shows the cover, your progress on the server, and the play button.
 /// </summary>
-public sealed class GamesView : UserControl, IView
+public sealed partial class GamesView : UserControl, IView
 {
     private readonly AppServices _svc;
     private readonly MainWindow _host;
@@ -54,6 +54,12 @@ public sealed class GamesView : UserControl, IView
     private readonly TextBlock _detailSummary = new() { FontSize = 15, TextWrapping = TextWrapping.Wrap, MaxHeight = 84, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Palette.Muted, Margin = new Thickness(0, 0, 0, 12) };
     private readonly StackPanel _statsRows = new();
     private readonly Border _statsCard = new() { Background = Palette.Dark, CornerRadius = new CornerRadius(14), Padding = new Thickness(14, 8), Margin = new Thickness(0, 0, 0, 14), IsVisible = false };
+    private readonly Border _soundCard = new() { Background = Palette.Dark, CornerRadius = new CornerRadius(14), Padding = new Thickness(14, 12), Margin = new Thickness(0, 0, 0, 14), IsVisible = false };
+    private readonly ContentControl _soundIcon = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+    private readonly TextBlock _soundTitle = new() { FontSize = 17, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Palette.Fg };
+    private readonly TextBlock _soundInfo = new() { FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Palette.Muted };
+    private readonly ProgressBar _soundProgress = new() { Height = 4, Margin = new Thickness(0, 8, 0, 0), Minimum = 0, Maximum = 1, Background = Palette.Hex("#33FFFFFF"), BorderThickness = new Thickness(0), IsVisible = false };
+    private readonly Button _soundButton = new() { Focusable = false, Padding = new Thickness(16, 6), FontSize = 17, Margin = new Thickness(14, 0, 0, 0), Foreground = Palette.Fg };
     private readonly Button _playButton = new() { HorizontalContentAlignment = HorizontalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Stretch, Focusable = false, Padding = new Thickness(0, 12) };
 
     public IReadOnlyList<Hint> Hints { get; }
@@ -125,7 +131,15 @@ public sealed class GamesView : UserControl, IView
         _ = LoadPlatformIconAsync();
 
         svc.StatsChanged += OnStatsChanged;
-        DetachedFromVisualTree += (_, _) => svc.StatsChanged -= OnStatsChanged;
+        host.Soundtrack.Changed += OnSoundtrackChanged;
+        _soundButton.Click += (_, _) => { if (Selected is { HasSoundtrack: true } g) _ = ToggleSoundtrackAsync(g); };
+        DetachedFromVisualTree += (_, _) =>
+        {
+            svc.StatsChanged -= OnStatsChanged;
+            host.Soundtrack.Changed -= OnSoundtrackChanged;
+            _autoplayCts?.Cancel();
+            if (host.Soundtrack.IsActive) host.Soundtrack.Stop();   // no game is selected any more
+        };
     }
 
     // ------------------------------------------------------------------ layout
@@ -186,7 +200,16 @@ public sealed class GamesView : UserControl, IView
             BoxShadow = BoxShadows.Parse("0 8 28 0 #8C000000"),
         };
         _statsCard.Child = _statsRows;
-        var info = new StackPanel { Children = { _detailTitle, _detailChips, _detailSummary, _statsCard, _playButton } };
+        var soundText = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _soundTitle, _soundInfo, _soundProgress } };
+        var soundRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+        soundRow.Children.Add(_soundIcon);
+        Grid.SetColumn(soundText, 1);
+        soundRow.Children.Add(soundText);
+        Grid.SetColumn(_soundButton, 2);
+        soundRow.Children.Add(_soundButton);
+        _soundCard.Child = soundRow;
+
+        var info = new StackPanel { Children = { _detailTitle, _detailChips, _detailSummary, _statsCard, _soundCard, _playButton } };
         var grid = new Grid { Margin = new Thickness(28, 24, 28, 22), RowDefinitions = new RowDefinitions("*,Auto") };
         grid.Children.Add(coverFrame);
         Grid.SetRow(info, 1);
@@ -274,7 +297,12 @@ public sealed class GamesView : UserControl, IView
         {
             if (FindRow(e.Source) is not null) _ = PlaySelectedAsync();
         };
-        _searchBox.TextChanged += (_, _) => { ApplyFilter(_searchBox.Text ?? ""); UpdateDropdown(); };
+        _searchBox.TextChanged += (_, _) =>
+        {
+            // The event can arrive after the text was already applied (picking a suggestion clears the box and selects a game).
+            if ((_searchBox.Text ?? "") != _appliedFilter) ApplyFilter(_searchBox.Text ?? "");
+            UpdateDropdown();
+        };
         _searchBox.GotFocus += (_, _) => UpdateDropdown();
         _searchBox.LostFocus += (_, _) => _suggestPanel.IsVisible = false;
         _suggestList.AddHandler(PointerReleasedEvent, (_, e) =>
@@ -321,6 +349,7 @@ public sealed class GamesView : UserControl, IView
         _backButton.Content = HintBar.Caption("Back", Glyph.Back, device, icon: "←");
         _playButton.Content = HintBar.Caption("Play", Glyph.Confirm, device, icon: "▶", fontSize: 24, foreground: Palette.TextOn(_accent));
         _searchBox.PlaceholderText = "Search games…";
+        UpdateSoundCard();
     }
 
     public void OnShown()
@@ -337,8 +366,11 @@ public sealed class GamesView : UserControl, IView
 
     // ------------------------------------------------------------------ list & filtering
 
+    private string _appliedFilter = "";
+
     private void ApplyFilter(string text, bool keepSelection = false)
     {
+        _appliedFilter = text;
         var q = text.Trim();
         var items = q.Length == 0 ? _all : _all.Where(g => GameSearch.Rank(g.Title, q) >= 0).ToList();
         _list.ItemsSource = items;
@@ -413,6 +445,7 @@ public sealed class GamesView : UserControl, IView
     {
         _suggestPanel.IsVisible = false;
         _searchBox.Text = "";
+        ApplyFilter("");   // now, so the full list is there to select from
         HideSearch(false);
         if (s.Tag is not GameItem item) return;
         _list.SelectedItem = item;
@@ -429,6 +462,7 @@ public sealed class GamesView : UserControl, IView
             TextChanged = text => _searchBox.Text = text,   // the list behind filters live as you type
         });
         if (result.Picked != null) PickSuggestion(result.Picked);
+        ApplyAutoplay();   // autoplay waits while the keyboard is open; pick it up again now
     }
 
     private bool IsSearching => _searchBox.IsFocused;
@@ -460,6 +494,8 @@ public sealed class GamesView : UserControl, IView
             _detailTitle.Text = _detailSummary.Text = "";
             _detailChips.Children.Clear();
             _statsCard.IsVisible = false;
+            _soundCard.IsVisible = false;
+            ApplyAutoplay();   // nothing selected: the music stops
             return;
         }
 
@@ -468,6 +504,8 @@ public sealed class GamesView : UserControl, IView
         _detailTitle.Text = rom.Title;
         _detailSummary.Text = rom.Summary ?? "";
         UpdateDetailChips(g);
+        ApplyAutoplay();   // stop the previous game's music now; start this one's once the selection settles
+        UpdateSoundCard();
         _cover.Source = null;
 
         try
@@ -702,6 +740,9 @@ public sealed class GamesView : UserControl, IView
                 if (IsTopLevel) return false;   // the main window takes Back from a main page
                 _host.GoBack();
                 return true;
+            case InputAction.Soundtrack:
+                if (Selected is { HasSoundtrack: true } game) { _ = ToggleSoundtrackAsync(game); return true; }
+                return false;   // no soundtrack here: let the main window pause/resume whatever is playing
             case InputAction.Menu: _ = _host.ShowMainMenuAsync(); return true;
         }
         return false;

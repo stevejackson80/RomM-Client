@@ -21,6 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\RommFrontend.Tests\Fixtures\tone.wav" Link="Fixtures\tone.wav" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\RommFrontend.Desktop\RommFrontend.Desktop.csproj" />
   </ItemGroup>
 
