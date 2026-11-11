@@ -10,6 +10,7 @@ using RommFrontend.Core.Api;
 using RommFrontend.Core.Audio;
 using RommFrontend.Core.Input;
 using RommFrontend.Core.Library;
+using RommFrontend.Core.Stats;
 
 namespace RommFrontend.App.Views;
 
@@ -19,11 +20,20 @@ public sealed class GameItem : INotifyPropertyChanged
     private bool _cached;
     private ImageSource? _thumb;
 
+    private string _played = "";
+
     public GameItem(RommRom rom, bool cached, Brush accent)
     {
         Rom = rom;
         _cached = cached;
         AccentBrush = accent;
+    }
+
+    /// <summary>Playtime and status for the row ("2h 05m · Finished"); empty for a game you haven't touched.</summary>
+    public string Played
+    {
+        get => _played;
+        set { if (_played == value) return; _played = value; Raise(nameof(Played)); Raise(nameof(Meta)); }
     }
 
     public RommRom Rom { get; }
@@ -41,6 +51,7 @@ public sealed class GameItem : INotifyPropertyChanged
         Rom.Regions.Count > 0 ? string.Join(", ", Rom.Regions) : null,
         Format.Bytes(RomFiles.GameSizeBytes(Rom)),
         Rom.AlternateVersions.Count > 0 ? $"{Rom.AlternateVersions.Count + 1} versions" : null,
+        Played,
     }.Where(s => !string.IsNullOrEmpty(s)));
 
     public bool Cached
@@ -143,6 +154,8 @@ public partial class GamesView : UserControl, IView
             .Select(r => new GameItem(r, svc.Cache.IsRomCached(r), accentBrush))
             .ToList();
 
+        foreach (var g in _all) g.Played = PlayedText(g.Rom);
+
         Title.Text = platform.Title;
         PlatformInitial.Text = platform.Title.Length > 0 ? platform.Title[..1].ToUpperInvariant() : "?";
         StyleForPlatform();
@@ -152,9 +165,11 @@ public partial class GamesView : UserControl, IView
 
         // The soundtrack card follows the global player; unsubscribe when this screen goes away.
         host.Soundtrack.Changed += OnSoundtrackChanged;
+        svc.StatsChanged += OnStatsChanged;
         Unloaded += (_, _) =>
         {
             host.Soundtrack.Changed -= OnSoundtrackChanged;
+            svc.StatsChanged -= OnStatsChanged;
             _autoplayCts?.Cancel();
             if (host.Soundtrack.IsActive) host.Soundtrack.Stop(); // no game is selected any more
         };
@@ -349,6 +364,7 @@ public partial class GamesView : UserControl, IView
             Cover.Source = null;
             DetailTitle.Text = DetailSummary.Text = "";
             DetailChips.Children.Clear();
+            StatsCard.Visibility = Visibility.Collapsed;
             SoundCard.Visibility = Visibility.Collapsed;
             ApplyAutoplay(); // nothing selected: the music stops
             return;
@@ -387,7 +403,141 @@ public partial class GamesView : UserControl, IView
         if (Format.Bytes(RomFiles.GameSizeBytes(g.Rom)) is { Length: > 0 } size) Add(size);
         if (g.Rom.AlternateVersions.Count > 0) Add($"{g.Rom.AlternateVersions.Count + 1} versions");
         Add(g.Cached ? "✓ Downloaded" : "Streams on play", accent: g.Cached);
+        UpdateStatsPanel(g);
     }
+
+    // ------------------------------------------------------------------ server stats
+
+    private long PlaytimeMs(RommRom rom) => _svc.Stats.TotalMs(_svc.Library.Current, rom.Id);
+
+    /// <summary>Row text: total time played and your status on the server.</summary>
+    private string PlayedText(RommRom rom)
+    {
+        var parts = new List<string>();
+        if (PlaytimeMs(rom) is > 0 and var ms) parts.Add("⏱ " + StatsFormat.Duration(ms));
+        if (rom.RomUser?.Status is { Length: > 0 } st) parts.Add(RomStatus.Display(st));
+        if (rom.RomUser is { Backlogged: true }) parts.Add("Backlog");
+        return string.Join("  ·  ", parts);
+    }
+
+    private void OnStatsChanged() => Dispatcher.BeginInvoke(() =>
+    {
+        foreach (var g in _all) g.Played = PlayedText(g.Rom);
+        if (Selected is { } sel) UpdateStatsPanel(sel);
+    });
+
+    /// <summary>The "Your progress" card under the cover: playtime, last played, status, completion and rating.</summary>
+    private void UpdateStatsPanel(GameItem g)
+    {
+        var rom = g.Rom;
+        var user = rom.RomUser;
+        StatsRows.Children.Clear();
+        void Row(string label, string value, bool accent = false)
+        {
+            var grid = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.Children.Add(new TextBlock { Text = label, FontSize = 15, Foreground = (Brush)FindResource("Muted") });
+            var v = new TextBlock { Text = value, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = accent ? new SolidColorBrush(_accent) : (Brush)FindResource("Fg") };
+            Grid.SetColumn(v, 1);
+            grid.Children.Add(v);
+            StatsRows.Children.Add(grid);
+        }
+
+        var ms = PlaytimeMs(rom);
+        Row("Time played", StatsFormat.Duration(ms), accent: ms > 0);
+        Row("Last played", StatsFormat.Ago(user?.LastPlayed, DateTimeOffset.Now));
+        Row("Status", RomStatus.Display(user?.Status), accent: user?.Status is RomStatus.Finished or RomStatus.Completed100);
+        if (user is { Completion: > 0 })
+        {
+            Row("Completion", $"{user.Completion}%");
+            StatsRows.Children.Add(new ProgressBar { Minimum = 0, Maximum = 100, Value = user.Completion, Height = 6, Margin = new Thickness(0, 2, 0, 4),
+                Foreground = new SolidColorBrush(_accent), Background = (Brush)FindResource("PanelHi"), BorderThickness = new Thickness(0) });
+        }
+        Row("Rating", StatsFormat.Rating(user?.Rating ?? 0));
+        if (user is { Difficulty: > 0 }) Row("Difficulty", $"{user.Difficulty}/10");
+        if (user is { Backlogged: true }) Row("Backlog", "Yes");
+        StatsCard.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Edit status, completion, rating, difficulty and flags; each change is saved to the server straight away.</summary>
+    private async Task EditProgressAsync(GameItem g)
+    {
+        var rom = g.Rom;
+        const string Tick = "";
+        while (true)
+        {
+            var u = rom.RomUser ?? new RommRomUser { Id = -1 };
+            var entries = new List<MenuEntry>
+            {
+                new("", "Status", RomStatus.Display(u.Status)),
+                new("", "Completion", $"{u.Completion}%"),
+                new("", "Rating", StatsFormat.Rating(u.Rating)),
+                new("", "Difficulty", u.Difficulty > 0 ? $"{u.Difficulty}/10" : "Not set"),
+                new("", "Backlog", u.Backlogged ? "On" : "Off"),
+                new("", "Now playing", u.NowPlaying ? "On" : "Off"),
+            };
+            var pick = await _host.ShowMenuAsync("Your progress", entries, g.Title + " · saved to your RomM server");
+            if (pick < 0) return;
+
+            var w = new RomUserWrite
+            {
+                IsMainSibling = u.IsMainSibling, Backlogged = u.Backlogged, NowPlaying = u.NowPlaying, Hidden = u.Hidden,
+                Rating = u.Rating, Difficulty = u.Difficulty, Completion = u.Completion, Status = u.Status,
+            };
+            switch (pick)
+            {
+                case 0:
+                {
+                    var choices = RomStatus.All.Select(x => new MenuEntry(x == u.Status ? Tick : "", RomStatus.Display(x))).ToList();
+                    choices.Add(new MenuEntry("", "Clear status"));
+                    var c = await _host.ShowMenuAsync("Status", choices, null);
+                    if (c < 0) continue;
+                    w.Status = c < RomStatus.All.Count ? RomStatus.All[c] : null;
+                    if (w.Status == RomStatus.Completed100) w.Completion = 100;
+                    break;
+                }
+                case 1:
+                {
+                    var steps = new[] { 0, 10, 25, 50, 75, 90, 100 };
+                    var c = await _host.ShowMenuAsync("Completion", steps.Select(x => new MenuEntry(x == u.Completion ? Tick : "", $"{x}%")).ToList(), null);
+                    if (c < 0) continue;
+                    w.Completion = steps[c];
+                    break;
+                }
+                case 2:
+                case 3:
+                {
+                    var current = pick == 2 ? u.Rating : u.Difficulty;
+                    var c = await _host.ShowMenuAsync(pick == 2 ? "Rating" : "Difficulty",
+                        Enumerable.Range(0, 11).Select(x => new MenuEntry(x == current ? Tick : "", x == 0 ? "Not set" : $"{x} / 10")).ToList(), null);
+                    if (c < 0) continue;
+                    if (pick == 2) w.Rating = c; else w.Difficulty = c;
+                    break;
+                }
+                case 4: w.Backlogged = !u.Backlogged; break;
+                case 5: w.NowPlaying = !u.NowPlaying; break;
+            }
+
+            try
+            {
+                var client = _svc.Client ?? throw new InvalidOperationException("Not connected to your server.");
+                var saved = await client.UpdateRomPropsAsync(rom.Id, w, updateLastPlayed: false);
+                await _svc.Library.ApplyRomUserAsync(rom.Id, saved ?? ToRecord(w, u));
+                _svc.NotifyStatsChanged();
+            }
+            catch (Exception ex)
+            {
+                await _host.ChoiceAsync("Couldn't save to your server", ex.Message, "OK");
+            }
+        }
+    }
+
+    private static RommRomUser ToRecord(RomUserWrite w, RommRomUser old) => new()
+    {
+        Id = old.Id, LastPlayed = old.LastPlayed, IsMainSibling = w.IsMainSibling, Backlogged = w.Backlogged, NowPlaying = w.NowPlaying,
+        Hidden = w.Hidden, Rating = w.Rating, Difficulty = w.Difficulty, Completion = w.Completion, Status = w.Status,
+    };
 
     // ------------------------------------------------------------------ soundtrack
 
@@ -568,6 +718,8 @@ public partial class GamesView : UserControl, IView
                 _svc.Cache.IsRomCached(version) ? "Downloaded" : Format.Bytes(RomFiles.GameSizeBytes(version)),
                 async () => { SuggestPopup.IsOpen = false; await _host.Play.PlayAsync(version); });
         }
+
+        Add("", "Your progress", "Status, completion, rating", () => EditProgressAsync(g));
 
         if (g.HasSoundtrack)
         {

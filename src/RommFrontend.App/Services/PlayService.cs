@@ -48,12 +48,17 @@ public sealed class PlayService(AppServices services, MainWindow ui)
 
             services.History.Record(rom.Id); // feeds the "Continue playing" row
             ui.SetGameRunning(true);
+            var started = DateTime.UtcNow;
             try
             {
                 using var proc = await services.Emulators.LaunchAsync(req, romPath, bios, CancellationToken.None);
                 await proc.WaitForExitAsync();
             }
-            finally { ui.SetGameRunning(false); }
+            finally
+            {
+                ui.SetGameRunning(false);
+                await services.NoteSessionAsync(rom.Id, started, DateTime.UtcNow); // playtime for the server's stats
+            }
         }
         catch (OperationCanceledException) { /* user cancelled */ }
         catch (Exception ex)

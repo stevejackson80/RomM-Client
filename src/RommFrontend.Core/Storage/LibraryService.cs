@@ -1,6 +1,7 @@
 using System.Text.Json;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Library;
+using RommFrontend.Core.Stats;
 
 namespace RommFrontend.Core.Storage;
 
@@ -51,13 +52,42 @@ public sealed class LibraryService(AppPaths paths)
             Roms = roms,
         };
 
-        Directory.CreateDirectory(Path.GetDirectoryName(paths.LibraryFile)!);
-        var tmp = paths.LibraryFile + ".tmp";
-        await File.WriteAllTextAsync(tmp, JsonSerializer.Serialize(snap, Json), ct);
-        File.Move(tmp, paths.LibraryFile, overwrite: true);
         Current = snap;
+        await RefreshPlaytimeAsync(client, ct, save: false);
+        await SaveAsync(ct);
         status?.Report($"Synced {platforms.Count} platforms, {roms.Count} games.");
         return snap;
+    }
+
+    /// <summary>Re-reads total time played per game from the server's play sessions. Keeps the old totals if the server can't say.</summary>
+    public async Task<bool> RefreshPlaytimeAsync(RommApiClient client, CancellationToken ct, bool save = true)
+    {
+        if (Current is null) return false;
+        try
+        {
+            Current.Playtime = PlaytimeIndex.Build(await client.GetPlaySessionsAsync(ct));
+            if (save) await SaveAsync(ct);
+            return true;
+        }
+        catch (RommApiException) { return false; } // an older server, or a token without the stats scope
+    }
+
+    /// <summary>Stores the server's answer after you change a game's status, rating etc. so every screen shows it straight away.</summary>
+    public async Task ApplyRomUserAsync(int romId, RommRomUser user, CancellationToken ct = default)
+    {
+        var rom = Current?.AllRoms.FirstOrDefault(r => r.Id == romId);
+        if (rom is null) return;
+        rom.RomUser = user;
+        await SaveAsync(ct);
+    }
+
+    private async Task SaveAsync(CancellationToken ct)
+    {
+        if (Current is null) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(paths.LibraryFile)!);
+        var tmp = paths.LibraryFile + ".tmp";
+        await File.WriteAllTextAsync(tmp, JsonSerializer.Serialize(Current, Json), ct);
+        File.Move(tmp, paths.LibraryFile, overwrite: true);
     }
 
     /// <summary>

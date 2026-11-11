@@ -16,6 +16,8 @@ public sealed class AppSettings
     public bool AutoSyncOnStart { get; set; } = true;
     /// <summary>Play a game's soundtrack automatically when it is selected (and stop when you move to another game).</summary>
     public bool AutoplaySoundtrack { get; set; } = true;
+    /// <summary>Identifies this install in the server's play-session log. Generated once.</summary>
+    public string DeviceId { get; set; } = "";
     /// <summary>Overrides the default data root; null = "data" folder next to the executable.</summary>
     public string? DataRoot { get; set; }
     /// <summary>Extra args per emulator id, e.g. "retroarch" -> "--verbose".</summary>

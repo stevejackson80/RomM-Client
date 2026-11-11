@@ -194,6 +194,11 @@
                         <TextBlock x:Name="DetailSummary" FontSize="15" TextWrapping="Wrap" MaxHeight="84" TextTrimming="CharacterEllipsis"
                                    Foreground="{StaticResource Muted}" Margin="0,0,0,12"/>
 
+                        <!-- Your stats from the RomM server -->
+                        <Border x:Name="StatsCard" Visibility="Collapsed" Background="#2E000000" CornerRadius="14" Padding="14,8" Margin="0,0,0,14">
+                            <StackPanel x:Name="StatsRows"/>
+                        </Border>
+
                         <!-- Soundtrack (only for games that have audio files on the server) -->
                         <Border x:Name="SoundCard" Visibility="Collapsed" Background="#2E000000" CornerRadius="14" Padding="14,12" Margin="0,0,0,14">
                             <Grid>

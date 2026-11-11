@@ -207,6 +207,8 @@ public partial class PlatformsView : UserControl, IView
         if (snap is null) { Add("Not synced yet"); return; }
         Add($"{items.Count} platforms");
         Add($"{snap.Roms.Count} games");
+        var played = snap.Roms.Sum(r => _svc.Stats.TotalMs(snap, r.Id));
+        if (played > 0) Add("⏱ " + RommFrontend.Core.Stats.StatsFormat.Duration(played) + " played");
         if (downloaded > 0) Add($"{downloaded} downloaded · {FormatBytes(_svc.Cache.GetCacheSizeBytes())}", accent: true);
         var host = Uri.TryCreate(snap.ServerUrl, UriKind.Absolute, out var u) ? u.Host : snap.ServerUrl;
         Add($"{host}  ·  synced {snap.SyncedAt.LocalDateTime:d MMM HH:mm}");

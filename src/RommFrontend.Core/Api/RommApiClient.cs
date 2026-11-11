@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
+using RommFrontend.Core.Stats;
 
 namespace RommFrontend.Core.Api;
 
@@ -16,7 +18,7 @@ public sealed class RommApiException(string message, HttpStatusCode? status = nu
 /// </summary>
 public sealed class RommApiClient : IDisposable
 {
-    private const string Scopes = "me.read roms.read platforms.read firmware.read assets.read";
+    private const string Scopes = "me.read roms.read platforms.read firmware.read assets.read roms.user.read roms.user.write";
     private readonly HttpClient _http;
     private readonly string _baseUrl;
     private readonly string? _username;
@@ -155,6 +157,38 @@ public sealed class RommApiClient : IDisposable
     {
         var path = $"/api/roms/{romId}/content/{Uri.EscapeDataString(fileName)}";
         return fileIds is { Count: > 0 } ? $"{path}?file_ids={string.Join(',', fileIds)}" : path;
+    }
+
+    /// <summary>Every play session recorded on the server (all devices).</summary>
+    public Task<List<PlaySessionRecord>> GetPlaySessionsAsync(CancellationToken ct = default) =>
+        GetJsonAsync<List<PlaySessionRecord>>("/api/play-sessions?limit=10000", ct);
+
+    /// <summary>Sends finished play sessions. Sessions the server already has are reported as skipped, not duplicated.</summary>
+    public async Task<PlaySessionIngestResponse> IngestPlaySessionsAsync(PlaySessionIngestPayload payload, CancellationToken ct = default)
+    {
+        await EnsureAuthenticatedAsync(ct);
+        var json = JsonSerializer.Serialize(payload);
+        using var resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/play-sessions")
+            { Content = new StringContent(json, Encoding.UTF8, "application/json") }, ct);
+        if (!resp.IsSuccessStatusCode)
+            throw new RommApiException($"POST /api/play-sessions failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
+        await using var s = await resp.Content.ReadAsStreamAsync(ct);
+        return (await JsonSerializer.DeserializeAsync<PlaySessionIngestResponse>(s, cancellationToken: ct)) ?? new();
+    }
+
+    /// <summary>Saves your status, completion, rating, difficulty and backlog flags for a game; returns the stored record.</summary>
+    public async Task<RommRomUser?> UpdateRomPropsAsync(int romId, RomUserWrite data, bool updateLastPlayed, CancellationToken ct = default)
+    {
+        await EnsureAuthenticatedAsync(ct);
+        var json = JsonSerializer.Serialize(data);
+        var path = $"/api/roms/{romId}/props" + (updateLastPlayed ? "?update_last_played=true" : "");
+        using var resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Put, _baseUrl + path)
+            { Content = new StringContent(json, Encoding.UTF8, "application/json") }, ct);
+        if (!resp.IsSuccessStatusCode)
+            throw new RommApiException($"PUT {path} failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
+        var body = await resp.Content.ReadAsStringAsync(ct);
+        try { return JsonSerializer.Deserialize<RommRomUser>(body); }
+        catch (JsonException) { return null; }
     }
 
     /// <summary>Full details for one game, including its file list (the list endpoint omits files).</summary>
