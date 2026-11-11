@@ -45,7 +45,7 @@ public sealed class HintBar : ContentControl
     public static Control ButtonVisual(InputSource device, Glyph glyph) => Visual(ButtonLabels.Token(device, glyph));
 
     /// <summary>Button/label content such as "Play [Enter]" with the real glyph instead of text in brackets.</summary>
-    public static StackPanel Caption(string text, Glyph glyph, InputSource device, string? icon = null, double fontSize = 22, IBrush? foreground = null)
+    public static StackPanel Caption(string text, Glyph glyph, InputSource device, string? icon = null, double fontSize = 22, IBrush? foreground = null, Control? iconControl = null)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         TextBlock Label(string s, Thickness margin) => new()
@@ -53,7 +53,13 @@ public sealed class HintBar : ContentControl
             Text = s, FontSize = fontSize, Margin = margin, VerticalAlignment = VerticalAlignment.Center,
             Foreground = foreground ?? Palette.Fg,
         };
-        if (icon != null) row.Children.Add(Label(icon, new Thickness(0, 0, 10, 0)));
+        if (iconControl != null)
+        {
+            iconControl.Margin = new Thickness(0, 0, 10, 0);
+            iconControl.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(iconControl);   // a drawn icon, for symbols that some systems' fonts don't have
+        }
+        else if (icon != null) row.Children.Add(Label(icon, new Thickness(0, 0, 10, 0)));
         row.Children.Add(Label(text, new Thickness(0)));
         var visual = ButtonVisual(device, glyph);
         visual.Margin = new Thickness(12, 0, 0, 0);

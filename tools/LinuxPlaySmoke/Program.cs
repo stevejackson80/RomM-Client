@@ -1,0 +1,43 @@
+using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Storage;
+
+var platform = args.Length > 0 ? args[0] : "nes";
+var rom = args.Length > 1 ? args[1] : throw new ArgumentException("Usage: LinuxPlaySmoke <platform> <rom file> [seconds]");
+var seconds = args.Length > 2 ? int.Parse(args[2]) : 12;
+
+var root = Path.Combine(Path.GetTempPath(), "romm-playsmoke");
+var paths = new AppPaths(root);
+paths.EnsureCreated();
+var settings = new AppSettings();
+if (Environment.GetEnvironmentVariable("SMOKE_EXTRA_ARGS") is { Length: > 0 } extra) settings.ExtraArgs[platform == "nes" ? "retroarch" : platform] = extra;
+var manager = new EmulatorManager(paths, settings);
+Console.WriteLine($"host: {manager.Host.Name}");
+
+var req = manager.GetRequirement(platform) ?? throw new InvalidOperationException($"No emulator for {platform} on {manager.Host.Name}.");
+Console.WriteLine($"emulator: {req.Emulator.Name}, core: {req.Core}, installed: {req.Installed}");
+if (!req.Installed)
+{
+    var last = "";
+    var progress = new Progress<(string stage, double fraction)>(p =>
+    {
+        var line = $"  {p.stage}";
+        if (line != last) { Console.WriteLine(line); last = line; }
+    });
+    await manager.InstallAsync(req, progress, default);
+    req = manager.GetRequirement(platform)!;
+    Console.WriteLine($"installed now: {req.Installed}");
+}
+
+using var process = await manager.LaunchAsync(req, rom, [], default, romId: 1);
+Console.WriteLine($"started pid {process.Id}");
+await Task.Delay(TimeSpan.FromSeconds(seconds));
+Console.WriteLine($"after {seconds}s: running = {!process.HasExited}");
+if (process.HasExited) { Console.WriteLine($"exit code {process.ExitCode}"); return 1; }
+
+ProcessControl.RequestClose(process);
+var closed = process.WaitForExit(TimeSpan.FromSeconds(6));
+Console.WriteLine($"asked it to close: exited = {closed}" + (closed ? $", exit code {process.ExitCode}" : ""));
+var leftover = System.Diagnostics.Process.GetProcesses().Count(p => { try { return p.ProcessName.Contains("retroarch", StringComparison.OrdinalIgnoreCase); } catch { return false; } });
+Console.WriteLine($"retroarch processes still running: {leftover}");
+if (!closed) process.Kill(entireProcessTree: true);
+return closed ? 0 : 2;

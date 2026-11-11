@@ -124,7 +124,7 @@ public sealed class CoreTests : IDisposable
     [InlineData("snes", "retroarch")]
     [InlineData("genesis-slash-megadrive", "retroarch")]
     public void Emulator_selection(string slug, string expected) =>
-        Assert.Equal(expected, EmulatorCatalog.ForPlatform(slug)!.Id);
+        Assert.Equal(expected, EmulatorCatalog.ForPlatform(slug, null, EmulatorHost.Windows)!.Id);
 
     [Fact]
     public void Unknown_platform_has_no_emulator() => Assert.Null(EmulatorCatalog.ForPlatform("zx-spectrum-next-xyz"));
@@ -134,7 +134,7 @@ public sealed class CoreTests : IDisposable
     {
         var o = new Dictionary<string, string> { ["psx"] = "retroarch" };
         // retroarch has no psx core mapping, but overrides are explicit user intent
-        Assert.Equal("retroarch", EmulatorCatalog.ForPlatform("psx", o)!.Id);
+        Assert.Equal("retroarch", EmulatorCatalog.ForPlatform("psx", o, EmulatorHost.Windows)!.Id);
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public sealed class RetroArchConfigTests
             EmulatorCatalog.RetroArch.Configure!(new LaunchContext
             {
                 RomPath = "x.sfc", InstallDir = install, ExePath = Path.Combine(install, "retroarch.exe"),
-                PlatformSlug = "snes", CorePath = "c.dll", BiosFiles = [], Paths = paths,
+                PlatformSlug = "snes", CorePath = "c.dll", BiosFiles = [], Paths = paths, Host = EmulatorHost.Windows,
             });
             var cfg = File.ReadAllText(Path.Combine(install, "retroarch.cfg"));
             Assert.Contains("audio_driver = \"xaudio\"", cfg);

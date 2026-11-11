@@ -72,6 +72,10 @@ public static class EmulatorCatalog
         Source = new DirectUrl("https://buildbot.libretro.com/nightly/windows/x86_64/RetroArch.7z"),
         ExeName = "retroarch.exe",
         ApproxSize = "~200 MB",
+        // The Linux package is an AppImage plus a ".home" folder that holds RetroArch's own assets (its portable home).
+        // The AppImage is unpacked once when installing; "AppRun" is then the program.
+        Linux = new LinuxBuild(new DirectUrl("https://buildbot.libretro.com/nightly/linux/x86_64/RetroArch.7z"),
+            "AppRun", AppImage: "RetroArch-Linux-x86_64.AppImage", ApproxSize: "~190 MB"),
         Platforms = PlatformCatalog.RetroArchCores.Keys.ToArray(),
         Configure = ctx =>
         {
@@ -91,7 +95,8 @@ public static class EmulatorCatalog
             // RetroArch's default WASAPI driver fails on devices that expose only a multichannel (e.g. 7.1)
             // shared-mode format: audio is then disabled, nothing throttles the core, and games run far too fast.
             // XAudio2 negotiates stereo through Windows' mixer and works on those devices.
-            cfg.Set("audio_driver", "xaudio");
+            // (On Linux the default driver choice - PipeWire, PulseAudio or ALSA, whichever is there - is right.)
+            if (!ctx.Host.IsLinux) cfg.Set("audio_driver", "xaudio");
             cfg.Set("audio_enable", "true");
             cfg.Set("audio_mute_enable", "false");
             cfg.Set("audio_sync", "true");   // audio pacing keeps emulation at the correct speed
@@ -100,7 +105,8 @@ public static class EmulatorCatalog
             // them ahead of other joystick-class devices such as vJoy, flight sticks and throttles. With the
             // default DirectInput driver those devices take player 1 and the actual pad ends up as player 2,
             // so games appear to ignore it. RetroArch falls back to DirectInput if SDL3 can't start.
-            cfg.Set("input_joypad_driver", "sdl3");
+            // (Linux keeps its default, udev, which lists real gamepads in order and needs no extra library.)
+            if (!ctx.Host.IsLinux) cfg.Set("input_joypad_driver", "sdl3");
             cfg.Set("input_autodetect_enable", "true");
             cfg.Set("config_save_on_exit", "false");
             cfg.Set("quit_press_twice", "false");
@@ -113,7 +119,12 @@ public static class EmulatorCatalog
             Directory.CreateDirectory(RetroArchStateDir(ctx));
         },
         SaveItems = RetroArchSaves,
-        BuildArguments = ctx => $"-L {Q(ctx.CorePath!)} --fullscreen {Q(ctx.RomPath)}",
+        BuildArguments = ctx =>
+        {
+            var args = $"-L {Q(ctx.CorePath!)} --fullscreen {Q(ctx.RomPath)}";
+            // The Linux AppImage would otherwise read and write its settings under the user's home folder instead of ours.
+            return ctx.Host.IsLinux ? $"--config {Q(Path.Combine(ctx.InstallDir, "retroarch.cfg"))} {args}" : args;
+        },
     };
 
     public static readonly IReadOnlyList<EmulatorDefinition> Standalone =
@@ -385,11 +396,12 @@ public static class EmulatorCatalog
     public static EmulatorDefinition? ById(string id) => All.FirstOrDefault(e => e.Id == id);
 
     /// <summary>Picks the emulator for a platform: user override first, else a standalone, else RetroArch.</summary>
-    public static EmulatorDefinition? ForPlatform(string platformSlug, IReadOnlyDictionary<string, string>? overrides = null)
+    public static EmulatorDefinition? ForPlatform(string platformSlug, IReadOnlyDictionary<string, string>? overrides = null, EmulatorHost? host = null)
     {
-        if (overrides != null && overrides.TryGetValue(platformSlug, out var id) && ById(id) is { } o) return o;
+        host ??= EmulatorHost.Current;
+        if (overrides != null && overrides.TryGetValue(platformSlug, out var id) && ById(id) is { } o && o.IsAvailableOn(host)) return o;
         var key = PlatformCatalog.Canonical(platformSlug);
-        return Standalone.FirstOrDefault(e => e.Platforms.Contains(key))
-               ?? (RetroArch.Platforms.Contains(key) ? RetroArch : null);
+        return Standalone.FirstOrDefault(e => e.Platforms.Contains(key) && e.IsAvailableOn(host))
+               ?? (RetroArch.Platforms.Contains(key) && RetroArch.IsAvailableOn(host) ? RetroArch : null);
     }
 }

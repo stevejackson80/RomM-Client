@@ -86,10 +86,12 @@ public sealed partial class GamesView
         }
 
         var (label, icon) = !mine || player.State == SoundtrackState.Stopped ? ("Play", "▶")
-            : player.State == SoundtrackState.Playing ? ("Pause", "⏸")
+            : player.State == SoundtrackState.Playing ? ("Pause", null)
             : player.State == SoundtrackState.Paused ? ("Resume", "▶")
             : ("Loading…", "♪");
-        _soundButton.Content = HintBar.Caption(label, Glyph.Soundtrack, _host.ActiveDevice, icon: icon, fontSize: 17);
+        // The pause sign isn't in every system's fonts (it showed as an empty box on Linux), so it is drawn.
+        _soundButton.Content = HintBar.Caption(label, Glyph.Soundtrack, _host.ActiveDevice, icon: icon, fontSize: 17,
+            iconControl: icon is null ? Icons.Make("pause", 16, Palette.Fg, 2.6) : null);
 
         static string Clock(TimeSpan t) => t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
     }
