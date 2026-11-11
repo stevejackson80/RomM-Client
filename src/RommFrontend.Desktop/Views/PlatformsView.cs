@@ -267,7 +267,6 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
     /// <summary>Which emulator plays a platform. Starting games is only built for Windows so far.</summary>
     private string EmulatorText(RommPlatform p)
     {
-        if (!OperatingSystem.IsWindows()) return "Browse only on this system for now";
         var req = _svc.Emulators.GetRequirement(p.Slug);
         return req is null ? "No emulator available"
              : req.Installed ? $"Plays with {req.Emulator.Name}"

@@ -29,13 +29,13 @@ public sealed class XboxTests : IDisposable
     [Theory]
     [InlineData("xbox", "xemu")]
     [InlineData("microsoft-xbox", "xemu")]
-    public void Xbox_games_use_xemu(string slug, string expected) => Assert.Equal(expected, EmulatorCatalog.ForPlatform(slug)!.Id);
+    public void Xbox_games_use_xemu(string slug, string expected) => Assert.Equal(expected, EmulatorCatalog.ForPlatform(slug, null, EmulatorHost.Windows)!.Id);
 
     [Theory]
     [InlineData("xbox360")]
     [InlineData("xbox-360")]
     [InlineData("microsoft-xbox-360")]
-    public void Xbox_360_games_use_xenia_not_xemu(string slug) => Assert.Equal("xenia", EmulatorCatalog.ForPlatform(slug)!.Id);
+    public void Xbox_360_games_use_xenia_not_xemu(string slug) => Assert.Equal("xenia", EmulatorCatalog.ForPlatform(slug, null, EmulatorHost.Windows)!.Id);
 
     [Fact]
     public void Xenia_launches_the_game_fullscreen_and_keeps_its_config_beside_the_exe()

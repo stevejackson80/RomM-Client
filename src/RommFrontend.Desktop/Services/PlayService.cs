@@ -128,7 +128,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                     catch (OperationCanceledException) { }
                 }
                 if (proc.HasExited) return;
-                proc.CloseMainWindow();
+                ProcessControl.RequestClose(proc);
                 using var grace = new CancellationTokenSource(TimeSpan.FromSeconds(4));
                 try { await proc.WaitForExitAsync(grace.Token); }
                 catch (OperationCanceledException) { if (!proc.HasExited) proc.Kill(entireProcessTree: true); }
@@ -139,15 +139,6 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
 
     public async Task PlayAsync(RommRom rom)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            // The built-in emulators are Windows builds; Linux needs its own downloads and launch handling.
-            await ui.ChoiceAsync("Playing isn't available on this system yet",
-                "The built-in emulators are Windows programs, and support for playing on Linux is still being added.\n\n" +
-                "You can still browse your library, play soundtracks and keep track of your progress.", "OK");
-            return;
-        }
-
         var platform = services.Library.Current?.Platforms.FirstOrDefault(p => p.Id == rom.PlatformId);
         if (platform is null)
         {
@@ -158,8 +149,11 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
         var req = services.Emulators.GetRequirement(platform.Slug);
         if (req is null)
         {
+            var host = services.Emulators.Host;
             await ui.ChoiceAsync("No emulator available",
-                $"There is no built-in emulator for {platform.Title} ({platform.Slug}).", "OK");
+                host.IsLinux
+                    ? $"There is no built-in emulator for {platform.Title} on Linux yet. Games for the retro consoles RetroArch covers (NES, SNES, Mega Drive, Game Boy and more) can be played."
+                    : $"There is no built-in emulator for {platform.Title} ({platform.Slug}).", "OK");
             return;
         }
 
@@ -169,7 +163,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
             {
                 var what = req.Core is null ? req.Emulator.Name : $"{req.Emulator.Name} with the {req.Core} core";
                 var choice = await ui.ChoiceAsync("Emulator required",
-                    $"{platform.Title} games need {what} ({req.Emulator.ApproxSize}).\n\n" +
+                    $"{platform.Title} games need {what} ({req.Emulator.ApproxSizeFor(services.Emulators.Host)}).\n\n" +
                     "It will be downloaded from its official source and configured automatically.",
                     "Install", "Cancel");
                 if (choice != 0) return;

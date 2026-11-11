@@ -1,0 +1,255 @@
+using System.IO.Compression;
+using System.Net;
+using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Storage;
+
+namespace RommFrontend.Tests;
+
+/// <summary>The Linux side of emulator setup, exercised by describing a Linux host so it runs the same on any system.</summary>
+public sealed class LinuxEmulatorTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-linux-" + Guid.NewGuid().ToString("N"));
+    private readonly AppPaths _paths;
+
+    public LinuxEmulatorTests()
+    {
+        _paths = new AppPaths(_root);
+        _paths.EnsureCreated();
+    }
+
+    public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
+
+    private EmulatorManager Manager(EmulatorHost host, AppSettings? settings = null) => new(_paths, settings ?? new AppSettings(), host);
+
+    // ------------------------------------------------------------------ which emulator plays what
+
+    [Theory]
+    [InlineData("nes")]
+    [InlineData("snes")]
+    [InlineData("genesis")]
+    [InlineData("gba")]
+    [InlineData("n64")]
+    [InlineData("sega32")]
+    public void On_linux_the_retro_consoles_are_played_with_retroarch(string platform)
+    {
+        Assert.Equal("retroarch", EmulatorCatalog.ForPlatform(platform, null, EmulatorHost.Linux)?.Id);
+    }
+
+    [Theory]
+    [InlineData("psx")]
+    [InlineData("ps2")]
+    [InlineData("psp")]
+    [InlineData("3ds")]
+    [InlineData("xbox")]
+    [InlineData("xbox360")]
+    public void Platforms_that_only_have_a_windows_emulator_have_none_on_linux_yet(string platform)
+    {
+        Assert.NotNull(EmulatorCatalog.ForPlatform(platform, null, EmulatorHost.Windows));
+        Assert.Null(EmulatorCatalog.ForPlatform(platform, null, EmulatorHost.Linux));
+    }
+
+    [Fact]
+    public void An_override_to_an_emulator_that_has_no_linux_build_is_ignored_on_linux()
+    {
+        var overrides = new Dictionary<string, string> { ["psx"] = "duckstation", ["nes"] = "retroarch" };
+        Assert.Null(EmulatorCatalog.ForPlatform("psx", overrides, EmulatorHost.Linux));
+        Assert.Equal("duckstation", EmulatorCatalog.ForPlatform("psx", overrides, EmulatorHost.Windows)?.Id);
+        Assert.Equal("retroarch", EmulatorCatalog.ForPlatform("nes", overrides, EmulatorHost.Linux)?.Id);
+    }
+
+    [Fact]
+    public void Retroarch_on_linux_is_the_unpacked_appimage_and_windows_keeps_its_own()
+    {
+        var ra = EmulatorCatalog.RetroArch;
+        Assert.Equal("AppRun", ra.ExeNameFor(EmulatorHost.Linux));
+        Assert.Equal("RetroArch-Linux-x86_64.AppImage", ra.Linux!.AppImage);
+        Assert.Equal("retroarch.exe", ra.ExeNameFor(EmulatorHost.Windows));
+        Assert.Equal("https://buildbot.libretro.com/nightly/linux/x86_64/RetroArch.7z", ((DirectUrl)ra.SourceFor(EmulatorHost.Linux)).Url);
+        Assert.Equal("https://buildbot.libretro.com/nightly/windows/x86_64/RetroArch.7z", ((DirectUrl)ra.SourceFor(EmulatorHost.Windows)).Url);
+        Assert.Equal("~190 MB", ra.ApproxSizeFor(EmulatorHost.Linux));
+    }
+
+    // ------------------------------------------------------------------ cores
+
+    [Fact]
+    public void Cores_come_from_the_matching_buildbot_folder_with_the_right_extension()
+    {
+        Assert.Equal("https://buildbot.libretro.com/nightly/linux/x86_64/latest/mesen_libretro.so.zip",
+            EmulatorManager.CoreDownloadUrl(EmulatorHost.Linux, "mesen_libretro"));
+        Assert.Equal("https://buildbot.libretro.com/nightly/windows/x86_64/latest/mesen_libretro.dll.zip",
+            EmulatorManager.CoreDownloadUrl(EmulatorHost.Windows, "mesen_libretro"));
+    }
+
+    [Fact]
+    public void An_install_is_recognised_by_the_program_and_a_dot_so_core()
+    {
+        var linux = Manager(EmulatorHost.Linux);
+        var ra = EmulatorCatalog.RetroArch;
+        Assert.False(linux.GetRequirement("nes")!.Installed);
+
+        var dir = linux.InstallDir(ra);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "AppRun"), "x");
+        Assert.False(linux.GetRequirement("nes")!.Installed);                   // the program is there but not the NES core
+
+        Directory.CreateDirectory(Path.Combine(dir, "cores"));
+        File.WriteAllText(Path.Combine(dir, "cores", "mesen_libretro.dll"), "x");
+        Assert.False(linux.GetRequirement("nes")!.Installed);                   // a Windows core is no use here
+
+        File.WriteAllText(Path.Combine(dir, "cores", "mesen_libretro.so"), "x");
+        Assert.True(linux.GetRequirement("nes")!.Installed);
+    }
+
+    // ------------------------------------------------------------------ the install itself
+
+    private sealed class PackageServer : IDisposable
+    {
+        private readonly HttpListener _listener = new();
+        public string Url { get; }
+
+        public PackageServer(byte[] zip)
+        {
+            var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+            probe.Start();
+            var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+            probe.Stop();
+            Url = $"http://127.0.0.1:{port}/pkg.zip";
+            _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+            _listener.Start();
+            _ = Task.Run(async () =>
+            {
+                while (true)
+                {
+                    HttpListenerContext ctx;
+                    try { ctx = await _listener.GetContextAsync(); } catch { return; }
+                    ctx.Response.ContentLength64 = zip.Length;
+                    await ctx.Response.OutputStream.WriteAsync(zip);
+                    ctx.Response.Close();
+                }
+            });
+        }
+
+        public void Dispose() => _listener.Close();
+    }
+
+    private static byte[] ZipOf(params (string path, string content)[] files)
+    {
+        using var ms = new MemoryStream();
+        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+            foreach (var (path, content) in files)
+            {
+                var entry = zip.CreateEntry(path);
+                using var w = new StreamWriter(entry.Open());
+                w.Write(content);
+            }
+        return ms.ToArray();
+    }
+
+    [LinuxFact]
+    public async Task Installing_on_linux_unpacks_the_appimage_into_the_install_folder_and_keeps_its_portable_home()
+    {
+        // A stand-in AppImage: a script that, like a real one, unpacks itself into squashfs-root when asked to.
+        const string Script = """
+            #!/bin/sh
+            if [ "$1" = "--appimage-extract" ]; then
+              mkdir -p squashfs-root/usr/bin
+              printf '#!/bin/sh\n' > squashfs-root/usr/bin/fake
+              chmod +x squashfs-root/usr/bin/fake
+              ln -s usr/bin/fake squashfs-root/AppRun
+            fi
+            """ + "\n";
+        using var server = new PackageServer(ZipOf(("Fake-1/Fake.AppImage", Script), ("Fake-1/Fake.AppImage.home/.config/readme", "assets")));
+        var fake = new EmulatorDefinition
+        {
+            Id = "fake", Name = "Fake", Source = new DirectUrl("http://unused.invalid/x.zip"), ExeName = "fake.exe", Platforms = ["nes"],
+            Linux = new LinuxBuild(new DirectUrl(server.Url), "AppRun", AppImage: "Fake.AppImage"),
+            BuildArguments = _ => "",
+        };
+        var manager = Manager(EmulatorHost.Linux);
+        await manager.InstallAsync(new EmulatorRequirement(fake, "nes", null, false), null, default);
+
+        var exe = manager.FindExe(fake);
+        Assert.NotNull(exe);
+        var root = Path.GetDirectoryName(exe)!;
+        Assert.Equal(manager.InstallDir(fake), root);                                          // the program sits at the top of the install folder
+        Assert.False(File.Exists(Path.Combine(root, "Fake.AppImage")));                       // the image itself is gone once unpacked
+        Assert.False(Directory.Exists(Path.Combine(root, "squashfs-root")));
+        Assert.True(File.Exists(Path.Combine(root, "usr", "bin", "fake")));
+        Assert.NotNull(EmulatorManager.PortableHome(root));                                    // the portable home came too
+        Assert.True(File.Exists(Path.Combine(EmulatorManager.PortableHome(root)!, ".config", "readme")));
+    }
+
+    // ------------------------------------------------------------------ starting it
+
+    private LaunchContext Context(EmulatorHost host, string install)
+    {
+        Directory.CreateDirectory(install);
+        return new LaunchContext
+        {
+            RomPath = Path.Combine(_root, "game.nes"), InstallDir = install, ExePath = Path.Combine(install, "x"),
+            PlatformSlug = "nes", CorePath = Path.Combine(install, "cores", "mesen_libretro.so"), RomId = 5, BiosFiles = [],
+            Paths = _paths, Host = host,
+        };
+    }
+
+    [Fact]
+    public void On_linux_retroarch_is_pointed_at_our_own_config_and_its_portable_home()
+    {
+        var manager = Manager(EmulatorHost.Linux);
+        var ra = EmulatorCatalog.RetroArch;
+        var ctx = Context(EmulatorHost.Linux, Path.Combine(_root, "ra"));
+        var home = Path.Combine(ctx.InstallDir, "RetroArch-Linux-x86_64.AppImage.home");
+        Directory.CreateDirectory(home);
+        var psi = manager.BuildStartInfo(ra, ctx.ExePath, ctx);
+
+        Assert.StartsWith("--config ", psi.Arguments);
+        Assert.Contains("retroarch.cfg", psi.Arguments);
+        Assert.Contains("--fullscreen", psi.Arguments);
+        Assert.Contains("mesen_libretro.so", psi.Arguments);
+        Assert.Equal(home, psi.Environment["HOME"]);                           // its own assets, and nothing written to the real home
+        Assert.Equal(ctx.InstallDir, psi.WorkingDirectory);
+    }
+
+    [Fact]
+    public void On_windows_retroarch_is_started_as_before()
+    {
+        var manager = Manager(EmulatorHost.Windows);
+        var ctx = Context(EmulatorHost.Windows, Path.Combine(_root, "raw"));
+        var psi = manager.BuildStartInfo(EmulatorCatalog.RetroArch, ctx.ExePath, ctx);
+
+        Assert.DoesNotContain("--config", psi.Arguments);
+        Assert.Equal(Environment.GetEnvironmentVariable("HOME"), psi.Environment.TryGetValue("HOME", out var h) ? h : null);   // untouched
+        Assert.StartsWith("-L ", psi.Arguments);
+    }
+
+    [Fact]
+    public void The_windows_only_audio_and_controller_drivers_are_left_alone_on_linux()
+    {
+        var linuxDir = Path.Combine(_root, "cfg-linux");
+        var windowsDir = Path.Combine(_root, "cfg-windows");
+        EmulatorCatalog.RetroArch.Configure!(Context(EmulatorHost.Linux, linuxDir));
+        EmulatorCatalog.RetroArch.Configure!(Context(EmulatorHost.Windows, windowsDir));
+
+        var linux = File.ReadAllText(Path.Combine(linuxDir, "retroarch.cfg"));
+        var windows = File.ReadAllText(Path.Combine(windowsDir, "retroarch.cfg"));
+
+        Assert.DoesNotContain("audio_driver", linux);
+        Assert.DoesNotContain("input_joypad_driver", linux);
+        Assert.Contains("audio_driver = \"xaudio\"", windows);
+        Assert.Contains("input_joypad_driver = \"sdl3\"", windows);
+        // everything else is shared: fullscreen, our save folders, quit on Start+Select, resume where it stopped
+        Assert.Contains("video_fullscreen = \"true\"", linux);
+        Assert.Contains("savestate_auto_load = \"true\"", linux);
+        Assert.Contains("input_quit_gamepad_combo = \"2\"", linux);
+        Assert.Contains(Path.Combine(_root, "saves", "retroarch", "5"), linux);
+    }
+
+    [Fact]
+    public void Closing_a_game_that_has_already_exited_does_not_throw()
+    {
+        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            OperatingSystem.IsWindows() ? "cmd.exe" : "true", OperatingSystem.IsWindows() ? "/c exit" : "") { UseShellExecute = false })!;
+        p.WaitForExit();
+        ProcessControl.RequestClose(p);
+    }
+}

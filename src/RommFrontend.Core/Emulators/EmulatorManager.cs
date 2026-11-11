@@ -6,8 +6,11 @@ namespace RommFrontend.Core.Emulators;
 public sealed record EmulatorRequirement(EmulatorDefinition Emulator, string PlatformSlug, string? Core, bool Installed);
 
 /// <summary>Resolves, installs, configures and launches emulators.</summary>
-public sealed class EmulatorManager(AppPaths paths, AppSettings settings)
+public sealed class EmulatorManager(AppPaths paths, AppSettings settings, EmulatorHost? hostOverride = null)
 {
+    /// <summary>The system emulators are set up for (this one, unless a test says otherwise).</summary>
+    public EmulatorHost Host => hostOverride ?? EmulatorHost.Current;
+
     private static readonly HttpClient Http = CreateHttp();
 
     private static HttpClient CreateHttp()
@@ -23,18 +26,18 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings)
     {
         var dir = InstallDir(e);
         if (!Directory.Exists(dir)) return null;
-        return Directory.EnumerateFiles(dir, e.ExeName, SearchOption.AllDirectories).FirstOrDefault();
+        return Directory.EnumerateFiles(dir, e.ExeNameFor(Host), SearchOption.AllDirectories).FirstOrDefault();
     }
 
     private static string? CoreFor(EmulatorDefinition e, string platformSlug) =>
         e.IsRetroArch && PlatformCatalog.RetroArchCores.TryGetValue(PlatformCatalog.Canonical(platformSlug), out var c) ? c : null;
 
     private string? CorePath(EmulatorDefinition e, string platformSlug) =>
-        CoreFor(e, platformSlug) is { } c ? Path.Combine(InstallDir(e), "cores", c + ".dll") : null;
+        CoreFor(e, platformSlug) is { } c ? Path.Combine(InstallDir(e), "cores", c + "." + Host.LibraryExtension) : null;
 
     public EmulatorRequirement? GetRequirement(string platformSlug)
     {
-        var e = EmulatorCatalog.ForPlatform(platformSlug, settings.EmulatorOverrides);
+        var e = EmulatorCatalog.ForPlatform(platformSlug, settings.EmulatorOverrides, Host);
         if (e is null) return null;
         var core = CoreFor(e, platformSlug);
         var installed = FindExe(e) != null && (core is null || File.Exists(CorePath(e, platformSlug)));
@@ -49,10 +52,13 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings)
         if (FindExe(e) is null)
         {
             progress?.Report(($"Locating {e.Name}…", double.NaN));
-            var (url, fileName) = await e.Source.ResolveAsync(Http, ct);
+            var (url, fileName) = await e.SourceFor(Host).ResolveAsync(Http, ct);
             await DownloadAndExtractAsync(url, fileName, dir, $"Downloading {e.Name}", progress, ct);
-            if (FindExe(e) is null)
-                throw new InvalidOperationException($"{e.Name} was installed but {e.ExeName} was not found in the package.");
+            if (Host.IsLinux && e.Linux?.AppImage is { } image)
+                await UnpackAppImageAsync(dir, image, progress, ct);
+            if (FindExe(e) is not { } installed)
+                throw new InvalidOperationException($"{e.Name} was installed but {e.ExeNameFor(Host)} was not found in the package.");
+            MakeExecutable(installed);
 
             if (e.IsRetroArch)
                 await DownloadAndExtractAsync("https://buildbot.libretro.com/assets/frontend/info.zip", "info.zip",
@@ -60,8 +66,53 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings)
         }
 
         if (req.Core is { } core && !File.Exists(CorePath(e, req.PlatformSlug)))
-            await DownloadAndExtractAsync($"https://buildbot.libretro.com/nightly/windows/x86_64/latest/{core}.dll.zip",
-                core + ".dll.zip", Path.Combine(dir, "cores"), $"Downloading core {core}", progress, ct, flatten: false);
+        {
+            var file = core + "." + Host.LibraryExtension + ".zip";
+            await DownloadAndExtractAsync(CoreDownloadUrl(Host, core), file, Path.Combine(dir, "cores"), $"Downloading core {core}", progress, ct, flatten: false);
+        }
+    }
+
+    /// <summary>The portable home folder that came with an unpacked AppImage, if there is one.</summary>
+    internal static string? PortableHome(string installDir) =>
+        Directory.Exists(installDir) ? Directory.GetDirectories(installDir, "*.AppImage.home").FirstOrDefault() : null;
+
+    /// <summary>
+    /// Unpacks an AppImage into the install folder (its own "--appimage-extract" does this without needing FUSE) and removes
+    /// the image, so the program inside can be started directly.
+    /// </summary>
+    private async Task UnpackAppImageAsync(string installDir, string imageName, IProgress<(string, double)>? progress, CancellationToken ct)
+    {
+        var image = Directory.EnumerateFiles(installDir, imageName, SearchOption.AllDirectories).FirstOrDefault()
+            ?? throw new InvalidOperationException($"{imageName} was not found in the package.");
+        MakeExecutable(image);
+        progress?.Report(("Unpacking " + imageName, double.NaN));
+
+        var root = Path.GetDirectoryName(image)!;
+        var psi = new ProcessStartInfo(image, "--appimage-extract") { WorkingDirectory = root, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not unpack " + imageName + ".");
+        _ = process.StandardOutput.ReadToEndAsync(ct);   // it lists every file; nobody needs the list, but the pipe must be drained
+        var error = process.StandardError.ReadToEndAsync(ct);
+        await process.WaitForExitAsync(ct);
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException($"Could not unpack {imageName}: {(await error).Trim()}");
+
+        var unpacked = Path.Combine(root, "squashfs-root");
+        if (!Directory.Exists(unpacked)) throw new InvalidOperationException($"Unpacking {imageName} produced nothing.");
+        foreach (var entry in Directory.GetFileSystemEntries(unpacked))
+            Directory.Move(entry, Path.Combine(root, Path.GetFileName(entry)));
+        Directory.Delete(unpacked);
+        File.Delete(image);
+    }
+
+    /// <summary>Where libretro publishes the latest build of a core for this system.</summary>
+    public static string CoreDownloadUrl(EmulatorHost host, string core) =>
+        $"https://buildbot.libretro.com/nightly/{host.BuildbotFolder}/x86_64/latest/{core}.{host.LibraryExtension}.zip";
+
+    /// <summary>Archives don't carry the "may be run" permission through extraction; a downloaded program needs it set on Linux.</summary>
+    private void MakeExecutable(string path)
+    {
+        if (!Host.IsLinux || OperatingSystem.IsWindows()) return;
+        File.SetUnixFileMode(path, File.GetUnixFileMode(path) | UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
     }
 
     private async Task DownloadAndExtractAsync(string url, string fileName, string destDir, string label,
@@ -125,6 +176,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings)
             ExePath = exe,
             PlatformSlug = req.PlatformSlug,
             CorePath = e.IsRetroArch && CorePath(e, req.PlatformSlug) is { } core ? AsciiLaunchPath.Resolve(core) : CorePath(e, req.PlatformSlug),
+            Host = Host,
             PlayerName = settings.PlayerName,
             BiosFiles = biosFiles,
             Paths = paths,
@@ -184,6 +236,20 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* the next launch tries again */ }
     }
 
+    /// <summary>The command line, folder and environment the emulator is started with.</summary>
+    internal ProcessStartInfo BuildStartInfo(EmulatorDefinition e, string exe, LaunchContext ctx)
+    {
+        var args = e.BuildArguments(ctx);
+        if (settings.ExtraArgs.TryGetValue(e.Id, out var extra) && !string.IsNullOrWhiteSpace(extra)) args += " " + extra;
+
+        var psi = new ProcessStartInfo(exe, args) { WorkingDirectory = ctx.InstallDir, UseShellExecute = false };
+        if (e.Environment is { } vars)
+            foreach (var (key, value) in vars) psi.Environment[key] = value;
+        // RetroArch's Linux package ships its own home folder (menu assets and so on); use it so nothing lands in the player's real home.
+        if (Host.IsLinux && e.Linux?.AppImage is not null && PortableHome(ctx.InstallDir) is { } home) psi.Environment["HOME"] = home;
+        return psi;
+    }
+
     /// <summary>Configures the emulator and starts the game. The returned process exits when the player quits.</summary>
     public async Task<Process> LaunchAsync(EmulatorRequirement req, string romPath, IReadOnlyList<string> biosFiles, CancellationToken ct, int romId = 0)
     {
@@ -194,12 +260,6 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings)
         e.RestoreSaves?.Invoke(ctx);
         if (e.Prepare != null) await e.Prepare(ctx, ct);
 
-        var args = e.BuildArguments(ctx);
-        if (settings.ExtraArgs.TryGetValue(e.Id, out var extra) && !string.IsNullOrWhiteSpace(extra)) args += " " + extra;
-
-        var psi = new ProcessStartInfo(exe, args) { WorkingDirectory = ctx.InstallDir, UseShellExecute = false };
-        if (e.Environment is { } vars)
-            foreach (var (key, value) in vars) psi.Environment[key] = value;
-        return Process.Start(psi) ?? throw new InvalidOperationException($"Failed to start {e.Name}.");
+        return Process.Start(BuildStartInfo(e, exe, ctx)) ?? throw new InvalidOperationException($"Failed to start {e.Name}.");
     }
 }

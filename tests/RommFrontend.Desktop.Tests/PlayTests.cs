@@ -54,15 +54,8 @@ public sealed class PlayTests
         Settle();
         Assert.True(w.HasDialogOpen);
         var texts = Texts(w);
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Contains("Emulator required", texts);      // Genesis needs RetroArch, which isn't installed in the test setup
-            Assert.Contains("Install", texts);
-        }
-        else
-        {
-            Assert.Contains("Playing isn't available on this system yet", texts);
-        }
+        Assert.Contains("Emulator required", texts);      // Genesis needs RetroArch, which isn't installed in the test setup (on either system)
+        Assert.Contains("Install", texts);
 
         w.OnAction(InputAction.Back);
         Settle();
@@ -75,7 +68,6 @@ public sealed class PlayTests
     [Fact]
     public void A_game_whose_platform_is_missing_from_the_library_explains_that() => Headless.Run(() =>
     {
-        if (!OperatingSystem.IsWindows()) return;   // on other systems every game gets the "not available yet" message instead
         var w = Open();
         var orphan = new RommRom { Id = 9999, Name = "Orphan", PlatformId = 4242 };
         var play = w.PlayAsync(orphan);

@@ -59,6 +59,8 @@ public sealed record DolphinLatest : DownloadSource
 public sealed class LaunchContext
 {
     public required string RomPath { get; init; }
+    /// <summary>The system the emulator is running on (defaults to this one).</summary>
+    public EmulatorHost Host { get; init; } = EmulatorHost.Current;
     public required string InstallDir { get; init; }
     public required string ExePath { get; init; }
     public required string PlatformSlug { get; init; }
@@ -78,6 +80,17 @@ public sealed class EmulatorDefinition
     public required string Name { get; init; }
     public required DownloadSource Source { get; init; }
     public required string ExeName { get; init; }
+
+    /// <summary>The Linux build, or null if this emulator isn't available on Linux yet.</summary>
+    public LinuxBuild? Linux { get; init; }
+
+    public bool IsAvailableOn(EmulatorHost host) => !host.IsLinux || Linux is not null;
+
+    public DownloadSource SourceFor(EmulatorHost host) => host.IsLinux ? Linux!.Source : Source;
+
+    public string ExeNameFor(EmulatorHost host) => host.IsLinux ? Linux!.ExeName : ExeName;
+
+    public string ApproxSizeFor(EmulatorHost host) => host.IsLinux && Linux is { ApproxSize.Length: > 0 } l ? l.ApproxSize : ApproxSize;
     /// <summary>Approximate download size shown in the install prompt.</summary>
     public string ApproxSize { get; init; } = "";
     /// <summary>Canonical platform keys this emulator handles (see <see cref="PlatformCatalog"/>).</summary>

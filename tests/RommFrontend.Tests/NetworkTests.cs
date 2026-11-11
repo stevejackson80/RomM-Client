@@ -55,6 +55,21 @@ public sealed class NetworkTests(ITestOutputHelper output)
         }
     }
 
+    [Fact]
+    public async Task Every_retroarch_core_and_the_linux_package_exist_on_the_buildbot_for_linux()
+    {
+        if (!Enabled) return;
+        using var http = new HttpClient();
+        var urls = PlatformCatalog.RetroArchCores.Values.Distinct().Select(core => EmulatorManager.CoreDownloadUrl(EmulatorHost.Linux, core))
+            .Append(((DirectUrl)EmulatorCatalog.RetroArch.SourceFor(EmulatorHost.Linux)).Url);
+        foreach (var url in urls)
+        {
+            using var head = await http.SendAsync(new HttpRequestMessage(HttpMethod.Head, url));
+            output.WriteLine($"{url}: {(int)head.StatusCode}");
+            Assert.True(head.IsSuccessStatusCode, url);
+        }
+    }
+
     [Theory]
     [InlineData("psx")]
     [InlineData("ngc")]
