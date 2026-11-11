@@ -120,11 +120,12 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings)
         var exe = FindExe(e) ?? throw new InvalidOperationException($"{e.Name} is not installed.");
         var ctx = new LaunchContext
         {
-            RomPath = romPath,
+            // RetroArch can't read a command line with accented letters in it (it exits at once), so give it plain ASCII paths.
+            RomPath = e.IsRetroArch ? AsciiLaunchPath.Resolve(romPath) : romPath,
             InstallDir = Path.GetDirectoryName(exe)!,
             ExePath = exe,
             PlatformSlug = req.PlatformSlug,
-            CorePath = CorePath(e, req.PlatformSlug),
+            CorePath = e.IsRetroArch && CorePath(e, req.PlatformSlug) is { } core ? AsciiLaunchPath.Resolve(core) : CorePath(e, req.PlatformSlug),
             PlayerName = settings.PlayerName,
             BiosFiles = biosFiles,
             Paths = paths,
