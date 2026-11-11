@@ -223,8 +223,14 @@ public static class EmulatorCatalog
                 Touch(Path.Combine(ctx.InstallDir, "portable.txt"));
                 var toml = new IniFile(Path.Combine(ctx.InstallDir, "xenia-canary.config.toml"));
                 toml.Set("General", "discord", "false");
-                toml.Set("General", "controller_hotkeys", "true");
+                // Xenia's controller hotkeys make Y toggle fullscreen and the d-pad change titles mid-game, so keep them off.
+                toml.Set("General", "controller_hotkeys", "false");
                 toml.Set("Display", "fullscreen", "true");
+
+                // Games only save with a signed-in profile: reuse one that exists, else make an offline one, and log it in.
+                var xuid = XeniaProfile.EnsureProfile(Path.Combine(ctx.InstallDir, "content"), XeniaProfile.SanitizeGamertag(ctx.PlayerName));
+                if (string.IsNullOrEmpty(toml.Get("Profiles", "logged_profile_slot_0_xuid")?.Trim('"', '\'')))
+                    toml.Set("Profiles", "logged_profile_slot_0_xuid", "\"" + xuid + "\"");
                 toml.Save();
             },
             Prepare = (ctx, ct) => XeniaGameConfigs.EnsureAsync(Path.Combine(ctx.InstallDir, "config"), ct),

@@ -40,6 +40,25 @@ public sealed class IniFile
         _lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : new();
     }
 
+    /// <summary>The current value of a key, or null when it is not set.</summary>
+    public string? Get(string section, string key)
+    {
+        var header = $"[{section}]";
+        var s = _lines.FindIndex(l => l.Trim().Equals(header, StringComparison.OrdinalIgnoreCase));
+        if (s < 0) return null;
+        for (var i = s + 1; i < _lines.Count && !_lines[i].TrimStart().StartsWith('['); i++)
+        {
+            var t = _lines[i].Split('=', 2);
+            if (t.Length == 2 && t[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))
+            {
+                var v = t[1];
+                var hash = v.IndexOf(" #", StringComparison.Ordinal);   // trailing comment
+                return (hash >= 0 ? v[..hash] : v).Trim();
+            }
+        }
+        return null;
+    }
+
     public void Set(string section, string key, string value)
     {
         var header = $"[{section}]";

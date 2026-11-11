@@ -125,6 +125,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings)
             ExePath = exe,
             PlatformSlug = req.PlatformSlug,
             CorePath = CorePath(e, req.PlatformSlug),
+            PlayerName = settings.Username,
             BiosFiles = biosFiles,
             Paths = paths,
         };

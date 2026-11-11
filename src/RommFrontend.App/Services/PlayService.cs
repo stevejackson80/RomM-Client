@@ -6,6 +6,27 @@ namespace RommFrontend.App.Services;
 /// <summary>Orchestrates: emulator install (with consent) → BIOS → ROM → configure → launch.</summary>
 public sealed class PlayService(AppServices services, MainWindow ui)
 {
+    private System.Diagnostics.Process? _running;
+
+    /// <summary>Closes the game that is running, if any: politely first, then by force if it ignores that.</summary>
+    public void StopRunningGame()
+    {
+        var proc = _running;
+        if (proc is null) return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (proc.HasExited) return;
+                proc.CloseMainWindow();
+                using var grace = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+                try { await proc.WaitForExitAsync(grace.Token); }
+                catch (OperationCanceledException) { if (!proc.HasExited) proc.Kill(entireProcessTree: true); }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { /* already gone */ }
+        });
+    }
+
     public async Task PlayAsync(RommRom rom)
     {
         var platform = services.Library.Current?.Platforms.FirstOrDefault(p => p.Id == rom.PlatformId);
@@ -58,7 +79,9 @@ public sealed class PlayService(AppServices services, MainWindow ui)
             try
             {
                 using var proc = await services.Emulators.LaunchAsync(req, romPath, bios, CancellationToken.None);
-                await proc.WaitForExitAsync();
+                _running = proc;
+                try { await proc.WaitForExitAsync(); }
+                finally { _running = null; }
             }
             finally
             {

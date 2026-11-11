@@ -57,6 +57,8 @@ public sealed class LaunchContext
     public required string ExePath { get; init; }
     public required string PlatformSlug { get; init; }
     public string? CorePath { get; init; }
+    /// <summary>Name to use for emulators that need a player profile (the server login name, tidied up as needed).</summary>
+    public string? PlayerName { get; init; }
     public required IReadOnlyList<string> BiosFiles { get; init; }
     public required AppPaths Paths { get; init; }
 }
