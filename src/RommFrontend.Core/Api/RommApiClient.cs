@@ -159,6 +159,17 @@ public sealed class RommApiClient : IDisposable
         return fileIds is { Count: > 0 } ? $"{path}?file_ids={string.Join(',', fileIds)}" : path;
     }
 
+    /// <summary>The username of the account this login or API key belongs to, or null if the server won't say.</summary>
+    public async Task<string?> GetCurrentUsernameAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var el = await GetJsonAsync<JsonElement>("/api/users/me", ct);
+            return el.ValueKind == JsonValueKind.Object && el.TryGetProperty("username", out var u) ? u.GetString() : null;
+        }
+        catch (RommApiException) { return null; }
+    }
+
     /// <summary>The device with this id if it is yours, otherwise null (deleted, or registered by another user).</summary>
     public async Task<bool> DeviceExistsAsync(string deviceId, CancellationToken ct = default)
     {

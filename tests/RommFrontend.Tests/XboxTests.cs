@@ -31,8 +31,31 @@ public sealed class XboxTests : IDisposable
     [InlineData("microsoft-xbox", "xemu")]
     public void Xbox_games_use_xemu(string slug, string expected) => Assert.Equal(expected, EmulatorCatalog.ForPlatform(slug)!.Id);
 
+    [Theory]
+    [InlineData("xbox360")]
+    [InlineData("xbox-360")]
+    [InlineData("microsoft-xbox-360")]
+    public void Xbox_360_games_use_xenia_not_xemu(string slug) => Assert.Equal("xenia", EmulatorCatalog.ForPlatform(slug)!.Id);
+
     [Fact]
-    public void Xbox_360_is_not_claimed_by_xemu() => Assert.Null(EmulatorCatalog.ForPlatform("xbox360"));
+    public void Xenia_launches_the_game_fullscreen_and_keeps_its_config_beside_the_exe()
+    {
+        var install = Path.Combine(_root, "xenia");
+        Directory.CreateDirectory(install);
+        File.WriteAllText(Path.Combine(install, "xenia-canary.config.toml"), "[Display]\nvsync = true\n");
+        var xenia = EmulatorCatalog.ById("xenia")!;
+        var ctx = Context(install, []);
+
+        xenia.Configure!(ctx);
+
+        Assert.True(File.Exists(Path.Combine(install, "portable.txt")));
+        var toml = File.ReadAllText(Path.Combine(install, "xenia-canary.config.toml"));
+        Assert.Contains("fullscreen = true", toml);
+        Assert.Contains("discord = false", toml);
+        Assert.Contains("vsync = true", toml);   // xenia's own settings survive
+        Assert.Equal("\"C:\\games\\Halo.iso\" --fullscreen=true", xenia.BuildArguments(ctx));
+        Assert.Null(xenia.CheckFirmware);        // the 360 needs no console files
+    }
 
     [Fact]
     public void The_three_files_are_told_apart_wherever_the_server_puts_them()

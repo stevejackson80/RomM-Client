@@ -73,11 +73,24 @@ public sealed class AppServices
         if (client is null) return;
         try
         {
+            await RefreshUserNameAsync(client);
             await EnsureDeviceAsync(client);
             await Stats.FlushAsync(client, CancellationToken.None);
             if (await Library.RefreshPlaytimeAsync(client, CancellationToken.None)) StatsChanged?.Invoke();
         }
         catch (Exception) { /* stats are best-effort; the outbox keeps anything unsent */ }
+    }
+
+    private string? _userCheckedFor;
+
+    /// <summary>Learns the account's username from the server (once per connection) for emulators that need a player name.</summary>
+    public async Task RefreshUserNameAsync(RommApiClient client)
+    {
+        var key = client.BaseUrl + "|" + Settings.Username + "|" + Settings.ProtectedSecret?.Length;
+        if (_userCheckedFor == key) return;
+        if (await client.GetCurrentUsernameAsync() is not { Length: > 0 } name) return; // offline: keep what we knew
+        _userCheckedFor = key;
+        if (Settings.ServerUser != name) { Settings.ServerUser = name; SaveSettings(); }
     }
 
     private string? _deviceCheckedFor;

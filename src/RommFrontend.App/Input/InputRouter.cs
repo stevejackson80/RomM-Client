@@ -98,9 +98,38 @@ public sealed class InputRouter : IDisposable
         if (a is { } act) { e.Handled = true; ActionRaised?.Invoke(act); }
     }
 
+    /// <summary>Raised when the player holds the quit buttons (Back+Start / Share+Options) while a game is running.</summary>
+    public event Action? QuitGameRequested;
+
+    private readonly QuitCombo _quitCombo = new();
+
+    /// <summary>While a game owns the screen the menu is off, but the quit buttons are still watched.</summary>
+    private void PollQuitCombo()
+    {
+        var now = DateTime.UtcNow;
+        var down = false;
+        for (uint i = 0; i < 4 && !down; i++)
+        {
+            if (!_connected[i] && now < _nextProbe[i]) continue;
+            XInputGetStateSafe(i, out var st, out var ok);
+            _connected[i] = ok;
+            if (!ok) { _nextProbe[i] = now.AddSeconds(2); continue; }
+            down = QuitCombo.IsXboxCombo(st.Gamepad.Buttons);
+        }
+        if (!down)
+            foreach (var id in _sonyIds)
+            {
+                var info = new JoyInfoEx { Size = (uint)Marshal.SizeOf<JoyInfoEx>(), Flags = 0xFF };
+                if (joyGetPosEx(id, ref info) == 0 && QuitCombo.IsSonyCombo(info.Buttons)) { down = true; break; }
+            }
+        if (_quitCombo.Update(down, now)) QuitGameRequested?.Invoke();
+    }
+
     private void PollGamepads()
     {
-        if (!Enabled || !_window.IsActive) { _held.Clear(); return; }
+        if (!Enabled) { PollQuitCombo(); _held.Clear(); return; }
+        _quitCombo.Reset();
+        if (!_window.IsActive) { _held.Clear(); return; }
 
         var now = DateTime.UtcNow;
         var xbox = new HashSet<InputAction>();

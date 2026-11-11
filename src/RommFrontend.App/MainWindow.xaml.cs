@@ -31,6 +31,7 @@ public partial class MainWindow : Window
         Soundtrack.Changed += UpdateNowPlaying;
         _input = new InputRouter(this);
         _input.ActionRaised += OnAction;
+        _input.QuitGameRequested += () => Play.StopRunningGame(); // hold Back+Start (Share+Options) to close a running game
         // Clicking the dimmed area outside the menu closes it, like any menu.
         DialogLayer.MouseLeftButtonDown += (_, e) =>
         {
@@ -300,6 +301,7 @@ public partial class MainWindow : Window
         try
         {
             var status = new Progress<string>(s => progress.Report((s, double.NaN)));
+            await _svc.RefreshUserNameAsync(_svc.Client);
             await _svc.EnsureDeviceAsync(_svc.Client);
             await _svc.Stats.FlushAsync(_svc.Client, progress.Token); // send any play sessions saved while offline first
             await _svc.Library.SyncAsync(_svc.Client, status, progress.Token);

@@ -40,6 +40,37 @@ public sealed class IniFile
         _lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : new();
     }
 
+    /// <summary>Drops a trailing <c># comment</c> (introduced by a space or tab) but keeps a # inside quotes.</summary>
+    private static string StripComment(string v)
+    {
+        char quote = default;
+        for (var i = 0; i < v.Length; i++)
+        {
+            var c = v[i];
+            if (quote != default) { if (c == quote) quote = default; }
+            else if (c == '"' || c == (char)39) quote = c;
+            else if (c == '#') return v[..i];
+        }
+        return v;
+    }
+
+    /// <summary>The current value of a key, or null when it is not set.</summary>
+    public string? Get(string section, string key)
+    {
+        var header = $"[{section}]";
+        var s = _lines.FindIndex(l => l.Trim().Equals(header, StringComparison.OrdinalIgnoreCase));
+        if (s < 0) return null;
+        for (var i = s + 1; i < _lines.Count && !_lines[i].TrimStart().StartsWith('['); i++)
+        {
+            var t = _lines[i].Split('=', 2);
+            if (t.Length == 2 && t[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))
+            {
+                return StripComment(t[1]).Trim();
+            }
+        }
+        return null;
+    }
+
     public void Set(string section, string key, string value)
     {
         var header = $"[{section}]";

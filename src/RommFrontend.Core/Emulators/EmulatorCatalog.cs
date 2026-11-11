@@ -211,6 +211,33 @@ public static class EmulatorCatalog
         },
         new()
         {
+            // The same Xenia build Xenia Manager installs by default (Canary), driven directly so it fits the fullscreen,
+            // controller-first flow. It needs no console files. On Windows it keeps its config next to the exe.
+            // Like Xenia Manager, it also fetches the community per-game settings; Xenia applies them by title ID.
+            Id = "xenia", Name = "Xenia Canary (Xbox 360)", ApproxSize = "~5 MB",
+            Source = new GitHubAsset("xenia-canary/xenia-canary-releases", @"^xenia_canary_windows.*\.zip$"),
+            ExeName = "xenia_canary.exe",
+            Platforms = ["xbox360"],
+            Configure = ctx =>
+            {
+                Touch(Path.Combine(ctx.InstallDir, "portable.txt"));
+                var toml = new IniFile(Path.Combine(ctx.InstallDir, "xenia-canary.config.toml"));
+                toml.Set("General", "discord", "false");
+                // Xenia's controller hotkeys make Y toggle fullscreen and the d-pad change titles mid-game, so keep them off.
+                toml.Set("General", "controller_hotkeys", "false");
+                toml.Set("Display", "fullscreen", "true");
+
+                // Games only save with a signed-in profile: reuse one that exists, else make an offline one, and log it in.
+                var xuid = XeniaProfile.EnsureProfile(Path.Combine(ctx.InstallDir, "content"), XeniaProfile.SanitizeGamertag(ctx.PlayerName));
+                if (string.IsNullOrEmpty(toml.Get("Profiles", "logged_profile_slot_0_xuid")?.Trim('"', '\'')))
+                    toml.Set("Profiles", "logged_profile_slot_0_xuid", "\"" + xuid + "\"");
+                toml.Save();
+            },
+            Prepare = (ctx, ct) => XeniaGameConfigs.EnsureAsync(Path.Combine(ctx.InstallDir, "config"), ct),
+            BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen=true",
+        },
+        new()
+        {
             Id = "rpcs3", Name = "RPCS3 (PS3)", ApproxSize = "~40 MB",
             Source = new GitHubAsset("RPCS3/rpcs3-binaries-win", @"win64_msvc\.7z$"),
             ExeName = "rpcs3.exe",
