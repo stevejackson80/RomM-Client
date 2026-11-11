@@ -1,3 +1,4 @@
+using RommFrontend.Core;
 using System.IO;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Emulators;

@@ -1,0 +1,22 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:RommFrontend.Desktop.Ui"
+        x:Class="RommFrontend.Desktop.MainWindow"
+        Title="RomM Frontend" Width="1440" Height="900" MinWidth="1100" MinHeight="680"
+        Icon="/Assets/app.ico" Background="#0E1117" Foreground="#E6EDF3" FontSize="16">
+    <Grid RowDefinitions="Auto,*,Auto">
+        <ui:TabBar x:Name="Tabs" Grid.Row="0" IsVisible="False"/>
+        <ContentControl x:Name="ViewHost" Grid.Row="1"/>
+
+        <Border Grid.Row="2" Background="#161B22" Padding="32,10">
+            <DockPanel>
+                <TextBlock x:Name="StatusText" DockPanel.Dock="Right" Foreground="#8B949E" FontSize="16" VerticalAlignment="Center"/>
+                <ui:HintBar x:Name="HintBar"/>
+            </DockPanel>
+        </Border>
+
+        <Grid x:Name="DialogLayer" Grid.RowSpan="3" IsVisible="False" Background="#CC000000">
+            <ContentControl x:Name="DialogHost" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Grid>
+    </Grid>
+</Window>

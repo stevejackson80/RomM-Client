@@ -4,7 +4,7 @@ using RommFrontend.Core.Saves;
 using RommFrontend.Core.Stats;
 using RommFrontend.Core.Storage;
 
-namespace RommFrontend.App.Services;
+namespace RommFrontend.Core;
 
 /// <summary>Composition root: one instance for the app's lifetime.</summary>
 public sealed class AppServices
