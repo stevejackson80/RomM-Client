@@ -14,9 +14,11 @@ public static class EmulatorSaves
     /// <summary>File name safe on Windows, the way the emulators themselves tidy a title for a file name.</summary>
     public static string SafeFileName(string name)
     {
-        var bad = Path.GetInvalidFileNameChars();
-        return new string(name.Select(c => bad.Contains(c) ? '_' : c).ToArray());
+        return new string(name.Select(c => IsUnsafeInFileName(c) ? '_' : c).ToArray());
     }
+
+    /// <summary>The set Windows refuses, on every system: saves are shared between machines, so a name must come out the same everywhere.</summary>
+    internal static bool IsUnsafeInFileName(char c) => c < 32 || "<>:\"/\\|?*".Contains(c);
 
     private static string FileTitle(string romPath) => Path.GetFileNameWithoutExtension(romPath);
 

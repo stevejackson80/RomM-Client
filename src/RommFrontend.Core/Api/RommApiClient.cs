@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using RommFrontend.Core.Json;
 using RommFrontend.Core.Library;
 using RommFrontend.Core.Saves;
 using RommFrontend.Core.Stats;
@@ -107,7 +108,7 @@ public sealed class RommApiClient : IDisposable
         if (!resp.IsSuccessStatusCode)
             throw new RommApiException($"GET {path} failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
         await using var s = await resp.Content.ReadAsStreamAsync(ct);
-        return (await JsonSerializer.DeserializeAsync<T>(s, cancellationToken: ct))!;
+        return (await CoreJson.DeserializeAsync<T>(s, ct))!;
     }
 
     public async Task<bool> TestConnectionAsync(CancellationToken ct = default)
@@ -130,12 +131,12 @@ public sealed class RommApiClient : IDisposable
             List<RommRom> items; int total;
             if (el.ValueKind == JsonValueKind.Array)
             {
-                items = el.Deserialize<List<RommRom>>() ?? new();
+                items = el.ToObject<List<RommRom>>() ?? new();
                 total = items.Count < pageSize ? offset + items.Count : int.MaxValue;
             }
             else
             {
-                var page = el.Deserialize<RommPage<RommRom>>() ?? new();
+                var page = el.ToObject<RommPage<RommRom>>() ?? new();
                 items = page.Items; total = page.Total;
             }
             all.AddRange(items);
@@ -174,7 +175,7 @@ public sealed class RommApiClient : IDisposable
             if (!resp.IsSuccessStatusCode)
                 throw new RommApiException($"{method} {path.Split('?')[0]} failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
             await using var s = await resp.Content.ReadAsStreamAsync(ct);
-            return (await JsonSerializer.DeserializeAsync<T>(s, cancellationToken: ct))!;
+            return (await CoreJson.DeserializeAsync<T>(s, ct))!;
         }
         finally { request?.Dispose(); }
     }
@@ -208,7 +209,7 @@ public sealed class RommApiClient : IDisposable
     /// <summary>Tells the server this device now has that version of the save (feeds RomM's own sync view).</summary>
     public async Task ConfirmSaveDownloadedAsync(int saveId, string deviceId, string? hash, CancellationToken ct = default)
     {
-        var json = JsonSerializer.Serialize(new { device_id = deviceId, content_hash = hash });
+        var json = CoreJson.Serialize(new SaveDownloadedBody { DeviceId = deviceId, ContentHash = hash });
         try { await SendJsonAsync<JsonElement>(HttpMethod.Post, $"/api/saves/{saveId}/downloaded", () => new StringContent(json, Encoding.UTF8, "application/json"), ct); }
         catch (RommApiException) { /* informational only */ }
     }
@@ -269,7 +270,7 @@ public sealed class RommApiClient : IDisposable
     public async Task<string> RegisterDeviceAsync(DeviceRegistration device, CancellationToken ct = default)
     {
         await EnsureAuthenticatedAsync(ct);
-        var json = JsonSerializer.Serialize(device);
+        var json = CoreJson.Serialize(device);
         using var resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/devices")
             { Content = new StringContent(json, Encoding.UTF8, "application/json") }, ct);
         if (!resp.IsSuccessStatusCode)
@@ -286,27 +287,27 @@ public sealed class RommApiClient : IDisposable
     public async Task<PlaySessionIngestResponse> IngestPlaySessionsAsync(PlaySessionIngestPayload payload, CancellationToken ct = default)
     {
         await EnsureAuthenticatedAsync(ct);
-        var json = JsonSerializer.Serialize(payload);
+        var json = CoreJson.Serialize(payload);
         using var resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/play-sessions")
             { Content = new StringContent(json, Encoding.UTF8, "application/json") }, ct);
         if (!resp.IsSuccessStatusCode)
             throw new RommApiException($"POST /api/play-sessions failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
         await using var s = await resp.Content.ReadAsStreamAsync(ct);
-        return (await JsonSerializer.DeserializeAsync<PlaySessionIngestResponse>(s, cancellationToken: ct)) ?? new();
+        return (await CoreJson.DeserializeAsync<PlaySessionIngestResponse>(s, ct)) ?? new();
     }
 
     /// <summary>Saves your status, completion, rating, difficulty and backlog flags for a game; returns the stored record.</summary>
     public async Task<RommRomUser?> UpdateRomPropsAsync(int romId, RomUserWrite data, bool updateLastPlayed, CancellationToken ct = default)
     {
         await EnsureAuthenticatedAsync(ct);
-        var json = JsonSerializer.Serialize(data);
+        var json = CoreJson.Serialize(data);
         var path = $"/api/roms/{romId}/props" + (updateLastPlayed ? "?update_last_played=true" : "");
         using var resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Put, _baseUrl + path)
             { Content = new StringContent(json, Encoding.UTF8, "application/json") }, ct);
         if (!resp.IsSuccessStatusCode)
             throw new RommApiException($"PUT {path} failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
         var body = await resp.Content.ReadAsStringAsync(ct);
-        try { return JsonSerializer.Deserialize<RommRomUser>(body); }
+        try { return CoreJson.Deserialize<RommRomUser>(body); }
         catch (JsonException) { return null; }
     }
 

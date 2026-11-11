@@ -1,3 +1,4 @@
+using RommFrontend.Core.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -8,7 +9,7 @@ public sealed class AppSettings
 {
     public string ServerUrl { get; set; } = "";
     public string Username { get; set; } = "";
-    /// <summary>DPAPI-protected (current user) base64 password or API token.</summary>
+    /// <summary>The password or API token, protected at rest (see <see cref="SecretProtector"/>).</summary>
     public string? ProtectedSecret { get; set; }
     /// <summary>True when the secret is a RomM client API token rather than a password.</summary>
     public bool SecretIsToken { get; set; }
@@ -36,25 +37,13 @@ public sealed class AppSettings
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ServerUrl) && ProtectedSecret != null;
 
-    public string? GetSecret()
-    {
-        if (ProtectedSecret is null) return null;
-        try
-        {
-            var bytes = ProtectedData.Unprotect(Convert.FromBase64String(ProtectedSecret), null, DataProtectionScope.CurrentUser);
-            return Encoding.UTF8.GetString(bytes);
-        }
-        catch (CryptographicException) { return null; }
-    }
+    public string? GetSecret() => ProtectedSecret is null ? null : SecretProtector.Unprotect(ProtectedSecret);
 
-    public void SetSecret(string secret) =>
-        ProtectedSecret = Convert.ToBase64String(
-            ProtectedData.Protect(Encoding.UTF8.GetBytes(secret), null, DataProtectionScope.CurrentUser));
+    public void SetSecret(string secret) => ProtectedSecret = SecretProtector.Protect(secret);
 }
 
 public sealed class SettingsStore
 {
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     private readonly string _file;
 
     public SettingsStore(string file) => _file = file;
@@ -67,7 +56,7 @@ public sealed class SettingsStore
         try
         {
             if (File.Exists(_file))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(_file)) ?? new();
+                return CoreJson.DeserializeIndented<AppSettings>(File.ReadAllText(_file)) ?? new();
         }
         catch (JsonException) { }
         return new();
@@ -77,7 +66,7 @@ public sealed class SettingsStore
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
         var tmp = _file + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(settings, Json));
+        File.WriteAllText(tmp, CoreJson.SerializeIndented(settings));
         File.Move(tmp, _file, overwrite: true);
     }
 }

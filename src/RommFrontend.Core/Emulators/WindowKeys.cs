@@ -18,6 +18,7 @@ public static class WindowKeys
     /// </summary>
     public static bool SendChord(Process process, params ushort[] keys)
     {
+        if (!OperatingSystem.IsWindows()) return false;   // synthesised key presses are only implemented for Windows
         if (!IsForeground(process))
         {
             try { process.Refresh(); BringToFront(process.MainWindowHandle); }
@@ -35,6 +36,7 @@ public static class WindowKeys
     /// <summary>True when the process owns the window that currently has the keyboard focus.</summary>
     public static bool IsForeground(Process process)
     {
+        if (!OperatingSystem.IsWindows()) return false;
         var hwnd = GetForegroundWindow();
         if (hwnd == IntPtr.Zero) return false;
         GetWindowThreadProcessId(hwnd, out var pid);

@@ -1,3 +1,4 @@
+using RommFrontend.Core.Json;
 using System.Text.Json;
 
 namespace RommFrontend.Core.Storage;
@@ -6,7 +7,6 @@ namespace RommFrontend.Core.Storage;
 public sealed class PlayHistory
 {
     private const int MaxEntries = 60;
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
 
     public sealed record Entry(int RomId, DateTimeOffset LastPlayed, int Count);
 
@@ -48,7 +48,7 @@ public sealed class PlayHistory
     {
         try
         {
-            if (File.Exists(_file)) return JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(_file)) ?? new();
+            if (File.Exists(_file)) return CoreJson.Deserialize<List<Entry>>(File.ReadAllText(_file)) ?? new();
         }
         catch (Exception ex) when (ex is JsonException or IOException) { /* a bad history file is not worth failing over */ }
         return new();
@@ -60,7 +60,7 @@ public sealed class PlayHistory
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
             var tmp = _file + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(_entries, Json));
+            File.WriteAllText(tmp, CoreJson.Serialize(_entries));
             File.Move(tmp, _file, overwrite: true);
         }
         catch (IOException) { /* losing one history write is harmless */ }

@@ -68,6 +68,49 @@ jobs:
           path: TestResults
           if-no-files-found: ignore
 
+  # The core library and its tests are cross-platform; the app itself (still WPF) is built by the Windows job above.
+  test-linux:
+    name: Test on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Test
+        run: dotnet test tests/RommFrontend.Tests --configuration Release
+
+  # Compiles the core library natively and runs a short check of what ahead-of-time compilation puts at risk.
+  aot-smoke:
+    name: Native AOT (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            exe: AotSmoke.exe
+          - os: ubuntu-latest
+            rid: linux-x64
+            exe: AotSmoke
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Publish (warnings are errors)
+        run: dotnet publish tools/AotSmoke --configuration Release --runtime ${{ matrix.rid }} --output aot -warnaserror
+
+      - name: Run
+        run: ./aot/${{ matrix.exe }}
+
   publish:
     name: Publish app
     needs: build-test

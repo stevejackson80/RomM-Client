@@ -1,3 +1,4 @@
+using RommFrontend.Core.Json;
 using System.Text.Json;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Library;
@@ -8,7 +9,6 @@ namespace RommFrontend.Core.Storage;
 /// <summary>Syncs platforms/games from the server into a local snapshot used for offline browsing.</summary>
 public sealed class LibraryService(AppPaths paths)
 {
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
 
     public LibrarySnapshot? Current { get; private set; }
 
@@ -17,7 +17,7 @@ public sealed class LibraryService(AppPaths paths)
         try
         {
             if (File.Exists(paths.LibraryFile))
-                Current = JsonSerializer.Deserialize<LibrarySnapshot>(File.ReadAllText(paths.LibraryFile));
+                Current = CoreJson.Deserialize<LibrarySnapshot>(File.ReadAllText(paths.LibraryFile));
         }
         catch (JsonException) { }
         return Current;
@@ -120,7 +120,7 @@ public sealed class LibraryService(AppPaths paths)
         if (Current is null) return;
         Directory.CreateDirectory(Path.GetDirectoryName(paths.LibraryFile)!);
         var tmp = paths.LibraryFile + ".tmp";
-        await File.WriteAllTextAsync(tmp, JsonSerializer.Serialize(Current, Json), ct);
+        await File.WriteAllTextAsync(tmp, CoreJson.Serialize(Current), ct);
         File.Move(tmp, paths.LibraryFile, overwrite: true);
     }
 

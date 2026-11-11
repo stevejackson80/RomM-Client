@@ -64,7 +64,7 @@ public sealed class Pcsx2SetupTests : IDisposable
         Assert.False(File.Exists(Pcsx2Setup.IniPath(install) + ".partial-backup"));
     }
 
-    [Fact]
+    [WindowsFact]
     public async Task On_a_first_run_pcsx2_is_started_to_write_its_defaults_and_then_stopped()
     {
         var install = Install();
