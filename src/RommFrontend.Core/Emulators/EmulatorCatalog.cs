@@ -136,6 +136,8 @@ public static class EmulatorCatalog
                 // and a resume state saved when the game closes.
                 ini.Set("MemoryCards", "Card1Type", "PerGameFileTitle");
                 ini.Set("Main", "SaveStateOnExit", "true");
+                ini.Set("Main", "ConfirmPowerOff", "false"); // closing the game (or the controller quit combo) shouldn't ask "are you sure?"
+                DuckStationControls.Apply(ini); // the setup wizard is skipped, so map the controller ourselves
                 ini.Save();
             },
             SaveItems = EmulatorSaves.DuckStation,
@@ -167,6 +169,7 @@ public static class EmulatorCatalog
                 ini.Set("MemoryCards", "Slot1_Enable", "true");
                 ini.Set("MemoryCards", "Slot1_Filename", EmulatorSaves.Pcsx2CardName(ctx));
                 ini.Set("UI", "SaveStateOnShutdown", "true");
+                ini.Set("UI", "ConfirmShutdown", "false");
                 ini.Save();
             },
             SaveItems = EmulatorSaves.Pcsx2,

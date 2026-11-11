@@ -54,6 +54,18 @@ public sealed class IniFile
         return v;
     }
 
+    /// <summary>Adds another line for a key that may repeat (an input with several bindings), after any it already has.</summary>
+    public void Append(string section, string key, string value)
+    {
+        var header = $"[{section}]";
+        var s = _lines.FindIndex(l => l.Trim().Equals(header, StringComparison.OrdinalIgnoreCase));
+        if (s < 0) { Set(section, key, value); return; }
+        var end = s + 1;
+        while (end < _lines.Count && !_lines[end].TrimStart().StartsWith('[')) end++;
+        while (end > s + 1 && string.IsNullOrWhiteSpace(_lines[end - 1])) end--;   // keep it with the section, not the blank line after it
+        _lines.Insert(end, $"{key} = {value}");
+    }
+
     /// <summary>The current value of a key, or null when it is not set.</summary>
     public string? Get(string section, string key)
     {

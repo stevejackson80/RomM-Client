@@ -107,6 +107,7 @@ public sealed class EmulatorSavesTests : IDisposable
         var ini = File.ReadAllText(Path.Combine(ctx.InstallDir, "inis", "PCSX2.ini"));
         Assert.Contains("Slot1_Filename = romm-42.ps2", ini);
         Assert.Contains("SaveStateOnShutdown = true", ini);
+        Assert.Contains("ConfirmShutdown = false", ini);
         var card = EmulatorCatalog.ById("pcsx2")!.SaveItems!(ctx).Single(i => i.Kind == SaveKind.Save);
         Assert.Equal(Path.Combine(ctx.InstallDir, "memcards", "romm-42.ps2"), card.LocalPath);
     }

@@ -44,21 +44,26 @@ public sealed class PlayService(AppServices services, MainWindow ui)
 
         var lines = need.Select(s => $"\u2022  {Describe(s.Item)}: server {When(s.Server!.UpdatedAt)}" +
                                      (s.Local is null ? ", none on this computer" : $", this computer {When(s.Local.UpdatedAt)}")).ToList();
-        var options = new List<string> { "Continue with the server's save" };
-        if (need.Any(s => s.Local is not null)) options.Add("Keep this computer's save");
-        options.Add("Start fresh");
-        options.Add("Cancel");
+        // Short button names (they have to fit a row of four); the message says what each one does.
+        const string ServerChoice = "Server", LocalChoice = "Local", NewChoice = "New", CancelChoice = "Cancel";
+        var hasLocal = need.Any(s => s.Local is not null);
+        var options = new List<string> { ServerChoice };
+        if (hasLocal) options.Add(LocalChoice);
+        options.Add(NewChoice);
+        options.Add(CancelChoice);
 
         var pick = await ui.ChoiceAsync($"Saved progress \u2013 {rom.Title}",
             "Your RomM server has saved progress for this game that differs from this computer's.\n\n" + string.Join("\n", lines) +
-            "\n\nStarting fresh begins a new game and replaces the server's save the next time it syncs (a backup is kept on this computer).",
+            "\n\nServer \u2013 continue with the server's save" +
+            (hasLocal ? "\nLocal \u2013 keep this computer's save" : "") +
+            "\nNew \u2013 start a new game; it replaces the server's save once it saves (a backup is kept here)",
             0, options.ToArray());
-        if (pick < 0 || pick == options.Count - 1) return false;
+        if (pick < 0 || options[pick] == CancelChoice) return false;
 
         var choice = options[pick];
         try
         {
-            if (choice.StartsWith("Continue"))
+            if (choice == ServerChoice)
             {
                 using var progress = ui.BeginProgress("Downloading your save");
                 foreach (var s in need) await services.Saves.DownloadAsync(rom.Id, s, progress.Token);
@@ -66,7 +71,7 @@ public sealed class PlayService(AppServices services, MainWindow ui)
                 foreach (var s in check.Items.Where(i => !need.Contains(i) && i.Item.Kind == SaveKind.State && i.Local is not null))
                     services.Saves.DiscardLocal(rom.Id, s);
             }
-            else if (choice.StartsWith("Keep"))
+            else if (choice == LocalChoice)
             {
                 foreach (var s in need.Where(n => n.Local is not null)) services.Saves.KeepLocal(rom.Id, s);
             }
