@@ -131,12 +131,39 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings)
         };
     }
 
+    /// <summary>Gets the game file ready for this emulator (e.g. decrypting a 3DS game). A no-op for most emulators.</summary>
+    public async Task PrepareRomAsync(EmulatorRequirement req, string romPath, IReadOnlyList<string> biosFiles,
+        IProgress<(string stage, double fraction)>? progress, CancellationToken ct, int romId = 0)
+    {
+        var e = req.Emulator;
+        if (e.PrepareRom is null || FindExe(e) is not { } exe) return;
+        await e.PrepareRom(BuildContext(req, exe, romPath, biosFiles, romId), progress, ct);
+    }
+
     /// <summary>This game's save data on this computer (it need not exist yet). Empty when the emulator isn't covered.</summary>
     public IReadOnlyList<Saves.SaveItem> SaveItemsFor(EmulatorRequirement req, string romPath, int romId)
     {
         var e = req.Emulator;
         if (e.SaveItems is null || FindExe(e) is not { } exe) return [];
         return e.SaveItems(BuildContext(req, exe, romPath, [], romId));
+    }
+
+    /// <summary>Runs the emulator's after-start step (if it has one). Never throws: it is a convenience on top of playing.</summary>
+    public async Task AfterStartAsync(EmulatorRequirement req, string romPath, int romId, Process process, CancellationToken ct)
+    {
+        var e = req.Emulator;
+        if (e.AfterStart is null || FindExe(e) is not { } exe) return;
+        try { await e.AfterStart(BuildContext(req, exe, romPath, [], romId), process, ct); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { /* the game still plays */ }
+    }
+
+    /// <summary>Runs the emulator's before-stop step (if it has one) so the frontend can close it afterwards. Never throws.</summary>
+    public async Task BeforeStopAsync(EmulatorRequirement req, string romPath, int romId, Process process, CancellationToken ct)
+    {
+        var e = req.Emulator;
+        if (e.BeforeStop is null || FindExe(e) is not { } exe) return;
+        try { await e.BeforeStop(BuildContext(req, exe, romPath, [], romId), process, ct); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { /* close it anyway */ }
     }
 
     /// <summary>For "start fresh": removes this game's save data from the emulator's own folders so it really begins from nothing.</summary>
@@ -171,6 +198,8 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings)
         if (settings.ExtraArgs.TryGetValue(e.Id, out var extra) && !string.IsNullOrWhiteSpace(extra)) args += " " + extra;
 
         var psi = new ProcessStartInfo(exe, args) { WorkingDirectory = ctx.InstallDir, UseShellExecute = false };
+        if (e.Environment is { } vars)
+            foreach (var (key, value) in vars) psi.Environment[key] = value;
         return Process.Start(psi) ?? throw new InvalidOperationException($"Failed to start {e.Name}.");
     }
 }

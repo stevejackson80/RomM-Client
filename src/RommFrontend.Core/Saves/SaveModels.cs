@@ -31,7 +31,7 @@ public sealed class RommSave
     [JsonPropertyName("origin_device_id")] public string? OriginDeviceId { get; set; }
 
     /// <summary>Changes whenever the server's copy changes (its hash when it has one, else its timestamp and size).</summary>
-    public string Stamp => !string.IsNullOrEmpty(ContentHash) ? ContentHash : $"{UpdatedAt:O}|{FileSizeBytes}";
+    public string Stamp => !string.IsNullOrEmpty(ContentHash) ? ContentHash : SyncStamp.FromTime(UpdatedAt, FileSizeBytes);
 }
 
 /// <summary>A save state as the server describes it.</summary>
@@ -45,7 +45,33 @@ public sealed class RommState
     [JsonPropertyName("file_size_bytes")] public long FileSizeBytes { get; set; }
     [JsonPropertyName("updated_at")] public DateTimeOffset UpdatedAt { get; set; }
 
-    public string Stamp => $"{UpdatedAt:O}|{FileSizeBytes}";
+    public string Stamp => SyncStamp.FromTime(UpdatedAt, FileSizeBytes);
+}
+
+/// <summary>
+/// A short description of the server's copy that changes when the copy does. The server reports the same time with more digits
+/// right after an upload than when listing it later, so times are compared to the nearest second, not exactly.
+/// </summary>
+public static class SyncStamp
+{
+    public static string FromTime(DateTimeOffset updated, long size) => $"{updated.ToUnixTimeSeconds()}|{size}";
+
+    /// <summary>True when two stamps describe the same server copy (including stamps written by earlier versions, which kept the full time).</summary>
+    public static bool Same(string? a, string? b)
+    {
+        if (a == b) return true;
+        if (a is null || b is null) return false;
+        return Parse(a) is { } x && Parse(b) is { } y && x.size == y.size && Math.Abs(x.seconds - y.seconds) <= 1;
+    }
+
+    private static (long seconds, long size)? Parse(string stamp)
+    {
+        var bar = stamp.LastIndexOf('|');
+        if (bar <= 0 || !long.TryParse(stamp[(bar + 1)..], out var size)) return null;
+        var time = stamp[..bar];
+        if (long.TryParse(time, out var unix)) return (unix, size);
+        return DateTimeOffset.TryParse(time, null, System.Globalization.DateTimeStyles.RoundtripKind, out var t) ? (t.ToUnixTimeSeconds(), size) : null;
+    }
 }
 
 /// <summary>What the server holds for one item, in the form the sync logic needs.</summary>

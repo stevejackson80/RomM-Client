@@ -29,7 +29,7 @@ public static class SaveDecision
         if (last is null) return SaveAction.Conflict;
 
         var localChanged = !string.Equals(last.LocalHash, local.Hash, StringComparison.OrdinalIgnoreCase);
-        var serverChanged = last.ServerStamp != server.Stamp;
+        var serverChanged = !SyncStamp.Same(last.ServerStamp, server.Stamp);
         return (localChanged, serverChanged) switch
         {
             (false, false) => SaveAction.None,

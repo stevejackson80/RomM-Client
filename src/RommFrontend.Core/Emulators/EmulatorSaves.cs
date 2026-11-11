@@ -143,6 +143,40 @@ public static class EmulatorSaves
     public static IReadOnlyList<SaveItem> Xemu(LaunchContext ctx) =>
         [new SaveItem("autosave", SaveKind.Save, XemuDisk(ctx), "xemu")];
 
+    // ------------------------------------------------------------------ Azahar (Nintendo 3DS)
+
+    // Azahar's SD card lives under user/sdmc, with all-zero console ids.
+    private const string ZeroId = "00000000000000000000000000000000";
+
+    private static string AzaharSd(LaunchContext ctx) => Path.Combine(ctx.InstallDir, "user", "sdmc", "Nintendo 3DS", ZeroId, ZeroId);
+
+    /// <summary>The game's cartridge save: the title/&lt;category&gt;/&lt;id&gt;/data folder of Azahar's SD card.</summary>
+    public static string? AzaharSaveFolder(LaunchContext ctx) =>
+        N3dsRom.ProgramId(ctx.RomPath) is { } id
+            ? Path.Combine(AzaharSd(ctx), "title", ((uint)(id >> 32)).ToString("x8"), ((uint)id).ToString("x8"), "data")
+            : null;
+
+    /// <summary>Games that keep their save in extra data (named after the title's unique id) rather than the cartridge save.</summary>
+    public static string? AzaharExtData(LaunchContext ctx) =>
+        N3dsRom.ProgramId(ctx.RomPath) is { } id
+            ? Path.Combine(AzaharSd(ctx), "extdata", "00000000", (((uint)id) >> 8).ToString("X8"))
+            : null;
+
+    /// <summary>Azahar's quick-save slot (slot 0) for this game.</summary>
+    public static string? AzaharState(LaunchContext ctx) =>
+        N3dsRom.ProgramId(ctx.RomPath) is { } id
+            ? Path.Combine(ctx.InstallDir, "user", "states", $"{id:X16}.00.cst")
+            : null;
+
+    public static IReadOnlyList<SaveItem> Azahar(LaunchContext ctx)
+    {
+        var items = new List<SaveItem>();
+        if (AzaharSaveFolder(ctx) is { } save) items.Add(new SaveItem("autosave", SaveKind.Save, save, "azahar", IsFolder: true));
+        if (AzaharExtData(ctx) is { } ext) items.Add(new SaveItem("extdata", SaveKind.Save, ext, "azahar", IsFolder: true));
+        if (AzaharState(ctx) is { } state) items.Add(new SaveItem("autostate", SaveKind.State, state, "azahar"));
+        return items;
+    }
+
     // ------------------------------------------------------------------ Xenia (Xbox 360)
 
     private static string XeniaContent(LaunchContext ctx) => Path.Combine(ctx.InstallDir, "content");

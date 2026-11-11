@@ -187,9 +187,14 @@ public sealed class FakeRommServer : IDisposable
         return (body[start..end], name);
     }
 
-    private object Describe(StoredAsset a, bool isSave) => isSave
-        ? new { id = a.Id, rom_id = a.RomId, file_name = a.FileName, slot = a.Slot, emulator = a.Emulator, content_hash = a.Hash, file_size_bytes = a.Bytes.Length, updated_at = a.Updated, origin_device_id = a.Device }
-        : new { id = a.Id, rom_id = a.RomId, file_name = a.FileName, emulator = a.Emulator, core = (string?)null, file_size_bytes = a.Bytes.Length, updated_at = a.Updated };
+    /// <summary>Like the real server: an upload's response carries the time to the microsecond, a later listing only to the second.</summary>
+    private object Describe(StoredAsset a, bool isSave, bool listing = false)
+    {
+        var updated = listing ? new DateTime(a.Updated.Ticks - a.Updated.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc) : a.Updated.AddTicks(1234567);
+        return isSave
+            ? new { id = a.Id, rom_id = a.RomId, file_name = a.FileName, slot = a.Slot, emulator = a.Emulator, content_hash = a.Hash, file_size_bytes = a.Bytes.Length, updated_at = updated, origin_device_id = a.Device }
+            : new { id = a.Id, rom_id = a.RomId, file_name = a.FileName, emulator = a.Emulator, core = (string?)null, file_size_bytes = a.Bytes.Length, updated_at = updated };
+    }
 
     private void HandleAssets(HttpListenerContext ctx, string path, Action<object> json)
     {
@@ -204,7 +209,7 @@ public sealed class FakeRommServer : IDisposable
             {
                 LastSaveQuery = ctx.Request.Url.Query;
                 var rom = int.Parse(q["rom_id"] ?? "0");
-                json(store.Where(a => a.RomId == rom).Select(a => Describe(a, isSave)).ToArray());
+                json(store.Where(a => a.RomId == rom).Select(a => Describe(a, isSave, listing: true)).ToArray());
             }
             else if (parts.Length == 2 && ctx.Request.HttpMethod == "POST")
             {

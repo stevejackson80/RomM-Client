@@ -80,6 +80,11 @@ public sealed class EmulatorDefinition
     /// <summary>Called before every launch; must be idempotent. Writes portable markers, config, BIOS.</summary>
     public Action<LaunchContext>? Configure { get; init; }
     public required Func<LaunchContext, string> BuildArguments { get; init; }
+    /// <summary>
+    /// Optional step run once the game file is on disk and before the emulator starts (e.g. making a 3DS game Azahar accepts).
+    /// May take a while, so it reports progress; throw to stop the launch with a message for the player.
+    /// </summary>
+    public Func<LaunchContext, IProgress<(string stage, double fraction)>?, CancellationToken, Task>? PrepareRom { get; init; }
     /// <summary>Optional async pre-launch step (e.g. RPCS3 firmware install).</summary>
     public Func<LaunchContext, CancellationToken, Task>? Prepare { get; init; }
     /// <summary>
@@ -91,9 +96,15 @@ public sealed class EmulatorDefinition
     public Func<LaunchContext, IReadOnlyList<SaveItem>>? SaveItems { get; init; }
     /// <summary>Before launch: put this game's synced save data where the emulator reads it (for emulators with one shared save folder).</summary>
     public Action<LaunchContext>? RestoreSaves { get; init; }
+    /// <summary>Right after the emulator starts (e.g. to load a saved state once the game is running). Must not throw.</summary>
+    public Func<LaunchContext, System.Diagnostics.Process, CancellationToken, Task>? AfterStart { get; init; }
+    /// <summary>Just before the frontend closes the emulator (e.g. to save a state, for emulators that cannot do it themselves).</summary>
+    public Func<LaunchContext, System.Diagnostics.Process, CancellationToken, Task>? BeforeStop { get; init; }
     /// <summary>For "start fresh": remove this game's save data from the emulator's own folders (run before the synced store is cleared).</summary>
     public Action<LaunchContext>? ClearSaves { get; init; }
     /// <summary>After the game closes (given when it started): gather the files it wrote into this game's own save store.</summary>
     public Action<LaunchContext, DateTime>? CaptureSaves { get; init; }
+    /// <summary>Extra environment variables for the emulator process (e.g. to switch off a driver that hangs on some machines).</summary>
+    public IReadOnlyDictionary<string, string>? Environment { get; init; }
     public bool IsRetroArch { get; init; }
 }
