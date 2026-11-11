@@ -159,6 +159,30 @@ public sealed class RommApiClient : IDisposable
         return fileIds is { Count: > 0 } ? $"{path}?file_ids={string.Join(',', fileIds)}" : path;
     }
 
+    /// <summary>The device with this id if it is yours, otherwise null (deleted, or registered by another user).</summary>
+    public async Task<bool> DeviceExistsAsync(string deviceId, CancellationToken ct = default)
+    {
+        await EnsureAuthenticatedAsync(ct);
+        var path = "/api/devices/" + Uri.EscapeDataString(deviceId);
+        using var resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Get, _baseUrl + path), ct);
+        if (resp.IsSuccessStatusCode) return true;
+        if (resp.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden) return false;
+        throw new RommApiException($"GET {path} failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
+    }
+
+    /// <summary>Registers this computer under the logged-in user and returns the server's device id.</summary>
+    public async Task<string> RegisterDeviceAsync(DeviceRegistration device, CancellationToken ct = default)
+    {
+        await EnsureAuthenticatedAsync(ct);
+        var json = JsonSerializer.Serialize(device);
+        using var resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/devices")
+            { Content = new StringContent(json, Encoding.UTF8, "application/json") }, ct);
+        if (!resp.IsSuccessStatusCode)
+            throw new RommApiException($"POST /api/devices failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
+        return doc.RootElement.GetProperty("device_id").GetString() ?? throw new RommApiException("The server did not return a device id.");
+    }
+
     /// <summary>Every play session recorded on the server (all devices).</summary>
     public Task<List<PlaySessionRecord>> GetPlaySessionsAsync(CancellationToken ct = default) =>
         GetJsonAsync<List<PlaySessionRecord>>("/api/play-sessions?limit=10000", ct);

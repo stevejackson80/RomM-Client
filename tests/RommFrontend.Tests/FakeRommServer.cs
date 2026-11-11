@@ -28,6 +28,9 @@ public sealed class FakeRommServer : IDisposable
         (null, new DateTime(2026, 1, 3, 10, 0, 0, DateTimeKind.Utc), new DateTime(2026, 1, 3, 11, 0, 0, DateTimeKind.Utc), 3_600_000),
     };
     public string? LastIngestDeviceId;
+    public readonly List<string> Devices = new();        // device ids registered for the logged-in user
+    public string? LastDeviceBody;
+    public int DeviceRegistrations;
     public string? LastPropsBody;
     public string? LastPropsQuery;
     public int? LastPropsRomId;
@@ -108,6 +111,19 @@ public sealed class FakeRommServer : IDisposable
                                            rating = 8, difficulty = 3, completion = 40, status = "incomplete" } },
                 };
                 Json(new { items = all.Skip(offset).Take(limit), total = all.Length, limit, offset });
+            }
+            else if (path == "/api/devices" && ctx.Request.HttpMethod == "POST")
+            {
+                LastDeviceBody = new StreamReader(ctx.Request.InputStream).ReadToEnd();
+                var id = "dev-" + (++DeviceRegistrations);
+                Devices.Add(id);
+                res.StatusCode = 201;
+                Json(new { device_id = id, name = "x", created_at = "2026-01-01T00:00:00Z" });
+            }
+            else if (path.StartsWith("/api/devices/") && ctx.Request.HttpMethod == "GET")
+            {
+                if (Devices.Contains(path["/api/devices/".Length..])) Json(new { id = path["/api/devices/".Length..] });
+                else res.StatusCode = 404;
             }
             else if (path == "/api/play-sessions") HandlePlaySessions(ctx, Json);
             else if (path.StartsWith("/api/roms/") && path.EndsWith("/props")) HandleProps(ctx, path, Json);

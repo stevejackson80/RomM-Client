@@ -100,7 +100,7 @@ public sealed class StatsServerTests : IDisposable
     [Fact]
     public void Short_sessions_are_not_recorded()
     {
-        var stats = new StatsService(_paths.StatsOutboxFile, "dev");
+        var stats = new StatsService(_paths.StatsOutboxFile, () => "dev");
         Assert.False(stats.Record(170, T0, T0.AddSeconds(3)));
         Assert.Equal(0, stats.PendingCount);
     }
@@ -110,7 +110,7 @@ public sealed class StatsServerTests : IDisposable
     {
         var lib = new LibraryService(_paths);
         var snap = await lib.SyncAsync(_client, null, default);
-        var stats = new StatsService(_paths.StatsOutboxFile, "device-1");
+        var stats = new StatsService(_paths.StatsOutboxFile, () => "device-1");
 
         Assert.True(stats.Record(170, T0, T0.AddMinutes(20)));
         Assert.Equal(2_700_000 + 1_200_000, stats.TotalMs(snap, 170));   // pending time already shows
@@ -128,14 +128,14 @@ public sealed class StatsServerTests : IDisposable
     [Fact]
     public async Task Offline_sessions_wait_in_the_outbox_and_survive_a_restart()
     {
-        var stats = new StatsService(_paths.StatsOutboxFile, "d");
+        var stats = new StatsService(_paths.StatsOutboxFile, () => "d");
         stats.Record(170, T0, T0.AddMinutes(5));
         _server.StatsUnavailable = true;
 
         Assert.Equal(0, await stats.FlushAsync(_client, default));
         Assert.Equal(1, stats.PendingCount);
 
-        var restarted = new StatsService(_paths.StatsOutboxFile, "d");
+        var restarted = new StatsService(_paths.StatsOutboxFile, () => "d");
         Assert.Equal(300_000, restarted.PendingMs(170));
 
         _server.StatsUnavailable = false;
@@ -146,13 +146,13 @@ public sealed class StatsServerTests : IDisposable
     [Fact]
     public async Task Sending_the_same_session_twice_does_not_double_count()
     {
-        var stats = new StatsService(_paths.StatsOutboxFile, "d");
+        var stats = new StatsService(_paths.StatsOutboxFile, () => "d");
         stats.Record(170, T0, T0.AddMinutes(5));
         await stats.FlushAsync(_client, default);
         var before = _server.Sessions.Count;
 
         // e.g. the app closed before it could clear its outbox, so it sends the same session again
-        var again = new StatsService(_paths.StatsOutboxFile + ".2", "d");
+        var again = new StatsService(_paths.StatsOutboxFile + ".2", () => "d");
         again.Record(170, T0, T0.AddMinutes(5));
         Assert.Equal(1, await again.FlushAsync(_client, default));   // the server says "already have it" and that's fine
 
@@ -188,6 +188,55 @@ public sealed class StatsServerTests : IDisposable
     {
         await _client.UpdateRomPropsAsync(170, new RomUserWrite { NowPlaying = true, Status = RomStatus.Incomplete }, updateLastPlayed: true, default);
         Assert.Contains("update_last_played=true", _server.LastPropsQuery);
+    }
+
+    private static DeviceRegistration Me => DeviceRegistration.ForThisComputer("1.2.3");
+
+    [Fact]
+    public async Task First_run_registers_this_computer_and_keeps_the_servers_id()
+    {
+        var id = await StatsService.EnsureDeviceAsync(_client, null, Me, default);
+
+        Assert.Equal("dev-1", id);
+        Assert.Contains($"\"name\":\"{Environment.MachineName}\"", _server.LastDeviceBody);
+        Assert.Contains("\"client\":\"RomM Frontend\"", _server.LastDeviceBody);
+        Assert.Contains("\"allow_existing\":true", _server.LastDeviceBody);   // never adds a duplicate of this computer
+    }
+
+    [Fact]
+    public async Task A_known_device_is_reused_not_registered_again()
+    {
+        var id = await StatsService.EnsureDeviceAsync(_client, null, Me, default);
+        Assert.Equal(id, await StatsService.EnsureDeviceAsync(_client, id, Me, default));
+        Assert.Equal(1, _server.DeviceRegistrations);
+    }
+
+    [Fact]
+    public async Task A_device_the_server_no_longer_has_or_that_belongs_to_another_user_is_replaced()
+    {
+        // The saved id isn't one of this user's devices (deleted on the server, or issued under another login).
+        var id = await StatsService.EnsureDeviceAsync(_client, "someone-elses-device", Me, default);
+        Assert.Equal("dev-1", id);
+    }
+
+    [Fact]
+    public async Task When_the_server_cant_be_asked_the_saved_device_is_kept()
+    {
+        _client.Dispose();
+        var offline = new RommApiClient("http://127.0.0.1:9", "u", "p", false);
+        Assert.Equal("saved", await StatsService.EnsureDeviceAsync(offline, "saved", Me, default));
+        Assert.Null(await StatsService.EnsureDeviceAsync(offline, null, Me, default));
+        offline.Dispose();
+    }
+
+    [Fact]
+    public async Task Sessions_are_filed_under_the_registered_device()
+    {
+        var id = await StatsService.EnsureDeviceAsync(_client, null, Me, default);
+        var stats = new StatsService(_paths.StatsOutboxFile, () => id);
+        stats.Record(170, T0, T0.AddMinutes(5));
+        await stats.FlushAsync(_client, default);
+        Assert.Equal("dev-1", _server.LastIngestDeviceId);
     }
 
     [Fact]

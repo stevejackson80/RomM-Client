@@ -300,6 +300,7 @@ public partial class MainWindow : Window
         try
         {
             var status = new Progress<string>(s => progress.Report((s, double.NaN)));
+            await _svc.EnsureDeviceAsync(_svc.Client);
             await _svc.Stats.FlushAsync(_svc.Client, progress.Token); // send any play sessions saved while offline first
             await _svc.Library.SyncAsync(_svc.Client, status, progress.Token);
             StatusText.Text = $"Synced {_svc.Library.Current!.Roms.Count} games";

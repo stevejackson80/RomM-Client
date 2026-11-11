@@ -26,8 +26,7 @@ public sealed class AppServices
         Paths = paths;
         Library = new LibraryService(paths);
         History = new PlayHistory(paths.HistoryFile);
-        if (string.IsNullOrEmpty(settings.DeviceId)) { settings.DeviceId = Guid.NewGuid().ToString(); store.Save(settings); }
-        Stats = new StatsService(paths.StatsOutboxFile, settings.DeviceId);
+        Stats = new StatsService(paths.StatsOutboxFile, () => string.IsNullOrEmpty(Settings.DeviceId) ? null : Settings.DeviceId);
         Cache = new CacheService(paths, () => Client);
         Emulators = new EmulatorManager(paths, settings);
     }
@@ -74,10 +73,30 @@ public sealed class AppServices
         if (client is null) return;
         try
         {
+            await EnsureDeviceAsync(client);
             await Stats.FlushAsync(client, CancellationToken.None);
             if (await Library.RefreshPlaytimeAsync(client, CancellationToken.None)) StatsChanged?.Invoke();
         }
         catch (Exception) { /* stats are best-effort; the outbox keeps anything unsent */ }
+    }
+
+    private string? _deviceCheckedFor;
+
+    /// <summary>Registers this computer with the server (once per connection) so play sessions are filed under it.</summary>
+    public async Task EnsureDeviceAsync(RommApiClient client)
+    {
+        var owner = $"{client.BaseUrl}|{Settings.Username}|{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Settings.ProtectedSecret ?? "")))[..12]}";
+        if (_deviceCheckedFor == owner) return;
+        var saved = Settings.DeviceOwner == owner ? Settings.DeviceId : null; // issued to a different server or login: don't reuse
+        var version = typeof(AppServices).Assembly.GetName().Version?.ToString(3);
+        var id = await StatsService.EnsureDeviceAsync(client, saved, DeviceRegistration.ForThisComputer(version), CancellationToken.None);
+        if (id is null) return; // couldn't reach the server; try again next time
+        _deviceCheckedFor = owner;
+        if (Settings.DeviceId != id || Settings.DeviceOwner != owner)
+        {
+            Settings.DeviceId = id; Settings.DeviceOwner = owner;
+            SaveSettings();
+        }
     }
 
     public void NotifyStatsChanged() => StatsChanged?.Invoke();

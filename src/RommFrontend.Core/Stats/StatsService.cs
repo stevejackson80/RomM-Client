@@ -14,11 +14,11 @@ public sealed class StatsService
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
     private readonly string _file;
-    private readonly string _deviceId;
+    private readonly Func<string?> _deviceId;
     private readonly object _gate = new();
     private readonly List<PlaySessionEntry> _pending;
 
-    public StatsService(string outboxFile, string deviceId)
+    public StatsService(string outboxFile, Func<string?> deviceId)
     {
         _file = outboxFile;
         _deviceId = deviceId;
@@ -64,7 +64,7 @@ public sealed class StatsService
         if (batch.Count == 0) return 0;
 
         PlaySessionIngestResponse resp;
-        try { resp = await client.IngestPlaySessionsAsync(new PlaySessionIngestPayload { DeviceId = _deviceId, Sessions = batch }, ct); }
+        try { resp = await client.IngestPlaySessionsAsync(new PlaySessionIngestPayload { DeviceId = _deviceId(), Sessions = batch }, ct); }
         catch (RommApiException) { return 0; } // offline, or the server refused: try again next time
 
         // "created", "duplicate" and "skipped" (already there) are both finished with; anything else stays queued.
@@ -78,6 +78,20 @@ public sealed class StatsService
             Save();
         }
         return done.Count;
+    }
+
+    /// <summary>
+    /// Makes sure this computer is in the server's device list under the logged-in user. Returns the device id to keep
+    /// (a saved one is checked first, so another user's device or a deleted one is replaced), or null if the server can't say.
+    /// </summary>
+    public static async Task<string?> EnsureDeviceAsync(RommApiClient client, string? savedId, DeviceRegistration me, CancellationToken ct)
+    {
+        try
+        {
+            if (!string.IsNullOrEmpty(savedId) && await client.DeviceExistsAsync(savedId, ct)) return savedId;
+            return await client.RegisterDeviceAsync(me, ct);
+        }
+        catch (RommApiException) { return string.IsNullOrEmpty(savedId) ? null : savedId; } // offline or no permission: keep what we had
     }
 
     private List<PlaySessionEntry> Load()
