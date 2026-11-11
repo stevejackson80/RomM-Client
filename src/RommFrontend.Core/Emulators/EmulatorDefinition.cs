@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using RommFrontend.Core.Saves;
 using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Core.Emulators;
@@ -57,6 +58,8 @@ public sealed class LaunchContext
     public required string ExePath { get; init; }
     public required string PlatformSlug { get; init; }
     public string? CorePath { get; init; }
+    /// <summary>The RomM id of the game being launched (0 when unknown); keeps each game's saves apart.</summary>
+    public int RomId { get; init; }
     /// <summary>Name to use for emulators that need a player profile (the server login name, tidied up as needed).</summary>
     public string? PlayerName { get; init; }
     public required IReadOnlyList<string> BiosFiles { get; init; }
@@ -84,5 +87,13 @@ public sealed class EmulatorDefinition
     /// Returns a message to show the player, or null when everything needed is there.
     /// </summary>
     public Func<IReadOnlyList<string>, string?>? CheckFirmware { get; init; }
+    /// <summary>Where this emulator keeps one game's save data, for syncing with the server. Null = not supported yet.</summary>
+    public Func<LaunchContext, IReadOnlyList<SaveItem>>? SaveItems { get; init; }
+    /// <summary>Before launch: put this game's synced save data where the emulator reads it (for emulators with one shared save folder).</summary>
+    public Action<LaunchContext>? RestoreSaves { get; init; }
+    /// <summary>For "start fresh": remove this game's save data from the emulator's own folders (run before the synced store is cleared).</summary>
+    public Action<LaunchContext>? ClearSaves { get; init; }
+    /// <summary>After the game closes (given when it started): gather the files it wrote into this game's own save store.</summary>
+    public Action<LaunchContext, DateTime>? CaptureSaves { get; init; }
     public bool IsRetroArch { get; init; }
 }

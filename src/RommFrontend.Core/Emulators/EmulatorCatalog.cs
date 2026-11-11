@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using RommFrontend.Core.Saves;
 using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Core.Emulators;
@@ -28,6 +29,22 @@ public static class EmulatorCatalog
         if (!File.Exists(path)) File.WriteAllText(path, "");
     }
 
+    // RetroArch keeps each game's saves in its own folder (by RomM id), so two games with the same file name can't clash
+    // and the files are always where the sync expects them.
+    private static string RetroArchSaveDir(LaunchContext ctx) => Path.Combine(ctx.Paths.Root, "saves", "retroarch", ctx.RomId.ToString());
+    private static string RetroArchStateDir(LaunchContext ctx) => Path.Combine(ctx.Paths.Root, "states", "retroarch", ctx.RomId.ToString());
+
+    internal static IReadOnlyList<SaveItem> RetroArchSaves(LaunchContext ctx)
+    {
+        var name = Path.GetFileNameWithoutExtension(ctx.RomPath);
+        var core = ctx.CorePath is null ? null : Path.GetFileNameWithoutExtension(ctx.CorePath);
+        return
+        [
+            new SaveItem("autosave", SaveKind.Save, Path.Combine(RetroArchSaveDir(ctx), name + ".srm"), "retroarch", core),
+            new SaveItem("autostate", SaveKind.State, Path.Combine(RetroArchStateDir(ctx), name + ".state.auto"), "retroarch", core),
+        ];
+    }
+
     public static readonly EmulatorDefinition RetroArch = new()
     {
         Id = "retroarch",
@@ -45,8 +62,13 @@ public static class EmulatorCatalog
             cfg.Set("video_fullscreen", "true");
             cfg.Set("video_windowed_fullscreen", "true");
             cfg.Set("system_directory", Path.Combine(ctx.InstallDir, "system"));
-            cfg.Set("savefile_directory", Path.Combine(ctx.Paths.Root, "saves", "retroarch"));
-            cfg.Set("savestate_directory", Path.Combine(ctx.Paths.Root, "states", "retroarch"));
+            cfg.Set("savefile_directory", RetroArchSaveDir(ctx));
+            cfg.Set("savestate_directory", RetroArchStateDir(ctx));
+            cfg.Set("sort_savefiles_enable", "false");
+            cfg.Set("sort_savestates_enable", "false");
+            // Save the game's state when it is closed and pick it up again on the next start, so play resumes where it stopped.
+            cfg.Set("savestate_auto_save", "true");
+            cfg.Set("savestate_auto_load", "true");
             // RetroArch's default WASAPI driver fails on devices that expose only a multichannel (e.g. 7.1)
             // shared-mode format: audio is then disabled, nothing throttles the core, and games run far too fast.
             // XAudio2 negotiates stereo through Windows' mixer and works on those devices.
@@ -68,9 +90,10 @@ public static class EmulatorCatalog
             cfg.Set("libretro_directory", Path.Combine(ctx.InstallDir, "cores"));
             cfg.Set("libretro_info_path", Path.Combine(ctx.InstallDir, "info"));
             cfg.Save();
-            Directory.CreateDirectory(Path.Combine(ctx.Paths.Root, "saves", "retroarch"));
-            Directory.CreateDirectory(Path.Combine(ctx.Paths.Root, "states", "retroarch"));
+            Directory.CreateDirectory(RetroArchSaveDir(ctx));
+            Directory.CreateDirectory(RetroArchStateDir(ctx));
         },
+        SaveItems = RetroArchSaves,
         BuildArguments = ctx => $"-L {Q(ctx.CorePath!)} --fullscreen {Q(ctx.RomPath)}",
     };
 
@@ -90,9 +113,18 @@ public static class EmulatorCatalog
                 ini.Set("Main", "SetupWizardIncomplete", "false");
                 ini.Set("Main", "StartFullscreen", "true");
                 ini.Set("BIOS", "SearchDirectory", "bios");
+                // One memory card per game (named after the game file) so each RomM game has its own save to sync,
+                // and a resume state saved when the game closes.
+                ini.Set("MemoryCards", "Card1Type", "PerGameFileTitle");
+                ini.Set("Main", "SaveStateOnExit", "true");
                 ini.Save();
             },
-            BuildArguments = ctx => $"-batch -fullscreen -- {Q(ctx.RomPath)}",
+            SaveItems = EmulatorSaves.DuckStation,
+            CaptureSaves = EmulatorSaves.DuckStationCapture,
+            BuildArguments = ctx =>
+                File.Exists(EmulatorSaves.DuckStationResume(ctx))
+                    ? $"-batch -fullscreen -statefile {Q(EmulatorSaves.DuckStationResume(ctx))} -- {Q(ctx.RomPath)}"   // pick up where it was left
+                    : $"-batch -fullscreen -- {Q(ctx.RomPath)}",
         },
         new()
         {
@@ -112,9 +144,18 @@ public static class EmulatorCatalog
                     ? Directory.EnumerateFiles(bios, "*.bin").OrderByDescending(f => new FileInfo(f).Length).FirstOrDefault()
                     : null;
                 if (main != null) ini.Set("Filenames", "BIOS", Path.GetFileName(main));
+                // A memory card of its own for each game (made on first use), and a resume state saved when it closes.
+                ini.Set("MemoryCards", "Slot1_Enable", "true");
+                ini.Set("MemoryCards", "Slot1_Filename", EmulatorSaves.Pcsx2CardName(ctx));
+                ini.Set("UI", "SaveStateOnShutdown", "true");
                 ini.Save();
             },
-            BuildArguments = ctx => $"-batch -fullscreen -- {Q(ctx.RomPath)}",
+            SaveItems = EmulatorSaves.Pcsx2,
+            CaptureSaves = EmulatorSaves.Pcsx2Capture,
+            BuildArguments = ctx =>
+                File.Exists(EmulatorSaves.Pcsx2Resume(ctx))
+                    ? $"-batch -fullscreen -statefile {Q(EmulatorSaves.Pcsx2Resume(ctx))} -- {Q(ctx.RomPath)}"
+                    : $"-batch -fullscreen -- {Q(ctx.RomPath)}",
         },
         new()
         {
@@ -147,6 +188,10 @@ public static class EmulatorCatalog
                 ini.Set("Graphics", "FullScreen", "True");
                 ini.Save();
             },
+            SaveItems = EmulatorSaves.Ppsspp,
+            RestoreSaves = EmulatorSaves.PpssppRestore,
+            ClearSaves = EmulatorSaves.PpssppClear,
+            CaptureSaves = EmulatorSaves.PpssppCapture,
             BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen",
         },
         new()
@@ -156,6 +201,7 @@ public static class EmulatorCatalog
             ExeName = "melonDS.exe",
             Platforms = ["nds"],
             Configure = ctx => CopyBios(ctx.BiosFiles, ctx.InstallDir), // bios7/bios9/firmware.bin next to exe (portable)
+            SaveItems = EmulatorSaves.MelonDs,
             BuildArguments = ctx => $"-f {Q(ctx.RomPath)}",
         },
         new()
@@ -186,6 +232,7 @@ public static class EmulatorCatalog
             ExeName = "xemu.exe",
             Platforms = ["xbox"],
             CheckFirmware = files => XboxFiles.Classify(files).Problem(),
+            SaveItems = EmulatorSaves.Xemu,
             Configure = ctx =>
             {
                 var xbox = XboxFiles.Classify(ctx.BiosFiles);
@@ -194,7 +241,9 @@ public static class EmulatorCatalog
                 var dir = Path.Combine(ctx.InstallDir, "xbox");
                 Directory.CreateDirectory(dir);
                 CopyBios([xbox.Mcpx!, xbox.Bios!], dir);
-                var hdd = Path.Combine(dir, Path.GetFileName(xbox.Hdd!));
+                // Each game gets a hard disk image of its own, started from the server's blank one, because the Xbox keeps
+                // its saves on the disk: that makes a game's saves a single file that can be synced on its own.
+                var hdd = EmulatorSaves.XemuDisk(ctx);
                 if (!File.Exists(hdd)) File.Copy(xbox.Hdd!, hdd); // never overwrite: it holds the saves
 
                 Touch(Path.Combine(ctx.InstallDir, "xemu.toml")); // an xemu.toml beside the exe turns on portable mode
@@ -233,6 +282,10 @@ public static class EmulatorCatalog
                     toml.Set("Profiles", "logged_profile_slot_0_xuid", "\"" + xuid + "\"");
                 toml.Save();
             },
+            SaveItems = EmulatorSaves.Xenia,
+            RestoreSaves = EmulatorSaves.XeniaRestore,
+            ClearSaves = EmulatorSaves.XeniaClear,
+            CaptureSaves = EmulatorSaves.XeniaCapture,
             Prepare = (ctx, ct) => XeniaGameConfigs.EnsureAsync(Path.Combine(ctx.InstallDir, "config"), ct),
             BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen=true",
         },

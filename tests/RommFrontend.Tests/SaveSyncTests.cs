@@ -1,0 +1,341 @@
+using RommFrontend.Core.Api;
+using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Saves;
+using RommFrontend.Core.Storage;
+
+namespace RommFrontend.Tests;
+
+public sealed class SaveDecisionTests
+{
+    private static LocalCopy Local(string hash) => new(hash, DateTimeOffset.UtcNow, 10);
+    private static ServerCopy Server(string stamp, string? hash = null) => new(1, stamp, hash, DateTimeOffset.UtcNow, 10, null);
+    private static SyncRecord Last(string local, string server) => new() { LocalHash = local, ServerStamp = server };
+
+    [Fact] public void Nothing_anywhere_is_nothing_to_do() => Assert.Equal(SaveAction.None, SaveDecision.Decide(null, null, null));
+    [Fact] public void Only_this_computer_has_a_save_so_it_goes_up() => Assert.Equal(SaveAction.Upload, SaveDecision.Decide(Local("a"), null, null));
+    [Fact] public void Only_the_server_has_a_save_so_it_comes_down() => Assert.Equal(SaveAction.Download, SaveDecision.Decide(null, Server("s"), null));
+    [Fact] public void Identical_contents_need_nothing() => Assert.Equal(SaveAction.None, SaveDecision.Decide(Local("ABC"), Server("s", "abc"), null));
+    [Fact] public void Two_different_saves_never_synced_before_are_a_conflict() => Assert.Equal(SaveAction.Conflict, SaveDecision.Decide(Local("a"), Server("s"), null));
+    [Fact] public void Nothing_changed_since_the_last_sync() => Assert.Equal(SaveAction.None, SaveDecision.Decide(Local("a"), Server("s"), Last("a", "s")));
+    [Fact] public void Only_this_computer_changed() => Assert.Equal(SaveAction.Upload, SaveDecision.Decide(Local("b"), Server("s"), Last("a", "s")));
+    [Fact] public void Only_the_server_changed() => Assert.Equal(SaveAction.Download, SaveDecision.Decide(Local("a"), Server("t"), Last("a", "s")));
+    [Fact] public void Both_changed_is_a_conflict() => Assert.Equal(SaveAction.Conflict, SaveDecision.Decide(Local("b"), Server("t"), Last("a", "s")));
+    [Fact] public void A_save_removed_here_is_offered_again_from_the_server() => Assert.Equal(SaveAction.Download, SaveDecision.Decide(null, Server("s"), Last("a", "s")));
+}
+
+public sealed class SaveSyncTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-savesync-" + Guid.NewGuid().ToString("N"));
+    private readonly FakeRommServer _server = new();
+    private readonly AppPaths _paths;
+    private readonly RommApiClient _client;
+    private RommApiClient? _active;
+    private const int Rom = 170;
+
+    public SaveSyncTests()
+    {
+        _paths = new AppPaths(_root);
+        _paths.EnsureCreated();
+        _client = new RommApiClient(_server.Url, "u", "p", false);
+        _active = _client;
+    }
+
+    public void Dispose() { _client.Dispose(); _server.Dispose(); try { Directory.Delete(_root, true); } catch { } }
+
+    private SaveSyncService Service() => new(_paths, () => _active, () => "dev-1");
+
+    private string Srm => Path.Combine(_root, "work", "Road Rash.srm");
+    private string StateFile => Path.Combine(_root, "work", "Road Rash.state.auto");
+
+    private SaveItem SaveItem_ => new("autosave", SaveKind.Save, Srm, "retroarch", "genesis_plus_gx_libretro");
+    private SaveItem StateItem => new("autostate", SaveKind.State, StateFile, "retroarch", "genesis_plus_gx_libretro");
+
+    private void WriteLocal(string path, string content)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content);
+    }
+
+    private static SaveStatus Only(SaveCheck c, SaveKind kind) => c.Items.Single(i => i.Item.Kind == kind);
+
+    [Fact]
+    public async Task A_new_local_save_is_uploaded_once_and_then_left_alone()
+    {
+        var svc = Service();
+        WriteLocal(Srm, "battery save v1");
+        IReadOnlyList<SaveItem> items = [SaveItem_];
+
+        Assert.Equal(1, await svc.PushChangesAsync(Rom, items, default));
+        Assert.Single(_server.Saves);
+        Assert.Equal("Road Rash.srm", _server.Saves[0].FileName);
+        Assert.Equal("autosave", _server.Saves[0].Slot);
+        Assert.Equal("retroarch", _server.Saves[0].Emulator);
+        Assert.Equal("battery save v1", System.Text.Encoding.UTF8.GetString(_server.Saves[0].Bytes));
+
+        Assert.Equal(0, await svc.PushChangesAsync(Rom, items, default));      // nothing changed
+        Assert.Equal(1, _server.SaveUploads);
+        Assert.Equal(0, _server.SaveUpdates);
+    }
+
+    [Fact]
+    public async Task A_changed_save_replaces_the_servers_copy_in_place()
+    {
+        var svc = Service();
+        WriteLocal(Srm, "v1");
+        await svc.PushChangesAsync(Rom, [SaveItem_], default);
+
+        WriteLocal(Srm, "v2 with more progress");
+        Assert.Equal(1, await svc.PushChangesAsync(Rom, [SaveItem_], default));
+
+        Assert.Single(_server.Saves);
+        Assert.Equal(1, _server.SaveUpdates);
+        Assert.Equal("v2 with more progress", System.Text.Encoding.UTF8.GetString(_server.Saves[0].Bytes));
+    }
+
+    [Fact]
+    public async Task A_save_on_the_server_but_not_here_is_offered_and_downloaded_on_request()
+    {
+        var other = Service();
+        WriteLocal(Srm, "from the laptop");
+        await other.PushChangesAsync(Rom, [SaveItem_], default);
+        File.Delete(Srm);
+
+        var svc = new SaveSyncService(new AppPaths(Path.Combine(_root, "second")), () => _active, () => "dev-2");
+        var check = await svc.InspectAsync(Rom, [SaveItem_], default);
+
+        Assert.True(check.Online);
+        Assert.Equal(SaveAction.Download, Only(check, SaveKind.Save).Action);
+        Assert.Single(check.NeedingChoice);
+
+        await svc.DownloadAsync(Rom, Only(check, SaveKind.Save), default);
+
+        Assert.Equal("from the laptop", File.ReadAllText(Srm));
+        Assert.Equal(SaveAction.None, Only(await svc.InspectAsync(Rom, [SaveItem_], default), SaveKind.Save).Action);   // now in step
+    }
+
+    [Fact]
+    public async Task Two_different_saves_that_were_never_compared_ask_the_player()
+    {
+        WriteLocal(Srm, "server version");
+        await Service().PushChangesAsync(Rom, [SaveItem_], default);
+
+        var second = new SaveSyncService(new AppPaths(Path.Combine(_root, "second")), () => _active, () => "dev-2");
+        WriteLocal(Srm, "my own different version");
+        var check = await second.InspectAsync(Rom, [SaveItem_], default);
+
+        Assert.Equal(SaveAction.Conflict, Only(check, SaveKind.Save).Action);
+        Assert.Single(check.NeedingChoice);
+    }
+
+    [Fact]
+    public async Task Downloading_over_a_local_save_keeps_a_backup_of_it()
+    {
+        WriteLocal(Srm, "server version");
+        await Service().PushChangesAsync(Rom, [SaveItem_], default);
+
+        var second = new SaveSyncService(new AppPaths(Path.Combine(_root, "second")), () => _active, () => "dev-2");
+        WriteLocal(Srm, "precious local progress");
+        var check = await second.InspectAsync(Rom, [SaveItem_], default);
+        await second.DownloadAsync(Rom, Only(check, SaveKind.Save), default);
+
+        Assert.Equal("server version", File.ReadAllText(Srm));
+        var backups = Directory.GetFiles(second.BackupRoot, "*", SearchOption.AllDirectories);
+        Assert.Single(backups);
+        Assert.Equal("precious local progress", File.ReadAllText(backups[0]));
+    }
+
+    [Fact]
+    public async Task Start_fresh_removes_the_local_save_keeps_a_backup_and_the_next_save_replaces_the_servers()
+    {
+        var svc = Service();
+        WriteLocal(Srm, "old progress");
+        await svc.PushChangesAsync(Rom, [SaveItem_], default);
+
+        var check = await svc.InspectAsync(Rom, [SaveItem_], default);
+        svc.StartFresh(Rom, Only(check, SaveKind.Save));
+
+        Assert.False(File.Exists(Srm));                                                       // a new game starts with nothing
+        Assert.Single(Directory.GetFiles(svc.BackupRoot, "*", SearchOption.AllDirectories)); // but the old one is safe
+        Assert.Equal("old progress", System.Text.Encoding.UTF8.GetString(_server.Saves[0].Bytes));   // the server is untouched until play happens
+
+        WriteLocal(Srm, "brand new game");                                                    // the player plays and quits
+        Assert.Equal(1, await svc.PushChangesAsync(Rom, [SaveItem_], default));
+
+        Assert.Single(_server.Saves);
+        Assert.Equal("brand new game", System.Text.Encoding.UTF8.GetString(_server.Saves[0].Bytes));
+    }
+
+    [Fact]
+    public async Task Start_fresh_without_playing_never_wipes_the_server()
+    {
+        var svc = Service();
+        WriteLocal(Srm, "old progress");
+        await svc.PushChangesAsync(Rom, [SaveItem_], default);
+        svc.StartFresh(Rom, Only(await svc.InspectAsync(Rom, [SaveItem_], default), SaveKind.Save));
+
+        Assert.Equal(0, await svc.PushChangesAsync(Rom, [SaveItem_], default));               // quit straight away: no save exists
+        Assert.Equal("old progress", System.Text.Encoding.UTF8.GetString(_server.Saves[0].Bytes));
+    }
+
+    [Fact]
+    public async Task Keeping_this_computers_save_replaces_the_servers_at_the_next_sync()
+    {
+        WriteLocal(Srm, "server version");
+        await Service().PushChangesAsync(Rom, [SaveItem_], default);
+
+        var second = new SaveSyncService(new AppPaths(Path.Combine(_root, "second")), () => _active, () => "dev-2");
+        WriteLocal(Srm, "my version");
+        second.KeepLocal(Rom, Only(await second.InspectAsync(Rom, [SaveItem_], default), SaveKind.Save));
+
+        Assert.Equal(1, await second.PushChangesAsync(Rom, [SaveItem_], default));
+        Assert.Equal("my version", System.Text.Encoding.UTF8.GetString(_server.Saves[0].Bytes));
+    }
+
+    [Fact]
+    public async Task Offline_play_is_remembered_and_sent_when_the_server_is_back()
+    {
+        var svc = Service();
+        WriteLocal(Srm, "played offline");
+        _active = null;                                                    // no connection
+
+        Assert.Equal(0, await svc.PushChangesAsync(Rom, [SaveItem_], default));
+        Assert.Equal(1, svc.PendingCount);
+        Assert.Empty(_server.Saves);
+
+        _active = _client;                                                 // back online
+        var again = Service();                                             // even after a restart
+        Assert.Equal(1, again.PendingCount);
+        Assert.Equal(1, await again.PushPendingAsync(default));
+
+        Assert.Single(_server.Saves);
+        Assert.Equal(0, again.PendingCount);
+    }
+
+    [Fact]
+    public async Task An_unreachable_server_is_treated_as_offline_not_as_an_empty_server()
+    {
+        using var dead = new RommApiClient("http://127.0.0.1:9", "u", "p", false);
+        _active = dead;
+        WriteLocal(Srm, "x");
+
+        var check = await Service().InspectAsync(Rom, [SaveItem_], default);
+
+        Assert.False(check.Online);
+        Assert.Empty(check.NeedingChoice);
+        Assert.Equal(SaveAction.None, check.Items[0].Action);              // not "upload": the server just couldn't be asked
+    }
+
+    [Fact]
+    public async Task Save_states_travel_the_same_way_through_the_states_api()
+    {
+        var svc = Service();
+        WriteLocal(StateFile, "state v1");
+        Assert.Equal(1, await svc.PushChangesAsync(Rom, [StateItem], default));
+        Assert.Single(_server.States);
+        Assert.Equal("Road Rash.state.auto", _server.States[0].FileName);
+
+        WriteLocal(StateFile, "state v2");
+        Assert.Equal(1, await svc.PushChangesAsync(Rom, [StateItem], default));
+        Assert.Single(_server.States);
+        Assert.Equal(1, _server.StateUpdates);
+
+        File.Delete(StateFile);
+        var check = await svc.InspectAsync(Rom, [StateItem], default);
+        Assert.Equal(SaveAction.Download, check.Items[0].Action);
+        await svc.DownloadAsync(Rom, check.Items[0], default);
+        Assert.Equal("state v2", File.ReadAllText(StateFile));
+    }
+
+    [Fact]
+    public async Task A_folder_save_travels_as_a_zip_and_comes_back_as_a_folder()
+    {
+        var folder = Path.Combine(_root, "work", "SAVEDATA", "ULUS10041");
+        WriteLocal(Path.Combine(folder, "DATA.BIN"), "game data");
+        WriteLocal(Path.Combine(folder, "PARAM.SFO"), "params");
+        var item = new SaveItem("autosave", SaveKind.Save, folder, "ppsspp", IsFolder: true);
+
+        var svc = Service();
+        Assert.Equal(1, await svc.PushChangesAsync(Rom, [item], default));
+        Assert.Equal("ULUS10041.zip", _server.Saves[0].FileName);
+
+        Directory.Delete(folder, true);
+        var check = await svc.InspectAsync(Rom, [item], default);
+        await svc.DownloadAsync(Rom, check.Items[0], default);
+
+        Assert.Equal("game data", File.ReadAllText(Path.Combine(folder, "DATA.BIN")));
+        Assert.Equal("params", File.ReadAllText(Path.Combine(folder, "PARAM.SFO")));
+        Assert.Equal(SaveAction.None, (await svc.InspectAsync(Rom, [item], default)).Items[0].Action);
+    }
+
+    [Fact]
+    public async Task Discarding_a_stale_resume_point_keeps_a_backup()
+    {
+        var svc = Service();
+        WriteLocal(StateFile, "stale state");
+        var status = new SaveStatus(StateItem, SaveSyncService.Describe(StateItem), null, SaveAction.None);
+
+        svc.DiscardLocal(Rom, status);
+
+        Assert.False(File.Exists(StateFile));
+        Assert.Single(Directory.GetFiles(svc.BackupRoot, "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task Only_the_newest_backups_are_kept()
+    {
+        var svc = Service();
+        for (var i = 0; i < 8; i++)
+        {
+            WriteLocal(Srm, "v" + i);
+            svc.DiscardLocal(Rom, new SaveStatus(SaveItem_, null, null, SaveAction.None));
+            await Task.Delay(5);
+        }
+        Assert.Equal(5, Directory.GetDirectories(Path.Combine(svc.BackupRoot, Rom.ToString())).Length);
+    }
+
+    // ---------------- RetroArch ----------------
+
+    private LaunchContext Context(string install, string rom, int romId) => new()
+    {
+        RomPath = rom, InstallDir = install, ExePath = Path.Combine(install, "retroarch.exe"), PlatformSlug = "gba",
+        CorePath = Path.Combine(install, "cores", "mgba_libretro.dll"), BiosFiles = [], Paths = _paths, RomId = romId,
+    };
+
+    [Fact]
+    public void RetroArch_keeps_each_games_saves_in_its_own_folder_where_the_sync_looks()
+    {
+        var install = Path.Combine(_root, "ra");
+        Directory.CreateDirectory(install);
+        var ctx = Context(install, Path.Combine(_root, "cache", "Pokemon Emerald Version.gba"), 121);
+
+        EmulatorCatalog.RetroArch.Configure!(ctx);
+        var items = EmulatorCatalog.RetroArch.SaveItems!(ctx);
+
+        Assert.Equal(2, items.Count);
+        var save = items.Single(i => i.Kind == SaveKind.Save);
+        var state = items.Single(i => i.Kind == SaveKind.State);
+        Assert.Equal(Path.Combine(_root, "saves", "retroarch", "121", "Pokemon Emerald Version.srm"), save.LocalPath);
+        Assert.Equal(Path.Combine(_root, "states", "retroarch", "121", "Pokemon Emerald Version.state.auto"), state.LocalPath);
+        Assert.Equal("autosave", save.Slot);
+        Assert.Equal("retroarch", save.Emulator);
+        Assert.Equal("mgba_libretro", save.Core);
+
+        var cfg = File.ReadAllText(Path.Combine(install, "retroarch.cfg"));
+        Assert.Contains($"savefile_directory = \"{Path.GetDirectoryName(save.LocalPath)}\"", cfg);
+        Assert.Contains($"savestate_directory = \"{Path.GetDirectoryName(state.LocalPath)}\"", cfg);
+        Assert.Contains("savestate_auto_save = \"true\"", cfg);     // save the state when the game is closed...
+        Assert.Contains("savestate_auto_load = \"true\"", cfg);     // ...and resume from it next time
+        Assert.Contains("sort_savefiles_enable = \"false\"", cfg);  // no per-core subfolders: the path above is exact
+        Assert.Contains("sort_savestates_enable = \"false\"", cfg);
+    }
+
+    [Fact]
+    public void Two_games_with_the_same_file_name_do_not_share_saves()
+    {
+        var install = Path.Combine(_root, "ra");
+        Directory.CreateDirectory(install);
+        var a = EmulatorCatalog.RetroArch.SaveItems!(Context(install, "C:\\x\\Tetris.gb", 1));
+        var b = EmulatorCatalog.RetroArch.SaveItems!(Context(install, "C:\\x\\Tetris.nes", 2));
+        Assert.NotEqual(a[0].LocalPath, b[0].LocalPath);
+    }
+}

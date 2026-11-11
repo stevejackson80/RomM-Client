@@ -1,0 +1,64 @@
+using System.Text.Json.Serialization;
+
+namespace RommFrontend.Core.Saves;
+
+/// <summary>An in-game save (battery save, memory card) or an emulator save state.</summary>
+public enum SaveKind { Save, State }
+
+/// <summary>
+/// One piece of save data for one game: where it lives on this computer and how it is filed on the server.
+/// For a folder (e.g. a PSP SAVEDATA folder) <see cref="IsFolder"/> is set and it travels as a single zip.
+/// </summary>
+public sealed record SaveItem(string Slot, SaveKind Kind, string LocalPath, string Emulator, string? Core = null, bool IsFolder = false)
+{
+    /// <summary>Name the file has on the server.</summary>
+    public string ServerFileName => IsFolder ? Path.GetFileName(LocalPath.TrimEnd('\\', '/')) + ".zip" : Path.GetFileName(LocalPath);
+
+    public bool Exists => IsFolder ? Directory.Exists(LocalPath) && Directory.EnumerateFileSystemEntries(LocalPath).Any() : File.Exists(LocalPath);
+}
+
+/// <summary>A save as the server describes it.</summary>
+public sealed class RommSave
+{
+    [JsonPropertyName("id")] public int Id { get; set; }
+    [JsonPropertyName("rom_id")] public int RomId { get; set; }
+    [JsonPropertyName("file_name")] public string FileName { get; set; } = "";
+    [JsonPropertyName("slot")] public string? Slot { get; set; }
+    [JsonPropertyName("emulator")] public string? Emulator { get; set; }
+    [JsonPropertyName("content_hash")] public string? ContentHash { get; set; }
+    [JsonPropertyName("file_size_bytes")] public long FileSizeBytes { get; set; }
+    [JsonPropertyName("updated_at")] public DateTimeOffset UpdatedAt { get; set; }
+    [JsonPropertyName("origin_device_id")] public string? OriginDeviceId { get; set; }
+
+    /// <summary>Changes whenever the server's copy changes (its hash when it has one, else its timestamp and size).</summary>
+    public string Stamp => !string.IsNullOrEmpty(ContentHash) ? ContentHash : $"{UpdatedAt:O}|{FileSizeBytes}";
+}
+
+/// <summary>A save state as the server describes it.</summary>
+public sealed class RommState
+{
+    [JsonPropertyName("id")] public int Id { get; set; }
+    [JsonPropertyName("rom_id")] public int RomId { get; set; }
+    [JsonPropertyName("file_name")] public string FileName { get; set; } = "";
+    [JsonPropertyName("emulator")] public string? Emulator { get; set; }
+    [JsonPropertyName("core")] public string? Core { get; set; }
+    [JsonPropertyName("file_size_bytes")] public long FileSizeBytes { get; set; }
+    [JsonPropertyName("updated_at")] public DateTimeOffset UpdatedAt { get; set; }
+
+    public string Stamp => $"{UpdatedAt:O}|{FileSizeBytes}";
+}
+
+/// <summary>What the server holds for one item, in the form the sync logic needs.</summary>
+public sealed record ServerCopy(int Id, string Stamp, string? ContentHash, DateTimeOffset UpdatedAt, long Size, string? FromDevice);
+
+/// <summary>What this computer holds for one item.</summary>
+public sealed record LocalCopy(string Hash, DateTimeOffset UpdatedAt, long Size);
+
+/// <summary>What was in step the last time this computer synced the item.</summary>
+public sealed class SyncRecord
+{
+    public string LocalHash { get; set; } = "";
+    public string ServerStamp { get; set; } = "";
+    public int ServerId { get; set; }
+    public DateTimeOffset SyncedAt { get; set; }
+}

@@ -1,5 +1,7 @@
+using System.IO;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Saves;
 
 namespace RommFrontend.App.Services;
 
@@ -7,6 +9,94 @@ namespace RommFrontend.App.Services;
 public sealed class PlayService(AppServices services, MainWindow ui)
 {
     private System.Diagnostics.Process? _running;
+
+    private static string When(DateTimeOffset t) => t.ToLocalTime().ToString("d MMM yyyy HH:mm");
+
+    private static string Describe(SaveItem item) => item.Kind == SaveKind.State ? "Saved position (resume point)" : "In-game save";
+
+    /// <summary>
+    /// Looks at the server's saves for the game before it starts. If the server has progress that differs from this
+    /// computer's, the player chooses: continue with the server's, keep this computer's, or start fresh. Returns false
+    /// when the player cancels. Never blocks play for long: a slow or unreachable server just means playing as-is.
+    /// </summary>
+    private async Task<bool> PrepareSavesAsync(RommRom rom, IReadOnlyList<SaveItem> items, EmulatorRequirement req, string romPath)
+    {
+        var client = services.Client;
+        if (client is null) return true;
+
+        SaveCheck check;
+        using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+        {
+            try
+            {
+                await services.EnsureDeviceAsync(client);
+                check = await services.Saves.InspectAsync(rom.Id, items, cts.Token);
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or RommApiException) { return true; }
+        }
+        if (!check.Online) return true;
+
+        var need = check.NeedingChoice;
+        if (need.Count == 0) return true;
+
+        var lines = need.Select(s => $"\u2022  {Describe(s.Item)}: server {When(s.Server!.UpdatedAt)}" +
+                                     (s.Local is null ? ", none on this computer" : $", this computer {When(s.Local.UpdatedAt)}")).ToList();
+        var options = new List<string> { "Continue with the server's save" };
+        if (need.Any(s => s.Local is not null)) options.Add("Keep this computer's save");
+        options.Add("Start fresh");
+        options.Add("Cancel");
+
+        var pick = await ui.ChoiceAsync($"Saved progress \u2013 {rom.Title}",
+            "Your RomM server has saved progress for this game that differs from this computer's.\n\n" + string.Join("\n", lines) +
+            "\n\nStarting fresh begins a new game and replaces the server's save the next time it syncs (a backup is kept on this computer).",
+            0, options.ToArray());
+        if (pick < 0 || pick == options.Count - 1) return false;
+
+        var choice = options[pick];
+        try
+        {
+            if (choice.StartsWith("Continue"))
+            {
+                using var progress = ui.BeginProgress("Downloading your save");
+                foreach (var s in need) await services.Saves.DownloadAsync(rom.Id, s, progress.Token);
+                // A leftover resume point from this computer would be loaded over the save just downloaded: set it aside.
+                foreach (var s in check.Items.Where(i => !need.Contains(i) && i.Item.Kind == SaveKind.State && i.Local is not null))
+                    services.Saves.DiscardLocal(rom.Id, s);
+            }
+            else if (choice.StartsWith("Keep"))
+            {
+                foreach (var s in need.Where(n => n.Local is not null)) services.Saves.KeepLocal(rom.Id, s);
+            }
+            else
+            {
+                services.Emulators.ClearEmulatorSaves(req, romPath, rom.Id); // the emulator's own folders too, or it would still find the old save
+                foreach (var s in check.Items.Where(i => i.Local is not null || i.Server is not null)) services.Saves.StartFresh(rom.Id, s);
+            }
+        }
+        catch (Exception ex) when (ex is RommApiException or IOException or InvalidOperationException)
+        {
+            var again = await ui.ChoiceAsync("Couldn't get your save", ex.Message + "\n\nPlay with what is on this computer instead?", 1, ["Play anyway", "Cancel"]);
+            return again == 0;
+        }
+        return true;
+    }
+
+    /// <summary>After the game closes: sends changed saves to the server, or remembers them for the next sync when it can't.</summary>
+    private async Task PushSavesAsync(RommRom rom, IReadOnlyList<SaveItem> items)
+    {
+        if (services.Client is null) return;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            using var progress = ui.BeginProgress("Saving your progress to the server");
+            await services.EnsureDeviceAsync(services.Client);
+            await services.Saves.PushChangesAsync(rom.Id, items, cts.Token);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or RommApiException or IOException)
+        {
+            // kept on this computer and retried at the next sync
+        }
+    }
 
     /// <summary>Closes the game that is running, if any: politely first, then by force if it ignores that.</summary>
     public void StopRunningGame()
@@ -73,12 +163,16 @@ public sealed class PlayService(AppServices services, MainWindow ui)
                 romPath = await services.Cache.EnsureRomAsync(rom, prep, prep.Token);
             }
 
+            // Bring this game's saved progress up to date from the server (asks the player when it differs from this computer's).
+            var saveItems = services.Emulators.SaveItemsFor(req, romPath, rom.Id);
+            if (saveItems.Count > 0 && !await PrepareSavesAsync(rom, saveItems, req, romPath)) return;
+
             services.History.Record(rom.Id); // feeds the "Continue playing" row
             ui.SetGameRunning(true);
             var started = DateTime.UtcNow;
             try
             {
-                using var proc = await services.Emulators.LaunchAsync(req, romPath, bios, CancellationToken.None);
+                using var proc = await services.Emulators.LaunchAsync(req, romPath, bios, CancellationToken.None, rom.Id);
                 _running = proc;
                 _ = WindowFocus.BringToFrontAsync(proc); // the app has just minimised itself, so the emulator would open behind
                 try { await proc.WaitForExitAsync(); }
@@ -88,6 +182,8 @@ public sealed class PlayService(AppServices services, MainWindow ui)
             {
                 ui.SetGameRunning(false);
                 await services.NoteSessionAsync(rom.Id, started, DateTime.UtcNow); // playtime for the server's stats
+                services.Emulators.CaptureSaves(req, romPath, rom.Id, started);
+                if (saveItems.Count > 0) await PushSavesAsync(rom, saveItems);
             }
         }
         catch (OperationCanceledException) { /* user cancelled */ }

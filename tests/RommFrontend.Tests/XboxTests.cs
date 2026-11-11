@@ -102,7 +102,7 @@ public sealed class XboxTests : IDisposable
         return new LaunchContext
         {
             RomPath = rom, InstallDir = install, ExePath = Path.Combine(install, "xemu.exe"),
-            PlatformSlug = "xbox", BiosFiles = bios, Paths = paths,
+            PlatformSlug = "xbox", BiosFiles = bios, Paths = paths, RomId = 7,
         };
     }
 
@@ -120,7 +120,7 @@ public sealed class XboxTests : IDisposable
         Assert.Contains("[sys.files]", toml);
         Assert.Contains($"bootrom_path = '{Path.Combine(install, "xbox", "mcpx_1.0.bin")}'", toml);
         Assert.Contains($"flashrom_path = '{Path.Combine(install, "xbox", "Complex_4627.bin")}'", toml);
-        Assert.Contains($"hdd_path = '{Path.Combine(install, "xbox", "xbox_hdd.qcow2")}'", toml);
+        Assert.Contains($"hdd_path = '{Path.Combine(install, "xbox", "hdd-7.qcow2")}'", toml);
         Assert.Contains("fullscreen_on_startup = true", toml);
         Assert.Contains("show_welcome = false", toml);
         Assert.Equal(512, new FileInfo(Path.Combine(install, "xbox", "mcpx_1.0.bin")).Length);
@@ -137,7 +137,7 @@ public sealed class XboxTests : IDisposable
         var files = Everything();
         xemu.Configure!(Context(install, files));
 
-        var hdd = Path.Combine(install, "xbox", "xbox_hdd.qcow2");
+        var hdd = Path.Combine(install, "xbox", "hdd-7.qcow2");
         File.WriteAllText(hdd, "game saves written by xemu");          // the emulator modifies its disk
         xemu.Configure!(Context(install, files));                       // next launch
 

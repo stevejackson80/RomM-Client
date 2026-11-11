@@ -1,5 +1,6 @@
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Saves;
 using RommFrontend.Core.Stats;
 using RommFrontend.Core.Storage;
 
@@ -15,6 +16,7 @@ public sealed class AppServices
     public LibraryService Library { get; }
     public CacheService Cache { get; }
     public EmulatorManager Emulators { get; }
+    public SaveSyncService Saves { get; }
     public PlayHistory History { get; }
     public StatsService Stats { get; }
     public RommApiClient? Client { get; private set; }
@@ -29,6 +31,7 @@ public sealed class AppServices
         Stats = new StatsService(paths.StatsOutboxFile, () => string.IsNullOrEmpty(Settings.DeviceId) ? null : Settings.DeviceId);
         Cache = new CacheService(paths, () => Client);
         Emulators = new EmulatorManager(paths, settings);
+        Saves = new SaveSyncService(paths, () => Client, () => string.IsNullOrEmpty(Settings.DeviceId) ? null : Settings.DeviceId);
     }
 
     public static AppServices Create()
