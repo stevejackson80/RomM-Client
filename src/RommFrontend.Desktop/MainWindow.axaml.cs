@@ -31,6 +31,9 @@ public partial class MainWindow : Window
 
     /// <summary>Plays a game's soundtrack; one for the whole app, shown in the footer while it plays.</summary>
     internal SoundtrackPlayer Soundtrack { get; }
+
+    /// <summary>Starts games in their emulators.</summary>
+    internal PlayService Play { get; }
     private IReadOnlyList<Hint> _hints = [];
 
     private const int SearchTab = 3;
@@ -52,6 +55,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         _svc = svc;
         Soundtrack = soundtrack;
+        Play = new PlayService(svc, this);
         Soundtrack.Changed += UpdateNowPlaying;
         NowPlaying.PointerReleased += (_, _) => Soundtrack.TogglePause();
         Tabs.PageClicked += i => { if (_dialogs.Count == 0 && _stack.Count <= 1) ShowTab(i); };
@@ -114,6 +118,7 @@ public partial class MainWindow : Window
         if (!pads.Start()) { pads.Dispose(); return; }
         _pads = pads;
         pads.ActionRaised += OnAction;
+        pads.QuitGameRequested += () => Play.StopRunningGame();   // hold Back + Start (Share + Options) to close a running game
         pads.DeviceUsed += SetDevice;
         // Before any input, show the button names of a pad that is already connected.
         if (pads.Connected is { } connected) SetDevice(connected);
@@ -362,11 +367,30 @@ public partial class MainWindow : Window
 
     // ---------- playing ----------
 
-    /// <summary>Starting games (emulators, saves, soundtracks) is still only in the Windows build of the app.</summary>
-    public Task PlayAsync(RommRom rom) =>
-        ChoiceAsync("Playing isn't available here yet",
-            $"“{rom.Title}” can be browsed and tracked in this version of the app, but starting games is still being added. " +
-            "For now, use the Windows (WPF) build to play.", "OK");
+    /// <summary>Starts a game in its emulator (installing it, fetching BIOS and the game, and syncing saves first).</summary>
+    public Task PlayAsync(RommRom rom) => Play.PlayAsync(rom);
+
+    private WindowState _stateBeforeGame = WindowState.Normal;
+
+    /// <summary>
+    /// While an emulator owns the screen, this window steps out of the way and stops listening to the controller
+    /// (except for the quit chord), so the game gets every button.
+    /// </summary>
+    public void SetGameRunning(bool running)
+    {
+        if (_pads is { } pads) pads.Enabled = !running;
+        if (running)
+        {
+            Soundtrack.Stop();   // the emulator owns the audio now
+            _stateBeforeGame = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
+            WindowState = WindowState.Minimized;
+        }
+        else
+        {
+            WindowState = _stateBeforeGame;
+            Activate();
+        }
+    }
 
     // ---------- connect / sync / menu ----------
 
