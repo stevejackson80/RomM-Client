@@ -117,12 +117,18 @@ internal sealed class SoundtrackPlayer : IDisposable
         if (_svc.Cache.IsAudioCached(rom, track))
         {
             Source = "From cache";
-            StartPlayback(_svc.Cache.AudioPath(rom, track), generation, _cts.Token);
+            var cached = _svc.Cache.AudioPath(rom, track);
+            StartPlayback(() => PcmSources.Open(cached), generation, _cts.Token);
         }
         else if (_svc.Client is null)
         {
             Fail("Not connected to the server, and this soundtrack isn't saved for offline play.");
             return;
+        }
+        else if (PcmSources.CanStream(track.FileName))
+        {
+            Source = "Streaming";
+            _ = StreamThenPlayAsync(generation, rom, track, _cts.Token);
         }
         else
         {
@@ -132,6 +138,54 @@ internal sealed class SoundtrackPlayer : IDisposable
         Raise();
     }
 
+    /// <summary>How much of an MP3 to have before it starts (about ten seconds of a typical file); tests make it small.</summary>
+    internal long StreamPrebufferBytes { get; set; } = 160 * 1024;
+
+    /// <summary>
+    /// Starts playing an MP3 as soon as the first part has arrived while the rest keeps downloading into the cache, so the
+    /// next play (or an offline one) comes from disk.
+    /// </summary>
+    private async Task StreamThenPlayAsync(int generation, RommRom rom, RommRomFile track, CancellationToken ct)
+    {
+        ProgressiveDownload? download = null;
+        try
+        {
+            var client = _svc.Client ?? throw new InvalidOperationException("Not connected to the server.");
+            var path = _svc.Cache.AudioServerPath(rom, track);
+            download = ProgressiveDownload.Start(async token =>
+            {
+                var response = await client.OpenAsync(path, null, headOnly: false, token);
+                if (!response.IsSuccessStatusCode)
+                {
+                    var status = $"{(int)response.StatusCode} {response.ReasonPhrase}";
+                    response.Dispose();
+                    throw new RommApiException($"The server couldn't send this track ({status}).");
+                }
+                return (await response.Content.ReadAsStreamAsync(token), response.Content.Headers.ContentLength);
+            }, _svc.Cache.AudioPath(rom, track), ct);
+
+            var started = download;
+            var enough = await Task.Run(() => started.WaitForBytes(StreamPrebufferBytes, TimeSpan.FromSeconds(30)), ct);
+            if (generation != _generation) return;   // the player moved on while we were buffering
+            if (!enough)
+            {
+                await started.Completion;   // a failure says why; otherwise the server was just too slow
+                Fail(started.Error?.Message ?? "The server took too long to send this track.");
+                return;
+            }
+
+            var duration = Mp3Info.EstimateDuration(started.PeekHead(64 * 1024), started.Total);
+            StartPlayback(() => PcmSources.OpenMp3Stream(started.OpenReader(), duration), generation, ct);
+            Raise();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (generation == _generation)
+        {
+            download?.Cancel();
+            Fail(ex.Message);
+        }
+    }
+
     private async Task DownloadThenPlayAsync(int generation, RommRom rom, RommRomFile track, CancellationToken ct)
     {
         try
@@ -139,7 +193,7 @@ internal sealed class SoundtrackPlayer : IDisposable
             var path = await _svc.Cache.EnsureAudioAsync(rom, track, null, ct);
             if (generation != _generation) return;   // the player moved on while we were downloading
             Source = "From cache";
-            StartPlayback(path, generation, ct);
+            StartPlayback(() => PcmSources.Open(path), generation, ct);
             Raise();
         }
         catch (OperationCanceledException) { }
@@ -149,21 +203,21 @@ internal sealed class SoundtrackPlayer : IDisposable
         }
     }
 
-    private void StartPlayback(string path, int generation, CancellationToken ct)
+    private void StartPlayback(Func<IPcmSource> open, int generation, CancellationToken ct)
     {
         _tick.Start();
-        var thread = new Thread(() => PlaybackLoop(path, generation, ct)) { IsBackground = true, Name = "Soundtrack" };
+        var thread = new Thread(() => PlaybackLoop(open, generation, ct)) { IsBackground = true, Name = "Soundtrack" };
         thread.Start();
     }
 
     /// <summary>Decodes the file and keeps about half a second of sound queued at the output until the track ends.</summary>
-    private void PlaybackLoop(string path, int generation, CancellationToken ct)
+    private void PlaybackLoop(Func<IPcmSource> open, int generation, CancellationToken ct)
     {
         IPcmSource? source = null;
         IAudioOutput? output = null;
         try
         {
-            try { source = PcmSources.Open(path); }
+            try { source = open(); }
             catch (Exception ex) { Post(() => FailIf(generation, ex.Message)); return; }
 
             output = _makeOutput();
@@ -209,9 +263,12 @@ internal sealed class SoundtrackPlayer : IDisposable
                 Interlocked.Exchange(ref _positionTicks, Math.Max(0, heard.Ticks));
             }
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested)
+        catch (Exception ex)
         {
-            Post(() => FailIf(generation, "This audio file couldn't be played: " + ex.Message));
+            // Stopping cancels the download a streaming track is reading from, which surfaces here: that is not an error.
+            // Nothing may escape this thread: an unhandled exception would close the whole app.
+            if (!ct.IsCancellationRequested && ex is not OperationCanceledException)
+                Post(() => FailIf(generation, "This audio file couldn't be played: " + ex.Message));
         }
         finally
         {

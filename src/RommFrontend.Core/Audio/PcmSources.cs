@@ -23,8 +23,17 @@ public static class PcmSources
 {
     public const string SupportedText = "MP3, OGG and WAV";
 
+    /// <summary>Formats that can start playing while still downloading (the others are saved first).</summary>
+    public static bool CanStream(string fileName) => Path.GetExtension(fileName).Equals(".mp3", StringComparison.OrdinalIgnoreCase);
+
     public static bool IsSupported(string fileName) =>
         Path.GetExtension(fileName).ToLowerInvariant() is ".mp3" or ".ogg" or ".oga" or ".wav";
+
+    /// <summary>
+    /// Opens an MP3 that is still arriving as a forward-only stream (see <see cref="ProgressiveDownload"/>). It can't be
+    /// sought; <paramref name="duration"/> (see <see cref="Mp3Info"/>) is what it reports as its length.
+    /// </summary>
+    public static IPcmSource OpenMp3Stream(Stream stream, TimeSpan? duration) => new Mp3Source(stream, duration);
 
     /// <exception cref="NotSupportedException">The format isn't one of the supported ones.</exception>
     /// <exception cref="InvalidDataException">The file is damaged.</exception>
@@ -50,14 +59,25 @@ public static class PcmSources
     private sealed class Mp3Source : IPcmSource
     {
         private readonly NLayer.MpegFile _file;
+        private readonly Stream? _stream;
+        private readonly TimeSpan? _knownDuration;   // for a track that is still downloading: finding the length would mean reading all of it
+
         public Mp3Source(string path) => _file = new NLayer.MpegFile(path);
+
+        public Mp3Source(Stream stream, TimeSpan? knownDuration)
+        {
+            _stream = stream;
+            _file = new NLayer.MpegFile(stream);
+            _knownDuration = knownDuration ?? TimeSpan.Zero;
+        }
+
         public int SampleRate => _file.SampleRate;
         public int Channels => _file.Channels;
-        public TimeSpan Duration => _file.Duration;
+        public TimeSpan Duration => _knownDuration ?? _file.Duration;
         public TimeSpan Position => _file.Time;
         public int Read(float[] buffer, int offset, int count) => _file.ReadSamples(buffer, offset, count);
         public void Seek(TimeSpan position) => _file.Time = position;
-        public void Dispose() => _file.Dispose();
+        public void Dispose() { _file.Dispose(); _stream?.Dispose(); }
     }
 
     private sealed class OggSource : IPcmSource

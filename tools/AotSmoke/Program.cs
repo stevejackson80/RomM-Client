@@ -45,6 +45,22 @@ try
         catch (Exception ex) { Console.WriteLine(ex); Check($"decodes {file}", false); }
     }
 
+    // Playing an MP3 while it is still being downloaded: a progressive download, its length from the header, and the stream decoder.
+    try
+    {
+        var mp3 = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tone.mp3"));
+        using var download = RommFrontend.Core.Audio.ProgressiveDownload.Start(
+            _ => Task.FromResult<(Stream, long?)>((new MemoryStream(mp3), mp3.Length)), Path.Combine(dir, "streamed.mp3"), default);
+        download.WaitForBytes(mp3.Length, TimeSpan.FromSeconds(5));
+        var length = RommFrontend.Core.Audio.Mp3Info.EstimateDuration(download.PeekHead(8192), download.Total);
+        using var source = RommFrontend.Core.Audio.PcmSources.OpenMp3Stream(download.OpenReader(), length);
+        var buffer = new float[4096];
+        var total = 0; int n;
+        while ((n = source.Read(buffer, 0, buffer.Length)) > 0) total += n;
+        Check("streams and decodes an mp3 while downloading", length is { TotalSeconds: > 0.9 and < 1.1 } && total > 80000);
+    }
+    catch (Exception ex) { Console.WriteLine(ex); Check("streams and decodes an mp3 while downloading", false); }
+
     // The API client against a tiny local server: HTTP plus reading the server's JSON.
     using var listener = new HttpListener();
     var url = "http://127.0.0.1:" + Random.Shared.Next(20000, 40000) + "/";

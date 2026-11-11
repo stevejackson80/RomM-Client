@@ -68,7 +68,7 @@ public sealed partial class GamesView
 
         var size = tracks.Sum(t => t.FileSizeBytes);
         var saved = tracks.Count > 0 && tracks.All(t => _svc.Cache.IsAudioCached(rom, t));
-        var baseInfo = string.Join("  ·  ", new[] { Format.Bytes(size), saved ? "Saved for offline" : "Saved on first play" }.Where(s => s.Length > 0));
+        var baseInfo = string.Join("  ·  ", new[] { Format.Bytes(size), saved ? "Saved for offline" : "Streams from your server" }.Where(s => s.Length > 0));
 
         if (mine && player.State != SoundtrackState.Stopped)
         {

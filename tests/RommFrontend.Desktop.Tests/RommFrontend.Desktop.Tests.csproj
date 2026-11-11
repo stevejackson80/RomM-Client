@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\RommFrontend.Tests\Fixtures\tone.wav" Link="Fixtures\tone.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\RommFrontend.Tests\Fixtures\*" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
