@@ -31,6 +31,21 @@ public sealed class FakeRommServer : IDisposable
     public readonly List<string> Devices = new();        // device ids registered for the logged-in user
     public string? LastDeviceBody;
     public int DeviceRegistrations;
+
+    // ---- saves and states ----
+    public sealed class StoredAsset
+    {
+        public int Id; public int RomId; public string FileName = ""; public string? Slot; public string? Emulator; public byte[] Bytes = [];
+        public DateTime Updated; public string? Device;
+        public string Hash => Convert.ToHexString(System.Security.Cryptography.MD5.HashData(Bytes)).ToLowerInvariant();
+    }
+    public readonly List<StoredAsset> Saves = new();
+    public readonly List<StoredAsset> States = new();
+    public int SaveUploads, SaveUpdates, SaveDownloads, StateUploads, StateUpdates, StateDownloads;
+    public string? LastSaveQuery;
+    private int _nextAssetId = 100;
+    private DateTime _clock = new(2026, 3, 1, 10, 0, 0, DateTimeKind.Utc);
+    private DateTime Tick() => _clock = _clock.AddMinutes(5);
     public string? LastPropsBody;
     public string? LastPropsQuery;
     public int? LastPropsRomId;
@@ -125,6 +140,7 @@ public sealed class FakeRommServer : IDisposable
                 if (Devices.Contains(path["/api/devices/".Length..])) Json(new { id = path["/api/devices/".Length..] });
                 else res.StatusCode = 404;
             }
+            else if (path.StartsWith("/api/saves") || path.StartsWith("/api/states")) HandleAssets(ctx, path, Json);
             else if (path == "/api/users/me") Json(new { id = 1, username = "ijacks", role = "admin" });
             else if (path == "/api/play-sessions") HandlePlaySessions(ctx, Json);
             else if (path.StartsWith("/api/roms/") && path.EndsWith("/props")) HandleProps(ctx, path, Json);
@@ -144,6 +160,84 @@ public sealed class FakeRommServer : IDisposable
             else res.StatusCode = 404;
         }
         finally { res.Close(); }
+    }
+
+    private static byte[] ReadAll(Stream s) { using var ms = new MemoryStream(); s.CopyTo(ms); return ms.ToArray(); }
+
+    /// <summary>Pulls the first file part out of a multipart/form-data body.</summary>
+    private static (byte[] Bytes, string Name) FilePart(HttpListenerContext ctx)
+    {
+        var body = ReadAll(ctx.Request.InputStream);
+        var ct = ctx.Request.ContentType ?? "";
+        var boundary = "--" + ct[(ct.IndexOf("boundary=", StringComparison.Ordinal) + 9)..].Trim('"');
+        var text = Encoding.Latin1.GetString(body);
+        var start = text.IndexOf("\r\n\r\n", StringComparison.Ordinal) + 4;
+        var end = text.IndexOf("\r\n" + boundary, start, StringComparison.Ordinal);
+        var header = text[..start];
+        var fn = header.IndexOf("filename=", StringComparison.Ordinal);
+        string name = "uploaded";
+        if (fn >= 0)
+        {
+            var rest = header[(fn + 9)..];
+            var quoted = rest.StartsWith('"');
+            if (quoted) rest = rest[1..];
+            var end2 = rest.IndexOfAny(quoted ? new[] { (char)34 } : new[] { (char)13, (char)10, (char)59 });
+            name = end2 < 0 ? rest : rest[..end2];
+        }
+        return (body[start..end], name);
+    }
+
+    private object Describe(StoredAsset a, bool isSave) => isSave
+        ? new { id = a.Id, rom_id = a.RomId, file_name = a.FileName, slot = a.Slot, emulator = a.Emulator, content_hash = a.Hash, file_size_bytes = a.Bytes.Length, updated_at = a.Updated, origin_device_id = a.Device }
+        : new { id = a.Id, rom_id = a.RomId, file_name = a.FileName, emulator = a.Emulator, core = (string?)null, file_size_bytes = a.Bytes.Length, updated_at = a.Updated };
+
+    private void HandleAssets(HttpListenerContext ctx, string path, Action<object> json)
+    {
+        if (StatsUnavailable) { ctx.Response.StatusCode = 403; return; }
+        var isSave = path.StartsWith("/api/saves");
+        var store = isSave ? Saves : States;
+        var q = System.Web.HttpUtility.ParseQueryString(ctx.Request.Url!.Query);
+        var parts = path.Trim('/').Split('/');   // api, saves, [id], [content|downloaded]
+        lock (_statsGate)
+        {
+            if (parts.Length == 2 && ctx.Request.HttpMethod == "GET")
+            {
+                LastSaveQuery = ctx.Request.Url.Query;
+                var rom = int.Parse(q["rom_id"] ?? "0");
+                json(store.Where(a => a.RomId == rom).Select(a => Describe(a, isSave)).ToArray());
+            }
+            else if (parts.Length == 2 && ctx.Request.HttpMethod == "POST")
+            {
+                var (bytes, name) = FilePart(ctx);
+                var rom = int.Parse(q["rom_id"]!);
+                var slot = q["slot"];
+                var existing = isSave ? store.FirstOrDefault(a => a.RomId == rom && a.Slot == slot) : null;
+                if (existing is not null && q["overwrite"] != "true") { ctx.Response.StatusCode = 409; return; }
+                var a = existing ?? new StoredAsset { Id = _nextAssetId++, RomId = rom };
+                a.FileName = name; a.Slot = slot; a.Emulator = q["emulator"]; a.Bytes = bytes; a.Updated = Tick(); a.Device = q["device_id"];
+                if (existing is null) store.Add(a);
+                if (isSave) SaveUploads++; else StateUploads++;
+                json(Describe(a, isSave));
+            }
+            else if (parts.Length == 3 && ctx.Request.HttpMethod == "PUT")
+            {
+                var a = store.FirstOrDefault(x => x.Id == int.Parse(parts[2]));
+                if (a is null) { ctx.Response.StatusCode = 404; return; }
+                (a.Bytes, a.FileName) = FilePart(ctx); a.Updated = Tick(); a.Device = q["device_id"];
+                if (isSave) SaveUpdates++; else StateUpdates++;
+                json(Describe(a, isSave));
+            }
+            else if (parts.Length == 4 && parts[3] == "content")
+            {
+                var a = store.FirstOrDefault(x => x.Id == int.Parse(parts[2]));
+                if (a is null) { ctx.Response.StatusCode = 404; return; }
+                if (isSave) SaveDownloads++; else StateDownloads++;
+                ctx.Response.ContentType = "application/octet-stream";
+                ctx.Response.OutputStream.Write(a.Bytes);
+            }
+            else if (parts.Length == 4 && parts[3] == "downloaded") json(new { });
+            else ctx.Response.StatusCode = 404;
+        }
     }
 
     private void HandlePlaySessions(HttpListenerContext ctx, Action<object> json)

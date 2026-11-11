@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using RommFrontend.Core.Saves;
 using RommFrontend.Core.Stats;
 
 namespace RommFrontend.Core.Api;
@@ -18,7 +19,7 @@ public sealed class RommApiException(string message, HttpStatusCode? status = nu
 /// </summary>
 public sealed class RommApiClient : IDisposable
 {
-    private const string Scopes = "me.read roms.read platforms.read firmware.read assets.read roms.user.read roms.user.write";
+    private const string Scopes = "me.read roms.read platforms.read firmware.read assets.read roms.user.read roms.user.write assets.write devices.read devices.write";
     private readonly HttpClient _http;
     private readonly string _baseUrl;
     private readonly string? _username;
@@ -158,6 +159,70 @@ public sealed class RommApiClient : IDisposable
         var path = $"/api/roms/{romId}/content/{Uri.EscapeDataString(fileName)}";
         return fileIds is { Count: > 0 } ? $"{path}?file_ids={string.Join(',', fileIds)}" : path;
     }
+
+    // ---------------- saves and states ----------------
+
+    private async Task<T> SendJsonAsync<T>(HttpMethod method, string path, Func<HttpContent?> content, CancellationToken ct)
+    {
+        await EnsureAuthenticatedAsync(ct);
+        HttpRequestMessage? request = null;
+        try
+        {
+            // The request owns the file stream of an upload; disposing it releases the file (the emulator or a later sync may need it).
+            using var resp = await SendRawAsync(() => request = new HttpRequestMessage(method, _baseUrl + path) { Content = content() }, ct);
+            if (!resp.IsSuccessStatusCode)
+                throw new RommApiException($"{method} {path.Split('?')[0]} failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
+            await using var s = await resp.Content.ReadAsStreamAsync(ct);
+            return (await JsonSerializer.DeserializeAsync<T>(s, cancellationToken: ct))!;
+        }
+        finally { request?.Dispose(); }
+    }
+
+    private static MultipartFormDataContent FileForm(string field, string fileName, string filePath)
+    {
+        var form = new MultipartFormDataContent();
+        form.Add(new StreamContent(File.OpenRead(filePath)), field, fileName);
+        return form;
+    }
+
+    /// <summary>The player's saves for one game.</summary>
+    public Task<List<RommSave>> GetSavesAsync(int romId, CancellationToken ct = default) =>
+        GetJsonAsync<List<RommSave>>($"/api/saves?rom_id={romId}", ct);
+
+    /// <summary>Uploads a save as a new one. With <paramref name="overwrite"/> it replaces the server's save in that slot.</summary>
+    public Task<RommSave> UploadSaveAsync(int romId, string slot, string emulator, string? deviceId, string hash, string filePath, string serverName, bool overwrite, CancellationToken ct = default)
+    {
+        var q = $"/api/saves?rom_id={romId}&slot={Uri.EscapeDataString(slot)}&emulator={Uri.EscapeDataString(emulator)}&content_hash={hash}&overwrite={(overwrite ? "true" : "false")}"
+                + (deviceId is null ? "" : "&device_id=" + Uri.EscapeDataString(deviceId));
+        return SendJsonAsync<RommSave>(HttpMethod.Post, q, () => FileForm("saveFile", serverName, filePath), ct);
+    }
+
+    /// <summary>Replaces the contents of a save the server already has.</summary>
+    public Task<RommSave> UpdateSaveAsync(int saveId, string deviceId, string hash, string filePath, string serverName, CancellationToken ct = default) =>
+        SendJsonAsync<RommSave>(HttpMethod.Put, $"/api/saves/{saveId}?device_id={Uri.EscapeDataString(deviceId)}&content_hash={hash}", () => FileForm("saveFile", serverName, filePath), ct);
+
+    public Task DownloadSaveAsync(int saveId, string? deviceId, string destination, CancellationToken ct = default) =>
+        DownloadAsync($"/api/saves/{saveId}/content" + (deviceId is null ? "" : "?device_id=" + Uri.EscapeDataString(deviceId)), destination, null, ct);
+
+    /// <summary>Tells the server this device now has that version of the save (feeds RomM's own sync view).</summary>
+    public async Task ConfirmSaveDownloadedAsync(int saveId, string deviceId, string? hash, CancellationToken ct = default)
+    {
+        var json = JsonSerializer.Serialize(new { device_id = deviceId, content_hash = hash });
+        try { await SendJsonAsync<JsonElement>(HttpMethod.Post, $"/api/saves/{saveId}/downloaded", () => new StringContent(json, Encoding.UTF8, "application/json"), ct); }
+        catch (RommApiException) { /* informational only */ }
+    }
+
+    public Task<List<RommState>> GetStatesAsync(int romId, CancellationToken ct = default) =>
+        GetJsonAsync<List<RommState>>($"/api/states?rom_id={romId}", ct);
+
+    public Task<RommState> UploadStateAsync(int romId, string emulator, string filePath, string serverName, CancellationToken ct = default) =>
+        SendJsonAsync<RommState>(HttpMethod.Post, $"/api/states?rom_id={romId}&emulator={Uri.EscapeDataString(emulator)}", () => FileForm("stateFile", serverName, filePath), ct);
+
+    public Task<RommState> UpdateStateAsync(int stateId, string filePath, string serverName, CancellationToken ct = default) =>
+        SendJsonAsync<RommState>(HttpMethod.Put, $"/api/states/{stateId}", () => FileForm("stateFile", serverName, filePath), ct);
+
+    public Task DownloadStateAsync(int stateId, string destination, CancellationToken ct = default) =>
+        DownloadAsync($"/api/states/{stateId}/content", destination, null, ct);
 
     /// <summary>The username of the account this login or API key belongs to, or null if the server won't say.</summary>
     public async Task<string?> GetCurrentUsernameAsync(CancellationToken ct = default)

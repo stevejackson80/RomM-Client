@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using RommFrontend.Core.Saves;
 using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Core.Emulators;
@@ -28,6 +29,22 @@ public static class EmulatorCatalog
         if (!File.Exists(path)) File.WriteAllText(path, "");
     }
 
+    // RetroArch keeps each game's saves in its own folder (by RomM id), so two games with the same file name can't clash
+    // and the files are always where the sync expects them.
+    private static string RetroArchSaveDir(LaunchContext ctx) => Path.Combine(ctx.Paths.Root, "saves", "retroarch", ctx.RomId.ToString());
+    private static string RetroArchStateDir(LaunchContext ctx) => Path.Combine(ctx.Paths.Root, "states", "retroarch", ctx.RomId.ToString());
+
+    internal static IReadOnlyList<SaveItem> RetroArchSaves(LaunchContext ctx)
+    {
+        var name = Path.GetFileNameWithoutExtension(ctx.RomPath);
+        var core = ctx.CorePath is null ? null : Path.GetFileNameWithoutExtension(ctx.CorePath);
+        return
+        [
+            new SaveItem("autosave", SaveKind.Save, Path.Combine(RetroArchSaveDir(ctx), name + ".srm"), "retroarch", core),
+            new SaveItem("autostate", SaveKind.State, Path.Combine(RetroArchStateDir(ctx), name + ".state.auto"), "retroarch", core),
+        ];
+    }
+
     public static readonly EmulatorDefinition RetroArch = new()
     {
         Id = "retroarch",
@@ -45,8 +62,13 @@ public static class EmulatorCatalog
             cfg.Set("video_fullscreen", "true");
             cfg.Set("video_windowed_fullscreen", "true");
             cfg.Set("system_directory", Path.Combine(ctx.InstallDir, "system"));
-            cfg.Set("savefile_directory", Path.Combine(ctx.Paths.Root, "saves", "retroarch"));
-            cfg.Set("savestate_directory", Path.Combine(ctx.Paths.Root, "states", "retroarch"));
+            cfg.Set("savefile_directory", RetroArchSaveDir(ctx));
+            cfg.Set("savestate_directory", RetroArchStateDir(ctx));
+            cfg.Set("sort_savefiles_enable", "false");
+            cfg.Set("sort_savestates_enable", "false");
+            // Save the game's state when it is closed and pick it up again on the next start, so play resumes where it stopped.
+            cfg.Set("savestate_auto_save", "true");
+            cfg.Set("savestate_auto_load", "true");
             // RetroArch's default WASAPI driver fails on devices that expose only a multichannel (e.g. 7.1)
             // shared-mode format: audio is then disabled, nothing throttles the core, and games run far too fast.
             // XAudio2 negotiates stereo through Windows' mixer and works on those devices.
@@ -68,9 +90,10 @@ public static class EmulatorCatalog
             cfg.Set("libretro_directory", Path.Combine(ctx.InstallDir, "cores"));
             cfg.Set("libretro_info_path", Path.Combine(ctx.InstallDir, "info"));
             cfg.Save();
-            Directory.CreateDirectory(Path.Combine(ctx.Paths.Root, "saves", "retroarch"));
-            Directory.CreateDirectory(Path.Combine(ctx.Paths.Root, "states", "retroarch"));
+            Directory.CreateDirectory(RetroArchSaveDir(ctx));
+            Directory.CreateDirectory(RetroArchStateDir(ctx));
         },
+        SaveItems = RetroArchSaves,
         BuildArguments = ctx => $"-L {Q(ctx.CorePath!)} --fullscreen {Q(ctx.RomPath)}",
     };
 
