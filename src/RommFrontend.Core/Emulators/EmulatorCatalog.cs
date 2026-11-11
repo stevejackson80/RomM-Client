@@ -113,9 +113,18 @@ public static class EmulatorCatalog
                 ini.Set("Main", "SetupWizardIncomplete", "false");
                 ini.Set("Main", "StartFullscreen", "true");
                 ini.Set("BIOS", "SearchDirectory", "bios");
+                // One memory card per game (named after the game file) so each RomM game has its own save to sync,
+                // and a resume state saved when the game closes.
+                ini.Set("MemoryCards", "Card1Type", "PerGameFileTitle");
+                ini.Set("Main", "SaveStateOnExit", "true");
                 ini.Save();
             },
-            BuildArguments = ctx => $"-batch -fullscreen -- {Q(ctx.RomPath)}",
+            SaveItems = EmulatorSaves.DuckStation,
+            CaptureSaves = EmulatorSaves.DuckStationCapture,
+            BuildArguments = ctx =>
+                File.Exists(EmulatorSaves.DuckStationResume(ctx))
+                    ? $"-batch -fullscreen -statefile {Q(EmulatorSaves.DuckStationResume(ctx))} -- {Q(ctx.RomPath)}"   // pick up where it was left
+                    : $"-batch -fullscreen -- {Q(ctx.RomPath)}",
         },
         new()
         {
@@ -135,9 +144,18 @@ public static class EmulatorCatalog
                     ? Directory.EnumerateFiles(bios, "*.bin").OrderByDescending(f => new FileInfo(f).Length).FirstOrDefault()
                     : null;
                 if (main != null) ini.Set("Filenames", "BIOS", Path.GetFileName(main));
+                // A memory card of its own for each game (made on first use), and a resume state saved when it closes.
+                ini.Set("MemoryCards", "Slot1_Enable", "true");
+                ini.Set("MemoryCards", "Slot1_Filename", EmulatorSaves.Pcsx2CardName(ctx));
+                ini.Set("UI", "SaveStateOnShutdown", "true");
                 ini.Save();
             },
-            BuildArguments = ctx => $"-batch -fullscreen -- {Q(ctx.RomPath)}",
+            SaveItems = EmulatorSaves.Pcsx2,
+            CaptureSaves = EmulatorSaves.Pcsx2Capture,
+            BuildArguments = ctx =>
+                File.Exists(EmulatorSaves.Pcsx2Resume(ctx))
+                    ? $"-batch -fullscreen -statefile {Q(EmulatorSaves.Pcsx2Resume(ctx))} -- {Q(ctx.RomPath)}"
+                    : $"-batch -fullscreen -- {Q(ctx.RomPath)}",
         },
         new()
         {
@@ -170,6 +188,10 @@ public static class EmulatorCatalog
                 ini.Set("Graphics", "FullScreen", "True");
                 ini.Save();
             },
+            SaveItems = EmulatorSaves.Ppsspp,
+            RestoreSaves = EmulatorSaves.PpssppRestore,
+            ClearSaves = EmulatorSaves.PpssppClear,
+            CaptureSaves = EmulatorSaves.PpssppCapture,
             BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen",
         },
         new()
@@ -179,6 +201,7 @@ public static class EmulatorCatalog
             ExeName = "melonDS.exe",
             Platforms = ["nds"],
             Configure = ctx => CopyBios(ctx.BiosFiles, ctx.InstallDir), // bios7/bios9/firmware.bin next to exe (portable)
+            SaveItems = EmulatorSaves.MelonDs,
             BuildArguments = ctx => $"-f {Q(ctx.RomPath)}",
         },
         new()
@@ -209,6 +232,7 @@ public static class EmulatorCatalog
             ExeName = "xemu.exe",
             Platforms = ["xbox"],
             CheckFirmware = files => XboxFiles.Classify(files).Problem(),
+            SaveItems = EmulatorSaves.Xemu,
             Configure = ctx =>
             {
                 var xbox = XboxFiles.Classify(ctx.BiosFiles);
@@ -217,7 +241,9 @@ public static class EmulatorCatalog
                 var dir = Path.Combine(ctx.InstallDir, "xbox");
                 Directory.CreateDirectory(dir);
                 CopyBios([xbox.Mcpx!, xbox.Bios!], dir);
-                var hdd = Path.Combine(dir, Path.GetFileName(xbox.Hdd!));
+                // Each game gets a hard disk image of its own, started from the server's blank one, because the Xbox keeps
+                // its saves on the disk: that makes a game's saves a single file that can be synced on its own.
+                var hdd = EmulatorSaves.XemuDisk(ctx);
                 if (!File.Exists(hdd)) File.Copy(xbox.Hdd!, hdd); // never overwrite: it holds the saves
 
                 Touch(Path.Combine(ctx.InstallDir, "xemu.toml")); // an xemu.toml beside the exe turns on portable mode
@@ -256,6 +282,10 @@ public static class EmulatorCatalog
                     toml.Set("Profiles", "logged_profile_slot_0_xuid", "\"" + xuid + "\"");
                 toml.Save();
             },
+            SaveItems = EmulatorSaves.Xenia,
+            RestoreSaves = EmulatorSaves.XeniaRestore,
+            ClearSaves = EmulatorSaves.XeniaClear,
+            CaptureSaves = EmulatorSaves.XeniaCapture,
             Prepare = (ctx, ct) => XeniaGameConfigs.EnsureAsync(Path.Combine(ctx.InstallDir, "config"), ct),
             BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen=true",
         },

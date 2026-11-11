@@ -19,7 +19,7 @@ public sealed class PlayService(AppServices services, MainWindow ui)
     /// computer's, the player chooses: continue with the server's, keep this computer's, or start fresh. Returns false
     /// when the player cancels. Never blocks play for long: a slow or unreachable server just means playing as-is.
     /// </summary>
-    private async Task<bool> PrepareSavesAsync(RommRom rom, IReadOnlyList<SaveItem> items)
+    private async Task<bool> PrepareSavesAsync(RommRom rom, IReadOnlyList<SaveItem> items, EmulatorRequirement req, string romPath)
     {
         var client = services.Client;
         if (client is null) return true;
@@ -69,6 +69,7 @@ public sealed class PlayService(AppServices services, MainWindow ui)
             }
             else
             {
+                services.Emulators.ClearEmulatorSaves(req, romPath, rom.Id); // the emulator's own folders too, or it would still find the old save
                 foreach (var s in check.Items.Where(i => i.Local is not null || i.Server is not null)) services.Saves.StartFresh(rom.Id, s);
             }
         }
@@ -164,7 +165,7 @@ public sealed class PlayService(AppServices services, MainWindow ui)
 
             // Bring this game's saved progress up to date from the server (asks the player when it differs from this computer's).
             var saveItems = services.Emulators.SaveItemsFor(req, romPath, rom.Id);
-            if (saveItems.Count > 0 && !await PrepareSavesAsync(rom, saveItems)) return;
+            if (saveItems.Count > 0 && !await PrepareSavesAsync(rom, saveItems, req, romPath)) return;
 
             services.History.Record(rom.Id); // feeds the "Continue playing" row
             ui.SetGameRunning(true);
@@ -181,6 +182,7 @@ public sealed class PlayService(AppServices services, MainWindow ui)
             {
                 ui.SetGameRunning(false);
                 await services.NoteSessionAsync(rom.Id, started, DateTime.UtcNow); // playtime for the server's stats
+                services.Emulators.CaptureSaves(req, romPath, rom.Id, started);
                 if (saveItems.Count > 0) await PushSavesAsync(rom, saveItems);
             }
         }

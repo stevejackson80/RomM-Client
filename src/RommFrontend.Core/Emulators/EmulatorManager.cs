@@ -139,6 +139,24 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings)
         return e.SaveItems(BuildContext(req, exe, romPath, [], romId));
     }
 
+    /// <summary>For "start fresh": removes this game's save data from the emulator's own folders so it really begins from nothing.</summary>
+    public void ClearEmulatorSaves(EmulatorRequirement req, string romPath, int romId)
+    {
+        var e = req.Emulator;
+        if (e.ClearSaves is null || FindExe(e) is not { } exe) return;
+        try { e.ClearSaves(BuildContext(req, exe, romPath, [], romId)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* best effort */ }
+    }
+
+    /// <summary>After the game closes: collects the save data it wrote so it can be synced. Never throws; saves are best effort.</summary>
+    public void CaptureSaves(EmulatorRequirement req, string romPath, int romId, DateTime started)
+    {
+        var e = req.Emulator;
+        if (e.CaptureSaves is null || FindExe(e) is not { } exe) return;
+        try { e.CaptureSaves(BuildContext(req, exe, romPath, [], romId), started); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* the next launch tries again */ }
+    }
+
     /// <summary>Configures the emulator and starts the game. The returned process exits when the player quits.</summary>
     public async Task<Process> LaunchAsync(EmulatorRequirement req, string romPath, IReadOnlyList<string> biosFiles, CancellationToken ct, int romId = 0)
     {
@@ -146,6 +164,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings)
         var exe = FindExe(e) ?? throw new InvalidOperationException($"{e.Name} is not installed.");
         var ctx = BuildContext(req, exe, romPath, biosFiles, romId);
         e.Configure?.Invoke(ctx);
+        e.RestoreSaves?.Invoke(ctx);
         if (e.Prepare != null) await e.Prepare(ctx, ct);
 
         var args = e.BuildArguments(ctx);
