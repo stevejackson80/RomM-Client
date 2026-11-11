@@ -33,9 +33,17 @@ games, then downloads, caches and plays ROMs locally, installing and configuring
 
 Quit a RetroArch game with Start+Select on the pad. Other emulators use their own exit keys (Esc).
 
+## The library screen
+
+The Library screen is built around each platform having its own colour (Nintendo red, Sega blue, N64 green and so on):
+the backdrop and the detail panel re-tint as you move between platforms. The panel on the right shows the platform's
+logo, how many games you have, how many are downloaded, its BIOS files, which emulator plays it, and a fan of cover
+art. A **Continue playing** row above the platforms lists the games you launched most recently; press Up from the top
+row of platforms to reach it, then Accept to play.
+
 ## Data layout (`data` folder next to the executable)
 
-`settings.json`, `library.json`, `covers\`, `cache\roms\<platform>\<id>\`, `cache\bios\<platform>\`,
+`settings.json`, `library.json`, `history.json` (recently played), `covers\`, `cache\roms\<platform>\<id>\`, `cache\bios\<platform>\`,
 `emulators\<id>\` (portable installs, config lives inside), `saves\`, `states\`.
 
 ## Emulators

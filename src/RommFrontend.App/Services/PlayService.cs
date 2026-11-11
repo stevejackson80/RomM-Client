@@ -46,6 +46,7 @@ public sealed class PlayService(AppServices services, MainWindow ui)
                 romPath = await services.Cache.EnsureRomAsync(rom, prep, prep.Token);
             }
 
+            services.History.Record(rom.Id); // feeds the "Continue playing" row
             ui.SetGameRunning(true);
             try
             {
