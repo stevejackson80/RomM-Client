@@ -215,6 +215,10 @@ public static class EmulatorCatalog
                 var sysdata = Path.Combine(ctx.InstallDir, "user", "sysdata"); // portable mode keeps everything beside the exe
                 Directory.CreateDirectory(sysdata);
                 AzaharKeys.Install(ctx.BiosFiles, sysdata);   // used for system files some games need; not for the game itself
+                // Gamepad controls and no exit confirmation, which a fresh Azahar lacks.
+                var config = new IniFile(Path.Combine(ctx.InstallDir, "user", "config", "qt-config.ini"));
+                AzaharControls.Apply(config);
+                config.Save();
             },
             // Azahar refuses any game whose header says "encrypted" (it opens, finds nothing to run, and shows no error).
             PrepareRom = (ctx, progress, ct) => Task.Run(() =>
