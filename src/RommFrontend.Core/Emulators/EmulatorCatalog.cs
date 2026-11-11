@@ -213,6 +213,7 @@ public static class EmulatorCatalog
         {
             // The same Xenia build Xenia Manager installs by default (Canary), driven directly so it fits the fullscreen,
             // controller-first flow. It needs no console files. On Windows it keeps its config next to the exe.
+            // Like Xenia Manager, it also fetches the community per-game settings; Xenia applies them by title ID.
             Id = "xenia", Name = "Xenia Canary (Xbox 360)", ApproxSize = "~5 MB",
             Source = new GitHubAsset("xenia-canary/xenia-canary-releases", @"^xenia_canary_windows.*\.zip$"),
             ExeName = "xenia_canary.exe",
@@ -226,6 +227,7 @@ public static class EmulatorCatalog
                 toml.Set("Display", "fullscreen", "true");
                 toml.Save();
             },
+            Prepare = (ctx, ct) => XeniaGameConfigs.EnsureAsync(Path.Combine(ctx.InstallDir, "config"), ct),
             BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen=true",
         },
         new()
