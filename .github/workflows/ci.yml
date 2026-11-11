@@ -119,6 +119,17 @@ jobs:
       - name: Publish the app (native)
         run: dotnet publish src/RommFrontend.Desktop --configuration Release --runtime ${{ matrix.rid }} --output app-native -warnaserror
 
+      # Exits non-zero if the bundled SDL3 library (controller support) can't be loaded by the native app.
+      - name: Check controller support loads (Linux)
+        if: runner.os == 'Linux'
+        run: ./app-native/RommFrontend --controllers
+
+      - name: Check controller support loads (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          $p = Start-Process app-native/RommFrontend.exe -ArgumentList '--controllers' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Controller support did not load (exit code $($p.ExitCode))" }
+
       - name: Upload the native app
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
