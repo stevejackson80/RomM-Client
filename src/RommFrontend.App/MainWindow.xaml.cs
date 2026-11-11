@@ -15,7 +15,14 @@ public partial class MainWindow : Window
     private readonly InputRouter _input;
     private readonly Stack<UserControl> _stack = new();
     private readonly Stack<ContentControl> _dialogs = new();
-    private PlatformsView? _platforms;
+
+    // The main pages, in the order of the tab bar: Home, Platforms, Collections, Search. The one being shown sits at the
+    // bottom of _stack; anything opened from it (a game list) is pushed on top.
+    private UserControl[] _pages = [];
+    private int _tab;
+    private bool _barFocused;
+
+    private const int SearchTab = 3;
 
     public PlayService Play { get; }
 
@@ -37,7 +44,9 @@ public partial class MainWindow : Window
         {
             if (e.OriginalSource == DialogLayer && _dialogs.Count > 0 && _dialogs.Peek() is MenuPanel m) m.Handle(InputAction.Back);
         };
-        _input.ActiveDeviceChanged += d => { ShowHints(); (ViewHost.Content as IView)?.OnDeviceChanged(d); };
+        _input.ActiveDeviceChanged += d => { ShowHints(); UpdateTabs(); (ViewHost.Content as IView)?.OnDeviceChanged(d); };
+        Tabs.PageClicked += i => { if (_dialogs.Count == 0 && _stack.Count <= 1) ShowTab(i); };
+        Tabs.MenuClicked += () => { if (_dialogs.Count == 0) _ = ShowMainMenuAsync(); };
         PreviewMouseDown += (_, _) => _input.NotifyMouseUsed();
         PreviewKeyDown += (_, e) => { if (e.Key == Key.F11) { ApplyFullscreen(!IsFullscreen); e.Handled = true; } };
         // A physical keyboard types into the on-screen keyboard when it is open.
@@ -71,7 +80,14 @@ public partial class MainWindow : Window
     private IReadOnlyList<Hint> _hints = [];
 
     /// <summary>Redraws the footer legend using the names/icons of the device in use.</summary>
-    private void ShowHints() => HintBar.Render(_hints, _input.ActiveDevice);
+    private void ShowHints() => HintBar.Render(_barFocused ? BarHints : _hints, _input.ActiveDevice);
+
+    private static readonly IReadOnlyList<Hint> BarHints =
+    [
+        new("Change page", Glyph.Move),
+        new("Open", Glyph.Confirm),
+        new("Menu", Glyph.Menu),
+    ];
 
     private readonly System.Windows.Threading.DispatcherTimer _cursorTimer;
     private Point _lastMouse;
@@ -115,9 +131,76 @@ public partial class MainWindow : Window
     {
         if (!_svc.Settings.IsConfigured) { Navigate(new SetupView(_svc, this)); return; }
 
-        _platforms = new PlatformsView(_svc, this);
-        Navigate(_platforms);
+        CreatePages();
+        ShowTab(0);
         if (_svc.Settings.AutoSyncOnStart) await SyncAsync(silentOnFailure: true);
+    }
+
+    private void CreatePages()
+    {
+        _pages =
+        [
+            new HomeView(_svc, this),
+            new PlatformsView(_svc, this),
+            new CollectionsView(_svc, this),
+            NewSearchPage(),
+        ];
+    }
+
+    private GamesView NewSearchPage() => new(_svc, this, GameListSource.ForSearch(_svc.Library.Current));
+
+    /// <summary>Switches to a main page, dropping anything opened on top of the current one.</summary>
+    private void ShowTab(int index, bool keepBarFocus = false)
+    {
+        _tab = (index % _pages.Length + _pages.Length) % _pages.Length;
+        _barFocused = keepBarFocus;
+        _stack.Clear();
+        _stack.Push(_pages[_tab]);
+        Show(_pages[_tab]);
+    }
+
+    private bool OnMainPage => _stack.Count == 1 && Array.IndexOf(_pages, _stack.Peek()) >= 0;
+
+    private void UpdateTabs()
+    {
+        Tabs.Visibility = OnMainPage ? Visibility.Visible : Visibility.Collapsed;
+        Tabs.Set(_tab, _barFocused && OnMainPage, _input.ActiveDevice);
+    }
+
+    private void FocusBar(bool on)
+    {
+        if (_barFocused == on) return;
+        _barFocused = on;
+        if (on) Keyboard.Focus(this);   // a text box must not keep the keys the bar needs
+        else (ViewHost.Content as IView)?.OnShown();
+        UpdateTabs();
+        ShowHints();
+    }
+
+    /// <summary>Handles the keys that belong to the page itself when the page did not use them.</summary>
+    private void HandleMainPage(InputAction action)
+    {
+        switch (action)
+        {
+            case InputAction.PageLeft: ShowTab(_tab - 1); break;
+            case InputAction.PageRight: ShowTab(_tab + 1); break;
+            case InputAction.Up: FocusBar(true); break;
+            case InputAction.Menu: _ = ShowMainMenuAsync(); break;
+            case InputAction.Back:
+                if (_tab != 0) ShowTab(0); else _ = ConfirmQuitAsync();
+                break;
+        }
+    }
+
+    private void HandleBar(InputAction action)
+    {
+        switch (action)
+        {
+            case InputAction.Left or InputAction.PageLeft: ShowTab(_tab - 1, keepBarFocus: true); break;
+            case InputAction.Right or InputAction.PageRight: ShowTab(_tab + 1, keepBarFocus: true); break;
+            case InputAction.Down or InputAction.Accept or InputAction.Back: FocusBar(false); break;
+            case InputAction.Menu: _ = ShowMainMenuAsync(); break;
+        }
     }
 
     public void Navigate(UserControl view)
@@ -136,13 +219,23 @@ public partial class MainWindow : Window
     private void Show(UserControl view)
     {
         ViewHost.Content = view;
+        var page = Array.IndexOf(_pages, view);
+        if (page >= 0) _tab = page;
+        if (!OnMainPage) _barFocused = false;
+        UpdateTabs();
         if (view is IView v) { _hints = v.Hints; ShowHints(); v.OnDeviceChanged(_input.ActiveDevice); v.OnShown(); }
     }
 
     private void OnAction(InputAction action)
     {
         if (_dialogs.Count > 0) { ((IInputHandler)_dialogs.Peek()).Handle(action); return; }
+        if (OnMainPage && _barFocused) { HandleBar(action); return; }
         var handled = (ViewHost.Content as IInputHandler)?.Handle(action) ?? false;
+        if (!handled && OnMainPage)
+        {
+            HandleMainPage(action);
+            handled = action != InputAction.Soundtrack;
+        }
 
         // The soundtrack button works on every screen: a view that doesn't use it leaves it to pause/resume.
         if (!handled && action == InputAction.Soundtrack) Soundtrack.TogglePause();
@@ -288,9 +381,8 @@ public partial class MainWindow : Window
         _svc.SaveSettings();
         progress.Dispose();
 
-        _platforms = new PlatformsView(_svc, this);
-        _stack.Clear();
-        Navigate(_platforms);
+        CreatePages();
+        ShowTab(0);
         await SyncAsync(silentOnFailure: false);
     }
 
@@ -318,7 +410,27 @@ public partial class MainWindow : Window
                 await ChoiceAsync("Sync failed", ex.Message, "OK");
             }
         }
-        finally { _platforms?.Reload(); }
+        finally { ReloadPages(); }
+    }
+
+    /// <summary>Redraws every main page from the freshly synced library.</summary>
+    private void ReloadPages()
+    {
+        if (_pages.Length == 0) return;
+        foreach (var page in _pages) (page as IReloadable)?.Reload();
+
+        // The Search page lists every game, so it is simply rebuilt (and swapped in if it is the page underneath).
+        var old = _pages[SearchTab];
+        var fresh = NewSearchPage();
+        _pages[SearchTab] = fresh;
+        if (_stack.Count > 0 && _stack.Last() == old)
+        {
+            var items = _stack.Reverse().ToList();   // bottom first
+            items[0] = fresh;
+            _stack.Clear();
+            foreach (var item in items) _stack.Push(item);
+            if (_stack.Count == 1) Show(fresh);
+        }
     }
 
     private bool _menuOpen;

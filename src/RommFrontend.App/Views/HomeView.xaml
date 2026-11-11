@@ -1,0 +1,97 @@
+<UserControl x:Class="RommFrontend.App.Views.HomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <!-- Items draw everything themselves (selection ring, lift) so the container is just a holder. -->
+        <Style x:Key="BareItem" TargetType="ListBoxItem">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- A cover with its title and a line underneath (platform, or why it is suggested); ring in the platform's colour when selected. -->
+        <DataTemplate x:Key="GameCard">
+            <StackPanel Width="164" Margin="8,8,8,2">
+                <Border x:Name="Card" Width="164" Height="218" CornerRadius="12" Background="{StaticResource PanelHi}"
+                        RenderTransformOrigin="0.5,0.5" ClipToBounds="True">
+                    <Border.RenderTransform><ScaleTransform ScaleX="1" ScaleY="1"/></Border.RenderTransform>
+                    <Grid>
+                        <TextBlock Text="{Binding Initial}" FontSize="52" FontWeight="Bold" Opacity="0.2"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Image Source="{Binding Cover}" Stretch="UniformToFill"/>
+                        <Border x:Name="Ring" CornerRadius="12" BorderBrush="{Binding AccentBrush}" BorderThickness="3.5" Opacity="0"/>
+                    </Grid>
+                </Border>
+                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Margin="2,7,2,0"
+                           TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding Caption}" FontSize="13" Margin="2,1,2,0" Foreground="{StaticResource Muted}"
+                           TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <DataTrigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                <DoubleAnimation Storyboard.TargetName="Card" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1.06" Duration="0:0:0.12"/>
+                                <DoubleAnimation Storyboard.TargetName="Card" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1.06" Duration="0:0:0.12"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </DataTrigger.EnterActions>
+                    <DataTrigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/>
+                                <DoubleAnimation Storyboard.TargetName="Card" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.15"/>
+                                <DoubleAnimation Storyboard.TargetName="Card" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.15"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </DataTrigger.ExitActions>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <Style x:Key="Row" TargetType="ListBox" BasedOn="{StaticResource PlainList}">
+            <Setter Property="ItemContainerStyle" Value="{StaticResource BareItem}"/>
+            <Setter Property="ItemTemplate" Value="{StaticResource GameCard}"/>
+            <Setter Property="SelectionMode" Value="Single"/>
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden"/>
+            <Setter Property="ItemsPanel">
+                <Setter.Value>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Hidden" Focusable="False">
+            <StackPanel Margin="48,12,48,24">
+                <!-- Library totals -->
+                <WrapPanel x:Name="StatTiles" Margin="0,0,0,18"/>
+
+                <StackPanel x:Name="RecentSection" Visibility="Collapsed" Margin="0,0,0,10">
+                    <TextBlock Text="Continue playing" FontSize="22" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                    <ListBox x:Name="RecentList" Style="{StaticResource Row}" PreviewMouseLeftButtonUp="OnRowClick"/>
+                </StackPanel>
+
+                <StackPanel x:Name="RecommendedSection" Visibility="Collapsed" Margin="0,0,0,10">
+                    <TextBlock Text="Recommended" FontSize="22" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                    <ListBox x:Name="RecommendedList" Style="{StaticResource Row}" PreviewMouseLeftButtonUp="OnRowClick"/>
+                </StackPanel>
+
+                <StackPanel x:Name="AddedSection" Visibility="Collapsed" Margin="0,0,0,10">
+                    <TextBlock Text="Recently added" FontSize="22" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                    <ListBox x:Name="AddedList" Style="{StaticResource Row}" PreviewMouseLeftButtonUp="OnRowClick"/>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <TextBlock x:Name="EmptyText" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="24"
+                   Text="No games yet. Press Start, then choose Sync library."/>
+    </Grid>
+</UserControl>

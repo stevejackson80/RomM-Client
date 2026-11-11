@@ -86,6 +86,8 @@ public sealed class InputRouter : IDisposable
             Key.Enter => InputAction.Accept,
             Key.Space when !typing => InputAction.Accept,
             Key.Escape or Key.Back when !typing || e.Key == Key.Escape => InputAction.Back,
+            Key.Tab when (Keyboard.Modifiers & ModifierKeys.Control) != 0 =>   // Ctrl+Tab / Ctrl+Shift+Tab change page
+                (Keyboard.Modifiers & ModifierKeys.Shift) != 0 ? InputAction.PageLeft : InputAction.PageRight,
             Key.PageUp => InputAction.PageLeft,
             Key.PageDown => InputAction.PageRight,
             Key.F3 => InputAction.Search,

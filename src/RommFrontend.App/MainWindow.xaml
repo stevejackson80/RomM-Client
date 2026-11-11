@@ -7,13 +7,15 @@
         FontFamily="Segoe UI" Cursor="Arrow">
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <ContentPresenter x:Name="ViewHost" Grid.Row="0"/>
+        <views:TabBar x:Name="Tabs" Grid.Row="0" Visibility="Collapsed"/>
+        <ContentPresenter x:Name="ViewHost" Grid.Row="1"/>
 
-        <Border Grid.Row="1" Background="{StaticResource Panel}" Padding="32,10">
+        <Border Grid.Row="2" Background="{StaticResource Panel}" Padding="32,10">
             <DockPanel>
                 <TextBlock x:Name="StatusText" DockPanel.Dock="Right" Style="{StaticResource Hint}"/>
                 <!-- Soundtrack now-playing (only visible while something is playing); click to pause/resume -->
@@ -31,7 +33,7 @@
             </DockPanel>
         </Border>
 
-        <Grid x:Name="DialogLayer" Grid.RowSpan="2" Visibility="Collapsed" Background="#CC000000">
+        <Grid x:Name="DialogLayer" Grid.RowSpan="3" Visibility="Collapsed" Background="#CC000000">
             <ContentPresenter x:Name="DialogHost" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Grid>
     </Grid>

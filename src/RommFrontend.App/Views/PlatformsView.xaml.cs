@@ -70,15 +70,17 @@ public sealed class RecentItem : INotifyPropertyChanged
 {
     private ImageSource? _cover;
 
-    public RecentItem(RommRom rom, RommPlatform? platform)
+    public RecentItem(RommRom rom, RommPlatform? platform, string? caption = null)
     {
         Rom = rom;
+        Caption = caption ?? platform?.Title ?? "";
         AccentBrush = Views.Accent.Brush(Views.Accent.Parse(PlatformStyle.AccentHex(platform?.Slug ?? "", platform?.FamilyName)));
     }
 
     public RommRom Rom { get; }
     public Brush AccentBrush { get; }
     public string Title => Rom.Title;
+    public string Caption { get; }
     public string Initial => Title.Length > 0 ? Title[..1].ToUpperInvariant() : "?";
 
     public ImageSource? Cover
@@ -90,10 +92,8 @@ public sealed class RecentItem : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 }
 
-public partial class PlatformsView : UserControl, IView
+public partial class PlatformsView : UserControl, IView, IReloadable
 {
-    private enum Zone { Platforms, Recent }
-
     private const int FanSize = 5;
 
     private sealed class FanSlot
@@ -108,9 +108,8 @@ public partial class PlatformsView : UserControl, IView
     private readonly List<FanSlot> _fan = new();
     private readonly GradientStop _glow;
     private readonly GradientStop _heroTop;
-    private CancellationTokenSource? _iconCts, _heroCts, _recentCts;
+    private CancellationTokenSource? _iconCts, _heroCts;
     private PlatformItem? _heroItem;
-    private Zone _zone = Zone.Platforms;
     private int _tileIndex;
     private int _fanCount;
     private InputSource _device = InputSource.KeyboardMouse;
@@ -119,8 +118,9 @@ public partial class PlatformsView : UserControl, IView
     [
         new("Move", Glyph.Move),
         new("Open", Glyph.Confirm),
+        new("Page", Glyph.PageLeft, Glyph.PageRight),
         new("Menu", Glyph.Menu),
-        new("Quit", Glyph.Back),
+        new("Home", Glyph.Back),
     ];
 
     public PlatformsView(AppServices svc, MainWindow host)
@@ -152,7 +152,6 @@ public partial class PlatformsView : UserControl, IView
     public void OnDeviceChanged(InputSource device)
     {
         _device = device;
-        MenuButton.Content = HintBar.Caption("Menu", Glyph.Menu, device, icon: "☰");
         EmptyText.Text = $"No games yet. Press {ButtonLabels.Name(device, Glyph.Menu)}, then choose Sync library.";
         HeroHint.Render([new("Browse", Glyph.Confirm)], device);
     }
@@ -180,7 +179,6 @@ public partial class PlatformsView : UserControl, IView
         }).ToList();
         foreach (var item in items) item.PropertyChanged += OnItemChanged;
 
-        _zone = Zone.Platforms;
         _heroItem = null; // force the hero panel to refresh for the new items
         Tiles.ItemsSource = items;
         Tiles.SelectedIndex = items.Count == 0 ? -1 : Math.Clamp(_tileIndex, 0, items.Count - 1);
@@ -190,68 +188,7 @@ public partial class PlatformsView : UserControl, IView
         Hero.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
         Tiles.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
 
-        BuildChips(snap, items, downloaded.Values.Sum());
-        BuildRecent(snap?.AllRoms.ToList() ?? new(), platforms);
         _ = LoadIconsAsync(items);
-    }
-
-    private void BuildChips(LibrarySnapshot? snap, IReadOnlyList<PlatformItem> items, int downloaded)
-    {
-        Chips.Children.Clear();
-        void Add(string text, bool accent = false) => Chips.Children.Add(new Border
-        {
-            Style = (Style)FindResource("Chip"),
-            Child = new TextBlock { Text = text, FontSize = 15, Foreground = accent ? (Brush)FindResource("Accent") : (Brush)FindResource("Fg") },
-        });
-
-        if (snap is null) { Add("Not synced yet"); return; }
-        Add($"{items.Count} platforms");
-        Add($"{snap.Roms.Count} games");
-        var played = snap.Roms.Sum(r => _svc.Stats.TotalMs(snap, r.Id));
-        if (played > 0) Add("⏱ " + RommFrontend.Core.Stats.StatsFormat.Duration(played) + " played");
-        if (downloaded > 0) Add($"{downloaded} downloaded · {FormatBytes(_svc.Cache.GetCacheSizeBytes())}", accent: true);
-        var host = Uri.TryCreate(snap.ServerUrl, UriKind.Absolute, out var u) ? u.Host : snap.ServerUrl;
-        Add($"{host}  ·  synced {snap.SyncedAt.LocalDateTime:d MMM HH:mm}");
-    }
-
-    private static string FormatBytes(long bytes) => bytes switch
-    {
-        < 1L << 20 => $"{bytes / 1024.0:0} KB",
-        < 1L << 30 => $"{bytes / 1048576.0:0.#} MB",
-        _ => $"{bytes / 1073741824.0:0.##} GB",
-    };
-
-    private void BuildRecent(IReadOnlyList<RommRom> roms, IReadOnlyList<RommPlatform> platforms)
-    {
-        var byId = roms.ToDictionary(r => r.Id);
-        var byPlatform = platforms.ToDictionary(p => p.Id);
-        var recent = _svc.History.Recent(14)
-            .Where(e => byId.ContainsKey(e.RomId))
-            .Select(e => byId[e.RomId])
-            .Select(r => new RecentItem(r, byPlatform.GetValueOrDefault(r.PlatformId)))
-            .ToList();
-
-        RecentList.ItemsSource = recent;
-        RecentList.SelectedIndex = -1;
-        RecentSection.Visibility = recent.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _ = LoadRecentCoversAsync(recent);
-    }
-
-    private async Task LoadRecentCoversAsync(IReadOnlyList<RecentItem> items)
-    {
-        _recentCts?.Cancel();
-        _recentCts = new CancellationTokenSource();
-        var ct = _recentCts.Token;
-        foreach (var item in items)
-        {
-            if (ct.IsCancellationRequested) return;
-            try
-            {
-                var file = await _svc.Cache.GetCoverAsync(item.Rom, ct);
-                if (file != null && !ct.IsCancellationRequested) item.Cover = LoadBitmap(file, 264);
-            }
-            catch (Exception) { /* no cover: the initial placeholder stays */ }
-        }
     }
 
     private async Task LoadIconsAsync(List<PlatformItem> items)
@@ -471,38 +408,9 @@ public partial class PlatformsView : UserControl, IView
 
     private bool OnTopRow => Tiles.SelectedIndex >= 0 && Tiles.SelectedIndex < Columns();
 
-    private void EnterRecent()
-    {
-        _tileIndex = Math.Max(0, Tiles.SelectedIndex);
-        _zone = Zone.Recent;
-        Tiles.SelectedIndex = -1;
-        RecentList.SelectedIndex = 0;
-        RecentList.ScrollIntoView(RecentList.SelectedItem);
-    }
-
-    private void LeaveRecent()
-    {
-        _zone = Zone.Platforms;
-        RecentList.SelectedIndex = -1;
-        SelectTile(Math.Clamp(_tileIndex, 0, Math.Max(0, Tiles.Items.Count - 1)));
-    }
-
-    private void MoveRecent(int dir)
-    {
-        var next = Math.Clamp(RecentList.SelectedIndex + dir, 0, RecentList.Items.Count - 1);
-        RecentList.SelectedIndex = next;
-        RecentList.ScrollIntoView(RecentList.SelectedItem);
-    }
-
     private void Open()
     {
         if (Tiles.SelectedItem is PlatformItem p) _host.Navigate(new GamesView(_svc, _host, p.Platform));
-    }
-
-    private async Task PlayRecentAsync(RecentItem item)
-    {
-        await _host.Play.PlayAsync(item.Rom);
-        Reload(); // the game just played moves to the front of the row
     }
 
     // ------------------------------------------------------------------ mouse
@@ -517,47 +425,21 @@ public partial class PlatformsView : UserControl, IView
         }
     }
 
-    private void OnRecentClick(object sender, MouseButtonEventArgs e)
-    {
-        if (MouseHelpers.ItemAt(RecentList, e.OriginalSource) is RecentItem item)
-        {
-            e.Handled = true;
-            _ = PlayRecentAsync(item);
-        }
-    }
-
-    private void OnMenuClick(object sender, RoutedEventArgs e) => _ = _host.ShowMainMenuAsync();
-
     // ------------------------------------------------------------------ input
 
     public bool Handle(InputAction action)
     {
-        var inRecent = _zone == Zone.Recent;
         switch (action)
         {
-            case InputAction.Left: if (inRecent) MoveRecent(-1); else MoveTilesHorizontal(-1); return true;
-            case InputAction.Right: if (inRecent) MoveRecent(1); else MoveTilesHorizontal(1); return true;
-
+            case InputAction.Left: MoveTilesHorizontal(-1); return true;
+            case InputAction.Right: MoveTilesHorizontal(1); return true;
             case InputAction.Up:
-                if (inRecent) return true;
-                if (RecentList.Items.Count > 0 && OnTopRow) EnterRecent(); else MoveTilesVertical(-1);
+                if (OnTopRow || Tiles.SelectedIndex < 0) return false;   // up from the first row reaches the tab bar
+                MoveTilesVertical(-1);
                 return true;
-            case InputAction.Down:
-                if (inRecent) LeaveRecent(); else MoveTilesVertical(1);
-                return true;
-
-            case InputAction.PageLeft: if (!inRecent) for (var i = 0; i < 3; i++) MoveTilesVertical(-1); return true;
-            case InputAction.PageRight: if (!inRecent) for (var i = 0; i < 3; i++) MoveTilesVertical(1); return true;
-
-            case InputAction.Accept:
-                if (inRecent && RecentList.SelectedItem is RecentItem r) _ = PlayRecentAsync(r); else Open();
-                return true;
-
-            case InputAction.Options or InputAction.Menu: _ = _host.ShowMainMenuAsync(); return true;
-            case InputAction.Back:
-                if (inRecent) LeaveRecent(); else _ = _host.ConfirmQuitAsync(); // exiting only asks to exit
-                return true;
+            case InputAction.Down: MoveTilesVertical(1); return true;
+            case InputAction.Accept: Open(); return true;
         }
-        return false;
+        return false;   // the shoulder buttons, Back and Menu belong to the main window
     }
 }
