@@ -80,6 +80,7 @@ public sealed class PlayService(AppServices services, MainWindow ui)
             {
                 using var proc = await services.Emulators.LaunchAsync(req, romPath, bios, CancellationToken.None);
                 _running = proc;
+                _ = WindowFocus.BringToFrontAsync(proc); // the app has just minimised itself, so the emulator would open behind
                 try { await proc.WaitForExitAsync(); }
                 finally { _running = null; }
             }
