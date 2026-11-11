@@ -161,6 +161,8 @@ public sealed class PlayService(AppServices services, MainWindow ui)
                     return;
                 }
                 romPath = await services.Cache.EnsureRomAsync(rom, prep, prep.Token);
+                // e.g. a 3DS game Azahar would refuse as "encrypted" is made acceptable here, with progress shown
+                await services.Emulators.PrepareRomAsync(req, romPath, bios, prep, prep.Token, rom.Id);
             }
 
             // Bring this game's saved progress up to date from the server (asks the player when it differs from this computer's).

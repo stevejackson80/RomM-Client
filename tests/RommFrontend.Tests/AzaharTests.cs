@@ -64,15 +64,6 @@ public sealed class AzaharTests : IDisposable
     }
 
     [Fact]
-    public void An_encrypted_game_without_keys_explains_what_to_add_instead_of_failing_silently()
-    {
-        var ctx = Context(Rom("retail.3ds", true));
-        var ex = Assert.Throws<InvalidOperationException>(() => EmulatorCatalog.ById("azahar")!.Configure!(ctx));
-        Assert.Contains("aes_keys.txt", ex.Message);
-        Assert.Contains("RomM", ex.Message);
-    }
-
-    [Fact]
     public void Keys_from_the_server_are_installed_and_let_an_encrypted_game_start()
     {
         var ctx = Context(Rom("retail.3ds", true), Firmware("aes_keys.txt"), Firmware("seeddb.bin"), Firmware("unrelated.bin"));

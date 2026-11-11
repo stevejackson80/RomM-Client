@@ -80,6 +80,11 @@ public sealed class EmulatorDefinition
     /// <summary>Called before every launch; must be idempotent. Writes portable markers, config, BIOS.</summary>
     public Action<LaunchContext>? Configure { get; init; }
     public required Func<LaunchContext, string> BuildArguments { get; init; }
+    /// <summary>
+    /// Optional step run once the game file is on disk and before the emulator starts (e.g. making a 3DS game Azahar accepts).
+    /// May take a while, so it reports progress; throw to stop the launch with a message for the player.
+    /// </summary>
+    public Func<LaunchContext, IProgress<(string stage, double fraction)>?, CancellationToken, Task>? PrepareRom { get; init; }
     /// <summary>Optional async pre-launch step (e.g. RPCS3 firmware install).</summary>
     public Func<LaunchContext, CancellationToken, Task>? Prepare { get; init; }
     /// <summary>

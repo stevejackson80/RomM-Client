@@ -214,11 +214,23 @@ public static class EmulatorCatalog
             {
                 var sysdata = Path.Combine(ctx.InstallDir, "user", "sysdata"); // portable mode keeps everything beside the exe
                 Directory.CreateDirectory(sysdata);
-                AzaharKeys.Install(ctx.BiosFiles, sysdata);
-                // Retail game dumps are encrypted. Without the keys Azahar opens, finds nothing to run, and shows no error.
-                if (N3dsRom.IsEncrypted(ctx.RomPath) == true && !AzaharKeys.HasKeys(sysdata))
-                    throw new InvalidOperationException(AzaharKeys.MissingKeysMessage);
+                AzaharKeys.Install(ctx.BiosFiles, sysdata);   // used for system files some games need; not for the game itself
             },
+            // Azahar refuses any game whose header says "encrypted" (it opens, finds nothing to run, and shows no error).
+            PrepareRom = (ctx, progress, ct) => Task.Run(() =>
+            {
+                if (N3dsRom.IsEncrypted(ctx.RomPath) != true) return;
+                var sysdata = Path.Combine(ctx.InstallDir, "user", "sysdata");
+                progress?.Report(("Preparing the 3DS game", double.NaN));
+                var outcome = N3dsDecryptor.Prepare(ctx.RomPath, () =>
+                {
+                    var keysFile = AzaharKeys.FindKeysFile(ctx.BiosFiles, sysdata) ?? throw new InvalidOperationException(AzaharKeys.MissingKeysMessage);
+                    return N3dsKeys.Load(keysFile, AzaharKeys.FindSeedDb(ctx.BiosFiles, sysdata));
+                }, new Progress<double>(f => progress?.Report(("Decrypting the 3DS game", f))), ct);
+                if (N3dsRom.IsEncrypted(ctx.RomPath) == true)
+                    throw new InvalidOperationException("The 3DS game could not be prepared for Azahar.");
+                _ = outcome;
+            }, ct),
             // Azahar never opens its window on a PC with some DirectInput game devices attached (flight sticks, vJoy, throttles):
             // SDL stalls while listing them. Xbox pads still work through XInput and PlayStation pads through SDL's own HID driver.
             Environment = new Dictionary<string, string> { ["SDL_DIRECTINPUT_ENABLED"] = "0" },

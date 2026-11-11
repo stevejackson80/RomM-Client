@@ -131,6 +131,15 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings)
         };
     }
 
+    /// <summary>Gets the game file ready for this emulator (e.g. decrypting a 3DS game). A no-op for most emulators.</summary>
+    public async Task PrepareRomAsync(EmulatorRequirement req, string romPath, IReadOnlyList<string> biosFiles,
+        IProgress<(string stage, double fraction)>? progress, CancellationToken ct, int romId = 0)
+    {
+        var e = req.Emulator;
+        if (e.PrepareRom is null || FindExe(e) is not { } exe) return;
+        await e.PrepareRom(BuildContext(req, exe, romPath, biosFiles, romId), progress, ct);
+    }
+
     /// <summary>This game's save data on this computer (it need not exist yet). Empty when the emulator isn't covered.</summary>
     public IReadOnlyList<Saves.SaveItem> SaveItemsFor(EmulatorRequirement req, string romPath, int romId)
     {

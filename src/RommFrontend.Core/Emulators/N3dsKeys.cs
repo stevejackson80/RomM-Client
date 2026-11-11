@@ -66,6 +66,16 @@ public static class AzaharKeys
         File.Exists(Path.Combine(sysdataDir, "aes_keys.txt")) || File.Exists(Path.Combine(sysdataDir, "boot9.bin"));
 
     public const string MissingKeysMessage =
-        "This 3DS game is encrypted, and Azahar needs your console's keys to open it. Add your keys file (aes_keys.txt) " +
-        "as firmware on your RomM server's Nintendo 3DS platform, then sync and try again. A decrypted copy of the game also works.";
+        "This 3DS game is encrypted and Azahar can't run encrypted games. To decrypt it here, add your console's keys file " +
+        "(aes_keys.txt) as firmware on your RomM server's Nintendo 3DS platform, then sync and try again. " +
+        "A decrypted copy of the game also works.";
+
+    /// <summary>Where the keys can be read from: this launch's firmware download first, else what was installed earlier.</summary>
+    public static string? FindKeysFile(IEnumerable<string> firmware, string sysdataDir) =>
+        firmware.FirstOrDefault(f => Path.GetFileName(f).Equals("aes_keys.txt", StringComparison.OrdinalIgnoreCase))
+        ?? (File.Exists(Path.Combine(sysdataDir, "aes_keys.txt")) ? Path.Combine(sysdataDir, "aes_keys.txt") : null);
+
+    public static string? FindSeedDb(IEnumerable<string> firmware, string sysdataDir) =>
+        firmware.FirstOrDefault(f => Path.GetFileName(f).Equals("seeddb.bin", StringComparison.OrdinalIgnoreCase))
+        ?? (File.Exists(Path.Combine(sysdataDir, "seeddb.bin")) ? Path.Combine(sysdataDir, "seeddb.bin") : null);
 }
