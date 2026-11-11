@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using RommFrontend.Core.Stats;
 
 namespace RommFrontend.Core.Api;
 
@@ -69,10 +70,31 @@ public sealed class RommRom
 
     /// <summary>Other ROMs of the same game (e.g. a hack or another region), folded under this entry by the client.</summary>
     [JsonPropertyName("alternate_versions")] public List<RommRom> AlternateVersions { get; set; } = new();
+
+    /// <summary>Your own record for this game on the server: status, completion, rating, last played...</summary>
+    [JsonPropertyName("rom_user")] public RommRomUser? RomUser { get; set; }
     [JsonPropertyName("files")] public List<RommRomFile> Files { get; set; } = new();
     [JsonPropertyName("regions")] public List<string> Regions { get; set; } = new();
 
     [JsonIgnore] public string Title => !string.IsNullOrWhiteSpace(Name) ? Name! : (FsNameNoExt ?? FsName);
+}
+
+/// <summary>The server's per-user record for a game (<c>rom_user</c>). Id is -1 until you have ever set anything.</summary>
+public sealed class RommRomUser
+{
+    [JsonPropertyName("id")] public int Id { get; set; }
+    [JsonPropertyName("last_played")] public DateTimeOffset? LastPlayed { get; set; }
+    [JsonPropertyName("is_main_sibling")] public bool IsMainSibling { get; set; }
+    [JsonPropertyName("backlogged")] public bool Backlogged { get; set; }
+    [JsonPropertyName("now_playing")] public bool NowPlaying { get; set; }
+    [JsonPropertyName("hidden")] public bool Hidden { get; set; }
+    /// <summary>0 (unrated) to 10.</summary>
+    [JsonPropertyName("rating")] public int Rating { get; set; }
+    /// <summary>0 (unset) to 10.</summary>
+    [JsonPropertyName("difficulty")] public int Difficulty { get; set; }
+    /// <summary>0 to 100.</summary>
+    [JsonPropertyName("completion")] public int Completion { get; set; }
+    [JsonPropertyName("status")] public string? Status { get; set; }
 }
 
 public sealed class RommPage<T>
@@ -93,4 +115,7 @@ public sealed class LibrarySnapshot
 
     /// <summary>Every ROM including the alternate versions folded under other entries.</summary>
     [JsonIgnore] public IEnumerable<RommRom> AllRoms => Roms.SelectMany(r => r.AlternateVersions.Prepend(r));
+
+    /// <summary>Total time played per game (from the server's play sessions), by ROM id.</summary>
+    public Dictionary<int, PlayTimeStat> Playtime { get; set; } = new();
 }

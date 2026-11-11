@@ -16,6 +16,10 @@ public sealed class AppSettings
     public bool AutoSyncOnStart { get; set; } = true;
     /// <summary>Play a game's soundtrack automatically when it is selected (and stop when you move to another game).</summary>
     public bool AutoplaySoundtrack { get; set; } = true;
+    /// <summary>This computer's entry in the server's device list (issued by the server for the logged-in user).</summary>
+    public string DeviceId { get; set; } = "";
+    /// <summary>The server (and user) <see cref="DeviceId"/> was issued by; a different one means registering again.</summary>
+    public string DeviceOwner { get; set; } = "";
     /// <summary>Overrides the default data root; null = "data" folder next to the executable.</summary>
     public string? DataRoot { get; set; }
     /// <summary>Extra args per emulator id, e.g. "retroarch" -> "--verbose".</summary>

@@ -15,6 +15,7 @@ public sealed class AppPaths
     public string SettingsFile => Path.Combine(Root, "settings.json");
     public string LibraryFile => Path.Combine(Root, "library.json");
     public string HistoryFile => Path.Combine(Root, "history.json");
+    public string StatsOutboxFile => Path.Combine(Root, "stats-outbox.json");
     public string Covers => Path.Combine(Root, "covers");
     public string Roms => Path.Combine(Root, "cache", "roms");
     public string Bios => Path.Combine(Root, "cache", "bios");

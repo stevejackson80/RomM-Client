@@ -19,6 +19,24 @@ public sealed class FakeRommServer : IDisposable
 
     public const string Token = "tok123";
 
+    // ---- stats ----
+    /// <summary>Play sessions the server holds. Seeded with two sessions on Road Rash and one not tied to a game.</summary>
+    public readonly List<(int? RomId, DateTime Start, DateTime End, long Ms)> Sessions = new()
+    {
+        (170, new DateTime(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc), new DateTime(2026, 1, 1, 10, 30, 0, DateTimeKind.Utc), 1_800_000),
+        (170, new DateTime(2026, 1, 2, 10, 0, 0, DateTimeKind.Utc), new DateTime(2026, 1, 2, 10, 15, 0, DateTimeKind.Utc), 900_000),
+        (null, new DateTime(2026, 1, 3, 10, 0, 0, DateTimeKind.Utc), new DateTime(2026, 1, 3, 11, 0, 0, DateTimeKind.Utc), 3_600_000),
+    };
+    public string? LastIngestDeviceId;
+    public readonly List<string> Devices = new();        // device ids registered for the logged-in user
+    public string? LastDeviceBody;
+    public int DeviceRegistrations;
+    public string? LastPropsBody;
+    public string? LastPropsQuery;
+    public int? LastPropsRomId;
+    public bool StatsUnavailable; // simulates an old server / missing scope: stats endpoints answer 403
+    private readonly object _statsGate = new();
+
     public FakeRommServer()
     {
         var port = new Random().Next(20000, 40000);
@@ -88,10 +106,27 @@ public sealed class FakeRommServer : IDisposable
                     new { id = 20, platform_id = 1, platform_slug = "psx", name = "Chakan", fs_name = "Chakan.SMD", fs_extension = "SMD", ss_id = 133, has_multiple_files = false, files = Array.Empty<object>() },
                     new { id = 21, platform_id = 1, platform_slug = "psx", name = "Chakan", fs_name = "Chakan.gs0", fs_extension = "gs0", ss_id = 133, has_multiple_files = false, files = Array.Empty<object>() },
                     new { id = 170, platform_id = 1, platform_slug = "psx", name = "Road Rash", fs_name = "Road Rash", has_multiple_files = false,
-                          has_nested_single_file = true, has_soundtrack = true, files = Array.Empty<object>() },
+                          has_nested_single_file = true, has_soundtrack = true, files = Array.Empty<object>(),
+                          rom_user = new { id = 5, last_played = "2026-01-02T10:15:00Z", backlogged = false, now_playing = true, hidden = false, is_main_sibling = false,
+                                           rating = 8, difficulty = 3, completion = 40, status = "incomplete" } },
                 };
                 Json(new { items = all.Skip(offset).Take(limit), total = all.Length, limit, offset });
             }
+            else if (path == "/api/devices" && ctx.Request.HttpMethod == "POST")
+            {
+                LastDeviceBody = new StreamReader(ctx.Request.InputStream).ReadToEnd();
+                var id = "dev-" + (++DeviceRegistrations);
+                Devices.Add(id);
+                res.StatusCode = 201;
+                Json(new { device_id = id, name = "x", created_at = "2026-01-01T00:00:00Z" });
+            }
+            else if (path.StartsWith("/api/devices/") && ctx.Request.HttpMethod == "GET")
+            {
+                if (Devices.Contains(path["/api/devices/".Length..])) Json(new { id = path["/api/devices/".Length..] });
+                else res.StatusCode = 404;
+            }
+            else if (path == "/api/play-sessions") HandlePlaySessions(ctx, Json);
+            else if (path.StartsWith("/api/roms/") && path.EndsWith("/props")) HandleProps(ctx, path, Json);
             else if (path == "/api/roms/170")
                 Json(new { id = 170, platform_id = 1, platform_slug = "psx", name = "Road Rash", fs_name = "Road Rash", has_nested_single_file = true, has_soundtrack = true,
                            files = new object[]
@@ -108,6 +143,50 @@ public sealed class FakeRommServer : IDisposable
             else res.StatusCode = 404;
         }
         finally { res.Close(); }
+    }
+
+    private void HandlePlaySessions(HttpListenerContext ctx, Action<object> json)
+    {
+        if (StatsUnavailable) { ctx.Response.StatusCode = 403; return; }
+        lock (_statsGate)
+        {
+            if (ctx.Request.HttpMethod == "GET")
+            {
+                json(Sessions.Select((x, i) => new { id = i + 1, device_id = "d", rom_id = x.RomId, start_time = x.Start, end_time = x.End, duration_ms = x.Ms }).ToArray());
+                return;
+            }
+            using var doc = JsonDocument.Parse(new StreamReader(ctx.Request.InputStream).ReadToEnd());
+            LastIngestDeviceId = doc.RootElement.GetProperty("device_id").GetString();
+            var results = new List<object>(); var created = 0; var skipped = 0; var index = 0;
+            foreach (var el in doc.RootElement.GetProperty("sessions").EnumerateArray())
+            {
+                int? rom = el.TryGetProperty("rom_id", out var r) && r.ValueKind == JsonValueKind.Number ? r.GetInt32() : null;
+                var start = el.GetProperty("start_time").GetDateTime().ToUniversalTime();
+                var end = el.GetProperty("end_time").GetDateTime().ToUniversalTime();
+                if (Sessions.Any(x => x.RomId == rom && x.Start == start)) { skipped++; results.Add(new { index, status = "duplicate", detail = (string?)null }); }
+                else { Sessions.Add((rom, start, end, el.GetProperty("duration_ms").GetInt64())); created++; results.Add(new { index, status = "created", detail = (string?)null }); }
+                index++;
+            }
+            json(new { results, created_count = created, skipped_count = skipped });
+        }
+    }
+
+    private void HandleProps(HttpListenerContext ctx, string path, Action<object> json)
+    {
+        if (StatsUnavailable || ctx.Request.HttpMethod != "PUT") { ctx.Response.StatusCode = StatsUnavailable ? 403 : 405; return; }
+        LastPropsRomId = int.Parse(path.Split('/')[3]);
+        LastPropsQuery = ctx.Request.Url!.Query;
+        LastPropsBody = new StreamReader(ctx.Request.InputStream).ReadToEnd();
+        using var doc = JsonDocument.Parse(LastPropsBody);
+        var e = doc.RootElement;
+        json(new
+        {
+            id = 5, last_played = "2026-02-01T00:00:00Z",
+            backlogged = e.GetProperty("backlogged").GetBoolean(), now_playing = e.GetProperty("now_playing").GetBoolean(),
+            hidden = false, is_main_sibling = false,
+            rating = e.GetProperty("rating").GetInt32(), difficulty = e.GetProperty("difficulty").GetInt32(),
+            completion = e.GetProperty("completion").GetInt32(), status = e.GetProperty("status").GetString(),
+        });
     }
 
     /// <summary>Folder game: file_ids=168 is the game, 221 is the soundtrack (range requests supported), none = whole-folder zip.</summary>
