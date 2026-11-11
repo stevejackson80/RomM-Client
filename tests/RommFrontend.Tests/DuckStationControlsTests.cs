@@ -114,5 +114,6 @@ public sealed class DuckStationControlsTests : IDisposable
         var text = File.ReadAllText(Path.Combine(install, "settings.ini"));
         Assert.Equal(["SDL-0/A", "SDL-1/A", "Keyboard/X"], Lines(text, "Pad1", "Cross"));
         Assert.Contains("Card1Type = PerGameFileTitle", text);   // the rest of the setup is still there
+        Assert.Contains("ConfirmPowerOff = false", text);          // closing the game does not ask for confirmation
     }
 }
