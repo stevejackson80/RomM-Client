@@ -117,6 +117,7 @@ public static class EmulatorCatalog
                 // and a resume state saved when the game closes.
                 ini.Set("MemoryCards", "Card1Type", "PerGameFileTitle");
                 ini.Set("Main", "SaveStateOnExit", "true");
+                DuckStationControls.Apply(ini); // the setup wizard is skipped, so map the controller ourselves
                 ini.Save();
             },
             SaveItems = EmulatorSaves.DuckStation,
