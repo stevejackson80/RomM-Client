@@ -54,6 +54,19 @@ public sealed class IniFile
         return v;
     }
 
+    /// <summary>True when any line for this key in the section has a value starting with <paramref name="prefix"/>.</summary>
+    public bool HasValue(string section, string key, string prefix)
+    {
+        var s = _lines.FindIndex(l => l.Trim().Equals($"[{section}]", StringComparison.OrdinalIgnoreCase));
+        if (s < 0) return false;
+        for (var i = s + 1; i < _lines.Count && !_lines[i].TrimStart().StartsWith('['); i++)
+        {
+            var t = _lines[i].Split('=', 2);
+            if (t.Length == 2 && t[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase) && t[1].Trim().StartsWith(prefix, StringComparison.Ordinal)) return true;
+        }
+        return false;
+    }
+
     /// <summary>Adds another line for a key that may repeat (an input with several bindings), after any it already has.</summary>
     public void Append(string section, string key, string value)
     {

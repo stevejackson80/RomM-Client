@@ -99,10 +99,10 @@ public sealed class EmulatorSavesTests : IDisposable
     // ---------------- PCSX2 ----------------
 
     [Fact]
-    public void Pcsx2_gets_a_memory_card_of_its_own_per_game()
+    public async Task Pcsx2_gets_a_memory_card_of_its_own_per_game()
     {
         var ctx = Context("pcsx2", "C:\\cache\\GTA.iso", romId: 42);
-        EmulatorCatalog.ById("pcsx2")!.Configure!(ctx);
+        await EmulatorCatalog.ById("pcsx2")!.Prepare!(ctx, default);
 
         var ini = File.ReadAllText(Path.Combine(ctx.InstallDir, "inis", "PCSX2.ini"));
         Assert.Contains("Slot1_Filename = romm-42.ps2", ini);

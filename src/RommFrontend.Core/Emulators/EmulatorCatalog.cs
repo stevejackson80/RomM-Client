@@ -156,21 +156,14 @@ public static class EmulatorCatalog
             Configure = ctx =>
             {
                 Touch(Path.Combine(ctx.InstallDir, "portable.txt"));
-                var bios = Path.Combine(ctx.InstallDir, "bios");
-                CopyBios(ctx.BiosFiles, bios);
-                var ini = new IniFile(Path.Combine(ctx.InstallDir, "inis", "PCSX2.ini"));
-                ini.Set("UI", "SetupWizardIncomplete", "false");
-                ini.Set("UI", "StartFullscreen", "true");
-                var main = Directory.Exists(bios)
-                    ? Directory.EnumerateFiles(bios, "*.bin").OrderByDescending(f => new FileInfo(f).Length).FirstOrDefault()
-                    : null;
-                if (main != null) ini.Set("Filenames", "BIOS", Path.GetFileName(main));
-                // A memory card of its own for each game (made on first use), and a resume state saved when it closes.
-                ini.Set("MemoryCards", "Slot1_Enable", "true");
-                ini.Set("MemoryCards", "Slot1_Filename", EmulatorSaves.Pcsx2CardName(ctx));
-                ini.Set("UI", "SaveStateOnShutdown", "true");
-                ini.Set("UI", "ConfirmShutdown", "false");
-                ini.Save();
+                CopyBios(ctx.BiosFiles, Path.Combine(ctx.InstallDir, "bios"));
+            },
+            // PCSX2 rejects a settings file it didn't write ("settings failed to load, or are the incorrect version"), so on a
+            // first run it is started once, out of sight, to write its own defaults, and the app's settings go on top of those.
+            Prepare = async (ctx, ct) =>
+            {
+                await Pcsx2Setup.EnsureBaseConfigAsync(ctx.ExePath, ctx.InstallDir, ct);
+                Pcsx2Setup.Patch(ctx);
             },
             SaveItems = EmulatorSaves.Pcsx2,
             CaptureSaves = EmulatorSaves.Pcsx2Capture,
