@@ -22,7 +22,9 @@
 
         <!-- One game: cover thumbnail, title, details, and badges for "downloaded" and "has a soundtrack". -->
         <DataTemplate x:Key="GameRow">
-            <Grid Height="88" Margin="0,3,10,3" Loaded="OnRowLoaded">
+            <!-- The selected card grows 1.5% to the right (about 18 px on a wide list); the right margin leaves room for that,
+                 otherwise the ring is cut off by the edge of the list. -->
+            <Grid Height="88" Margin="0,3,26,3" Loaded="OnRowLoaded">
                 <Border x:Name="Card" Background="{StaticResource Panel}" CornerRadius="14" RenderTransformOrigin="0,0.5">
                     <Border.RenderTransform><ScaleTransform ScaleX="1" ScaleY="1"/></Border.RenderTransform>
                     <Grid>
