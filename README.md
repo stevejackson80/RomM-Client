@@ -127,7 +127,9 @@ Every typed word must appear in the title, so "mario 3" finds "Super Mario Bros.
 
 ## Continuous integration
 
-GitHub Actions (`.github/workflows`):
+GitHub Actions (`.github/workflows`), run on this repository's self-hosted runners (labels `self-hosted` + `Windows` or `Linux`
++ `X64`). The Windows runner needs Visual Studio's C++ tools (native builds), Windows PowerShell 5.1 and Inno Setup 6 (installer);
+the Linux runner needs clang, zlib headers and the GitHub CLI (`gh`):
 
 - **CI** (`ci.yml`): on pushes to `main` and every pull request it restores, builds Release with warnings treated as
   errors, runs the tests (summary on the run page, `.trx` attached) on Windows, and runs them on Linux too. It also

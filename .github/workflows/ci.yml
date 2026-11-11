@@ -21,7 +21,7 @@ env:
 jobs:
   build-test:
     name: Build and test
-    runs-on: windows-latest
+    runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -50,14 +50,13 @@ jobs:
 
       - name: Test summary
         if: always()
-        shell: pwsh
+        shell: powershell
         run: |
           $trx = Get-ChildItem TestResults -Filter *.trx -Recurse | Select-Object -First 1
-          if (-not $trx) { "### Tests`nNo results were produced." | Out-File $env:GITHUB_STEP_SUMMARY -Append; exit 0 }
+          if (-not $trx) { [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "### Tests`nNo results were produced.`n"); exit 0 }
           [xml]$x = Get-Content $trx.FullName
           $c = $x.TestRun.ResultSummary.Counters
-          "### Tests`n| Total | Passed | Failed | Skipped |`n|---|---|---|---|`n| $($c.total) | $($c.passed) | $($c.failed) | $($c.notExecuted) |" |
-            Out-File $env:GITHUB_STEP_SUMMARY -Append
+          [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "### Tests`n| Total | Passed | Failed | Skipped |`n|---|---|---|---|`n| $($c.total) | $($c.passed) | $($c.failed) | $($c.notExecuted) |`n")
 
       - name: Upload test results
         if: always()
@@ -70,7 +69,7 @@ jobs:
   # The core library, the app and their tests are cross-platform; this runs them on Linux as well as the Windows job above.
   test-linux:
     name: Test on Linux
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -88,17 +87,19 @@ jobs:
 
   # Compiles the core library and the app natively (ahead of time), and runs a short check of what that puts at risk.
   aot-smoke:
-    name: Native build (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    name: Native build (${{ matrix.name }})
+    runs-on: ${{ fromJSON(matrix.runner) }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
+          - name: Windows
+            runner: '["self-hosted", "Windows", "X64"]'
             rid: win-x64
             exe: AotSmoke.exe
-          - os: ubuntu-latest
+          - name: Linux
+            runner: '["self-hosted", "Linux", "X64"]'
             rid: linux-x64
             exe: AotSmoke
     steps:
@@ -107,6 +108,12 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+
+      # Native compilation finds the C++ tools through vswhere, which a self-hosted Windows runner may not have on its PATH.
+      - name: Find the Visual Studio tools (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: '[IO.File]::AppendAllText($env:GITHUB_PATH, "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer`n")'
 
       - name: Publish (warnings are errors)
         run: dotnet publish tools/AotSmoke --configuration Release --runtime ${{ matrix.rid }} --output aot -warnaserror
