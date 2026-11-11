@@ -19,6 +19,9 @@ public static class EmulatorCatalog
         }
     }
 
+    /// <summary>A TOML literal string: single quotes, so Windows backslashes need no escaping.</summary>
+    internal static string TomlPath(string path) => "'" + path + "'";
+
     private static void Touch(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -172,6 +175,39 @@ public static class EmulatorCatalog
             Platforms = ["wiiu"],
             Configure = ctx => Directory.CreateDirectory(Path.Combine(ctx.InstallDir, "portable")),
             BuildArguments = ctx => $"-f -g {Q(ctx.RomPath)}",
+        },
+        new()
+        {
+            // xemu runs on real console files, which the user provides (on the server as the Xbox platform's firmware):
+            // the MCPX boot ROM, a modified BIOS and a hard disk image. The disk is copied in once and then left alone,
+            // because the Xbox keeps its game saves on it.
+            Id = "xemu", Name = "xemu (Xbox)", ApproxSize = "~12 MB",
+            Source = new GitHubAsset("xemu-project/xemu", @"^xemu-win-x86_64-release\.zip$"),
+            ExeName = "xemu.exe",
+            Platforms = ["xbox"],
+            CheckFirmware = files => XboxFiles.Classify(files).Problem(),
+            Configure = ctx =>
+            {
+                var xbox = XboxFiles.Classify(ctx.BiosFiles);
+                if (xbox.Problem() is { } problem) throw new InvalidOperationException(problem);
+
+                var dir = Path.Combine(ctx.InstallDir, "xbox");
+                Directory.CreateDirectory(dir);
+                CopyBios([xbox.Mcpx!, xbox.Bios!], dir);
+                var hdd = Path.Combine(dir, Path.GetFileName(xbox.Hdd!));
+                if (!File.Exists(hdd)) File.Copy(xbox.Hdd!, hdd); // never overwrite: it holds the saves
+
+                Touch(Path.Combine(ctx.InstallDir, "xemu.toml")); // an xemu.toml beside the exe turns on portable mode
+                var toml = new IniFile(Path.Combine(ctx.InstallDir, "xemu.toml"));
+                toml.Set("general", "show_welcome", "false");
+                toml.Set("general", "skip_boot_anim", "true");
+                toml.Set("display.window", "fullscreen_on_startup", "true");
+                toml.Set("sys.files", "bootrom_path", TomlPath(Path.Combine(dir, Path.GetFileName(xbox.Mcpx!))));
+                toml.Set("sys.files", "flashrom_path", TomlPath(Path.Combine(dir, Path.GetFileName(xbox.Bios!))));
+                toml.Set("sys.files", "hdd_path", TomlPath(hdd));
+                toml.Save();
+            },
+            BuildArguments = ctx => $"-full-screen -dvd_path {Q(ctx.RomPath)}",
         },
         new()
         {
