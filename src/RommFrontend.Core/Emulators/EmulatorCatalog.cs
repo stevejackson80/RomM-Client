@@ -211,6 +211,9 @@ public static class EmulatorCatalog
             ExeName = "azahar.exe",
             Platforms = ["3ds"],
             Configure = ctx => Directory.CreateDirectory(Path.Combine(ctx.InstallDir, "user")), // portable mode
+            // Azahar never opens its window on a PC with some DirectInput game devices attached (flight sticks, vJoy, throttles):
+            // SDL stalls while listing them. Xbox pads still work through XInput and PlayStation pads through SDL's own HID driver.
+            Environment = new Dictionary<string, string> { ["SDL_DIRECTINPUT_ENABLED"] = "0" },
             BuildArguments = ctx => $"{Q(ctx.RomPath)} -f",
         },
         new()

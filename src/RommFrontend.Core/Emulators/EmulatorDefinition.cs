@@ -95,5 +95,7 @@ public sealed class EmulatorDefinition
     public Action<LaunchContext>? ClearSaves { get; init; }
     /// <summary>After the game closes (given when it started): gather the files it wrote into this game's own save store.</summary>
     public Action<LaunchContext, DateTime>? CaptureSaves { get; init; }
+    /// <summary>Extra environment variables for the emulator process (e.g. to switch off a driver that hangs on some machines).</summary>
+    public IReadOnlyDictionary<string, string>? Environment { get; init; }
     public bool IsRetroArch { get; init; }
 }

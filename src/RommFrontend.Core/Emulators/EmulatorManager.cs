@@ -171,6 +171,8 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings)
         if (settings.ExtraArgs.TryGetValue(e.Id, out var extra) && !string.IsNullOrWhiteSpace(extra)) args += " " + extra;
 
         var psi = new ProcessStartInfo(exe, args) { WorkingDirectory = ctx.InstallDir, UseShellExecute = false };
+        if (e.Environment is { } vars)
+            foreach (var (key, value) in vars) psi.Environment[key] = value;
         return Process.Start(psi) ?? throw new InvalidOperationException($"Failed to start {e.Name}.");
     }
 }
