@@ -97,6 +97,8 @@ internal static class Icons
         ["flag"] = "M6,21 V4 M6,5 H18 L15,9 L18,13 H6",
         ["play"] = "M8,5 L19,12 L8,19 Z",
         ["download"] = "M12,4 V15 M7,11 L12,16 L17,11 M5,20 H19",
+        ["pause"] = "M8,5 V19 M16,5 V19",
+        ["volume"] = "M4,9 H8 L13,5 V19 L8,15 H4 Z M16,9 A4,4 0 0 1 16,15 M18.5,6.5 A8,8 0 0 1 18.5,17.5",
     };
 
     public static Control Make(string name, double size, IBrush? brush = null, double stroke = 2) => new Path

@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Publishes the core library ahead of time and runs a short check of what AOT puts at risk (JSON, settings, secrets, HTTP).
-    Run: dotnet publish tools/AotSmoke -c Release -r <win-x64|linux-x64>   then start the produced executable.
+    Publishes the core library ahead of time and runs a short check of what AOT puts at risk (JSON, settings, secrets, HTTP,
+    audio decoding). Run: dotnet publish tools/AotSmoke -c Release -r <win-x64|linux-x64>   then start the produced executable.
     It is not part of the solution, so ordinary builds never need a native toolchain.
   -->
   <PropertyGroup>
@@ -13,6 +13,10 @@
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\tests\RommFrontend.Tests\Fixtures\*" Link="Fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\RommFrontend.Core\RommFrontend.Core.csproj" />
