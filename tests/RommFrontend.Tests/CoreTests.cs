@@ -31,12 +31,12 @@ public sealed class CoreTests : IDisposable
         var lib = new LibraryService(_paths);
         var snap = await lib.SyncAsync(c, null, default);
 
-        Assert.Equal(3, snap.Roms.Count);
+        Assert.Equal(4, snap.Roms.Count);
         Assert.DoesNotContain(snap.Platforms, p => p.Slug == "empty"); // platforms without games are hidden
         Assert.Equal("Super Nintendo", snap.Platforms.First(p => p.Slug == "snes").Title);
 
         var reloaded = new LibraryService(_paths).LoadCached();
-        Assert.Equal(3, reloaded!.Roms.Count);
+        Assert.Equal(4, reloaded!.Roms.Count);
     }
 
     [Fact]
@@ -327,4 +327,22 @@ public sealed class ButtonNameTests
     [InlineData(RommFrontend.Core.Input.InputSource.KeyboardMouse, RommFrontend.Core.Input.Glyph.Move, "Arrow keys")]
     public void Names_read_naturally_in_sentences(RommFrontend.Core.Input.InputSource d, RommFrontend.Core.Input.Glyph g, string expected) =>
         Assert.Equal(expected, RommFrontend.Core.Input.ButtonLabels.Name(d, g));
+}
+
+public sealed class SoundtrackInputTests
+{
+    [Fact]
+    public void R2_on_a_playstation_pad_toggles_the_soundtrack()
+    {
+        var set = new HashSet<RommFrontend.Core.Input.InputAction>();
+        RommFrontend.Core.Input.SonyPadMapper.Map(1u << 7, 0xFFFF, 32767, 32767, set);
+        Assert.Equal([RommFrontend.Core.Input.InputAction.Soundtrack], set);
+    }
+
+    [Theory]
+    [InlineData(RommFrontend.Core.Input.InputSource.Xbox, "RT")]
+    [InlineData(RommFrontend.Core.Input.InputSource.PlayStation, "R2")]
+    [InlineData(RommFrontend.Core.Input.InputSource.KeyboardMouse, "F6")]
+    public void Soundtrack_button_has_a_name_per_device(RommFrontend.Core.Input.InputSource d, string expected) =>
+        Assert.Equal(expected, RommFrontend.Core.Input.ButtonLabels.Name(d, RommFrontend.Core.Input.Glyph.Soundtrack));
 }

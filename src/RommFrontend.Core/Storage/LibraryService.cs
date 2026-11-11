@@ -1,5 +1,6 @@
 using System.Text.Json;
 using RommFrontend.Core.Api;
+using RommFrontend.Core.Library;
 
 namespace RommFrontend.Core.Storage;
 
@@ -34,6 +35,8 @@ public sealed class LibraryService(AppPaths paths)
         foreach (var r in roms)
             if (r.PlatformSlug is null && bySlug.TryGetValue(r.PlatformId, out var pl)) r.PlatformSlug = pl.Slug;
 
+        await FillFileDetailsAsync(client, roms, status, ct);
+
         var snap = new LibrarySnapshot
         {
             SyncedAt = DateTimeOffset.UtcNow,
@@ -50,5 +53,22 @@ public sealed class LibraryService(AppPaths paths)
         Current = snap;
         status?.Report($"Synced {platforms.Count} platforms, {roms.Count} games.");
         return snap;
+    }
+
+    /// <summary>
+    /// The list endpoint omits per-file details. Games that live in folders, span several files or have a soundtrack
+    /// are the only ones where files matter, so fetch just those (a handful of small requests, a few at a time).
+    /// </summary>
+    private static async Task FillFileDetailsAsync(RommApiClient client, List<RommRom> roms, IProgress<string>? status, CancellationToken ct)
+    {
+        var needing = roms.Where(RomFiles.NeedsFileDetails).ToList();
+        if (needing.Count == 0) return;
+
+        status?.Report($"Reading file lists for {needing.Count} games…");
+        await Parallel.ForEachAsync(needing, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct }, async (rom, token) =>
+        {
+            try { rom.Files = (await client.GetRomAsync(rom.Id, token)).Files; }
+            catch (RommApiException) { /* keep the list data; the file list is fetched again if the game is played */ }
+        });
     }
 }

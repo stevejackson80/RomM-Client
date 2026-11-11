@@ -19,11 +19,16 @@ public partial class MainWindow : Window
 
     public PlayService Play { get; }
 
+    /// <summary>Plays a game's soundtrack from the server (streamed, cached only if streaming fails).</summary>
+    public SoundtrackPlayer Soundtrack { get; }
+
     public MainWindow(AppServices svc)
     {
         InitializeComponent();
         _svc = svc;
         Play = new PlayService(svc, this);
+        Soundtrack = new SoundtrackPlayer(svc);
+        Soundtrack.Changed += UpdateNowPlaying;
         _input = new InputRouter(this);
         _input.ActionRaised += OnAction;
         // Clicking the dimmed area outside the menu closes it, like any menu.
@@ -136,8 +141,37 @@ public partial class MainWindow : Window
     private void OnAction(InputAction action)
     {
         if (_dialogs.Count > 0) { ((IInputHandler)_dialogs.Peek()).Handle(action); return; }
-        (ViewHost.Content as IInputHandler)?.Handle(action);
+        var handled = (ViewHost.Content as IInputHandler)?.Handle(action) ?? false;
+
+        // The soundtrack button works on every screen: a view that doesn't use it leaves it to pause/resume.
+        if (!handled && action == InputAction.Soundtrack) Soundtrack.TogglePause();
     }
+
+    // ---------- soundtrack now-playing ----------
+
+    private void UpdateNowPlaying()
+    {
+        var s = Soundtrack;
+        if (!s.IsActive)
+        {
+            NowPlaying.Visibility = Visibility.Collapsed;
+            if (s.Error != null) StatusText.Text = "Soundtrack: " + s.Error;
+            return;
+        }
+
+        var name = s.Rom is null ? "" : s.Rom.Title;
+        var track = s.TrackCount > 1 ? $"  ·  track {s.TrackIndex + 1}/{s.TrackCount}" : "";
+        var time = s.Duration > TimeSpan.Zero ? $"  {Fmt(s.Position)} / {Fmt(s.Duration)}" : s.State == SoundtrackState.Loading ? $"  {s.Source.ToLowerInvariant()}…" : "";
+        NowPlayingIcon.Text = s.State == SoundtrackState.Playing ? "" : s.State == SoundtrackState.Paused ? "" : "";
+        NowPlayingText.Text = $"{name}{track}{time}";
+        NowPlayingBar.Value = s.Duration > TimeSpan.Zero ? Math.Clamp(s.Position.TotalSeconds / s.Duration.TotalSeconds, 0, 1) : 0;
+        NowPlayingBar.Visibility = s.Duration > TimeSpan.Zero ? Visibility.Visible : Visibility.Collapsed;
+        NowPlaying.Visibility = Visibility.Visible;
+
+        static string Fmt(TimeSpan t) => t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
+    }
+
+    private void OnNowPlayingClick(object sender, MouseButtonEventArgs e) => Soundtrack.TogglePause();
 
     // ---------- dialogs ----------
 
@@ -211,6 +245,7 @@ public partial class MainWindow : Window
         _input.Enabled = !running;
         if (running)
         {
+            Soundtrack.Stop(); // the emulator owns the audio now
             WindowState = WindowState.Minimized;
         }
         else
@@ -297,12 +332,7 @@ public partial class MainWindow : Window
                 new("", "Quit", null, Danger: true),
             };
             var size = _svc.Cache.GetCacheSizeBytes() / 1048576.0;
-            var panel = new MenuPanel("Menu", items, $"Downloaded games and BIOS: {size:0.#} MB", _input.ActiveDevice);
-
-            PushDialog(panel);
-            int pick;
-            try { pick = await panel.Result; }
-            finally { PopDialog(); }
+            var pick = await ShowMenuAsync("Menu", items, $"Downloaded games and BIOS: {size:0.#} MB");
 
             switch (pick)
             {
@@ -315,6 +345,15 @@ public partial class MainWindow : Window
         finally { _menuOpen = false; }
     }
 
+    /// <summary>Shows a vertical menu panel and returns the chosen index (-1 if closed).</summary>
+    public async Task<int> ShowMenuAsync(string title, IReadOnlyList<MenuEntry> items, string? footer)
+    {
+        var panel = new MenuPanel(title, items, footer, _input.ActiveDevice);
+        PushDialog(panel);
+        try { return await panel.Result; }
+        finally { PopDialog(); }
+    }
+
     /// <summary>Asks one question only: quit or stay. Starts on "Stay" so a stray press can't exit.</summary>
     public async Task ConfirmQuitAsync()
     {
@@ -325,6 +364,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _input.Dispose();
+        Soundtrack.Dispose();
         _svc.Client?.Dispose();
         base.OnClosed(e);
     }

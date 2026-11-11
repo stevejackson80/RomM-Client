@@ -34,6 +34,8 @@ public sealed class RommRomFile
     [JsonPropertyName("file_name")] public string FileName { get; set; } = "";
     [JsonPropertyName("file_size_bytes")] public long FileSizeBytes { get; set; }
     [JsonPropertyName("category")] public string? Category { get; set; }
+    [JsonPropertyName("file_path")] public string? FilePath { get; set; }
+    [JsonPropertyName("is_top_level")] public bool IsTopLevel { get; set; }
 }
 
 public sealed class RommRom
@@ -50,6 +52,10 @@ public sealed class RommRom
     [JsonPropertyName("path_cover_large")] public string? PathCoverLarge { get; set; }
     [JsonPropertyName("url_cover")] public string? UrlCover { get; set; }
     [JsonPropertyName("has_multiple_files")] public bool HasMultipleFiles { get; set; }
+    /// <summary>The game sits in its own folder (often alongside extras such as a soundtrack or manual).</summary>
+    [JsonPropertyName("has_nested_single_file")] public bool HasNestedSingleFile { get; set; }
+    [JsonPropertyName("has_simple_single_file")] public bool HasSimpleSingleFile { get; set; }
+    [JsonPropertyName("has_soundtrack")] public bool HasSoundtrack { get; set; }
     [JsonPropertyName("files")] public List<RommRomFile> Files { get; set; } = new();
     [JsonPropertyName("regions")] public List<string> Regions { get; set; } = new();
 

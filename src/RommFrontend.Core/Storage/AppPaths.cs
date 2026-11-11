@@ -18,13 +18,14 @@ public sealed class AppPaths
     public string Covers => Path.Combine(Root, "covers");
     public string Roms => Path.Combine(Root, "cache", "roms");
     public string Bios => Path.Combine(Root, "cache", "bios");
+    public string Audio => Path.Combine(Root, "cache", "audio");
     public string Emulators => Path.Combine(Root, "emulators");
     public string Downloads => Path.Combine(Root, "tmp");
     public string Logs => Path.Combine(Root, "logs");
 
     public void EnsureCreated()
     {
-        foreach (var d in new[] { Root, Covers, Roms, Bios, Emulators, Downloads, Logs })
+        foreach (var d in new[] { Root, Covers, Roms, Bios, Audio, Emulators, Downloads, Logs })
             Directory.CreateDirectory(d);
     }
 

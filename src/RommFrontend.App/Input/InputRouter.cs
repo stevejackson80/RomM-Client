@@ -92,6 +92,7 @@ public sealed class InputRouter : IDisposable
             Key.Oem2 when !typing => InputAction.Search, // '/'
             Key.F4 => InputAction.Options,
             Key.F10 => InputAction.Menu,
+            Key.F6 => InputAction.Soundtrack,
             _ => null,
         };
         if (a is { } act) { e.Handled = true; ActionRaised?.Invoke(act); }
@@ -206,6 +207,7 @@ public sealed class InputRouter : IDisposable
         If((g.Buttons & 0x0100) != 0, InputAction.PageLeft); // LB
         If((g.Buttons & 0x0200) != 0, InputAction.PageRight);// RB
         If((g.Buttons & 0x0010) != 0, InputAction.Menu);     // Start
+        If(g.RightTrigger > 128, InputAction.Soundtrack);   // RT
     }
 
     private static void XInputGetStateSafe(uint index, out XInputState state, out bool ok)

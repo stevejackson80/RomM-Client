@@ -13,6 +13,9 @@ public sealed class FakeRommServer : IDisposable
     public string Url { get; }
     public int ContentRequests;
     public int FirmwareRequests;
+    public int WholeFolderRequests;   // content requests that did not restrict file_ids for the folder game
+    public int SoundtrackRangeRequests;
+    public static readonly byte[] SoundtrackBytes = Enumerable.Range(0, 1000).Select(i => (byte)(i % 251)).ToArray();
 
     public const string Token = "tok123";
 
@@ -82,9 +85,20 @@ public sealed class FakeRommServer : IDisposable
                           files = new[] { new { id = 1, file_name = "game.bin" }, new { id = 2, file_name = "game.cue" } } },
                     new { id = 11, platform_id = 1, platform_slug = "psx", name = "Single", fs_name = "single.chd", has_multiple_files = false, files = Array.Empty<object>() },
                     new { id = 12, platform_id = 2, platform_slug = "snes", fs_name = "Zelda (U).sfc", has_multiple_files = false, files = Array.Empty<object>() },
+                    new { id = 170, platform_id = 1, platform_slug = "psx", name = "Road Rash", fs_name = "Road Rash", has_multiple_files = false,
+                          has_nested_single_file = true, has_soundtrack = true, files = Array.Empty<object>() },
                 };
                 Json(new { items = all.Skip(offset).Take(limit), total = all.Length, limit, offset });
             }
+            else if (path == "/api/roms/170")
+                Json(new { id = 170, platform_id = 1, platform_slug = "psx", name = "Road Rash", fs_name = "Road Rash", has_nested_single_file = true, has_soundtrack = true,
+                           files = new object[]
+                           {
+                               new { id = 168, file_name = "Road Rash.SMD", file_size_bytes = 7, category = "game", is_top_level = true },
+                               new { id = 221, file_name = "Road Rash.mp3", file_size_bytes = SoundtrackBytes.Length, category = "soundtrack", is_top_level = false },
+                           } });
+            else if (path.StartsWith("/api/roms/170/content/"))
+                ServeFolderGame(ctx);
             else if (path.StartsWith("/api/roms/10/content/")) { Interlocked.Increment(ref ContentRequests); res.OutputStream.Write(MultiFileZip()); }
             else if (path.StartsWith("/api/roms/13/content/")) { Interlocked.Increment(ref ContentRequests); res.OutputStream.Write(MultiFileZip(evil: true)); }
             else if (path.StartsWith("/api/roms/11/content/")) { Interlocked.Increment(ref ContentRequests); res.OutputStream.Write(Encoding.ASCII.GetBytes("CHDDATA")); }
@@ -92,6 +106,35 @@ public sealed class FakeRommServer : IDisposable
             else res.StatusCode = 404;
         }
         finally { res.Close(); }
+    }
+
+    /// <summary>Folder game: file_ids=168 is the game, 221 is the soundtrack (range requests supported), none = whole-folder zip.</summary>
+    private void ServeFolderGame(HttpListenerContext ctx)
+    {
+        var res = ctx.Response;
+        var ids = ctx.Request.QueryString["file_ids"];
+        if (ids == "168") { res.ContentType = "application/octet-stream"; res.OutputStream.Write(Encoding.ASCII.GetBytes("SMDDATA")); return; }
+        if (ids == "221")
+        {
+            Interlocked.Increment(ref SoundtrackRangeRequests);
+            var range = ctx.Request.Headers["Range"];
+            int from = 0, to = SoundtrackBytes.Length - 1;
+            if (range != null && range.StartsWith("bytes="))
+            {
+                var bits = range[6..].Split('-');
+                from = int.Parse(bits[0]);
+                if (bits.Length > 1 && bits[1].Length > 0) to = Math.Min(int.Parse(bits[1]), SoundtrackBytes.Length - 1);
+                res.StatusCode = 206;
+                res.AddHeader("Content-Range", $"bytes {from}-{to}/{SoundtrackBytes.Length}");
+            }
+            res.ContentType = "application/octet-stream";
+            res.ContentLength64 = to - from + 1;
+            if (ctx.Request.HttpMethod != "HEAD") res.OutputStream.Write(SoundtrackBytes, from, to - from + 1);
+            return;
+        }
+        Interlocked.Increment(ref WholeFolderRequests);
+        res.ContentType = "application/zip";
+        res.OutputStream.Write(MultiFileZip());
     }
 
     public void Dispose() { _cts.Cancel(); _listener.Close(); }

@@ -27,6 +27,7 @@ games, then downloads, caches and plays ROMs locally, installing and configuring
 | X / F3 | Search: on-screen keyboard with live matches on a controller, type-ahead dropdown on a keyboard |
 | Y / F4 | Game options (remove from cache) |
 | LB / RB, PgUp / PgDn | Jump to previous / next letter |
+| R2 / RT / F6 | Play / pause the selected game's soundtrack (pause or resume from any screen) |
 | Start / F10 | Menu panel: sync library, server settings, fullscreen, quit |
 | B / Esc on the library screen | Quit (asks only "Quit or Stay", defaulting to Stay) |
 | F11 | Toggle fullscreen |
@@ -107,3 +108,23 @@ GitHub Actions (`.github/workflows`), all on Windows runners because the app is 
 - **Dependabot** keeps NuGet packages and the actions themselves up to date.
 
 `global.json` pins the SDK (10.0.100, rolling forward within the feature band) so CI and local builds match.
+
+## Games list and soundtracks
+
+Inside a platform, each game is a row with its cover, regions and size; a ✓ marks games that are downloaded and a ♪
+marks games with a soundtrack. The panel on the right shows the large cover, a summary and the Play button, tinted
+with the platform's colour. The options menu (Y / F4) is a vertical menu of per-game actions.
+
+**Soundtracks.** If a game has audio files on the RomM server (RomM's `soundtrack` category, e.g. the three Road Rash
+games), the detail panel shows a soundtrack card. Press R2 / RT / F6 (or the card's button) to play it:
+
+- It is **streamed** from the server, so nothing is downloaded and you can start instantly. The app runs a small
+  loopback-only helper (127.0.0.1, random port, unguessable per-file token) that adds your login and forwards
+  byte-range requests, because Windows' media player can't send an Authorization header itself.
+- If streaming fails, that track is **cached** and played from disk. "Save soundtrack for offline" in the options menu
+  caches it on purpose, and cached tracks play with no server.
+- Playback continues while you browse (the footer shows what is playing; click it to pause) and stops when a game
+  launches, since the emulator then owns the audio. R2 / RT / F6 pauses or resumes from any screen.
+
+**Folder games.** Games stored in a folder (a ROM plus a soundtrack or manual) now download only their game file,
+not the whole folder, and launch from it directly.

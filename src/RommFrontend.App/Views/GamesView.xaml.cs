@@ -1,21 +1,108 @@
-using RommFrontend.Core.Input;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using RommFrontend.App.Input;
 using RommFrontend.App.Services;
 using RommFrontend.Core.Api;
+using RommFrontend.Core.Input;
 using RommFrontend.Core.Library;
 
 namespace RommFrontend.App.Views;
 
-public sealed class GameItem(RommRom rom, bool cached)
+/// <summary>One row in the games list. Thumbnail and downloaded state update the row live.</summary>
+public sealed class GameItem : INotifyPropertyChanged
 {
-    public RommRom Rom { get; } = rom;
+    private bool _cached;
+    private ImageSource? _thumb;
+
+    public GameItem(RommRom rom, bool cached, Brush accent)
+    {
+        Rom = rom;
+        _cached = cached;
+        AccentBrush = accent;
+    }
+
+    public RommRom Rom { get; }
+    public Brush AccentBrush { get; }
     public string Title => Rom.Title;
-    public bool Cached { get; set; } = cached;
-    public string CacheMark => Cached ? "●" : "";
+    public string Initial => Title.Length > 0 ? Title[..1].ToUpperInvariant() : "?";
+    public bool HasSoundtrack => Rom.HasSoundtrack || RomFiles.Soundtrack(Rom).Count > 0;
+
+    public Visibility SoundtrackVisibility => HasSoundtrack ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility DownloadedVisibility => Cached ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Second line of the row: regions and size.</summary>
+    public string Meta => string.Join("  ·  ", new[]
+    {
+        Rom.Regions.Count > 0 ? string.Join(", ", Rom.Regions) : null,
+        Format.Bytes(RomFiles.GameSizeBytes(Rom)),
+    }.Where(s => !string.IsNullOrEmpty(s)));
+
+    public bool Cached
+    {
+        get => _cached;
+        set
+        {
+            if (_cached == value) return;
+            _cached = value;
+            Raise(nameof(Cached));
+            Raise(nameof(DownloadedVisibility));
+        }
+    }
+
+    public ImageSource? Thumb
+    {
+        get => _thumb;
+        set { _thumb = value; Raise(nameof(Thumb)); }
+    }
+
+    private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+}
+
+internal static class Format
+{
+    public static string Bytes(long bytes) => bytes switch
+    {
+        <= 0 => "",
+        < 1L << 20 => $"{bytes / 1024.0:0} KB",
+        < 1L << 30 => $"{bytes / 1048576.0:0.#} MB",
+        _ => $"{bytes / 1073741824.0:0.##} GB",
+    };
+
+    public static string Time(TimeSpan t) => t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
+
+    /// <summary>Black or white text, whichever reads better on the given accent.</summary>
+    public static Brush TextOn(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) > 150 ? Brushes.Black : Brushes.White;
+}
+
+internal static class ImageLoader
+{
+    public static BitmapImage Bitmap(string path, int decodeWidth)
+    {
+        var bmp = new BitmapImage();
+        bmp.BeginInit();
+        bmp.CacheOption = BitmapCacheOption.OnLoad;
+        bmp.DecodePixelWidth = decodeWidth;
+        bmp.UriSource = new Uri(path);
+        bmp.EndInit();
+        bmp.Freeze();
+        return bmp;
+    }
+
+    /// <summary>.ico files hold several sizes; WPF would otherwise pick the first (often 16px).</summary>
+    public static BitmapSource? LargestIconFrame(string path)
+    {
+        using var fs = System.IO.File.OpenRead(path);
+        var decoder = BitmapDecoder.Create(fs, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        var best = decoder.Frames.OrderByDescending(f => f.PixelWidth).FirstOrDefault();
+        best?.Freeze();
+        return best;
+    }
 }
 
 public partial class GamesView : UserControl, IView
@@ -24,7 +111,10 @@ public partial class GamesView : UserControl, IView
     private readonly MainWindow _host;
     private readonly RommPlatform _platform;
     private readonly List<GameItem> _all;
+    private readonly Color _accent;
+    private readonly SemaphoreSlim _thumbGate = new(3); // don't open dozens of cover downloads at once
     private CancellationTokenSource? _coverCts;
+    private InputSource _device = InputSource.KeyboardMouse;
 
     public IReadOnlyList<Hint> Hints { get; } =
     [
@@ -42,34 +132,105 @@ public partial class GamesView : UserControl, IView
         _svc = svc;
         _host = host;
         _platform = platform;
+        _accent = Accent.Parse(PlatformStyle.AccentHex(platform.Slug, platform.FamilyName));
+        var accentBrush = Accent.Brush(_accent);
+
         _all = (svc.Library.Current?.Roms ?? new())
             .Where(r => r.PlatformId == platform.Id)
             .OrderBy(r => r.Title, StringComparer.OrdinalIgnoreCase)
-            .Select(r => new GameItem(r, svc.Cache.IsRomCached(r)))
+            .Select(r => new GameItem(r, svc.Cache.IsRomCached(r), accentBrush))
             .ToList();
+
         Title.Text = platform.Title;
+        PlatformInitial.Text = platform.Title.Length > 0 ? platform.Title[..1].ToUpperInvariant() : "?";
+        StyleForPlatform();
+        UpdateChips();
         ApplyFilter("");
+        _ = LoadPlatformIconAsync();
+
+        // The soundtrack card follows the global player; unsubscribe when this screen goes away.
+        host.Soundtrack.Changed += OnSoundtrackChanged;
+        Unloaded += (_, _) => host.Soundtrack.Changed -= OnSoundtrackChanged;
     }
 
-    /// <summary>Captions name the buttons of whatever the player is using right now.</summary>
+    // ------------------------------------------------------------------ look
+
+    private void StyleForPlatform()
+    {
+        var bg = ((SolidColorBrush)FindResource("Bg")).Color;
+        var panel = ((SolidColorBrush)FindResource("Panel")).Color;
+        Backdrop.Fill = new RadialGradientBrush
+        {
+            Center = new Point(0.88, 0.0), GradientOrigin = new Point(0.88, 0.0), RadiusX = 1.05, RadiusY = 1.2,
+            GradientStops =
+            {
+                new GradientStop(Color.FromArgb(0x58, _accent.R, _accent.G, _accent.B), 0),
+                new GradientStop(Color.FromArgb(0, bg.R, bg.G, bg.B), 1),
+            },
+        };
+        Hero.Background = new LinearGradientBrush
+        {
+            StartPoint = new Point(0, 0), EndPoint = new Point(0, 1),
+            GradientStops =
+            {
+                new GradientStop(Color.FromArgb(0x90, _accent.R, _accent.G, _accent.B), 0),
+                new GradientStop(panel, 0.6),
+                new GradientStop(panel, 1),
+            },
+        };
+        PlayButton.Background = Accent.Brush(_accent);
+        LogoBacking.Background = Accent.Brush(Color.FromArgb(0xD0, _accent.R, _accent.G, _accent.B)); // keeps dark logos readable
+    }
+
+    private async Task LoadPlatformIconAsync()
+    {
+        try
+        {
+            var file = await _svc.Cache.GetPlatformIconAsync(_platform);
+            if (file != null) PlatformIcon.Source = ImageLoader.LargestIconFrame(file);
+        }
+        catch (Exception) { /* the letter placeholder stays */ }
+    }
+
+    private void UpdateChips()
+    {
+        Chips.Children.Clear();
+        void Add(string text, bool accent = false) => Chips.Children.Add(new Border
+        {
+            Style = (Style)FindResource("Chip"),
+            Child = new TextBlock { Text = text, FontSize = 15, Foreground = accent ? new SolidColorBrush(_accent) : (Brush)FindResource("Fg") },
+        });
+
+        Add(_all.Count == 1 ? "1 game" : $"{_all.Count} games");
+        var downloaded = _all.Count(g => g.Cached);
+        if (downloaded > 0) Add($"{downloaded} downloaded", accent: true);
+        var sound = _all.Count(g => g.HasSoundtrack);
+        if (sound > 0) Add($"♪ {sound} with soundtrack");
+    }
+
     public void OnDeviceChanged(InputSource device)
     {
+        _device = device;
         BackButton.Content = HintBar.Caption("Back", Glyph.Back, device, icon: "←");
-        PlayButton.Content = HintBar.Caption("Play", Glyph.Confirm, device, icon: "▶");
+        PlayButton.Content = HintBar.Caption("Play", Glyph.Confirm, device, icon: "▶", fontSize: 24, foreground: Format.TextOn(_accent));
         SearchPlaceholder.Children.Clear();
-        SearchPlaceholder.Children.Add(new TextBlock { Text = "Search games…", FontSize = 20, Foreground = (System.Windows.Media.Brush)FindResource("Muted"), VerticalAlignment = VerticalAlignment.Center });
+        SearchPlaceholder.Children.Add(new TextBlock { Text = "Search games…", FontSize = 20, Foreground = (Brush)FindResource("Muted"), VerticalAlignment = VerticalAlignment.Center });
         var searchGlyph = HintBar.ButtonVisual(device, Glyph.Search);
         searchGlyph.Margin = new Thickness(12, 0, 0, 0);
         SearchPlaceholder.Children.Add(searchGlyph);
+        UpdateSoundCard();
     }
 
     public void OnShown()
     {
         foreach (var g in _all) g.Cached = _svc.Cache.IsRomCached(g.Rom);
+        UpdateChips();
         var i = List.SelectedIndex;
         ApplyFilter(SearchBox.Text, keepSelection: true);
         if (i >= 0 && i < List.Items.Count) List.SelectedIndex = i;
     }
+
+    // ------------------------------------------------------------------ list & filtering
 
     private void ApplyFilter(string text, bool keepSelection = false)
     {
@@ -77,11 +238,30 @@ public partial class GamesView : UserControl, IView
         var items = q.Length == 0 ? _all : _all.Where(g => GameSearch.Rank(g.Title, q) >= 0).ToList();
         List.ItemsSource = items;
         EmptyText.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        SubTitle.Text = q.Length == 0 ? $"{_all.Count} games" : $"{items.Count} of {_all.Count} games matching “{q}”";
+        EmptyText.Text = q.Length == 0 ? "No games." : $"No games match “{q}”.";
         if (!keepSelection) List.SelectedIndex = items.Count > 0 ? 0 : -1;
     }
 
     private GameItem? Selected => List.SelectedItem as GameItem;
+
+    private void OnRowLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: GameItem { Thumb: null } g }) _ = LoadThumbAsync(g);
+    }
+
+    private async Task LoadThumbAsync(GameItem g)
+    {
+        await _thumbGate.WaitAsync();
+        try
+        {
+            var file = await _svc.Cache.GetCoverAsync(g.Rom);
+            if (file != null) g.Thumb = ImageLoader.Bitmap(file, 120);
+        }
+        catch (Exception) { /* no cover: the initial placeholder stays */ }
+        finally { _thumbGate.Release(); }
+    }
+
+    // ------------------------------------------------------------------ search & suggestions
 
     private void OnSearchChanged(object sender, TextChangedEventArgs e)
     {
@@ -90,11 +270,9 @@ public partial class GamesView : UserControl, IView
         UpdateDropdown();
     }
 
-    // ---------- suggestions (dropdown while typing on a keyboard, side list in the on-screen keyboard) ----------
-
     private IReadOnlyList<Suggestion> Suggest(string text) =>
         GameSearch.Best(_all, g => g.Title, text, 8)
-            .Select(g => new Suggestion(g.Title, g.Rom.Regions.Count > 0 ? string.Join(", ", g.Rom.Regions) : FormatSize(g.Rom.FsSizeBytes), g))
+            .Select(g => new Suggestion(g.Title, g.Rom.Regions.Count > 0 ? string.Join(", ", g.Rom.Regions) : Format.Bytes(RomFiles.GameSizeBytes(g.Rom)), g))
             .ToList();
 
     private void UpdateDropdown()
@@ -145,6 +323,8 @@ public partial class GamesView : UserControl, IView
         if (result.Picked != null) PickSuggestion(result.Picked);
     }
 
+    // ------------------------------------------------------------------ detail panel
+
     private void OnDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (MouseHelpers.ItemAt(List, e.OriginalSource) is GameItem) _ = PlaySelectedAsync();
@@ -155,69 +335,201 @@ public partial class GamesView : UserControl, IView
         _coverCts?.Cancel();
         _coverCts = new CancellationTokenSource();
         var ct = _coverCts.Token;
+
         if (Selected is not { } g)
         {
-            Cover.Source = null; DetailTitle.Text = DetailMeta.Text = DetailSummary.Text = "";
+            Cover.Source = null;
+            DetailTitle.Text = DetailSummary.Text = "";
+            DetailChips.Children.Clear();
+            SoundCard.Visibility = Visibility.Collapsed;
             return;
         }
+
         var rom = g.Rom;
         DetailTitle.Text = rom.Title;
-        DetailMeta.Text = string.Join("  ·  ", new[]
-        {
-            FormatSize(rom.FsSizeBytes), rom.Regions.Count > 0 ? string.Join(", ", rom.Regions) : null,
-            g.Cached ? "Downloaded" : "Streams on play",
-        }.Where(s => !string.IsNullOrEmpty(s)));
         DetailSummary.Text = rom.Summary ?? "";
+        UpdateDetailChips(g);
+        UpdateSoundCard();
         Cover.Source = null;
 
         try
         {
-            await Task.Delay(120, ct); // don't fetch covers while the user is scrolling quickly
+            await Task.Delay(120, ct); // don't fetch covers while the player is scrolling quickly
             var file = await _svc.Cache.GetCoverAsync(rom, ct);
             if (file is null || ct.IsCancellationRequested) return;
-            var bmp = new BitmapImage();
-            bmp.BeginInit();
-            bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.DecodePixelWidth = 600;
-            bmp.UriSource = new Uri(file);
-            bmp.EndInit();
-            bmp.Freeze();
-            Cover.Source = bmp;
+            Cover.Source = ImageLoader.Bitmap(file, 700);
         }
         catch (OperationCanceledException) { }
         catch (Exception) { /* bad/missing cover art is not worth interrupting for */ }
     }
 
-    private static string FormatSize(long bytes) => bytes switch
+    private void UpdateDetailChips(GameItem g)
     {
-        <= 0 => "",
-        < 1L << 20 => $"{bytes / 1024.0:0} KB",
-        < 1L << 30 => $"{bytes / 1048576.0:0.#} MB",
-        _ => $"{bytes / 1073741824.0:0.##} GB",
-    };
+        DetailChips.Children.Clear();
+        void Add(string text, bool accent = false) => DetailChips.Children.Add(new Border
+        {
+            Style = (Style)FindResource("Chip"),
+            Background = (Brush)FindResource("PanelHi"),
+            Child = new TextBlock { Text = text, FontSize = 14, Foreground = accent ? new SolidColorBrush(_accent) : (Brush)FindResource("Fg") },
+        });
+
+        foreach (var region in g.Rom.Regions) Add(region);
+        if (Format.Bytes(RomFiles.GameSizeBytes(g.Rom)) is { Length: > 0 } size) Add(size);
+        Add(g.Cached ? "✓ Downloaded" : "Streams on play", accent: g.Cached);
+    }
+
+    // ------------------------------------------------------------------ soundtrack
+
+    private void OnSoundtrackChanged() => UpdateSoundCard();
+
+    /// <summary>The card shows the soundtrack of the selected game and drives the global player.</summary>
+    private void UpdateSoundCard()
+    {
+        if (Selected is not { HasSoundtrack: true } g) { SoundCard.Visibility = Visibility.Collapsed; return; }
+
+        var rom = g.Rom;
+        var tracks = RomFiles.Soundtrack(rom);
+        var player = _host.Soundtrack;
+        var mine = player.IsFor(rom);
+        SoundCard.Visibility = Visibility.Visible;
+        SoundIcon.Foreground = new SolidColorBrush(_accent);
+
+        SoundTitle.Text = tracks.Count switch
+        {
+            0 => "Soundtrack",
+            1 => System.IO.Path.GetFileNameWithoutExtension(tracks[0].FileName),
+            _ => $"Soundtrack · {tracks.Count} tracks",
+        };
+
+        var size = tracks.Sum(t => t.FileSizeBytes);
+        var saved = tracks.Count > 0 && tracks.All(t => _svc.Cache.IsAudioCached(rom, t));
+        var baseInfo = string.Join("  ·  ", new[] { Format.Bytes(size), saved ? "Saved for offline" : "Streams from your server" }.Where(s => s.Length > 0));
+
+        if (mine && player.State != SoundtrackState.Stopped)
+        {
+            SoundInfo.Text = player.Duration > TimeSpan.Zero
+                ? $"{Format.Time(player.Position)} / {Format.Time(player.Duration)}  ·  {player.Source}"
+                : $"{player.Source}…";
+            SoundProgress.Visibility = player.Duration > TimeSpan.Zero ? Visibility.Visible : Visibility.Collapsed;
+            SoundProgress.Value = player.Duration > TimeSpan.Zero ? Math.Clamp(player.Position.TotalSeconds / player.Duration.TotalSeconds, 0, 1) : 0;
+            SoundProgress.Foreground = new SolidColorBrush(_accent);
+        }
+        else
+        {
+            SoundInfo.Text = player.Error is { } err && !mine ? baseInfo : (mine && player.Error is { } e2 ? e2 : baseInfo);
+            SoundProgress.Visibility = Visibility.Collapsed;
+        }
+
+        var (label, icon) = !mine || player.State == SoundtrackState.Stopped ? ("Play", "▶")
+            : player.State == SoundtrackState.Playing ? ("Pause", "⏸")
+            : player.State == SoundtrackState.Paused ? ("Resume", "▶")
+            : ("Loading…", "♪");
+        SoundButton.Content = HintBar.Caption(label, Glyph.Soundtrack, _device, icon: icon, fontSize: 17);
+        SoundIcon.Text = mine && player.State == SoundtrackState.Playing ? "" : ""; // volume vs music note
+    }
+
+    private void OnSoundClick(object sender, RoutedEventArgs e)
+    {
+        if (Selected is { HasSoundtrack: true } g) _ = ToggleSoundtrackAsync(g);
+    }
+
+    /// <summary>Start this game's soundtrack, or pause/resume it if it is already the one playing.</summary>
+    private async Task ToggleSoundtrackAsync(GameItem g)
+    {
+        var player = _host.Soundtrack;
+        if (player.IsFor(g.Rom)) { player.TogglePause(); return; }
+        if (!await EnsureFilesAsync(g.Rom)) return;
+        player.Play(g.Rom);
+    }
+
+    /// <summary>Old snapshots may know a game has a soundtrack without listing the files; ask the server once.</summary>
+    private async Task<bool> EnsureFilesAsync(RommRom rom)
+    {
+        if (RomFiles.Soundtrack(rom).Count > 0) return true;
+        if (_svc.Client is null) { await _host.ChoiceAsync("Soundtrack unavailable", "Connect to your server to play this soundtrack.", "OK"); return false; }
+        try { rom.Files = (await _svc.Client.GetRomAsync(rom.Id)).Files; }
+        catch (RommApiException ex) { await _host.ChoiceAsync("Soundtrack unavailable", ex.Message, "OK"); return false; }
+        return RomFiles.Soundtrack(rom).Count > 0;
+    }
+
+    private async Task SaveSoundtrackOfflineAsync(GameItem g)
+    {
+        if (!await EnsureFilesAsync(g.Rom)) return;
+        using var progress = _host.BeginProgress($"Saving {g.Title} soundtrack");
+        try
+        {
+            var tracks = RomFiles.Soundtrack(g.Rom);
+            for (var i = 0; i < tracks.Count; i++)
+            {
+                var index = i;
+                var p = new Progress<(long done, long? total)>(x =>
+                    progress.Report(($"Track {index + 1} of {tracks.Count}", x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
+                await _svc.Cache.EnsureAudioAsync(g.Rom, tracks[i], p, progress.Token);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            progress.Dispose();
+            await _host.ChoiceAsync("Couldn't save the soundtrack", ex.Message, "OK");
+        }
+        UpdateSoundCard();
+    }
+
+    // ------------------------------------------------------------------ actions
 
     private async Task PlaySelectedAsync()
     {
         if (Selected is not { } g) return;
+        SuggestPopup.IsOpen = false;
         await _host.Play.PlayAsync(g.Rom);
         g.Cached = _svc.Cache.IsRomCached(g.Rom);
-        List.Items.Refresh();
+        UpdateChips();
+        UpdateDetailChips(g);
     }
 
+    /// <summary>Per-game options as a vertical menu (same style as the main menu).</summary>
     private async Task ShowOptionsAsync()
     {
         if (Selected is not { } g) return;
-        var options = g.Cached ? new[] { "Play", "Remove from cache", "Cancel" } : ["Play", "Cancel"];
-        var pick = await _host.ChoiceAsync(g.Title, g.Cached ? "This game is stored locally." : "This game has not been downloaded.", options);
-        if (pick == 0) await PlaySelectedAsync();
-        else if (g.Cached && pick == 1)
+        var player = _host.Soundtrack;
+        var actions = new List<Func<Task>>();
+        var entries = new List<MenuEntry>();
+        void Add(string icon, string label, string? detail, Func<Task> action, bool danger = false)
         {
-            _svc.Cache.RemoveRom(g.Rom);
-            g.Cached = false;
-            List.Items.Refresh();
-            OnSelectionChanged(this, null!);
+            entries.Add(new MenuEntry(icon, label, detail, danger));
+            actions.Add(action);
         }
+
+        Add("", "Play game", g.Cached ? "Downloaded" : "Streams on play", PlaySelectedAsync);
+
+        if (g.HasSoundtrack)
+        {
+            var mine = player.IsFor(g.Rom);
+            var label = !mine ? "Play soundtrack" : player.State == SoundtrackState.Paused ? "Resume soundtrack" : "Pause soundtrack";
+            Add(mine && player.State == SoundtrackState.Playing ? "" : "", label, mine ? player.Source : "Streams from your server", () => ToggleSoundtrackAsync(g));
+            if (mine) Add("", "Stop soundtrack", null, () => { player.Stop(); return Task.CompletedTask; });
+
+            var tracks = RomFiles.Soundtrack(g.Rom);
+            if (tracks.Count == 0 || !tracks.All(t => _svc.Cache.IsAudioCached(g.Rom, t)))
+                Add("", "Save soundtrack for offline", Format.Bytes(tracks.Sum(t => t.FileSizeBytes)), () => SaveSoundtrackOfflineAsync(g));
+        }
+
+        if (g.Cached)
+            Add("", "Remove downloaded game", Format.Bytes(RomFiles.GameSizeBytes(g.Rom)), () =>
+            {
+                _svc.Cache.RemoveRom(g.Rom);
+                g.Cached = false;
+                UpdateChips();
+                UpdateDetailChips(g);
+                return Task.CompletedTask;
+            }, danger: true);
+
+        var pick = await _host.ShowMenuAsync(g.Title, entries, null);
+        if (pick >= 0 && pick < actions.Count) await actions[pick]();
     }
+
+    // ------------------------------------------------------------------ navigation
 
     private void Move(int delta)
     {
@@ -253,7 +565,9 @@ public partial class GamesView : UserControl, IView
     private void HideSearch(bool clear)
     {
         if (clear) SearchBox.Text = "";
-        Keyboard.ClearFocus();
+        // Hand focus back to the window. Clearing it would leave nothing focused, and then WPF stops delivering
+        // key presses to the window at all (arrows, Enter, F-keys would all go dead until a click).
+        Keyboard.Focus(this); // this view is Focusable, so it can safely take over from the search box
     }
 
     // ---------- mouse ----------
@@ -294,6 +608,9 @@ public partial class GamesView : UserControl, IView
                 if (_host.UsingController) _ = EditWithKeyboardAsync(); else ShowSearch();
                 return true;
             case InputAction.Options: _ = ShowOptionsAsync(); return true;
+            case InputAction.Soundtrack:
+                if (Selected is { HasSoundtrack: true } game) { _ = ToggleSoundtrackAsync(game); return true; }
+                return false; // no soundtrack here: let the main window pause/resume whatever is playing
             case InputAction.Accept:
                 if (searching)
                 {

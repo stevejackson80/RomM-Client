@@ -147,6 +147,35 @@ public sealed class RommApiClient : IDisposable
     public string RomContentPath(RommRom rom) =>
         $"/api/roms/{rom.Id}/content/{Uri.EscapeDataString(rom.FsName)}";
 
+    /// <summary>
+    /// Content URL for a ROM, optionally limited to specific files (<c>file_ids</c>) so extras such as soundtracks
+    /// are not bundled into the download. A single selected file comes back as the file itself, not a zip.
+    /// </summary>
+    public string RomContentPath(int romId, string fileName, IReadOnlyList<int>? fileIds)
+    {
+        var path = $"/api/roms/{romId}/content/{Uri.EscapeDataString(fileName)}";
+        return fileIds is { Count: > 0 } ? $"{path}?file_ids={string.Join(',', fileIds)}" : path;
+    }
+
+    /// <summary>Full details for one game, including its file list (the list endpoint omits files).</summary>
+    public Task<RommRom> GetRomAsync(int romId, CancellationToken ct = default) =>
+        GetJsonAsync<RommRom>($"/api/roms/{romId}", ct);
+
+    /// <summary>
+    /// Opens a server path for reading, optionally a byte range, with the response headers read but the body not yet
+    /// consumed. Used by the local streaming proxy. The caller disposes the response.
+    /// </summary>
+    public async Task<HttpResponseMessage> OpenAsync(string path, string? rangeHeader, bool headOnly, CancellationToken ct)
+    {
+        await EnsureAuthenticatedAsync(ct);
+        return await SendRawAsync(() =>
+        {
+            var req = new HttpRequestMessage(headOnly ? HttpMethod.Head : HttpMethod.Get, _baseUrl + path);
+            if (!string.IsNullOrEmpty(rangeHeader)) req.Headers.TryAddWithoutValidation("Range", rangeHeader);
+            return req;
+        }, ct, HttpCompletionOption.ResponseHeadersRead);
+    }
+
     public string FirmwareContentPath(RommFirmware fw) =>
         $"/api/firmware/{fw.Id}/content/{Uri.EscapeDataString(fw.FileName)}";
 
