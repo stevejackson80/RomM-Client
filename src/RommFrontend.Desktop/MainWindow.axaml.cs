@@ -1,0 +1,421 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using RommFrontend.Core;
+using RommFrontend.Core.Api;
+using RommFrontend.Core.Input;
+using RommFrontend.Core.Library;
+using RommFrontend.Desktop.Input;
+using RommFrontend.Desktop.Ui;
+using RommFrontend.Desktop.Views;
+
+namespace RommFrontend.Desktop;
+
+public partial class MainWindow : Window
+{
+    private readonly AppServices _svc;
+    private readonly Stack<Control> _stack = new();
+    private readonly Stack<ContentControl> _dialogs = new();
+
+    // The main pages, in the order of the tab bar: Home, Platforms, Collections, Search. The one being shown sits at the
+    // bottom of _stack; anything opened from it (a game list) is pushed on top.
+    private Control[] _pages = [];
+    private int _tab;
+    private bool _barFocused;
+    private InputSource _device = InputSource.KeyboardMouse;
+    private IReadOnlyList<Hint> _hints = [];
+
+    private const int SearchTab = 3;
+
+    private static readonly IReadOnlyList<Hint> BarHints =
+    [
+        new("Change page", Glyph.Move),
+        new("Open", Glyph.Confirm),
+        new("Menu", Glyph.Menu),
+    ];
+
+    /// <summary>For the designer and tests that build their own window.</summary>
+    public MainWindow() : this(AppServices.Create()) { }
+
+    public MainWindow(AppServices svc)
+    {
+        InitializeComponent();
+        _svc = svc;
+        Tabs.PageClicked += i => { if (_dialogs.Count == 0 && _stack.Count <= 1) ShowTab(i); };
+        Tabs.MenuClicked += () => { if (_dialogs.Count == 0) _ = ShowMainMenuAsync(); };
+        AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Tunnel);
+        DialogLayer.PointerPressed += (_, e) =>
+        {
+            if (e.Source == DialogLayer && _dialogs.Count > 0 && _dialogs.Peek() is MenuPanel m) m.Handle(InputAction.Back);
+        };
+        if (svc.Settings.Fullscreen) WindowState = WindowState.FullScreen;
+        Opened += async (_, _) => await StartAsync();
+    }
+
+    public AppServices Services => _svc;
+
+    /// <summary>The device the player last used; changes the button names and pictures shown.</summary>
+    public InputSource ActiveDevice => _device;
+
+    public bool UsingController => _device != InputSource.KeyboardMouse;
+
+    /// <summary>True while a menu or message is open on top of the current screen.</summary>
+    public bool HasDialogOpen => _dialogs.Count > 0;
+
+    public string StatusMessage { get => StatusText.Text ?? ""; set => StatusText.Text = value; }
+
+    // ---------- input ----------
+
+    private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F11) { ToggleFullscreen(); e.Handled = true; return; }
+        SetDevice(InputSource.KeyboardMouse);
+
+        var inText = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox;
+        if (KeyMap.Map(e, inText, inText) is { } action)
+        {
+            e.Handled = true;
+            OnAction(action);
+        }
+    }
+
+    // Right-click or the mouse "back" button acts like Esc (but leave text boxes alone).
+    private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        var button = e.InitialPressMouseButton;
+        var inText = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox;
+        if (button == MouseButton.XButton1 || (button == MouseButton.Right && !inText))
+        {
+            e.Handled = true;
+            OnAction(InputAction.Back);
+        }
+    }
+
+    private void SetDevice(InputSource device)
+    {
+        if (_device == device) return;
+        _device = device;
+        ShowHints();
+        UpdateTabs();
+        (ViewHost.Content as IView)?.OnDeviceChanged(device);
+    }
+
+    /// <summary>Feeds an action in as if it came from the keyboard or a controller (used by controller input and tests).</summary>
+    public void OnAction(InputAction action)
+    {
+        if (_dialogs.Count > 0) { ((IInputHandler)_dialogs.Peek()).Handle(action); return; }
+        if (OnMainPage && _barFocused) { HandleBar(action); return; }
+        var handled = (ViewHost.Content as IInputHandler)?.Handle(action) ?? false;
+        if (!handled && OnMainPage) HandleMainPage(action);
+    }
+
+    private void ToggleFullscreen()
+    {
+        var on = WindowState != WindowState.FullScreen;
+        WindowState = on ? WindowState.FullScreen : WindowState.Normal;
+        _svc.Settings.Fullscreen = on;
+        _svc.SaveSettings();
+    }
+
+    // ---------- startup & navigation ----------
+
+    private async Task StartAsync()
+    {
+        if (!_svc.Settings.IsConfigured) { Navigate(new SetupView(_svc, this)); return; }
+
+        CreatePages();
+        ShowTab(0);
+        if (_svc.Settings.AutoSyncOnStart) await SyncAsync(silentOnFailure: true);
+    }
+
+    private void CreatePages()
+    {
+        _pages =
+        [
+            new HomeView(_svc, this),
+            new PlatformsView(_svc, this),
+            new CollectionsView(_svc, this),
+            NewSearchPage(),
+        ];
+    }
+
+    private GamesView NewSearchPage() => new(_svc, this, GameListSource.ForSearch(_svc.Library.Current));
+
+    /// <summary>Shows the main pages without syncing (tests and screenshots).</summary>
+    internal void ShowMainPages(int tab = 0)
+    {
+        CreatePages();
+        ShowTab(tab);
+    }
+
+    public void Navigate(Control view)
+    {
+        _stack.Push(view);
+        Show(view);
+    }
+
+    public void GoBack()
+    {
+        if (_stack.Count <= 1) return;
+        _stack.Pop();
+        Show(_stack.Peek());
+    }
+
+    private void Show(Control view)
+    {
+        ViewHost.Content = view;
+        var page = Array.IndexOf(_pages, view);
+        if (page >= 0) _tab = page;
+        if (!OnMainPage) _barFocused = false;
+        UpdateTabs();
+        if (view is IView v) { _hints = v.Hints; ShowHints(); v.OnDeviceChanged(_device); v.OnShown(); }
+    }
+
+    /// <summary>Switches to a main page, dropping anything opened on top of the current one.</summary>
+    internal void ShowTab(int index, bool keepBarFocus = false)
+    {
+        _tab = (index % _pages.Length + _pages.Length) % _pages.Length;
+        _barFocused = keepBarFocus;
+        _stack.Clear();
+        _stack.Push(_pages[_tab]);
+        Show(_pages[_tab]);
+    }
+
+    private bool OnMainPage => _stack.Count == 1 && Array.IndexOf(_pages, _stack.Peek()) >= 0;
+
+    private void ShowHints() => HintBar.Render(_barFocused ? BarHints : _hints, _device);
+
+    private void UpdateTabs()
+    {
+        Tabs.IsVisible = OnMainPage;
+        Tabs.Set(_tab, _barFocused && OnMainPage, _device);
+    }
+
+    private void FocusBar(bool on)
+    {
+        if (_barFocused == on) return;
+        _barFocused = on;
+        if (on) Focus();   // a text box must not keep the keys the bar needs
+        else (ViewHost.Content as IView)?.OnShown();
+        UpdateTabs();
+        ShowHints();
+    }
+
+    /// <summary>Handles the keys that belong to the page itself when the page did not use them.</summary>
+    private void HandleMainPage(InputAction action)
+    {
+        switch (action)
+        {
+            case InputAction.PageLeft: ShowTab(_tab - 1); break;
+            case InputAction.PageRight: ShowTab(_tab + 1); break;
+            case InputAction.Up: FocusBar(true); break;
+            case InputAction.Menu: _ = ShowMainMenuAsync(); break;
+            case InputAction.Back:
+                if (_tab != 0) ShowTab(0); else _ = ConfirmQuitAsync();
+                break;
+        }
+    }
+
+    private void HandleBar(InputAction action)
+    {
+        switch (action)
+        {
+            case InputAction.Left or InputAction.PageLeft: ShowTab(_tab - 1, keepBarFocus: true); break;
+            case InputAction.Right or InputAction.PageRight: ShowTab(_tab + 1, keepBarFocus: true); break;
+            case InputAction.Down or InputAction.Accept or InputAction.Back: FocusBar(false); break;
+            case InputAction.Menu: _ = ShowMainMenuAsync(); break;
+        }
+    }
+
+    // ---------- dialogs ----------
+
+    private void PushDialog(ContentControl dialog)
+    {
+        _dialogs.Push(dialog);
+        ShowTopDialog();
+    }
+
+    private void PopDialog()
+    {
+        _dialogs.Pop();
+        ShowTopDialog();
+    }
+
+    private void ShowTopDialog()
+    {
+        var top = _dialogs.Count > 0 ? _dialogs.Peek() : null;
+        DialogHost.Content = top;
+        DialogLayer.IsVisible = top is not null;
+
+        var menu = top is MenuPanel;   // the menu is a full-height panel docked to the right edge
+        DialogHost.HorizontalAlignment = menu ? HorizontalAlignment.Right : HorizontalAlignment.Center;
+        DialogHost.VerticalAlignment = menu ? VerticalAlignment.Stretch : VerticalAlignment.Center;
+        DialogLayer.Background = new SolidColorBrush(Color.FromArgb(menu ? (byte)0x99 : (byte)0xCC, 0, 0, 0));
+    }
+
+    /// <returns>Chosen option index, or -1 if dismissed with Back.</returns>
+    public Task<int> ChoiceAsync(string title, string message, params string[] options) =>
+        ChoiceAsync(title, message, 0, options);
+
+    /// <param name="defaultIndex">Which option starts highlighted (use the safe choice for destructive questions).</param>
+    public async Task<int> ChoiceAsync(string title, string message, int defaultIndex, string[] options)
+    {
+        var dlg = new ChoiceDialog(title, message, options, _device, defaultIndex);
+        PushDialog(dlg);
+        try { return await dlg.Result; }
+        finally { PopDialog(); }
+    }
+
+    public ProgressDialog BeginProgress(string title)
+    {
+        var dlg = new ProgressDialog(title, PopDialog, _device);
+        PushDialog(dlg);
+        return dlg;
+    }
+
+    /// <summary>Shows a vertical menu panel and returns the chosen index (-1 if closed).</summary>
+    public async Task<int> ShowMenuAsync(string title, IReadOnlyList<MenuEntry> items, string? footer)
+    {
+        var panel = new MenuPanel(title, items, footer, _device);
+        PushDialog(panel);
+        try { return await panel.Result; }
+        finally { PopDialog(); }
+    }
+
+    // ---------- playing ----------
+
+    /// <summary>Starting games (emulators, saves, soundtracks) is still only in the Windows build of the app.</summary>
+    public Task PlayAsync(RommRom rom) =>
+        ChoiceAsync("Playing isn't available here yet",
+            $"“{rom.Title}” can be browsed and tracked in this version of the app, but starting games is still being added. " +
+            "For now, use the Windows (WPF) build to play.", "OK");
+
+    // ---------- connect / sync / menu ----------
+
+    public async Task ConnectAsync(string url, string user, string secret, bool isToken)
+    {
+        var previous = (_svc.Settings.ServerUrl, _svc.Settings.Username, _svc.Settings.ProtectedSecret, _svc.Settings.SecretIsToken);
+        _svc.Settings.ServerUrl = RommApiClient.NormalizeUrl(url);
+        _svc.Settings.Username = user;
+        _svc.Settings.SecretIsToken = isToken;
+        _svc.Settings.SetSecret(secret);
+        _svc.Connect();
+
+        using var progress = BeginProgress("Connecting");
+        try
+        {
+            progress.Report(("Contacting " + _svc.Settings.ServerUrl, double.NaN));
+            await _svc.Client!.TestConnectionAsync(progress.Token);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            (_svc.Settings.ServerUrl, _svc.Settings.Username, _svc.Settings.ProtectedSecret, _svc.Settings.SecretIsToken) = previous;
+            progress.Dispose();
+            await ChoiceAsync("Connection failed", ex.Message, "OK");
+            return;
+        }
+        catch (OperationCanceledException) { return; }
+
+        _svc.SaveSettings();
+        progress.Dispose();
+
+        CreatePages();
+        ShowTab(0);
+        await SyncAsync(silentOnFailure: false);
+    }
+
+    public async Task SyncAsync(bool silentOnFailure)
+    {
+        if (_svc.Client is null) return;
+        using var progress = BeginProgress("Syncing library");
+        try
+        {
+            var status = new Progress<string>(s => progress.Report((s, double.NaN)));
+            await _svc.RefreshUserNameAsync(_svc.Client);
+            await _svc.EnsureDeviceAsync(_svc.Client);
+            await _svc.Stats.FlushAsync(_svc.Client, progress.Token);   // send any play sessions saved while offline first
+            await _svc.Library.SyncAsync(_svc.Client, status, progress.Token);
+            try { await _svc.Saves.PushPendingAsync(progress.Token); } catch (Exception ex) when (ex is not OperationCanceledException) { /* saves are retried next time */ }
+            StatusText.Text = $"Synced {_svc.Library.Current!.Roms.Count} games";
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Offline – showing cached library";
+            if (!silentOnFailure)
+            {
+                progress.Dispose();
+                await ChoiceAsync("Sync failed", ex.Message, "OK");
+            }
+        }
+        finally { ReloadPages(); }
+    }
+
+    /// <summary>Redraws every main page from the freshly synced library.</summary>
+    private void ReloadPages()
+    {
+        if (_pages.Length == 0) return;
+        foreach (var page in _pages) (page as IReloadable)?.Reload();
+
+        // The Search page lists every game, so it is simply rebuilt (and swapped in if it is the page underneath).
+        var old = _pages[SearchTab];
+        var fresh = NewSearchPage();
+        _pages[SearchTab] = fresh;
+        if (_stack.Count > 0 && _stack.Last() == old)
+        {
+            var items = _stack.Reverse().ToList();   // bottom first
+            items[0] = fresh;
+            _stack.Clear();
+            foreach (var item in items) _stack.Push(item);
+            if (_stack.Count == 1) Show(fresh);
+        }
+    }
+
+    private bool _menuOpen;
+
+    /// <summary>The main menu: a vertical panel of actions. Quitting asks its own short confirmation.</summary>
+    public async Task ShowMainMenuAsync()
+    {
+        if (_menuOpen) return;
+        _menuOpen = true;
+        try
+        {
+            var snap = _svc.Library.Current;
+            var server = Uri.TryCreate(_svc.Settings.ServerUrl, UriKind.Absolute, out var u) ? u.Host : _svc.Settings.ServerUrl;
+            var items = new List<MenuEntry>
+            {
+                new("sync", "Sync library", snap is null ? "Not synced yet" : $"Last: {snap.SyncedAt.LocalDateTime:d MMM HH:mm}"),
+                new("server", "Server settings", server),
+                new("fullscreen", "Fullscreen", WindowState == WindowState.FullScreen ? "On" : "Off"),
+                new("power", "Quit", null, Danger: true),
+            };
+            var pick = await ShowMenuAsync("Menu", items, null);
+
+            switch (pick)
+            {
+                case 0: await SyncAsync(silentOnFailure: false); break;
+                case 1: Navigate(new SetupView(_svc, this)); break;
+                case 2: ToggleFullscreen(); break;
+                case 3: await ConfirmQuitAsync(); break;
+            }
+        }
+        finally { _menuOpen = false; }
+    }
+
+    /// <summary>Asks one question only: quit or stay. Starts on "Stay" so a stray press can't exit.</summary>
+    public async Task ConfirmQuitAsync()
+    {
+        var pick = await ChoiceAsync("Quit RomM Frontend?", "Your library and downloaded games are kept for next time.", 1, ["Quit", "Stay"]);
+        if (pick == 0) Close();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _svc.Client?.Dispose();
+        base.OnClosed(e);
+    }
+}

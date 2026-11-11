@@ -1,3 +1,4 @@
+using RommFrontend.Core;
 using System.Windows.Media;
 using System.Windows.Threading;
 using RommFrontend.Core.Api;

@@ -1,4 +1,5 @@
 ﻿using System.Windows;
+using RommFrontend.Core;
 using RommFrontend.App.Services;
 
 namespace RommFrontend.App;

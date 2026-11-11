@@ -78,7 +78,26 @@ public sealed class Pcsx2SetupTests : IDisposable
         await writer;
 
         Assert.True(Pcsx2Setup.HasCurrentVersion(ini));
-        Assert.Empty(System.Diagnostics.Process.GetProcessesByName("pcsx2-qt"));   // it was not left running
+
+        // It was not left running. A process that was just killed can stay listed for a moment, so allow a short wait,
+        // and only count the one started from this test's own copy.
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (StillRunning(exe) && DateTime.UtcNow < deadline) await Task.Delay(100);
+        Assert.False(StillRunning(exe));
+    }
+
+    private static bool StillRunning(string exe)
+    {
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName("pcsx2-qt"))
+        {
+            try
+            {
+                if (!p.HasExited && string.Equals(p.MainModule?.FileName, exe, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { /* it just exited */ }
+            finally { p.Dispose(); }
+        }
+        return false;
     }
 
     [Fact]

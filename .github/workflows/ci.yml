@@ -80,12 +80,16 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Test
+      - name: Test the core library
         run: dotnet test tests/RommFrontend.Tests --configuration Release
 
-  # Compiles the core library natively and runs a short check of what ahead-of-time compilation puts at risk.
+      # The UI tests draw the pages with a headless renderer, so they need no display.
+      - name: Test the UI
+        run: dotnet test tests/RommFrontend.Desktop.Tests --configuration Release
+
+  # Compiles the core library and the app natively (ahead of time), and runs a short check of what that puts at risk.
   aot-smoke:
-    name: Native AOT (${{ matrix.os }})
+    name: Native build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -110,6 +114,18 @@ jobs:
 
       - name: Run
         run: ./aot/${{ matrix.exe }}
+
+      # The app itself, compiled natively for this system.
+      - name: Publish the app (native)
+        run: dotnet publish src/RommFrontend.Desktop --configuration Release --runtime ${{ matrix.rid }} --output app-native -warnaserror
+
+      - name: Upload the native app
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: RommFrontend-native-${{ matrix.rid }}
+          path: app-native
+          retention-days: 14
 
   publish:
     name: Publish app
