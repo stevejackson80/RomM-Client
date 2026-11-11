@@ -39,6 +39,7 @@ public sealed class GameItem : INotifyPropertyChanged
     {
         Rom.Regions.Count > 0 ? string.Join(", ", Rom.Regions) : null,
         Format.Bytes(RomFiles.GameSizeBytes(Rom)),
+        Rom.AlternateVersions.Count > 0 ? $"{Rom.AlternateVersions.Count + 1} versions" : null,
     }.Where(s => !string.IsNullOrEmpty(s)));
 
     public bool Cached
@@ -375,6 +376,7 @@ public partial class GamesView : UserControl, IView
 
         foreach (var region in g.Rom.Regions) Add(region);
         if (Format.Bytes(RomFiles.GameSizeBytes(g.Rom)) is { Length: > 0 } size) Add(size);
+        if (g.Rom.AlternateVersions.Count > 0) Add($"{g.Rom.AlternateVersions.Count + 1} versions");
         Add(g.Cached ? "✓ Downloaded" : "Streams on play", accent: g.Cached);
     }
 
@@ -502,6 +504,15 @@ public partial class GamesView : UserControl, IView
         }
 
         Add("", "Play game", g.Cached ? "Downloaded" : "Streams on play", PlaySelectedAsync);
+
+        // Other ROMs of this game (a hack, another region): reachable here instead of cluttering the list.
+        foreach (var alt in g.Rom.AlternateVersions)
+        {
+            var version = alt;
+            Add("", $"Play version: {System.IO.Path.GetFileNameWithoutExtension(version.FsName)}",
+                _svc.Cache.IsRomCached(version) ? "Downloaded" : Format.Bytes(RomFiles.GameSizeBytes(version)),
+                async () => { SuggestPopup.IsOpen = false; await _host.Play.PlayAsync(version); });
+        }
 
         if (g.HasSoundtrack)
         {

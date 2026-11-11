@@ -56,6 +56,19 @@ public sealed class RommRom
     [JsonPropertyName("has_nested_single_file")] public bool HasNestedSingleFile { get; set; }
     [JsonPropertyName("has_simple_single_file")] public bool HasSimpleSingleFile { get; set; }
     [JsonPropertyName("has_soundtrack")] public bool HasSoundtrack { get; set; }
+    [JsonPropertyName("fs_extension")] public string? FsExtension { get; set; }
+
+    // Metadata ids: RomM treats entries that share one as the same game (a ROM plus its saves, alternate versions).
+    [JsonPropertyName("igdb_id")] public int? IgdbId { get; set; }
+    [JsonPropertyName("moby_id")] public int? MobyId { get; set; }
+    [JsonPropertyName("ss_id")] public int? SsId { get; set; }
+    [JsonPropertyName("launchbox_id")] public int? LaunchboxId { get; set; }
+    [JsonPropertyName("ra_id")] public int? RaId { get; set; }
+    [JsonPropertyName("tgdb_id")] public int? TgdbId { get; set; }
+    [JsonPropertyName("hasheous_id")] public int? HasheousId { get; set; }
+
+    /// <summary>Other ROMs of the same game (e.g. a hack or another region), folded under this entry by the client.</summary>
+    [JsonPropertyName("alternate_versions")] public List<RommRom> AlternateVersions { get; set; } = new();
     [JsonPropertyName("files")] public List<RommRomFile> Files { get; set; } = new();
     [JsonPropertyName("regions")] public List<string> Regions { get; set; } = new();
 
@@ -77,4 +90,7 @@ public sealed class LibrarySnapshot
     public string ServerUrl { get; set; } = "";
     public List<RommPlatform> Platforms { get; set; } = new();
     public List<RommRom> Roms { get; set; } = new();
+
+    /// <summary>Every ROM including the alternate versions folded under other entries.</summary>
+    [JsonIgnore] public IEnumerable<RommRom> AllRoms => Roms.SelectMany(r => r.AlternateVersions.Prepend(r));
 }

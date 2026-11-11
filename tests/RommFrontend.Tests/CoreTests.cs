@@ -31,12 +31,12 @@ public sealed class CoreTests : IDisposable
         var lib = new LibraryService(_paths);
         var snap = await lib.SyncAsync(c, null, default);
 
-        Assert.Equal(4, snap.Roms.Count);
+        Assert.Equal(5, snap.Roms.Count); // 6 on the server; the Chakan save state is hidden
         Assert.DoesNotContain(snap.Platforms, p => p.Slug == "empty"); // platforms without games are hidden
         Assert.Equal("Super Nintendo", snap.Platforms.First(p => p.Slug == "snes").Title);
 
         var reloaded = new LibraryService(_paths).LoadCached();
-        Assert.Equal(4, reloaded!.Roms.Count);
+        Assert.Equal(5, reloaded!.Roms.Count);
     }
 
     [Fact]

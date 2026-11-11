@@ -37,6 +37,11 @@ public sealed class LibraryService(AppPaths paths)
 
         await FillFileDetailsAsync(client, roms, status, ct);
 
+        // Hide emulator save files and fold alternate versions of one game into a single entry (as RomM's own page does).
+        var rawCount = roms.Count;
+        roms = LibraryGrouping.Apply(roms);
+        if (rawCount != roms.Count) status?.Report($"Tidied {rawCount - roms.Count} save files and alternate versions.");
+
         var snap = new LibrarySnapshot
         {
             SyncedAt = DateTimeOffset.UtcNow,

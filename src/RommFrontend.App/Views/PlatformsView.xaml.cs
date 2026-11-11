@@ -191,7 +191,7 @@ public partial class PlatformsView : UserControl, IView
         Tiles.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
 
         BuildChips(snap, items, downloaded.Values.Sum());
-        BuildRecent(roms, platforms);
+        BuildRecent(snap?.AllRoms.ToList() ?? new(), platforms);
         _ = LoadIconsAsync(items);
     }
 

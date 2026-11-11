@@ -101,7 +101,7 @@ public sealed class MenuPanel : ContentControl, IInputHandler
             Text = item.Icon, FontFamily = IconFont, FontSize = 24, Width = 44,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        var label = new TextBlock { Text = item.Label, FontSize = 24, VerticalAlignment = VerticalAlignment.Center };
+        var label = new TextBlock { Text = item.Label, FontSize = 24, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         var detail = new TextBlock
         {
             Text = item.Detail ?? "", FontSize = 15, VerticalAlignment = VerticalAlignment.Center,
