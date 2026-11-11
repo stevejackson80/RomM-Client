@@ -8,7 +8,7 @@ namespace RommFrontend.Tests;
 /// <summary>Minimal in-process stand-in for a RomM server (token auth, platforms, paged roms, content, firmware).</summary>
 public sealed class FakeRommServer : IDisposable
 {
-    private readonly HttpListener _listener = new();
+    private HttpListener _listener = new();
     private readonly CancellationTokenSource _cts = new();
     public string Url { get; }
     public int ContentRequests;
@@ -55,10 +55,20 @@ public sealed class FakeRommServer : IDisposable
 
     public FakeRommServer()
     {
-        var port = new Random().Next(20000, 40000);
-        Url = $"http://localhost:{port}";
-        _listener.Prefixes.Add(Url + "/");
-        _listener.Start();
+        // Ask the system for a free port; another test (or program) can still grab it before we listen, so try again if so.
+        for (var attempt = 0; ; attempt++)
+        {
+            var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+            probe.Start();
+            var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+            probe.Stop();
+
+            Url = $"http://localhost:{port}";
+            _listener = new HttpListener();
+            _listener.Prefixes.Add(Url + "/");
+            try { _listener.Start(); break; }
+            catch (HttpListenerException) when (attempt < 20) { _listener.Close(); }
+        }
         _ = Task.Run(Loop);
     }
 
