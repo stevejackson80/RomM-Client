@@ -7,6 +7,7 @@ using System.Windows.Media.Imaging;
 using RommFrontend.App.Input;
 using RommFrontend.App.Services;
 using RommFrontend.Core.Api;
+using RommFrontend.Core.Audio;
 using RommFrontend.Core.Input;
 using RommFrontend.Core.Library;
 
@@ -151,7 +152,12 @@ public partial class GamesView : UserControl, IView
 
         // The soundtrack card follows the global player; unsubscribe when this screen goes away.
         host.Soundtrack.Changed += OnSoundtrackChanged;
-        Unloaded += (_, _) => host.Soundtrack.Changed -= OnSoundtrackChanged;
+        Unloaded += (_, _) =>
+        {
+            host.Soundtrack.Changed -= OnSoundtrackChanged;
+            _autoplayCts?.Cancel();
+            if (host.Soundtrack.IsActive) host.Soundtrack.Stop(); // no game is selected any more
+        };
     }
 
     // ------------------------------------------------------------------ look
@@ -322,6 +328,7 @@ public partial class GamesView : UserControl, IView
             TextChanged = text => SearchBox.Text = text, // the list behind filters live as you type
         });
         if (result.Picked != null) PickSuggestion(result.Picked);
+        ApplyAutoplay(); // autoplay waits while the keyboard is open; pick it up again now
     }
 
     // ------------------------------------------------------------------ detail panel
@@ -343,6 +350,7 @@ public partial class GamesView : UserControl, IView
             DetailTitle.Text = DetailSummary.Text = "";
             DetailChips.Children.Clear();
             SoundCard.Visibility = Visibility.Collapsed;
+            ApplyAutoplay(); // nothing selected: the music stops
             return;
         }
 
@@ -350,6 +358,7 @@ public partial class GamesView : UserControl, IView
         DetailTitle.Text = rom.Title;
         DetailSummary.Text = rom.Summary ?? "";
         UpdateDetailChips(g);
+        ApplyAutoplay(); // stop the previous game's music now; start this one's once the selection settles
         UpdateSoundCard();
         Cover.Source = null;
 
@@ -383,6 +392,43 @@ public partial class GamesView : UserControl, IView
     // ------------------------------------------------------------------ soundtrack
 
     private void OnSoundtrackChanged() => UpdateSoundCard();
+
+    // ---------- autoplay: the music follows the selected game ----------
+
+    private CancellationTokenSource? _autoplayCts;
+    private int _autoplayStoppedFor = -1; // a game whose music the player stopped on purpose: don't restart it
+
+    /// <summary>
+    /// Call whenever the selection changes (or a dialog closes). Moving to another game stops the old game's music
+    /// at once; a game with a soundtrack starts playing once it has stayed selected for a moment.
+    /// </summary>
+    private void ApplyAutoplay()
+    {
+        _autoplayCts?.Cancel();
+        var player = _host.Soundtrack;
+        var g = Selected;
+
+        if (SoundtrackAutoplay.ShouldStop(player.IsActive, player.Rom?.Id, g?.Rom.Id)) player.Stop();
+        if (g is null) return;
+        if (_autoplayStoppedFor != -1 && _autoplayStoppedFor != g.Rom.Id) _autoplayStoppedFor = -1; // moved on: forget it
+
+        if (!SoundtrackAutoplay.ShouldStart(_svc.Settings.AutoplaySoundtrack, g.HasSoundtrack,
+                stoppedByUser: _autoplayStoppedFor == g.Rom.Id, alreadyPlaying: player.IsFor(g.Rom))) return;
+
+        var cts = _autoplayCts = new CancellationTokenSource();
+        _ = StartAutoplayAfterSettlingAsync(g, cts.Token);
+    }
+
+    private async Task StartAutoplayAfterSettlingAsync(GameItem g, CancellationToken ct)
+    {
+        try { await Task.Delay(SoundtrackAutoplay.Settle, ct); }
+        catch (OperationCanceledException) { return; }
+
+        // Still the selected game, and nothing (menu, keyboard, message) is open on top of it?
+        if (Selected != g || _host.HasDialogOpen || ct.IsCancellationRequested) return;
+        if (!await EnsureFilesAsync(g.Rom, quiet: true) || Selected != g || ct.IsCancellationRequested) return;
+        _host.Soundtrack.Play(g.Rom);
+    }
 
     /// <summary>The card shows the soundtrack of the selected game and drives the global player.</summary>
     private void UpdateSoundCard()
@@ -445,12 +491,21 @@ public partial class GamesView : UserControl, IView
     }
 
     /// <summary>Old snapshots may know a game has a soundtrack without listing the files; ask the server once.</summary>
-    private async Task<bool> EnsureFilesAsync(RommRom rom)
+    /// <param name="quiet">Autoplay must never pop up a message; a manual request explains what went wrong.</param>
+    private async Task<bool> EnsureFilesAsync(RommRom rom, bool quiet = false)
     {
         if (RomFiles.Soundtrack(rom).Count > 0) return true;
-        if (_svc.Client is null) { await _host.ChoiceAsync("Soundtrack unavailable", "Connect to your server to play this soundtrack.", "OK"); return false; }
+        if (_svc.Client is null)
+        {
+            if (!quiet) await _host.ChoiceAsync("Soundtrack unavailable", "Connect to your server to play this soundtrack.", "OK");
+            return false;
+        }
         try { rom.Files = (await _svc.Client.GetRomAsync(rom.Id)).Files; }
-        catch (RommApiException ex) { await _host.ChoiceAsync("Soundtrack unavailable", ex.Message, "OK"); return false; }
+        catch (RommApiException ex)
+        {
+            if (!quiet) await _host.ChoiceAsync("Soundtrack unavailable", ex.Message, "OK");
+            return false;
+        }
         return RomFiles.Soundtrack(rom).Count > 0;
     }
 
@@ -519,7 +574,7 @@ public partial class GamesView : UserControl, IView
             var mine = player.IsFor(g.Rom);
             var label = !mine ? "Play soundtrack" : player.State == SoundtrackState.Paused ? "Resume soundtrack" : "Pause soundtrack";
             Add(mine && player.State == SoundtrackState.Playing ? "" : "", label, mine ? player.Source : "Streams from your server", () => ToggleSoundtrackAsync(g));
-            if (mine) Add("", "Stop soundtrack", null, () => { player.Stop(); return Task.CompletedTask; });
+            if (mine) Add("", "Stop soundtrack", null, () => { _autoplayStoppedFor = g.Rom.Id; player.Stop(); return Task.CompletedTask; }); // stopped on purpose: autoplay stays off for this game
 
             var tracks = RomFiles.Soundtrack(g.Rom);
             if (tracks.Count == 0 || !tracks.All(t => _svc.Cache.IsAudioCached(g.Rom, t)))
@@ -538,6 +593,7 @@ public partial class GamesView : UserControl, IView
 
         var pick = await _host.ShowMenuAsync(g.Title, entries, null);
         if (pick >= 0 && pick < actions.Count) await actions[pick]();
+        ApplyAutoplay(); // autoplay waits while a menu is open; pick it up again now
     }
 
     // ------------------------------------------------------------------ navigation

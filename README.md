@@ -128,3 +128,15 @@ games), the detail panel shows a soundtrack card. Press R2 / RT / F6 (or the car
 
 **Folder games.** Games stored in a folder (a ROM plus a soundtrack or manual) now download only their game file,
 not the whole folder, and launch from it directly.
+
+**Autoplay.** A game's soundtrack starts by itself shortly after you select it (it waits about half a second, so
+scrolling past games stays quiet), switches when you move to another game with a soundtrack, and stops when you move
+to one without, or leave the games list. If you stop it yourself from the options menu it stays off for that game
+until you move on. Turn autoplay off with **Menu → Autoplay soundtracks**.
+
+## Save files and versions
+
+RomM can list emulator save files (`.srm`, `.sav`, save states such as `.gs0`) that were dropped into a ROM folder as
+games. The app hides them, and shows ROMs that share a metadata id as one game, so your library matches what RomM's own
+page shows. Other versions of a game (a hack, another region) are listed as "2 versions" and reachable from the game's
+options menu ("Play version: ...").

@@ -210,6 +210,9 @@ public partial class MainWindow : Window
 
     public bool UsingController => _input.ActiveDevice != InputSource.KeyboardMouse;
 
+    /// <summary>True while a menu, keyboard or message is open on top of the current screen.</summary>
+    public bool HasDialogOpen => _dialogs.Count > 0;
+
     public async Task<KeyboardResult> ShowKeyboardAsync(KeyboardOptions options)
     {
         var osk = new OnScreenKeyboard(options, _input.ActiveDevice);
@@ -329,6 +332,7 @@ public partial class MainWindow : Window
                 new("", "Sync library", snap is null ? "Not synced yet" : $"Last: {snap.SyncedAt.LocalDateTime:d MMM HH:mm}"),
                 new("", "Server settings", server),
                 new("", "Fullscreen", IsFullscreen ? "On" : "Off"),
+                new("", "Autoplay soundtracks", _svc.Settings.AutoplaySoundtrack ? "On" : "Off"),
                 new("", "Quit", null, Danger: true),
             };
             var size = _svc.Cache.GetCacheSizeBytes() / 1048576.0;
@@ -339,7 +343,11 @@ public partial class MainWindow : Window
                 case 0: await SyncAsync(silentOnFailure: false); break;
                 case 1: Navigate(new SetupView(_svc, this)); break;
                 case 2: ApplyFullscreen(!IsFullscreen); break;
-                case 3: await ConfirmQuitAsync(); break;
+                case 3:
+                    _svc.Settings.AutoplaySoundtrack = !_svc.Settings.AutoplaySoundtrack;
+                    _svc.SaveSettings();
+                    break;
+                case 4: await ConfirmQuitAsync(); break;
             }
         }
         finally { _menuOpen = false; }
