@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using RommFrontend.Core.Library;
 using RommFrontend.Core.Saves;
 using RommFrontend.Core.Stats;
 
@@ -223,6 +224,24 @@ public sealed class RommApiClient : IDisposable
 
     public Task DownloadStateAsync(int stateId, string destination, CancellationToken ct = default) =>
         DownloadAsync($"/api/states/{stateId}/content", destination, null, ct);
+
+    // ---------------- home page data ----------------
+
+    public Task<List<RommCollection>> GetCollectionsAsync(CancellationToken ct = default) =>
+        GetJsonAsync<List<RommCollection>>("/api/collections", ct);
+
+    public Task<List<RommCollection>> GetSmartCollectionsAsync(CancellationToken ct = default) =>
+        GetJsonAsync<List<RommCollection>>("/api/collections/smart", ct);
+
+    /// <summary>The automatic collections of one kind (see <see cref="CollectionKind.Virtual"/>).</summary>
+    public Task<List<RommCollection>> GetVirtualCollectionsAsync(string type, CancellationToken ct = default) =>
+        GetJsonAsync<List<RommCollection>>($"/api/collections/virtual?type={Uri.EscapeDataString(type)}&limit=1000", ct);
+
+    public Task<RommStats> GetStatsAsync(CancellationToken ct = default) =>
+        GetJsonAsync<RommStats>("/api/stats?include_platform_stats=false", ct);
+
+    public Task<List<RommRecommendation>> GetRecommendationsAsync(int limit = 24, CancellationToken ct = default) =>
+        GetJsonAsync<List<RommRecommendation>>($"/api/recommendations?limit={limit}", ct);
 
     /// <summary>The username of the account this login or API key belongs to, or null if the server won't say.</summary>
     public async Task<string?> GetCurrentUsernameAsync(CancellationToken ct = default)

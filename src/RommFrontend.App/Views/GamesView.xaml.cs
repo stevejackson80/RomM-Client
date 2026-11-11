@@ -22,12 +22,16 @@ public sealed class GameItem : INotifyPropertyChanged
 
     private string _played = "";
 
-    public GameItem(RommRom rom, bool cached, Brush accent)
+    public GameItem(RommRom rom, bool cached, Brush accent, string? platformName = null)
     {
         Rom = rom;
         _cached = cached;
         AccentBrush = accent;
+        PlatformName = platformName;
     }
+
+    /// <summary>Shown in the row when the list mixes platforms (collections, search).</summary>
+    public string? PlatformName { get; }
 
     /// <summary>Playtime and status for the row ("2h 05m · Finished"); empty for a game you haven't touched.</summary>
     public string Played
@@ -48,6 +52,7 @@ public sealed class GameItem : INotifyPropertyChanged
     /// <summary>Second line of the row: regions and size.</summary>
     public string Meta => string.Join("  ·  ", new[]
     {
+        PlatformName,
         Rom.Regions.Count > 0 ? string.Join(", ", Rom.Regions) : null,
         Format.Bytes(RomFiles.GameSizeBytes(Rom)),
         Rom.AlternateVersions.Count > 0 ? $"{Rom.AlternateVersions.Count + 1} versions" : null,
@@ -122,45 +127,74 @@ public partial class GamesView : UserControl, IView
 {
     private readonly AppServices _svc;
     private readonly MainWindow _host;
-    private readonly RommPlatform _platform;
+    private readonly GameListSource _source;
     private readonly List<GameItem> _all;
     private readonly Color _accent;
     private readonly SemaphoreSlim _thumbGate = new(3); // don't open dozens of cover downloads at once
     private CancellationTokenSource? _coverCts;
     private InputSource _device = InputSource.KeyboardMouse;
 
-    public IReadOnlyList<Hint> Hints { get; } =
-    [
-        new("Move", Glyph.Move),
-        new("Jump letter", Glyph.PageLeft, Glyph.PageRight),
-        new("Play", Glyph.Confirm),
-        new("Search", Glyph.Search),
-        new("Options", Glyph.Options),
-        new("Back", Glyph.Back),
-    ];
+    public IReadOnlyList<Hint> Hints { get; }
+
+    private bool IsTopLevel => _source.IsSearchPage;
 
     public GamesView(AppServices svc, MainWindow host, RommPlatform platform)
+        : this(svc, host, GameListSource.ForPlatform(svc.Library.Current, platform)) { }
+
+    public GamesView(AppServices svc, MainWindow host, GameListSource source)
     {
         InitializeComponent();
         _svc = svc;
         _host = host;
-        _platform = platform;
-        _accent = Accent.Parse(PlatformStyle.AccentHex(platform.Slug, platform.FamilyName));
+        _source = source;
+        _accent = Accent.Parse(source.AccentHex);
         var accentBrush = Accent.Brush(_accent);
 
-        _all = (svc.Library.Current?.Roms ?? new())
-            .Where(r => r.PlatformId == platform.Id)
+        Hints =
+        [
+            new("Move", Glyph.Move),
+            source.IsSearchPage ? new("Page", Glyph.PageLeft, Glyph.PageRight) : new("Jump letter", Glyph.PageLeft, Glyph.PageRight),
+            new("Play", Glyph.Confirm),
+            new("Search", Glyph.Search),
+            new("Options", Glyph.Options),
+            new(source.IsSearchPage ? "Home" : "Back", Glyph.Back),
+        ];
+
+        // A list that mixes platforms names each game's platform and tints it with that platform's colour.
+        var platforms = (svc.Library.Current?.Platforms ?? new()).ToDictionary(p => p.Id);
+        var brushes = new Dictionary<int, Brush>();
+        GameItem Make(RommRom r)
+        {
+            if (!source.MixedPlatforms) return new GameItem(r, svc.Cache.IsRomCached(r), accentBrush);
+            if (!platforms.TryGetValue(r.PlatformId, out var p)) return new GameItem(r, svc.Cache.IsRomCached(r), accentBrush);
+            if (!brushes.TryGetValue(p.Id, out var b)) brushes[p.Id] = b = Accent.Brush(Accent.Parse(PlatformStyle.AccentHex(p.Slug, p.FamilyName)));
+            return new GameItem(r, svc.Cache.IsRomCached(r), b, p.Title);
+        }
+
+        _all = source.Roms
             .OrderBy(r => r.Title, StringComparer.OrdinalIgnoreCase)
-            .Select(r => new GameItem(r, svc.Cache.IsRomCached(r), accentBrush))
+            .Select(Make)
             .ToList();
 
         foreach (var g in _all) g.Played = PlayedText(g.Rom);
 
-        Title.Text = platform.Title;
-        PlatformInitial.Text = platform.Title.Length > 0 ? platform.Title[..1].ToUpperInvariant() : "?";
+        Title.Text = source.Title;
+        if (source.Glyph != null)
+        {
+            PlatformInitial.FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
+            PlatformInitial.Text = source.Glyph;
+            PlatformInitial.Opacity = 0.9;
+        }
+        else PlatformInitial.Text = source.Title.Length > 0 ? source.Title[..1].ToUpperInvariant() : "?";
+        if (IsTopLevel) BackButton.Visibility = Visibility.Collapsed;
         StyleForPlatform();
         UpdateChips();
         ApplyFilter("");
+        if (source.SelectRomId is { } want && _all.FirstOrDefault(g => g.Rom.Id == want) is { } pick)
+        {
+            List.SelectedItem = pick;
+            Loaded += (_, _) => List.ScrollIntoView(pick);
+        }
         _ = LoadPlatformIconAsync();
 
         // The soundtrack card follows the global player; unsubscribe when this screen goes away.
@@ -206,9 +240,10 @@ public partial class GamesView : UserControl, IView
 
     private async Task LoadPlatformIconAsync()
     {
+        if (_source.Platform is not { } platform) return;
         try
         {
-            var file = await _svc.Cache.GetPlatformIconAsync(_platform);
+            var file = await _svc.Cache.GetPlatformIconAsync(platform);
             if (file != null) PlatformIcon.Source = ImageLoader.LargestIconFrame(file);
         }
         catch (Exception) { /* the letter placeholder stays */ }
@@ -250,6 +285,9 @@ public partial class GamesView : UserControl, IView
         var i = List.SelectedIndex;
         ApplyFilter(SearchBox.Text, keepSelection: true);
         if (i >= 0 && i < List.Items.Count) List.SelectedIndex = i;
+        // On the Search page a keyboard user should be able to just start typing.
+        if (IsTopLevel && !_host.UsingController && !SearchBox.IsKeyboardFocused)
+            Dispatcher.BeginInvoke(new Action(ShowSearch), System.Windows.Threading.DispatcherPriority.Input);
     }
 
     // ------------------------------------------------------------------ list & filtering
@@ -337,7 +375,7 @@ public partial class GamesView : UserControl, IView
     {
         var result = await _host.ShowKeyboardAsync(new KeyboardOptions
         {
-            Title = $"Search {_platform.Title}",
+            Title = _source.IsSearchPage ? "Search all games" : $"Search {_source.Title}",
             Initial = SearchBox.Text,
             Suggest = Suggest,
             TextChanged = text => SearchBox.Text = text, // the list behind filters live as you type
@@ -812,6 +850,7 @@ public partial class GamesView : UserControl, IView
         {
             case InputAction.Up:
                 if (searching && SuggestPopup.IsOpen) { MoveSuggestion(-1); return true; }
+                if (IsTopLevel && List.SelectedIndex <= 0) return false;   // up from the first game reaches the tab bar
                 if (searching) HideSearch(false);
                 Move(-1);
                 return true;
@@ -820,8 +859,12 @@ public partial class GamesView : UserControl, IView
                 if (searching) HideSearch(false);
                 Move(1);
                 return true;
-            case InputAction.PageLeft: JumpLetter(-1); return true;
-            case InputAction.PageRight: JumpLetter(1); return true;
+            case InputAction.PageLeft:
+                if (IsTopLevel) return false;   // the shoulder buttons change page here
+                JumpLetter(-1); return true;
+            case InputAction.PageRight:
+                if (IsTopLevel) return false;
+                JumpLetter(1); return true;
             case InputAction.Search:
                 // Controller: on-screen keyboard. Keyboard/mouse: type straight into the box (with the dropdown).
                 if (_host.UsingController) _ = EditWithKeyboardAsync(); else ShowSearch();
@@ -838,8 +881,10 @@ public partial class GamesView : UserControl, IView
                 else _ = PlaySelectedAsync();
                 return true;
             case InputAction.Back:
-                if (searching || SearchBox.Text.Length > 0) HideSearch(true); else _host.GoBack();
+                if (searching || SearchBox.Text.Length > 0) { HideSearch(true); return true; }
                 // (Back first clears an active search, then leaves the list.)
+                if (IsTopLevel) return false;   // the main window takes Back from a main page
+                _host.GoBack();
                 return true;
             case InputAction.Menu: _ = _host.ShowMainMenuAsync(); return true;
         }
