@@ -539,7 +539,7 @@ public sealed partial class GamesView : UserControl, IView
     private string PlayedText(RommRom rom)
     {
         var parts = new List<string>();
-        if (PlaytimeMs(rom) is > 0 and var ms) parts.Add("⏱ " + StatsFormat.Duration(ms));
+        if (PlaytimeMs(rom) is > 0 and var ms) parts.Add(StatsFormat.Duration(ms) + " played");
         if (rom.RomUser?.Status is { Length: > 0 } st) parts.Add(RomStatus.Display(st));
         if (rom.RomUser is { Backlogged: true }) parts.Add("Backlog");
         return string.Join("  ·  ", parts);
