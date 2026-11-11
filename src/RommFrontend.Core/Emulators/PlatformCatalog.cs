@@ -28,6 +28,7 @@ public static class PlatformCatalog
         ["neo-geo-pocket"] = "ngp", ["neo-geo-pocket-color"] = "ngp", ["ngpc"] = "ngp",
         ["wonderswan-color"] = "wonderswan", ["wsc"] = "wonderswan", ["ws"] = "wonderswan",
         ["virtual-boy"] = "virtualboy", ["3do-interactive-multiplayer"] = "3do",
+        ["microsoft-xbox"] = "xbox", ["original-xbox"] = "xbox",
         ["colecovision"] = "colecovision", ["pokemon-mini"] = "pokemini",
     };
 

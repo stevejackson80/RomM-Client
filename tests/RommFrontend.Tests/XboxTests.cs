@@ -1,0 +1,148 @@
+using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Storage;
+
+namespace RommFrontend.Tests;
+
+public sealed class XboxTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-xbox-" + Guid.NewGuid().ToString("N"));
+
+    public XboxTests() => Directory.CreateDirectory(_root);
+
+    public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
+
+    private string File_(string name, int size, byte fill = 1)
+    {
+        var path = Path.Combine(_root, "bios", name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, Enumerable.Repeat(fill, size).ToArray());
+        return path;
+    }
+
+    private string[] Everything() =>
+    [
+        File_("mcpx_1.0.bin", 512),
+        File_("Complex_4627.bin", 1024 * 1024),
+        File_("xbox_hdd.qcow2", 4096),
+    ];
+
+    [Theory]
+    [InlineData("xbox", "xemu")]
+    [InlineData("microsoft-xbox", "xemu")]
+    public void Xbox_games_use_xemu(string slug, string expected) => Assert.Equal(expected, EmulatorCatalog.ForPlatform(slug)!.Id);
+
+    [Fact]
+    public void Xbox_360_is_not_claimed_by_xemu() => Assert.Null(EmulatorCatalog.ForPlatform("xbox360"));
+
+    [Fact]
+    public void The_three_files_are_told_apart_wherever_the_server_puts_them()
+    {
+        var x = XboxFiles.Classify(Everything().Reverse());
+        Assert.EndsWith("mcpx_1.0.bin", x.Mcpx);
+        Assert.EndsWith("Complex_4627.bin", x.Bios);
+        Assert.EndsWith("xbox_hdd.qcow2", x.Hdd);
+        Assert.Null(x.Problem());
+    }
+
+    [Fact]
+    public void A_boot_rom_is_recognised_by_size_even_if_the_name_is_odd()
+    {
+        var x = XboxFiles.Classify([File_("boot.bin", 512), File_("bios.bin", 512 * 1024), File_("disk.qcow2", 2048)]);
+        Assert.EndsWith("boot.bin", x.Mcpx);
+        Assert.EndsWith("bios.bin", x.Bios);
+    }
+
+    [Fact]
+    public void Missing_files_are_named_in_the_message()
+    {
+        var problem = XboxFiles.Classify([File_("mcpx_1.0.bin", 512)]).Problem()!;
+        Assert.Contains("BIOS", problem);
+        Assert.Contains("hard disk", problem);
+        Assert.DoesNotContain("MCPX", problem);
+        Assert.Contains("RomM", problem);
+
+        Assert.NotNull(XboxFiles.Classify([]).Problem());
+    }
+
+    [Fact]
+    public void The_firmware_is_checked_before_the_game_is_downloaded()
+    {
+        var xemu = EmulatorCatalog.ById("xemu")!;
+        Assert.NotNull(xemu.CheckFirmware!([]));
+        Assert.Null(xemu.CheckFirmware!(Everything()));
+    }
+
+    private LaunchContext Context(string install, IReadOnlyList<string> bios, string rom = "C:\\games\\Halo.iso")
+    {
+        var paths = new AppPaths(Path.Combine(_root, "data"));
+        paths.EnsureCreated();
+        return new LaunchContext
+        {
+            RomPath = rom, InstallDir = install, ExePath = Path.Combine(install, "xemu.exe"),
+            PlatformSlug = "xbox", BiosFiles = bios, Paths = paths,
+        };
+    }
+
+    [Fact]
+    public void Launch_configures_portable_xemu_with_the_server_files()
+    {
+        var install = Path.Combine(_root, "xemu");
+        Directory.CreateDirectory(install);
+        var xemu = EmulatorCatalog.ById("xemu")!;
+        var ctx = Context(install, Everything());
+
+        xemu.Configure!(ctx);
+
+        var toml = File.ReadAllText(Path.Combine(install, "xemu.toml"));   // its presence beside the exe is what makes xemu portable
+        Assert.Contains("[sys.files]", toml);
+        Assert.Contains($"bootrom_path = '{Path.Combine(install, "xbox", "mcpx_1.0.bin")}'", toml);
+        Assert.Contains($"flashrom_path = '{Path.Combine(install, "xbox", "Complex_4627.bin")}'", toml);
+        Assert.Contains($"hdd_path = '{Path.Combine(install, "xbox", "xbox_hdd.qcow2")}'", toml);
+        Assert.Contains("fullscreen_on_startup = true", toml);
+        Assert.Contains("show_welcome = false", toml);
+        Assert.Equal(512, new FileInfo(Path.Combine(install, "xbox", "mcpx_1.0.bin")).Length);
+
+        Assert.Equal("-full-screen -dvd_path \"C:\\games\\Halo.iso\"", xemu.BuildArguments(ctx));
+    }
+
+    [Fact]
+    public void The_hard_disk_is_copied_once_and_never_overwritten_because_it_holds_the_saves()
+    {
+        var install = Path.Combine(_root, "xemu");
+        Directory.CreateDirectory(install);
+        var xemu = EmulatorCatalog.ById("xemu")!;
+        var files = Everything();
+        xemu.Configure!(Context(install, files));
+
+        var hdd = Path.Combine(install, "xbox", "xbox_hdd.qcow2");
+        File.WriteAllText(hdd, "game saves written by xemu");          // the emulator modifies its disk
+        xemu.Configure!(Context(install, files));                       // next launch
+
+        Assert.Equal("game saves written by xemu", File.ReadAllText(hdd));
+        Assert.Equal(4096, new FileInfo(files[2]).Length);              // the server's copy stays pristine
+    }
+
+    [Fact]
+    public void Launch_settings_are_updated_without_losing_what_xemu_wrote()
+    {
+        var install = Path.Combine(_root, "xemu");
+        Directory.CreateDirectory(install);
+        File.WriteAllText(Path.Combine(install, "xemu.toml"), "[general]\nshow_welcome = true\n\n[audio]\nvolume = 0.5\n");
+        var xemu = EmulatorCatalog.ById("xemu")!;
+
+        xemu.Configure!(Context(install, Everything()));
+
+        var toml = File.ReadAllText(Path.Combine(install, "xemu.toml"));
+        Assert.Contains("show_welcome = false", toml);
+        Assert.Contains("volume = 0.5", toml);
+    }
+
+    [Fact]
+    public void Launching_without_the_console_files_explains_what_is_missing()
+    {
+        var install = Path.Combine(_root, "xemu");
+        Directory.CreateDirectory(install);
+        var ex = Assert.Throws<InvalidOperationException>(() => EmulatorCatalog.ById("xemu")!.Configure!(Context(install, [])));
+        Assert.Contains("firmware", ex.Message);
+    }
+}

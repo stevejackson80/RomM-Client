@@ -77,5 +77,10 @@ public sealed class EmulatorDefinition
     public required Func<LaunchContext, string> BuildArguments { get; init; }
     /// <summary>Optional async pre-launch step (e.g. RPCS3 firmware install).</summary>
     public Func<LaunchContext, CancellationToken, Task>? Prepare { get; init; }
+    /// <summary>
+    /// Optional check of the platform's firmware files, run before the (possibly large) game download.
+    /// Returns a message to show the player, or null when everything needed is there.
+    /// </summary>
+    public Func<IReadOnlyList<string>, string?>? CheckFirmware { get; init; }
     public bool IsRetroArch { get; init; }
 }
