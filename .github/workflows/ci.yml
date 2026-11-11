@@ -21,7 +21,6 @@ env:
 jobs:
   build-test:
     name: Build and test
-    # The app is WPF, so it can only build and run on Windows.
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -68,7 +67,7 @@ jobs:
           path: TestResults
           if-no-files-found: ignore
 
-  # The core library and its tests are cross-platform; the app itself (still WPF) is built by the Windows job above.
+  # The core library, the app and their tests are cross-platform; this runs them on Linux as well as the Windows job above.
   test-linux:
     name: Test on Linux
     runs-on: ubuntu-latest
@@ -148,31 +147,4 @@ jobs:
         with:
           name: RommFrontend-native-${{ matrix.rid }}
           path: app-native
-          retention-days: 14
-
-  publish:
-    name: Publish app
-    needs: build-test
-    # Only for what lands on main (or a manual run); pull requests just build and test.
-    if: github.event_name != 'pull_request'
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: global.json
-
-      # Framework-dependent: needs the .NET 10 Desktop Runtime on the target PC, keeping the download small.
-      - name: Publish
-        run: >
-          dotnet publish src/RommFrontend.App/RommFrontend.App.csproj
-          --configuration Release --runtime win-x64 --self-contained false --output publish
-
-      - name: Upload app
-        uses: actions/upload-artifact@v7
-        with:
-          name: RommFrontend-win-x64
-          path: publish
           retention-days: 14
