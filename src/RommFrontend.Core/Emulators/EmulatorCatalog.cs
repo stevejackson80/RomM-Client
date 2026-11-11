@@ -210,11 +210,20 @@ public static class EmulatorCatalog
             Source = new GitHubAsset("azahar-emu/azahar", @"^azahar-windows-msvc-[\d.]+\.zip$"),
             ExeName = "azahar.exe",
             Platforms = ["3ds"],
-            Configure = ctx => Directory.CreateDirectory(Path.Combine(ctx.InstallDir, "user")), // portable mode
+            Configure = ctx =>
+            {
+                var sysdata = Path.Combine(ctx.InstallDir, "user", "sysdata"); // portable mode keeps everything beside the exe
+                Directory.CreateDirectory(sysdata);
+                AzaharKeys.Install(ctx.BiosFiles, sysdata);
+                // Retail game dumps are encrypted. Without the keys Azahar opens, finds nothing to run, and shows no error.
+                if (N3dsRom.IsEncrypted(ctx.RomPath) == true && !AzaharKeys.HasKeys(sysdata))
+                    throw new InvalidOperationException(AzaharKeys.MissingKeysMessage);
+            },
             // Azahar never opens its window on a PC with some DirectInput game devices attached (flight sticks, vJoy, throttles):
             // SDL stalls while listing them. Xbox pads still work through XInput and PlayStation pads through SDL's own HID driver.
             Environment = new Dictionary<string, string> { ["SDL_DIRECTINPUT_ENABLED"] = "0" },
-            BuildArguments = ctx => $"{Q(ctx.RomPath)} -f",
+            // Azahar only treats the LAST argument as the game, so options must come first ("game -f" never loaded the game or went fullscreen).
+            BuildArguments = ctx => $"-f {Q(ctx.RomPath)}",
         },
         new()
         {
