@@ -10,7 +10,7 @@ public static class DuckStationControls
     private const string Section = "Pad1";
 
     /// <summary>The PlayStation control, then the SDL control that drives it (with {0} standing for the pad number).</summary>
-    private static readonly (string Control, string Sdl)[] PadMap =
+    internal static readonly (string Control, string Sdl)[] PadMap =
     [
         ("Up", "DPadUp"), ("Right", "DPadRight"), ("Down", "DPadDown"), ("Left", "DPadLeft"),
         ("Triangle", "Y"), ("Circle", "B"), ("Cross", "A"), ("Square", "X"),
