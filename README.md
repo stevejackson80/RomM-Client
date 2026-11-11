@@ -27,15 +27,24 @@ games, then downloads, caches and plays ROMs locally, installing and configuring
 | X / F3 | Search: on-screen keyboard with live matches on a controller, type-ahead dropdown on a keyboard |
 | Y / F4 | Game options (remove from cache) |
 | LB / RB, PgUp / PgDn | Jump to previous / next letter |
+| R2 / RT / F6 | Play / pause the selected game's soundtrack (pause or resume from any screen) |
 | Start / F10 | Menu panel: sync library, server settings, fullscreen, quit |
 | B / Esc on the library screen | Quit (asks only "Quit or Stay", defaulting to Stay) |
 | F11 | Toggle fullscreen |
 
 Quit a RetroArch game with Start+Select on the pad. Other emulators use their own exit keys (Esc).
 
+## The library screen
+
+The Library screen is built around each platform having its own colour (Nintendo red, Sega blue, N64 green and so on):
+the backdrop and the detail panel re-tint as you move between platforms. The panel on the right shows the platform's
+logo, how many games you have, how many are downloaded, its BIOS files, which emulator plays it, and a fan of cover
+art. A **Continue playing** row above the platforms lists the games you launched most recently; press Up from the top
+row of platforms to reach it, then Accept to play.
+
 ## Data layout (`data` folder next to the executable)
 
-`settings.json`, `library.json`, `covers\`, `cache\roms\<platform>\<id>\`, `cache\bios\<platform>\`,
+`settings.json`, `library.json`, `history.json` (recently played), `covers\`, `cache\roms\<platform>\<id>\`, `cache\bios\<platform>\`,
 `emulators\<id>\` (portable installs, config lives inside), `saves\`, `states\`.
 
 ## Emulators
@@ -99,3 +108,35 @@ GitHub Actions (`.github/workflows`), all on Windows runners because the app is 
 - **Dependabot** keeps NuGet packages and the actions themselves up to date.
 
 `global.json` pins the SDK (10.0.100, rolling forward within the feature band) so CI and local builds match.
+
+## Games list and soundtracks
+
+Inside a platform, each game is a row with its cover, regions and size; a ✓ marks games that are downloaded and a ♪
+marks games with a soundtrack. The panel on the right shows the large cover, a summary and the Play button, tinted
+with the platform's colour. The options menu (Y / F4) is a vertical menu of per-game actions.
+
+**Soundtracks.** If a game has audio files on the RomM server (RomM's `soundtrack` category, e.g. the three Road Rash
+games), the detail panel shows a soundtrack card. Press R2 / RT / F6 (or the card's button) to play it:
+
+- It is **streamed** from the server, so nothing is downloaded and you can start instantly. The app runs a small
+  loopback-only helper (127.0.0.1, random port, unguessable per-file token) that adds your login and forwards
+  byte-range requests, because Windows' media player can't send an Authorization header itself.
+- If streaming fails, that track is **cached** and played from disk. "Save soundtrack for offline" in the options menu
+  caches it on purpose, and cached tracks play with no server.
+- Playback continues while you browse (the footer shows what is playing; click it to pause) and stops when a game
+  launches, since the emulator then owns the audio. R2 / RT / F6 pauses or resumes from any screen.
+
+**Folder games.** Games stored in a folder (a ROM plus a soundtrack or manual) now download only their game file,
+not the whole folder, and launch from it directly.
+
+**Autoplay.** A game's soundtrack starts by itself shortly after you select it (it waits about half a second, so
+scrolling past games stays quiet), switches when you move to another game with a soundtrack, and stops when you move
+to one without, or leave the games list. If you stop it yourself from the options menu it stays off for that game
+until you move on. Turn autoplay off with **Menu → Autoplay soundtracks**.
+
+## Save files and versions
+
+RomM can list emulator save files (`.srm`, `.sav`, save states such as `.gs0`) that were dropped into a ROM folder as
+games. The app hides them, and shows ROMs that share a metadata id as one game, so your library matches what RomM's own
+page shows. Other versions of a game (a hack, another region) are listed as "2 versions" and reachable from the game's
+options menu ("Play version: ...").

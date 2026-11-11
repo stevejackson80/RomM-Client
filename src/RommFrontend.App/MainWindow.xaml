@@ -16,6 +16,17 @@
         <Border Grid.Row="1" Background="{StaticResource Panel}" Padding="32,10">
             <DockPanel>
                 <TextBlock x:Name="StatusText" DockPanel.Dock="Right" Style="{StaticResource Hint}"/>
+                <!-- Soundtrack now-playing (only visible while something is playing); click to pause/resume -->
+                <Border x:Name="NowPlaying" DockPanel.Dock="Right" Visibility="Collapsed" Margin="0,0,28,0" Cursor="Hand"
+                        Background="{StaticResource PanelHi}" CornerRadius="16" Padding="14,3" MouseLeftButtonUp="OnNowPlayingClick">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="NowPlayingIcon" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15"
+                                   VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{StaticResource Accent}"/>
+                        <TextBlock x:Name="NowPlayingText" FontSize="14" VerticalAlignment="Center"/>
+                        <ProgressBar x:Name="NowPlayingBar" Width="110" Height="4" Margin="14,0,0,0" VerticalAlignment="Center"
+                                     Minimum="0" Maximum="1" Foreground="{StaticResource Accent}" Background="#33FFFFFF" BorderThickness="0"/>
+                    </StackPanel>
+                </Border>
                 <views:HintBar x:Name="HintBar"/>
             </DockPanel>
         </Border>

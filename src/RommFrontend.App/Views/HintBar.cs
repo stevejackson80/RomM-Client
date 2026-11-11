@@ -50,12 +50,17 @@ public sealed class HintBar : ContentControl
     public static FrameworkElement ButtonVisual(InputSource device, Glyph glyph) => Visual(ButtonLabels.Token(device, glyph));
 
     /// <summary>Button/label content such as  ▶ Play [Enter]  with the real glyph instead of text in brackets.</summary>
-    public static StackPanel Caption(string text, Glyph glyph, InputSource device, string? icon = null, double fontSize = 22)
+    public static StackPanel Caption(string text, Glyph glyph, InputSource device, string? icon = null, double fontSize = 22, Brush? foreground = null)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal };
-        if (icon != null)
-            row.Children.Add(new TextBlock { Text = icon, FontSize = fontSize, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
-        row.Children.Add(new TextBlock { Text = text, FontSize = fontSize, VerticalAlignment = VerticalAlignment.Center });
+        TextBlock Label(string s, Thickness margin)
+        {
+            var t = new TextBlock { Text = s, FontSize = fontSize, Margin = margin, VerticalAlignment = VerticalAlignment.Center };
+            if (foreground != null) t.Foreground = foreground; // e.g. dark text on a light accent button
+            return t;
+        }
+        if (icon != null) row.Children.Add(Label(icon, new Thickness(0, 0, 10, 0)));
+        row.Children.Add(Label(text, new Thickness(0)));
         var visual = ButtonVisual(device, glyph);
         visual.Margin = new Thickness(12, 0, 0, 0);
         visual.VerticalAlignment = VerticalAlignment.Center;
@@ -79,7 +84,7 @@ public sealed class HintBar : ContentControl
             Points = [new Point(13, 6.5), new Point(19.5, 18), new Point(6.5, 18)],
             Stroke = Hex("#4CC38A"), StrokeThickness = 2.4, StrokeLineJoin = PenLineJoin.Round,
         })),
-        "LB" or "RB" or "L1" or "R1" => Pill(token, 36),
+        "LB" or "RB" or "L1" or "R1" or "RT" or "R2" => Pill(token, 36),
         "Menu" => Round("≡"),
         "Options" => Pill("OPTIONS", 66, fontSize: 10.5),
         "DPad" => DPad(),

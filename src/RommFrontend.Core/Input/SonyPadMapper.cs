@@ -26,6 +26,7 @@ public static class SonyPadMapper
         If(Btn(3), InputAction.Options);   // Triangle
         If(Btn(4), InputAction.PageLeft);  // L1
         If(Btn(5), InputAction.PageRight); // R1
+        If(Btn(7), InputAction.Soundtrack); // R2
         If(Btn(9), InputAction.Menu);      // Options
 
         var p = pov & 0xFFFF;

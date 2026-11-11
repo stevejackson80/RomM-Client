@@ -4,7 +4,7 @@ namespace RommFrontend.Core.Input;
 public enum InputSource { KeyboardMouse, Xbox, PlayStation }
 
 /// <summary>Logical controls the UI refers to in its hint bar, independent of the physical device.</summary>
-public enum Glyph { Move, Confirm, Back, Search, Options, PageLeft, PageRight, Menu }
+public enum Glyph { Move, Confirm, Back, Search, Options, PageLeft, PageRight, Menu, Soundtrack }
 
 /// <summary>Names the physical button behind a <see cref="Glyph"/> for each device family.</summary>
 public static class ButtonLabels
@@ -26,6 +26,7 @@ public static class ButtonLabels
         (InputSource.Xbox, Glyph.PageLeft) => "LB",
         (InputSource.Xbox, Glyph.PageRight) => "RB",
         (InputSource.Xbox, Glyph.Menu) => "Menu",
+        (InputSource.Xbox, Glyph.Soundtrack) => "RT",
         (InputSource.Xbox, Glyph.Move) => "DPad",
 
         (InputSource.PlayStation, Glyph.Confirm) => "Cross",
@@ -35,6 +36,7 @@ public static class ButtonLabels
         (InputSource.PlayStation, Glyph.PageLeft) => "L1",
         (InputSource.PlayStation, Glyph.PageRight) => "R1",
         (InputSource.PlayStation, Glyph.Menu) => "Options",
+        (InputSource.PlayStation, Glyph.Soundtrack) => "R2",
         (InputSource.PlayStation, Glyph.Move) => "DPad",
 
         (_, Glyph.Confirm) => "Enter",
@@ -44,6 +46,7 @@ public static class ButtonLabels
         (_, Glyph.PageLeft) => "PgUp",
         (_, Glyph.PageRight) => "PgDn",
         (_, Glyph.Menu) => "F10",
+        (_, Glyph.Soundtrack) => "F6",
         (_, Glyph.Move) => "Arrows",
         _ => glyph.ToString(),
     };

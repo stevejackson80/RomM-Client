@@ -14,6 +14,8 @@ public sealed class AppSettings
     public bool SecretIsToken { get; set; }
     public bool Fullscreen { get; set; } = true;
     public bool AutoSyncOnStart { get; set; } = true;
+    /// <summary>Play a game's soundtrack automatically when it is selected (and stop when you move to another game).</summary>
+    public bool AutoplaySoundtrack { get; set; } = true;
     /// <summary>Overrides the default data root; null = "data" folder next to the executable.</summary>
     public string? DataRoot { get; set; }
     /// <summary>Extra args per emulator id, e.g. "retroarch" -> "--verbose".</summary>

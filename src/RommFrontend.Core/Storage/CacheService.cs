@@ -1,4 +1,5 @@
 using RommFrontend.Core.Api;
+using RommFrontend.Core.Library;
 using SharpCompress.Archives;
 using SharpCompress.Common;
 using SharpCompress.Readers;
@@ -9,6 +10,8 @@ namespace RommFrontend.Core.Storage;
 public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFactory)
 {
     private const string CompleteMarker = ".complete";
+    private const string LaunchMarker = ".launch";
+    private static readonly string[] NotAGameExtensions = [".pdf", ".txt", ".nfo", ".jpg", ".jpeg", ".png", ".md", ".html", ".htm", ".xml"];
     private static readonly string[] LaunchPreference = [".m3u", ".cue", ".gdi", ".chd", ".iso", ".cso", ".rvz", ".gcm", ".wbfs", ".nsp", ".xci"];
     private readonly Dictionary<string, Task<string>> _inFlight = new();
 
@@ -40,28 +43,70 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
         var dir = RomDirectory(rom);
         if (!IsRomCached(rom))
         {
+            // The list endpoint omits per-file details. For games that live in a folder (maybe with a soundtrack
+            // or manual beside them) we need them to download just the game, not the whole folder as one blob.
+            if (RomFiles.NeedsFileDetails(rom))
+            {
+                progress?.Report(($"Checking {rom.Title}", double.NaN));
+                try { rom.Files = (await Client.GetRomAsync(rom.Id, ct)).Files; }
+                catch (RommApiException) { /* fall back to the server's default package below */ }
+            }
+            var plan = RomFiles.PlanDownload(rom);
+
             if (Directory.Exists(dir)) Directory.Delete(dir, true); // discard partial leftovers
             Directory.CreateDirectory(dir);
-            var multi = rom.HasMultipleFiles || rom.Files.Count > 1;
-            var target = Path.Combine(dir, multi ? "_download.zip" : AppPaths.Safe(rom.FsName));
+            var target = Path.Combine(dir, AppPaths.Safe(plan.LocalName));
             var p = new Progress<(long done, long? total)>(x =>
                 progress?.Report(($"Downloading {rom.Title}", x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
-            await Client.DownloadAsync(Client.RomContentPath(rom), target, p, ct);
+            await Client.DownloadAsync(Client.RomContentPath(rom.Id, plan.ContentName, plan.FileIds), target, p, ct);
 
-            if (multi)
+            if (plan.IsArchive)
             {
                 progress?.Report(("Extracting", double.NaN));
                 var content = Path.Combine(dir, "content");
                 await Task.Run(() => ExtractArchive(target, content, ct), ct);
                 File.Delete(target);
             }
+            else
+            {
+                File.WriteAllText(Path.Combine(dir, LaunchMarker), AppPaths.Safe(plan.LocalName)); // exactly what to launch
+            }
             File.WriteAllText(Path.Combine(dir, CompleteMarker), DateTimeOffset.UtcNow.ToString("O"));
         }
         return ResolveLaunchFile(rom, dir);
     }
 
+    // ---------- soundtrack / audio ----------
+
+    public string AudioDirectory(RommRom rom) => Path.Combine(paths.Audio, rom.Id.ToString());
+
+    public string AudioPath(RommRom rom, RommRomFile track) => Path.Combine(AudioDirectory(rom), AppPaths.Safe(track.FileName));
+
+    public bool IsAudioCached(RommRom rom, RommRomFile track) =>
+        File.Exists(AudioPath(rom, track)) && !File.Exists(AudioPath(rom, track) + ".part");
+
+    /// <summary>Downloads a soundtrack track into the cache (used when streaming is not possible). Returns its path.</summary>
+    public async Task<string> EnsureAudioAsync(RommRom rom, RommRomFile track, IProgress<(long done, long? total)>? progress, CancellationToken ct)
+    {
+        var path = AudioPath(rom, track);
+        if (IsAudioCached(rom, track)) return path;
+        await Client.DownloadAsync(Client.RomContentPath(rom.Id, track.FileName, [track.Id]), path, progress, ct);
+        return path;
+    }
+
+    /// <summary>Server path to stream one track from (the proxy adds authentication and forwards range requests).</summary>
+    public string AudioServerPath(RommRom rom, RommRomFile track) => Client.RomContentPath(rom.Id, track.FileName, [track.Id]);
+
     public static string ResolveLaunchFile(RommRom rom, string dir)
     {
+        // A single downloaded file records its own name (it may differ from the folder-style FsName).
+        var marker = Path.Combine(dir, LaunchMarker);
+        if (File.Exists(marker))
+        {
+            var name = File.ReadAllText(marker).Trim();
+            if (name.Length > 0) return Path.Combine(dir, name);
+        }
+
         var content = Path.Combine(dir, "content");
         if (!Directory.Exists(content))
             return Path.Combine(dir, AppPaths.Safe(rom.FsName));
@@ -73,8 +118,10 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
                            .OrderBy(f => f.Length).FirstOrDefault();
             if (hit != null) return hit;
         }
-        // Single top-level file/folder inside the archive (e.g. an extracted game directory): fall back to biggest file.
-        return files.OrderByDescending(f => new FileInfo(f).Length).FirstOrDefault() ?? content;
+        // No recognised disc image: take the biggest file that is plausibly the game. Extras that ride along in a
+        // folder download (a soundtrack, a manual) are bigger than a cartridge ROM, so they must not win.
+        var candidates = files.Where(f => !RomFiles.IsAudio(f) && !NotAGameExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)).ToList();
+        return (candidates.Count > 0 ? candidates : files).OrderByDescending(f => new FileInfo(f).Length).FirstOrDefault() ?? content;
     }
 
     public static void ExtractArchive(string archive, string destination, CancellationToken ct = default)

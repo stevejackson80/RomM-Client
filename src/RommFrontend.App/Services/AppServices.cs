@@ -14,6 +14,7 @@ public sealed class AppServices
     public LibraryService Library { get; }
     public CacheService Cache { get; }
     public EmulatorManager Emulators { get; }
+    public PlayHistory History { get; }
     public RommApiClient? Client { get; private set; }
 
     private AppServices(SettingsStore store, AppSettings settings, AppPaths paths)
@@ -22,6 +23,7 @@ public sealed class AppServices
         Settings = settings;
         Paths = paths;
         Library = new LibraryService(paths);
+        History = new PlayHistory(paths.HistoryFile);
         Cache = new CacheService(paths, () => Client);
         Emulators = new EmulatorManager(paths, settings);
     }
