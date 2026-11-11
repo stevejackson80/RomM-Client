@@ -102,6 +102,21 @@ public sealed class SetupView : UserControl, IView
         if (current < 0) _order[0].Focus();
     }
 
+    /// <summary>Controller: open the on-screen keyboard for the field, then carry on to the next one.</summary>
+    private async Task EditFieldAsync(TextBox field)
+    {
+        var index = Array.IndexOf(_order, field);
+        var result = await _host.ShowKeyboardAsync(new KeyboardOptions
+        {
+            Title = field == _urlBox ? "Server URL" : field == _userBox ? "Username" : _secretLabel.Text ?? "",
+            Initial = field.Text ?? "",
+            Masked = field == _secretBox,
+        });
+        field.Text = result.Text;
+        field.Focus();
+        Step(index, +1);
+    }
+
     public bool Handle(InputAction action)
     {
         var current = CurrentIndex();
@@ -113,7 +128,8 @@ public sealed class SetupView : UserControl, IView
                 if (current >= 0 && _order[current] is Button b) b.Command?.Execute(null);
                 if (current >= 0 && _order[current] is Button) _ = ConnectAsync();
                 else if (current >= 0 && _order[current] is CheckBox c) c.IsChecked = c.IsChecked != true;
-                else Step(current, +1);
+                else if (current >= 0 && _order[current] is TextBox field && _host.UsingController) _ = EditFieldAsync(field);
+                else Step(current, +1);   // keyboard: Enter moves to the next field
                 return true;
             case InputAction.Back:
                 // First-run has nowhere to go back to; if already configured, return to the library.

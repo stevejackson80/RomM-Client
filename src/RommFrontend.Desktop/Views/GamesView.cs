@@ -380,8 +380,6 @@ public sealed class GamesView : UserControl, IView
 
     // ------------------------------------------------------------------ search & suggestions
 
-    public sealed record Suggestion(string Title, string Detail, GameItem Item);
-
     private IReadOnlyList<Suggestion> Suggest(string text) =>
         GameSearch.Best(_all, g => g.Title, text, 8)
             .Select(g => new Suggestion(g.Title, g.Rom.Regions.Count > 0 ? string.Join(", ", g.Rom.Regions) : Format.Bytes(RomFiles.GameSizeBytes(g.Rom)), g))
@@ -416,8 +414,21 @@ public sealed class GamesView : UserControl, IView
         _suggestPanel.IsVisible = false;
         _searchBox.Text = "";
         HideSearch(false);
-        _list.SelectedItem = s.Item;
-        _list.ScrollIntoView(s.Item);
+        if (s.Tag is not GameItem item) return;
+        _list.SelectedItem = item;
+        _list.ScrollIntoView(item);
+    }
+
+    private async Task EditWithKeyboardAsync()
+    {
+        var result = await _host.ShowKeyboardAsync(new KeyboardOptions
+        {
+            Title = _source.IsSearchPage ? "Search all games" : $"Search {_source.Title}",
+            Initial = _searchBox.Text ?? "",
+            Suggest = Suggest,
+            TextChanged = text => _searchBox.Text = text,   // the list behind filters live as you type
+        });
+        if (result.Picked != null) PickSuggestion(result.Picked);
     }
 
     private bool IsSearching => _searchBox.IsFocused;
@@ -671,7 +682,10 @@ public sealed class GamesView : UserControl, IView
             case InputAction.PageRight:
                 if (IsTopLevel) return false;
                 JumpLetter(1); return true;
-            case InputAction.Search: ShowSearch(); return true;
+            case InputAction.Search:
+                // Controller: the on-screen keyboard. Keyboard/mouse: type straight into the box (with the dropdown).
+                if (_host.UsingController) _ = EditWithKeyboardAsync(); else ShowSearch();
+                return true;
             case InputAction.Options:
                 if (Selected is { } sel) _ = EditProgressAsync(sel);
                 return true;

@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private int _tab;
     private bool _barFocused;
     private InputSource _device = InputSource.KeyboardMouse;
+    private GamepadInput? _pads;
     private IReadOnlyList<Hint> _hints = [];
 
     private const int SearchTab = 3;
@@ -48,6 +49,8 @@ public partial class MainWindow : Window
         Tabs.MenuClicked += () => { if (_dialogs.Count == 0) _ = ShowMainMenuAsync(); };
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Tunnel);
+        AddHandler(TextInputEvent, OnTextInput, RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, (_, _) => SetDevice(InputSource.KeyboardMouse), RoutingStrategies.Tunnel);
         DialogLayer.PointerPressed += (_, e) =>
         {
             if (e.Source == DialogLayer && _dialogs.Count > 0 && _dialogs.Peek() is MenuPanel m) m.Handle(InputAction.Back);
@@ -76,11 +79,35 @@ public partial class MainWindow : Window
         SetDevice(InputSource.KeyboardMouse);
 
         var inText = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox;
-        if (KeyMap.Map(e, inText, inText) is { } action)
+        // While the on-screen keyboard is open, a physical keyboard types into it.
+        var sink = _dialogs.Count > 0 ? _dialogs.Peek() as ITextSink : null;
+        if (sink != null && e.Key == Key.Back) { sink.Backspace(); e.Handled = true; return; }
+        if (KeyMap.Map(e, inText, inText || sink != null) is { } action)
         {
             e.Handled = true;
             OnAction(action);
         }
+    }
+
+    private void OnTextInput(object? sender, TextInputEventArgs e)
+    {
+        if (_dialogs.Count > 0 && _dialogs.Peek() is ITextSink sink && !string.IsNullOrEmpty(e.Text))
+        {
+            sink.TypeText(e.Text);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>Starts reading game controllers. Without the SDL library the app still works with keyboard and mouse.</summary>
+    internal void StartControllers()
+    {
+        var pads = new GamepadInput(() => IsActive);
+        if (!pads.Start()) { pads.Dispose(); return; }
+        _pads = pads;
+        pads.ActionRaised += OnAction;
+        pads.DeviceUsed += SetDevice;
+        // Before any input, show the button names of a pad that is already connected.
+        if (pads.Connected is { } connected) SetDevice(connected);
     }
 
     // Right-click or the mouse "back" button acts like Esc (but leave text boxes alone).
@@ -95,7 +122,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SetDevice(InputSource device)
+    internal void SetDevice(InputSource device)
     {
         if (_device == device) return;
         _device = device;
@@ -252,9 +279,11 @@ public partial class MainWindow : Window
         DialogLayer.IsVisible = top is not null;
 
         var menu = top is MenuPanel;   // the menu is a full-height panel docked to the right edge
+        var keyboard = top is OnScreenKeyboard;   // the keyboard sits at the bottom with a lighter scrim so the list behind stays visible
         DialogHost.HorizontalAlignment = menu ? HorizontalAlignment.Right : HorizontalAlignment.Center;
-        DialogHost.VerticalAlignment = menu ? VerticalAlignment.Stretch : VerticalAlignment.Center;
-        DialogLayer.Background = new SolidColorBrush(Color.FromArgb(menu ? (byte)0x99 : (byte)0xCC, 0, 0, 0));
+        DialogHost.VerticalAlignment = menu ? VerticalAlignment.Stretch : keyboard ? VerticalAlignment.Bottom : VerticalAlignment.Center;
+        DialogHost.Margin = keyboard ? new Thickness(0, 0, 0, 24) : new Thickness(0);
+        DialogLayer.Background = new SolidColorBrush(Color.FromArgb(keyboard ? (byte)0x66 : menu ? (byte)0x99 : (byte)0xCC, 0, 0, 0));
     }
 
     /// <returns>Chosen option index, or -1 if dismissed with Back.</returns>
@@ -275,6 +304,15 @@ public partial class MainWindow : Window
         var dlg = new ProgressDialog(title, PopDialog, _device);
         PushDialog(dlg);
         return dlg;
+    }
+
+    /// <summary>Shows the on-screen keyboard; completes with the text and, if one was picked, the suggestion.</summary>
+    public async Task<KeyboardResult> ShowKeyboardAsync(KeyboardOptions options)
+    {
+        var keyboard = new OnScreenKeyboard(options, _device);
+        PushDialog(keyboard);
+        try { return await keyboard.Result; }
+        finally { PopDialog(); }
     }
 
     /// <summary>Shows a vertical menu panel and returns the chosen index (-1 if closed).</summary>
@@ -415,6 +453,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _pads?.Dispose();
         _svc.Client?.Dispose();
         base.OnClosed(e);
     }

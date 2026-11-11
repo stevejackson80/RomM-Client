@@ -59,6 +59,12 @@ public sealed class PageTests
         w.ShowTab(3); Settle();
         var box = ((Control)w.FindControl<ContentControl>("ViewHost")!.Content!).GetVisualDescendants().OfType<TextBox>().First();
         box.Text = "mar"; Settle(); Shot(w, "search");
+        w.SetDevice(InputSource.Xbox);
+        w.OnAction(InputAction.Back); Settle();
+        w.OnAction(InputAction.Search); Settle();
+        var osk = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
+        osk.TypeText("mar"); Settle(); Shot(w, "keyboard");
+        w.OnAction(InputAction.Back); Settle();
         w.OnAction(InputAction.Menu); Settle(); Shot(w, "menu");
     });
 
