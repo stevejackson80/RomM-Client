@@ -8,8 +8,34 @@ public sealed class AppPaths
         Root = root ?? DefaultRoot;
     }
 
-    /// <summary>"data" folder next to the executable, so the whole install is portable and wipeable.</summary>
-    public static string DefaultRoot => Path.Combine(AppContext.BaseDirectory, "data");
+    /// <summary>The marker file an installer puts next to the executable for a normal (not portable) install.</summary>
+    public const string InstalledMarker = "installed.marker";
+
+    /// <summary>Overrides every other choice of data folder (a custom location, scripts, tests).</summary>
+    public const string DataDirVariable = "ROMM_DATA_DIR";
+
+    /// <summary>
+    /// Where the data lives: the <c>ROMM_DATA_DIR</c> folder if set; otherwise the per-user data folder
+    /// (<c>%LOCALAPPDATA%\RomM-Client</c> on Windows, <c>~/.local/share/RomM-Client</c> on Linux) when an installer left
+    /// <see cref="InstalledMarker"/> next to the executable; otherwise a "data" folder next to the executable, so a portable
+    /// copy (and a build run from source) keeps everything beside it and can be wiped by deleting the folder.
+    /// </summary>
+    public static string DefaultRoot => ResolveRoot(AppContext.BaseDirectory, Environment.GetEnvironmentVariable,
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+
+    /// <summary>The rules behind <see cref="DefaultRoot"/>, with the inputs passed in so they can be tested.</summary>
+    public static string ResolveRoot(string baseDirectory, Func<string, string?> getEnvironmentVariable, string localAppData)
+    {
+        var overridden = getEnvironmentVariable(DataDirVariable);
+        if (!string.IsNullOrWhiteSpace(overridden)) return Path.GetFullPath(overridden);
+
+        if (File.Exists(Path.Combine(baseDirectory, InstalledMarker)))
+        {
+            // LocalApplicationData is %LOCALAPPDATA% on Windows and XDG_DATA_HOME (default ~/.local/share) on Linux.
+            if (!string.IsNullOrWhiteSpace(localAppData)) return Path.Combine(localAppData, "RomM-Client");
+        }
+        return Path.Combine(baseDirectory, "data");
+    }
 
     public string Root { get; }
     public string SettingsFile => Path.Combine(Root, "settings.json");

@@ -9,6 +9,32 @@ and games, then downloads, caches and plays ROMs locally, installing and configu
 - Run: `dotnet run --project src/RommFrontend.Desktop`
 - Test: `dotnet test` (set `ROMM_NETWORK_TESTS=1` to also hit the real emulator download sources)
 
+## Installing
+
+Download the installer for your system from the [Releases](https://github.com/stevejackson80/RomM-Client/releases) page.
+
+**Windows (x64)**: run `RommClient-Setup-<version>.exe` and choose a type:
+
+- **Normal**: installs for your user with a Start menu entry and uninstaller; your data (settings, library, games, saves,
+  emulators) lives in `%LOCALAPPDATA%\RomM-Client`.
+- **Portable**: installs into a folder you pick (default `<system drive>\Games\RomM-Client`) and keeps the data in a `data`
+  folder beside the program. Nothing else is touched; delete the folder to remove it.
+
+For a silent install add `/VERYSILENT`; add `/PORTABLE=1` for a portable one and `/DIR="path"` to choose the folder.
+
+**Linux (x64, including Steam Deck / SteamOS)**: extract `RomM-Client-<version>-linux-x64.tar.gz` and run `./install.sh`. It
+needs no root, so it also works on SteamOS, where the system folders are read-only.
+
+- `./install.sh` installs to `~/.local/opt/RomM-Client`, adds a menu entry (Games) and keeps data in `~/.local/share/RomM-Client`.
+- `./install.sh --portable [folder]` puts the program and a `data` folder in one folder (default `~/Games/RomM-Client`).
+- `~/.local/opt/RomM-Client/install.sh --uninstall` removes a normal install, asking before it deletes your data.
+
+On a Steam Deck, install in desktop mode, then right-click RomM Client in the menu and choose **Add to Steam** to start it
+from Game Mode.
+
+Where the data lives, in order: the `ROMM_DATA_DIR` environment variable; the per-user folder above when the installer left
+`installed.marker` beside the program; otherwise a `data` folder beside the program.
+
 ## Using it
 
 1. First launch asks for the server URL and either username/password or a RomM client API token.
@@ -107,6 +133,9 @@ GitHub Actions (`.github/workflows`):
   errors, runs the tests (summary on the run page, `.trx` attached) on Windows, and runs them on Linux too. It also
   compiles the app natively for `win-x64` and `linux-x64`, checks that controller and sound support load, and on `main`
   uploads those builds as `RommFrontend-native-<rid>` artifacts.
+- **Release** (`release.yml`): pushing a tag such as `v1.0.0` builds the Windows installer (Inno Setup) and the Linux
+  tarball, checks each one installs, and attaches them with checksums to a GitHub Release. "Run workflow" builds them
+  without publishing.
 - **Emulator sources** (`emulator-sources.yml`): weekly and on demand, checks that every emulator download and
   libretro core still resolves, so an upstream rename is noticed before it breaks an install.
 - **Dependabot** keeps NuGet packages and the actions themselves up to date.

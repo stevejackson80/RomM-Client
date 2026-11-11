@@ -1,0 +1,132 @@
+name: Release
+
+# Push a tag such as v1.0.0 to build the installers and publish them as a GitHub Release.
+# "Run workflow" builds them for a given version without publishing (they are attached to the run).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to stamp on the build, for example 1.0.0
+        required: true
+        default: 0.0.0-test
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  VERSION: ${{ github.event_name == 'push' && github.ref_name || format('v{0}', inputs.version) }}
+
+jobs:
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Work out the version
+        shell: pwsh
+        run: |
+          $v = "$env:VERSION".TrimStart('v')
+          "NUMBER=$v" | Out-File $env:GITHUB_ENV -Append
+
+      - name: Publish the app (native)
+        run: dotnet publish src/RommFrontend.Desktop --configuration Release --runtime win-x64 --output app-native -warnaserror -p:Version=${{ env.NUMBER }}
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          Get-ChildItem app-native -Filter *.pdb | Remove-Item
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue)?.Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc installer\windows\RommClient.iss "/DAppVersion=$env:NUMBER" "/DSourceDir=$PWD\app-native" "/DOutputDir=$PWD\installer-out"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed ($LASTEXITCODE)" }
+
+      # The installer must be able to put the app in a folder and have it start; a quick portable install proves that.
+      - name: Check a silent portable install
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem installer-out -Filter *.exe | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP 'portable-check'
+          Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/NORESTART', '/PORTABLE=1', "/DIR=$dir" -Wait
+          # The setup program can hand over to a second copy of itself, so wait for the files rather than for the first process.
+          for ($i = 0; $i -lt 60 -and -not (Test-Path "$dir\RommFrontend.exe"); $i++) { Start-Sleep 1 }
+          if (-not (Test-Path "$dir\RommFrontend.exe")) { throw 'The portable install did not put the app in the chosen folder.' }
+          if (Test-Path "$dir\installed.marker") { throw 'A portable install must not carry the installed marker.' }
+          $p = Start-Process "$dir\RommFrontend.exe" -ArgumentList '--controllers' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "The installed app did not start properly (exit code $($p.ExitCode))" }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-installer
+          path: installer-out/*.exe
+          if-no-files-found: error
+
+  linux:
+    name: Linux installer
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Publish the app (native)
+        run: |
+          NUMBER="${VERSION#v}"
+          dotnet publish src/RommFrontend.Desktop --configuration Release --runtime linux-x64 --output app-native -warnaserror -p:Version="$NUMBER"
+          bash installer/linux/package.sh app-native "$NUMBER" installer-out
+
+      # A normal install in a throwaway home must put the program, the menu entry and the marker where the app expects them.
+      - name: Check the installer
+        run: |
+          export HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"
+          tar -xzf installer-out/*.tar.gz -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP"/RomM-Client-*/install.sh
+          test -x "$HOME/.local/opt/RomM-Client/RommFrontend"
+          test -f "$HOME/.local/opt/RomM-Client/installed.marker"
+          test -f "$HOME/.local/share/applications/romm-client.desktop"
+          "$HOME/.local/opt/RomM-Client/RommFrontend" --controllers
+          "$HOME/.local/opt/RomM-Client/install.sh" --uninstall </dev/null
+          test ! -e "$HOME/.local/opt/RomM-Client"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-installer
+          path: installer-out/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: [windows, linux]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$VERSION" dist/*
+          --repo "$GITHUB_REPOSITORY" --title "RomM Client $VERSION" --generate-notes
