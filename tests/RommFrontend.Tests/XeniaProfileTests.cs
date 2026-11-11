@@ -101,6 +101,21 @@ public sealed class XeniaProfileTests : IDisposable
     }
 
     [Fact]
+    public void An_empty_login_slot_as_xenia_writes_it_back_is_filled_in()
+    {
+        var install = Path.Combine(_root, "xenia");
+        Directory.CreateDirectory(install);
+        // What a real xenia-canary.config.toml looks like after Xenia has run once: a tab and a comment after the empty value.
+        File.WriteAllText(Path.Combine(install, "xenia-canary.config.toml"),
+            "[Profiles]\nlogged_profile_slot_0_xuid = \"\"                   \t# XUID of the profile to load on boot in slot 0\n");
+
+        EmulatorCatalog.ById("xenia")!.Configure!(Context(install, "ijacks"));
+
+        var xuid = XeniaProfile.FindExisting(Path.Combine(install, "content"))!;
+        Assert.Contains($"logged_profile_slot_0_xuid = \"{xuid}\"", File.ReadAllText(Path.Combine(install, "xenia-canary.config.toml")));
+    }
+
+    [Fact]
     public void A_login_the_player_chose_is_kept_and_no_second_profile_appears_on_later_launches()
     {
         var install = Path.Combine(_root, "xenia");
@@ -133,6 +148,11 @@ public sealed class XeniaProfileTests : IDisposable
         Assert.Equal("5", ini.Get("A", "x"));
         Assert.Equal("\"v\"", ini.Get("A", "y"));
         Assert.Equal("9", ini.Get("B", "x"));
+        // Xenia rewrites its config as: key = "" <tab># description
+        File.WriteAllText(file, "[Profiles]\nslot = \"\"                   \t# XUID of the profile\nname = \"a#b\" # note\n");
+        ini = new IniFile(file);
+        Assert.Equal("\"\"", ini.Get("Profiles", "slot"));
+        Assert.Equal("\"a#b\"", ini.Get("Profiles", "name"));
         Assert.Null(ini.Get("A", "z"));
         Assert.Null(ini.Get("C", "x"));
     }
