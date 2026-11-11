@@ -25,7 +25,7 @@ public static class XeniaProfile
         var cleaned = new string((name ?? "").Where(c => char.IsAsciiLetterOrDigit(c) || c == ' ').ToArray()).Trim();
         cleaned = DropLeading(cleaned, c => !char.IsAsciiLetter(c));
         if (cleaned.Length > 15) cleaned = cleaned[..15].TrimEnd();
-        return cleaned.Length == 0 ? "Player" : cleaned;
+        return cleaned.Length == 0 ? FallbackName : cleaned;
     }
 
     private static string DropLeading(string s, Func<char, bool> drop)
@@ -50,10 +50,21 @@ public static class XeniaProfile
     public static string AccountPath(string contentRoot, string xuid) =>
         Path.Combine(contentRoot, xuid, "FFFE07D1", "00010000", xuid, "Account");
 
-    /// <summary>Uses the profile that exists, or creates one. Returns its XUID (16 hex digits).</summary>
+    public const string FallbackName = "Player";
+    private const string OwnerNoteFile = ".romm-gamertag";
+
+    /// <summary>
+    /// Uses the profile that exists, or creates one. Returns its XUID (16 hex digits). A profile this app made is renamed
+    /// when the name it should have changes; one the player renamed or made themselves is left alone.
+    /// </summary>
     public static string EnsureProfile(string contentRoot, string gamertag)
     {
-        if (FindExisting(contentRoot) is { } existing) return existing;
+        var name = SanitizeGamertag(gamertag);
+        if (FindExisting(contentRoot) is { } existing)
+        {
+            RenameIfOurs(contentRoot, existing, name);
+            return existing;
+        }
 
         Span<byte> random = stackalloc byte[4];
         RandomNumberGenerator.Fill(random);
@@ -61,8 +72,42 @@ public static class XeniaProfile
 
         var path = AccountPath(contentRoot, xuid);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllBytes(path, BuildAccountFile(gamertag));
+        File.WriteAllBytes(path, BuildAccountFile(name));
+        File.WriteAllText(Path.Combine(contentRoot, xuid, OwnerNoteFile), name);
         return xuid;
+    }
+
+    private static void RenameIfOurs(string contentRoot, string xuid, string wanted)
+    {
+        if (wanted == FallbackName) return; // no real name known (offline): keep whatever is there
+        var account = AccountPath(contentRoot, xuid);
+        var note = Path.Combine(contentRoot, xuid, OwnerNoteFile);
+        var file = File.ReadAllBytes(account);
+        var current = ReadGamertag(file);
+        if (current is null || current == wanted) return;
+
+        // "Ours" = the name we last wrote (noted beside the profile), or the "Player" placeholder from an earlier version.
+        var ours = File.Exists(note) ? File.ReadAllText(note).Trim() == current : current == FallbackName;
+        if (!ours) return;
+
+        File.WriteAllBytes(account, WithGamertag(file, wanted));
+        File.WriteAllText(note, wanted);
+    }
+
+    /// <summary>The same account file with only the gamertag changed (everything else in it is kept).</summary>
+    public static byte[] WithGamertag(byte[] file, string gamertag)
+    {
+        var hmac = file.AsSpan(0, HmacLength).ToArray();
+        var payload = Rc4(Hmac(hmac), file.AsSpan(HmacLength, ConfounderLength + AccountDataLength).ToArray());
+        var name = new byte[32];
+        Encoding.BigEndianUnicode.GetBytes(SanitizeGamertag(gamertag), name);
+        name.CopyTo(payload, ConfounderLength + 0x08);
+
+        var newHmac = Hmac(payload);
+        var result = new byte[file.Length];
+        newHmac.CopyTo(result, 0);
+        Rc4(Hmac(newHmac), payload).CopyTo(result, HmacLength);
+        return result;
     }
 
     /// <summary>The encrypted account file for an offline profile (online XUID 0, no passcode, Live off).</summary>

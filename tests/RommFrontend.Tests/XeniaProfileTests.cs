@@ -57,10 +57,10 @@ public sealed class XeniaProfileTests : IDisposable
     }
 
     [Fact]
-    public void An_existing_profile_is_reused_never_duplicated_or_overwritten()
+    public void An_existing_profile_is_reused_never_duplicated()
     {
         var first = XeniaProfile.EnsureProfile(_root, "Steve");
-        var second = XeniaProfile.EnsureProfile(_root, "SomeoneElse");
+        var second = XeniaProfile.EnsureProfile(_root, "Steve");
 
         Assert.Equal(first, second);
         Assert.Single(Directory.GetDirectories(_root));

@@ -16,6 +16,10 @@ public sealed class AppSettings
     public bool AutoSyncOnStart { get; set; } = true;
     /// <summary>Play a game's soundtrack automatically when it is selected (and stop when you move to another game).</summary>
     public bool AutoplaySoundtrack { get; set; } = true;
+    /// <summary>Optional: the name to use as your gamer tag in emulators that need one. Empty = your RomM username.</summary>
+    public string Gamertag { get; set; } = "";
+    /// <summary>The RomM username the server reports for the logged-in account (an API key has none of its own to type in).</summary>
+    public string ServerUser { get; set; } = "";
     /// <summary>This computer's entry in the server's device list (issued by the server for the logged-in user).</summary>
     public string DeviceId { get; set; } = "";
     /// <summary>The server (and user) <see cref="DeviceId"/> was issued by; a different one means registering again.</summary>
@@ -26,6 +30,9 @@ public sealed class AppSettings
     public Dictionary<string, string> ExtraArgs { get; set; } = new();
     /// <summary>Platform slug -> emulator id override.</summary>
     public Dictionary<string, string> EmulatorOverrides { get; set; } = new();
+
+    /// <summary>The name emulators should use for the player: your override, else the server's username, else the login name.</summary>
+    public string PlayerName => !string.IsNullOrWhiteSpace(Gamertag) ? Gamertag : !string.IsNullOrWhiteSpace(ServerUser) ? ServerUser : Username;
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ServerUrl) && ProtectedSecret != null;
 

@@ -125,6 +125,7 @@ public sealed class FakeRommServer : IDisposable
                 if (Devices.Contains(path["/api/devices/".Length..])) Json(new { id = path["/api/devices/".Length..] });
                 else res.StatusCode = 404;
             }
+            else if (path == "/api/users/me") Json(new { id = 1, username = "ijacks", role = "admin" });
             else if (path == "/api/play-sessions") HandlePlaySessions(ctx, Json);
             else if (path.StartsWith("/api/roms/") && path.EndsWith("/props")) HandleProps(ctx, path, Json);
             else if (path == "/api/roms/170")
