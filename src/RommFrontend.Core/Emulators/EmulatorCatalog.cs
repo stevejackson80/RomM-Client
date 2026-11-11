@@ -211,6 +211,25 @@ public static class EmulatorCatalog
         },
         new()
         {
+            // The same Xenia build Xenia Manager installs by default (Canary), driven directly so it fits the fullscreen,
+            // controller-first flow. It needs no console files. On Windows it keeps its config next to the exe.
+            Id = "xenia", Name = "Xenia Canary (Xbox 360)", ApproxSize = "~5 MB",
+            Source = new GitHubAsset("xenia-canary/xenia-canary-releases", @"^xenia_canary_windows.*\.zip$"),
+            ExeName = "xenia_canary.exe",
+            Platforms = ["xbox360"],
+            Configure = ctx =>
+            {
+                Touch(Path.Combine(ctx.InstallDir, "portable.txt"));
+                var toml = new IniFile(Path.Combine(ctx.InstallDir, "xenia-canary.config.toml"));
+                toml.Set("General", "discord", "false");
+                toml.Set("General", "controller_hotkeys", "true");
+                toml.Set("Display", "fullscreen", "true");
+                toml.Save();
+            },
+            BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen=true",
+        },
+        new()
+        {
             Id = "rpcs3", Name = "RPCS3 (PS3)", ApproxSize = "~40 MB",
             Source = new GitHubAsset("RPCS3/rpcs3-binaries-win", @"win64_msvc\.7z$"),
             ExeName = "rpcs3.exe",
