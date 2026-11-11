@@ -147,7 +147,7 @@ public sealed class FakeRommServer : IDisposable
                 int? rom = el.TryGetProperty("rom_id", out var r) && r.ValueKind == JsonValueKind.Number ? r.GetInt32() : null;
                 var start = el.GetProperty("start_time").GetDateTime().ToUniversalTime();
                 var end = el.GetProperty("end_time").GetDateTime().ToUniversalTime();
-                if (Sessions.Any(x => x.RomId == rom && x.Start == start)) { skipped++; results.Add(new { index, status = "skipped", detail = "duplicate" }); }
+                if (Sessions.Any(x => x.RomId == rom && x.Start == start)) { skipped++; results.Add(new { index, status = "duplicate", detail = (string?)null }); }
                 else { Sessions.Add((rom, start, end, el.GetProperty("duration_ms").GetInt64())); created++; results.Add(new { index, status = "created", detail = (string?)null }); }
                 index++;
             }

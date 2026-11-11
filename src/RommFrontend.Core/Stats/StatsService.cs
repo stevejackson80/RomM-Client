@@ -67,8 +67,8 @@ public sealed class StatsService
         try { resp = await client.IngestPlaySessionsAsync(new PlaySessionIngestPayload { DeviceId = _deviceId, Sessions = batch }, ct); }
         catch (RommApiException) { return 0; } // offline, or the server refused: try again next time
 
-        // "created" and "skipped" (already there) are both finished with; anything else stays queued.
-        var done = resp.Results.Where(r => r.Status is "created" or "skipped").Select(r => r.Index).ToHashSet();
+        // "created", "duplicate" and "skipped" (already there) are both finished with; anything else stays queued.
+        var done = resp.Results.Where(r => r.Status is "created" or "skipped" or "duplicate").Select(r => r.Index).ToHashSet();
         if (resp.Results.Count == 0 && resp.CreatedCount + resp.SkippedCount >= batch.Count)
             done = Enumerable.Range(0, batch.Count).ToHashSet();
 
