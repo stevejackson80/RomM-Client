@@ -77,7 +77,10 @@ public sealed class InputRouter : IDisposable
         SetDevice(InputSource.KeyboardMouse, byUser: true);
         var inText = Keyboard.FocusedElement is TextBoxBase or PasswordBox;
         var typing = inText || CaptureText; // Space, Backspace and '/' are characters here, not controls
-        InputAction? a = e.Key switch
+        // WPF reports F10 as a "system key" (Key.System with SystemKey = F10), so it never matches Key.F10.
+        // Only F10 is unwrapped: other system keys such as Alt+F4 must keep their normal meaning.
+        var key = e.Key == Key.System && e.SystemKey == Key.F10 ? Key.F10 : e.Key;
+        InputAction? a = key switch
         {
             Key.Up => InputAction.Up,
             Key.Down => InputAction.Down,
