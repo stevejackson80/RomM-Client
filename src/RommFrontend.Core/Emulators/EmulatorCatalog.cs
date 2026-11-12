@@ -192,6 +192,10 @@ public static class EmulatorCatalog
             Id = "dolphin", Name = "Dolphin", ApproxSize = "~25 MB",
             Source = new DolphinLatest(),
             ExeName = "Dolphin.exe",
+            // The AppImage is built by the Dolphin team and listed in the same feed. Its settings and data (Config, GC, Wii,
+            // StateSaves) are the same "User" folder layout the Windows portable build uses, so they are linked to it.
+            Linux = new LinuxBuild(new DolphinLatest(@"-x64\.AppImage$", "Linux x64 (AppImage)"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~95 MB",
+                DataLinks: [new(XdgBase.Config, "dolphin-emu", "User/Config"), new(XdgBase.Data, "dolphin-emu", "User")]),
             Platforms = ["ngc", "wii"],
             Configure = ctx =>
             {
@@ -201,6 +205,7 @@ public static class EmulatorCatalog
                 ini.Set("Interface", "ConfirmStop", "False");
                 ini.Set("Interface", "UsePanicHandlers", "False");
                 ini.Save();
+                DolphinControls.Apply(ctx);   // a fresh Dolphin has no controller mapped
             },
             BuildArguments = ctx => $"--batch --exec={Q(ctx.RomPath)}",
         },

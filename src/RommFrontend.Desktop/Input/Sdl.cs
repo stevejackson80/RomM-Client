@@ -24,6 +24,9 @@ internal static partial class Sdl
     // SDL_GamepadType: the PlayStation family (PS3, PS4, PS5)
     public static bool IsPlayStation(int type) => type is 4 or 5 or 6;
 
+    // SDL_GamepadType: Xbox 360 and Xbox One style pads
+    public static bool IsXbox(int type) => type is 2 or 3;
+
     [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] private static partial bool SDL_Init(uint flags);
     [LibraryImport(Lib)] private static partial void SDL_Quit();
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] [return: MarshalAs(UnmanagedType.U1)]

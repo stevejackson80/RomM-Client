@@ -28,7 +28,14 @@ if (!req.Installed)
     Console.WriteLine($"installed now: {req.Installed}");
 }
 
-using var process = await manager.LaunchAsync(req, rom, [], default, romId: 1);
+// SMOKE_PAD="name|Xbox" (or PlayStation, Other) pretends that controller is connected.
+GamepadInfo? pad = null;
+if (Environment.GetEnvironmentVariable("SMOKE_PAD") is { Length: > 0 } padSpec)
+{
+    var parts = padSpec.Split('|');
+    pad = new GamepadInfo(parts[0], parts.Length > 1 && Enum.TryParse<GamepadFamily>(parts[1], out var family) ? family : GamepadFamily.Other);
+}
+using var process = await manager.LaunchAsync(req, rom, [], default, romId: 1, gamepad: pad);
 Console.WriteLine($"started pid {process.Id}");
 await Task.Delay(TimeSpan.FromSeconds(seconds));
 Console.WriteLine($"after {seconds}s: running = {!process.HasExited}");

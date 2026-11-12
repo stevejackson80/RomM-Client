@@ -43,14 +43,14 @@ public sealed class LinuxEmulatorTests : IDisposable
     [InlineData("3ds", "azahar")]
     [InlineData("wiiu", "cemu")]
     [InlineData("xbox", "xemu")]
+    [InlineData("ngc", "dolphin")]
+    [InlineData("wii", "dolphin")]
     public void On_linux_the_consoles_with_a_standalone_appimage_use_it(string platform, string emulator)
     {
         Assert.Equal(emulator, EmulatorCatalog.ForPlatform(platform, null, EmulatorHost.Linux)?.Id);
     }
 
     [Theory]
-    [InlineData("ngc")]
-    [InlineData("wii")]
     [InlineData("xbox360")]
     [InlineData("ps3")]
     public void Platforms_whose_emulator_has_no_linux_build_have_none_on_linux_yet(string platform)
@@ -62,9 +62,9 @@ public sealed class LinuxEmulatorTests : IDisposable
     [Fact]
     public void An_override_to_an_emulator_that_has_no_linux_build_is_ignored_on_linux()
     {
-        var overrides = new Dictionary<string, string> { ["ngc"] = "dolphin", ["nes"] = "retroarch" };
-        Assert.Null(EmulatorCatalog.ForPlatform("ngc", overrides, EmulatorHost.Linux));
-        Assert.Equal("dolphin", EmulatorCatalog.ForPlatform("ngc", overrides, EmulatorHost.Windows)?.Id);
+        var overrides = new Dictionary<string, string> { ["xbox360"] = "xenia", ["nes"] = "retroarch" };
+        Assert.Null(EmulatorCatalog.ForPlatform("xbox360", overrides, EmulatorHost.Linux));
+        Assert.Equal("xenia", EmulatorCatalog.ForPlatform("xbox360", overrides, EmulatorHost.Windows)?.Id);
         Assert.Equal("retroarch", EmulatorCatalog.ForPlatform("nes", overrides, EmulatorHost.Linux)?.Id);
     }
 

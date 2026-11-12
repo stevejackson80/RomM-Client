@@ -79,9 +79,9 @@ row of platforms to reach it, then Accept to play.
 ## Emulators
 
 On Linux, RetroArch (with its cores) is used for the retro consoles, and these standalone emulators are installed as their
-official AppImages (unpacked once, no FUSE needed): DuckStation, PCSX2, PPSSPP, melonDS, Azahar, Cemu and xemu. Each keeps all
-its settings and data inside its own install folder, so nothing is written to your home folder. Dolphin (GameCube/Wii), RPCS3
-(PS3) and Xenia (Xbox 360) have no Linux build in the app yet.
+official AppImages (unpacked once, no FUSE needed): DuckStation, PCSX2, PPSSPP, melonDS, Azahar, Cemu, xemu and Dolphin. Each keeps all
+its settings and data inside its own install folder, so nothing is written to your home folder. RPCS3 (PS3) and Xenia (Xbox 360)
+have no Linux build in the app yet.
 
 | Platforms | Emulator |
 |---|---|
@@ -96,11 +96,13 @@ its settings and data inside its own install folder, so nothing is written to yo
 | NES, SNES, N64, GB/GBC/GBA, Genesis/SMS/Game Gear/Sega CD, 32X, Saturn, Dreamcast, Atari, Lynx, Jaguar, PC Engine, Neo Geo, arcade, 3DO, WonderSwan, and more | RetroArch + libretro core |
 
 Add or change emulators in `Core/Emulators/EmulatorCatalog.cs` and platform aliases in `PlatformCatalog.cs`.
+Dolphin: GameCube pad 1 is mapped to the controller connected when the game starts (Dolphin's own gamepad bindings). Wii games
+need a Wii Remote mapping, which the app doesn't set up yet.
 Nintendo Switch is intentionally not included.
 
 ## Known limits
 
-- On Linux, Dolphin, RPCS3 and Xenia are not available yet; the other emulators run from AppImages and need a working graphics driver (OpenGL or Vulkan).
+- On Linux, RPCS3 and Xenia are not available yet; the other emulators run from AppImages and need a working graphics driver (OpenGL or Vulkan).
 - Emulator config is written only for the keys needed to launch fullscreen with BIOS found; it does not map controllers.
 - Emulator versions are resolved at install time ("latest"); upstream packaging changes can break the catalog entry.
 
