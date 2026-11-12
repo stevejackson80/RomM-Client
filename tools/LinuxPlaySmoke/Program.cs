@@ -11,6 +11,8 @@ var paths = new AppPaths(root);
 paths.EnsureCreated();
 var settings = new AppSettings();
 if (Environment.GetEnvironmentVariable("SMOKE_EXTRA_ARGS") is { Length: > 0 } extra) settings.ExtraArgs[platform == "nes" ? "retroarch" : platform] = extra;
+// SMOKE_POINTER=Motion (or MotionReversed) chooses the Wii pointer mode for the game the tool launches (its RomM id is 1).
+if (Enum.TryParse<WiiPointerMode>(Environment.GetEnvironmentVariable("SMOKE_POINTER"), true, out var pointer)) settings.SetWiiPointer(1, pointer);
 var manager = new EmulatorManager(paths, settings);
 Console.WriteLine($"host: {manager.Host.Name}");
 

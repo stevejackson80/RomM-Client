@@ -206,7 +206,8 @@ public static class EmulatorCatalog
                 ini.Set("Interface", "UsePanicHandlers", "False");
                 DolphinSaves.Configure(ctx, ini);   // a memory card of its own for each GameCube game
                 ini.Save();
-                DolphinControls.Apply(ctx);   // a fresh Dolphin has no controller mapped
+                DolphinControls.Apply(ctx);       // a fresh Dolphin has no controller mapped
+                DolphinControls.ApplyWiimote(ctx);   // and Wii games need a Wii Remote
             },
             SaveItems = DolphinSaves.Items,
             BuildArguments = ctx => $"--batch --exec={Q(ctx.RomPath)}",

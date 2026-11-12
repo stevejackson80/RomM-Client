@@ -54,7 +54,7 @@ Where the data lives, in order: the `ROMM_DATA_DIR` environment variable; the pe
 | A / Enter | Select / Play |
 | B / Esc | Back |
 | X / F3 | Search: on-screen keyboard with live matches on a controller, type-ahead dropdown on a keyboard |
-| Y / F4 | Game options (remove from cache) |
+| Y / F4 | Options for the selected game: your progress (status, completion, rating...), synced to the server, and for Wii games the pointer |
 | LB / RB, PgUp / PgDn | Jump to previous / next letter |
 | R2 / RT / F6 | Play / pause the selected game's soundtrack (pause or resume from any screen) |
 | Start / F10 | Menu panel: sync library, server settings, fullscreen, quit |
@@ -101,8 +101,26 @@ starts RPCS3 on the game folder (ISO and PlayStation Store folders work too). Pl
 through RPCS3's SDL handler with its own input profile (`romm`), so your own RPCS3 profiles are untouched. Saves
 (`dev_hdd0/home/00000001/savedata`) sync per game, matched by the game's title ID from its `PARAM.SFO`; a game that keeps its
 save folders under a different name isn't covered. There are no resume points for PS3 games (RPCS3's save states are experimental).
-Dolphin: GameCube pad 1 is mapped to the controller connected when the game starts (Dolphin's own gamepad bindings). Wii games
-need a Wii Remote mapping, which the app doesn't set up yet. Saves sync with the server: each GameCube game gets a memory card
+Dolphin: GameCube pad 1 is mapped to the controller connected when the game starts (Dolphin's own gamepad bindings). Wii games get
+an emulated Wii Remote with a Nunchuk on the same controller:
+
+| Wii | Controller |
+|---|---|
+| A / B | A (south) / right trigger or B (east) |
+| 1 / 2 | X / Y |
+| - / + / Home | Back / Start / Guide |
+| D-pad | D-pad |
+| Pointer | right stick by default (moves the cursor like a mouse; click the stick to recentre); see below |
+| Shake the Remote | right shoulder |
+| Nunchuk stick / C / Z | left stick / left shoulder / left trigger |
+| Shake the Nunchuk | click the left stick |
+
+The pointer can be set for each Wii game: open the game's options (Y / F4) and choose **Wii pointer**: *Right stick* (works on any
+controller), *Motion* (move the controller to point, like a real Wii Remote; needs a pad with motion sensors such as a PlayStation
+pad) or *Motion, left/right reversed* (for a pad whose sensors report the other way round). The choice stays on this computer and can
+be changed at any time.
+
+Games that need to be tilted or swung (steering by tilting the Remote, for example) have no mapping yet. Saves sync with the server: each GameCube game gets a memory card
 file of its own, and a Wii game's save folder is found from the game ID on its disc (ISO, WBFS, RVZ, WIA and CISO images; a GCZ
 image can't be read cheaply, so its saves aren't synced). There is no resume point for Dolphin games.
 Nintendo Switch is intentionally not included.
@@ -162,7 +180,7 @@ the Linux runner needs clang, zlib headers and the GitHub CLI (`gh`):
 
 Inside a platform, each game is a row with its cover, regions and size; a ✓ marks games that are downloaded and a ♪
 marks games with a soundtrack. The panel on the right shows the large cover, a summary and the Play button, tinted
-with the platform's colour. The options menu (Y / F4) is a vertical menu of per-game actions.
+with the platform's colour. The options menu (Y / F4, labelled **Options** in the footer) is a vertical menu of per-game settings.
 
 **Soundtracks.** If a game has audio files on the RomM server (RomM's `soundtrack` category, e.g. the three Road Rash
 games), the detail panel shows a soundtrack card. Press R2 / RT / F6 (or the card's button) to play it:

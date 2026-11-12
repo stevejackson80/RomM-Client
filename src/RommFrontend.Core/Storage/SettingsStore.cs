@@ -31,6 +31,19 @@ public sealed class AppSettings
     public Dictionary<string, string> ExtraArgs { get; set; } = new();
     /// <summary>Platform slug -> emulator id override.</summary>
     public Dictionary<string, string> EmulatorOverrides { get; set; } = new();
+    /// <summary>RomM game id -> how that Wii game's pointer is driven (a <see cref="Emulators.WiiPointerMode"/> name). Missing = the right stick.</summary>
+    public Dictionary<string, string> WiiPointer { get; set; } = new();
+
+    public Emulators.WiiPointerMode WiiPointerFor(int romId) =>
+        WiiPointer.TryGetValue(romId.ToString(), out var value) && Enum.TryParse<Emulators.WiiPointerMode>(value, true, out var mode) && Enum.IsDefined(mode)
+            ? mode
+            : Emulators.WiiPointerMode.RightStick;
+
+    public void SetWiiPointer(int romId, Emulators.WiiPointerMode mode)
+    {
+        if (mode == Emulators.WiiPointerMode.RightStick) WiiPointer.Remove(romId.ToString());   // the default needs no entry
+        else WiiPointer[romId.ToString()] = mode.ToString();
+    }
 
     /// <summary>The name emulators should use for the player: your override, else the server's username, else the login name.</summary>
     public string PlayerName => !string.IsNullOrWhiteSpace(Gamertag) ? Gamertag : !string.IsNullOrWhiteSpace(ServerUser) ? ServerUser : Username;
