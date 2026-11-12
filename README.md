@@ -18,9 +18,11 @@ Download the installer for your system from the [Releases](https://github.com/st
 - **Normal**: installs for your user with a Start menu entry and uninstaller; your data (settings, library, games, saves,
   emulators) lives in `%LOCALAPPDATA%\RomM-Client`.
 - **Portable**: installs into a folder you pick (default `<system drive>\Games\RomM-Client`) and keeps the data in a `data`
-  folder beside the program. Nothing else is touched; delete the folder to remove it.
+  folder beside the program. Nothing else is touched unless you tick the optional Start menu / desktop shortcut boxes
+  (those are not removed if you delete the folder). Delete the folder to remove it.
 
-For a silent install add `/VERYSILENT`; add `/PORTABLE=1` for a portable one and `/DIR="path"` to choose the folder.
+For a silent install add `/VERYSILENT`; add `/PORTABLE=1` for a portable one, `/DIR="path"` to choose the folder and `/TASKS="portablestartmenu,portabledesktop"` for
+its optional shortcuts.
 
 **Linux (x64, including Steam Deck / SteamOS)**: extract `RomM-Client-<version>-linux-x64.tar.gz` and run `./install.sh`. It
 needs no root, so it also works on SteamOS, where the system folders are read-only.
