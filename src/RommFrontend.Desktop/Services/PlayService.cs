@@ -16,7 +16,13 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
 
     private static string When(DateTimeOffset t) => t.ToLocalTime().ToString("d MMM yyyy HH:mm");
 
-    private static string Describe(SaveItem item) => item.Kind == SaveKind.State ? "Saved position (resume point)" : "In-game save";
+    /// <summary>
+    /// What a piece of save data is called in the "saved progress" question. A game can have more than one (a 3DS game keeps a
+    /// cartridge save and extra data), so each kind needs its own name or the question would list the same line twice.
+    /// </summary>
+    internal static string Describe(SaveItem item) => item.Kind == SaveKind.State
+        ? "Saved position (resume point)"
+        : item.Slot switch { "extdata" => "In-game extra data", _ => "In-game save" };
 
     /// <summary>
     /// Looks at the server's saves for the game before it starts. If the server has progress that differs from this
