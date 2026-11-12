@@ -71,22 +71,13 @@ public sealed class AzaharControlsTests : IDisposable
     }
 
     [Fact]
-    public void The_first_use_savestate_warning_is_switched_off_so_the_automatic_resume_cannot_freeze_on_a_dialog()
-    {
-        var text = Apply(Pristine + "saveStateWarning=true" + (char)10);
-        Assert.Contains("saveStateWarning = false", text);
-        Assert.Contains("saveStateWarning" + (char)92 + "default = false", text);
-    }
-
-    [Fact]
-    public void Quick_save_and_load_get_keys_the_app_can_press()
+    public void No_save_state_shortcuts_are_set_up_for_the_app_to_press()
     {
         var text = Apply(Pristine);
-        const string bs = "\\";
-        Assert.Contains($"Shortcuts{bs}Main%20Window{bs}Quick%20Save{bs}KeySeq = Ctrl+Shift+F5", text);
-        Assert.Contains($"Shortcuts{bs}Main%20Window{bs}Quick%20Load{bs}KeySeq = Ctrl+Shift+F7", text);
-        Assert.Equal([WindowKeys.Ctrl, WindowKeys.Shift, WindowKeys.F(5)], AzaharControls.QuickSaveChord);
-        Assert.Equal(0x74, WindowKeys.F(5));     // F5 is virtual key 0x74
+        Assert.DoesNotContain("Quick%20Save", text);
+        Assert.DoesNotContain("Quick%20Load", text);
+        Assert.DoesNotContain("saveStateWarning", text);   // Azahar's own warning about states is left as it is
+        Assert.Equal(0x74, WindowKeys.F(5));                // (the key helper itself is still there for other emulators)
     }
 
     [Fact]

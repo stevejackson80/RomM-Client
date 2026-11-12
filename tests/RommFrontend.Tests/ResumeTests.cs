@@ -51,14 +51,18 @@ public sealed class ResumeTests : IDisposable
         Assert.True(status.Note.Length > 40);                         // and is a real explanation
     }
 
-    [Fact]
-    public void Azahar_can_do_it_on_windows_but_not_yet_on_linux()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Azahar_never_offers_resume_because_its_developers_say_states_are_not_for_long_term_use(bool linux)
     {
-        var windows = Resolve(new AppSettings(), "azahar", "3ds", host: EmulatorHost.Windows);
-        var linux = Resolve(new AppSettings(), "azahar", "3ds", host: EmulatorHost.Linux);
-        Assert.True(windows.Available);
-        Assert.False(linux.Available);
-        Assert.Contains("Windows", linux.Note);
+        var settings = new AppSettings();
+        settings.SetResumeForPlatform("3ds", ResumeChoice.On);
+        var status = Resolve(settings, "azahar", "3ds", host: linux ? EmulatorHost.Linux : EmulatorHost.Windows);
+        Assert.False(status.Available);
+        Assert.False(status.Enabled);
+        Assert.Contains("short-term", status.Note);
+        Assert.Contains("Only the game's own saves are synced", status.Note);
     }
 
     [Fact]
@@ -200,17 +204,6 @@ public sealed class ResumeTests : IDisposable
         var lines = File.ReadAllLines(Path.Combine(ctx.InstallDir, "retroarch.cfg"));
         Assert.Contains($"savestate_auto_save = \"{expected}\"", lines);
         Assert.Contains($"savestate_auto_load = \"{expected}\"", lines);
-    }
-
-    [Fact]
-    public async Task Azahar_presses_no_keys_when_resume_is_off()
-    {
-        var azahar = EmulatorCatalog.ById("azahar")!;
-        var ctx = Context("azahar", resume: false);
-        using var current = System.Diagnostics.Process.GetCurrentProcess();
-        // with resume off both hooks return at once and never touch the window
-        await azahar.AfterStart!(ctx, current, default).WaitAsync(TimeSpan.FromSeconds(5));
-        await azahar.BeforeStop!(ctx, current, default).WaitAsync(TimeSpan.FromSeconds(5));
     }
 
     [Fact]

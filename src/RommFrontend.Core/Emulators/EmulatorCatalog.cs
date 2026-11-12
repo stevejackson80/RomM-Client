@@ -23,25 +23,6 @@ public static class EmulatorCatalog
     /// <summary>A TOML literal string: single quotes, so Windows backslashes need no escaping.</summary>
     internal static string TomlPath(string path) => "'" + path + "'";
 
-    /// <summary>Azahar puts the game's name after a " | " in its window title once the game is running.</summary>
-    private static bool IsGameRunning(Process process)
-    {
-        try { process.Refresh(); return process.MainWindowTitle.Contains(" | ", StringComparison.Ordinal); }
-        catch (InvalidOperationException) { return false; }
-    }
-
-    private static async Task<bool> WaitForGameWindowAsync(Process process, TimeSpan timeout, CancellationToken ct)
-    {
-        var until = DateTime.UtcNow + timeout;
-        while (DateTime.UtcNow < until)
-        {
-            if (process.HasExited) return false;
-            if (IsGameRunning(process)) return true;
-            await Task.Delay(500, ct);
-        }
-        return false;
-    }
-
     private static void Touch(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -260,8 +241,9 @@ public static class EmulatorCatalog
             Linux = new LinuxBuild(new GitHubAsset("azahar-emu/azahar", @"^azahar\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~100 MB",
                 DataLinks: [new(XdgBase.Config, "azahar-emu", "user/config"), new(XdgBase.Data, "azahar-emu", "user")]),
             Platforms = ["3ds"],
-            Resume = ResumeSupport.Yes("Presses Azahar's quick-save key as the game closes and its quick-load key when it starts."),
-            ResumeLinux = ResumeSupport.No("Azahar can only save and load a state through keyboard shortcuts, and the app can only press them on Windows so far."),
+            // Azahar's own developers say save states are for short-term use only (an Azahar update can make older ones unusable),
+            // so only the game's own saves are synced: https://azahar-emu.org/blog/understanding-save-states/
+            Resume = ResumeSupport.No("Azahar's developers say save states are only for short-term use: an Azahar update can make older ones unusable, so they must not replace in-game saves. Only the game's own saves are synced."),
             Configure = ctx =>
             {
                 var sysdata = Path.Combine(ctx.InstallDir, "user", "sysdata"); // portable mode keeps everything beside the exe
@@ -290,35 +272,8 @@ public static class EmulatorCatalog
             // Azahar never opens its window on a PC with some DirectInput game devices attached (flight sticks, vJoy, throttles):
             // SDL stalls while listing them. Xbox pads still work through XInput and PlayStation pads through SDL's own HID driver.
             Environment = new Dictionary<string, string> { ["SDL_DIRECTINPUT_ENABLED"] = "0" },
-            // Azahar can neither save a state when it closes nor resume one, so the app presses its Quick Save key as the game
-            // is closed and Quick Load once the game is running (only while Azahar's own window has the keyboard focus).
+            // The game's cartridge save and extra data are synced; no save state is (see Resume above).
             SaveItems = EmulatorSaves.Azahar,
-            AfterStart = async (ctx, proc, ct) =>
-            {
-                if (!ctx.ResumeEnabled) return;
-                var state = EmulatorSaves.AzaharState(ctx);
-                if (state is null || !File.Exists(state)) return;
-                if (!await WaitForGameWindowAsync(proc, TimeSpan.FromSeconds(90), ct)) return;
-                await Task.Delay(TimeSpan.FromSeconds(3), ct);                   // let the first frames render
-                for (var attempt = 0; attempt < 3; attempt++)
-                {
-                    if (WindowKeys.SendChord(proc, AzaharControls.QuickLoadChord)) return;
-                    await Task.Delay(1000, ct);                                   // the window may not have the focus yet
-                }
-            },
-            BeforeStop = async (ctx, proc, ct) =>
-            {
-                if (!ctx.ResumeEnabled) return;
-                var state = EmulatorSaves.AzaharState(ctx);
-                if (state is null || !IsGameRunning(proc)) return;
-                var before = File.Exists(state) ? File.GetLastWriteTimeUtc(state) : DateTime.MinValue;
-                if (!WindowKeys.SendChord(proc, AzaharControls.QuickSaveChord)) return;
-                for (var i = 0; i < 30; i++)                                     // wait (up to ~6 s) for the file to be written
-                {
-                    await Task.Delay(200, ct);
-                    if (File.Exists(state) && File.GetLastWriteTimeUtc(state) > before) { await Task.Delay(500, ct); return; }
-                }
-            },
             // Azahar only treats the LAST argument as the game, so options must come first ("game -f" never loaded the game or went fullscreen).
             BuildArguments = ctx => $"-f {Q(ctx.RomPath)}",
         },

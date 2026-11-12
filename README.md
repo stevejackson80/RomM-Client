@@ -215,9 +215,9 @@ It is on by default wherever the app can really drive the emulator, and you can 
 | Emulator | Resume point |
 |---|---|
 | RetroArch (retro consoles), DuckStation (PS1), PCSX2 (PS2) | Available, on by default |
-| Azahar (3DS) | Available on Windows (the app presses its quick-save and quick-load keys); not on Linux yet |
 | Dolphin, PPSSPP, melonDS, RPCS3 | Not available yet: the emulator has save states, but the app can't make it save one when you quit and load one when it starts |
 | xemu | Not available: its snapshots cover the whole Xbox disk, not one game |
+| Azahar (3DS) | Not available: Azahar's developers say [save states are only for short-term use](https://azahar-emu.org/blog/understanding-save-states/) (an update can make older ones unusable), so only the game's own saves are synced |
 | Cemu, Xenia | Not available: they have no save states |
 
 Where it isn't available the choice is never offered; choosing the row explains why.
