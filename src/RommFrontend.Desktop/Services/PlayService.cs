@@ -16,13 +16,16 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
 
     private static string When(DateTimeOffset t) => t.ToLocalTime().ToString("d MMM yyyy HH:mm");
 
-    /// <summary>
-    /// What a piece of save data is called in the "saved progress" question. A game can have more than one (a 3DS game keeps a
-    /// cartridge save and extra data), so each kind needs its own name or the question would list the same line twice.
-    /// </summary>
-    internal static string Describe(SaveItem item) => item.Kind == SaveKind.State
-        ? "Saved position (resume point)"
-        : item.Slot switch { "extdata" => "In-game extra data", _ => "In-game save" };
+    /// <summary>One line per kind of progress: a game's save and its extra data are one save to the player, so they are listed once, by the newest date.</summary>
+    internal static List<string> Lines(IEnumerable<SaveStatus> need) => need
+        .GroupBy(s => s.Item.Kind == SaveKind.State)
+        .Select(g =>
+        {
+            var server = g.Max(s => s.Server!.UpdatedAt);
+            var local = g.Where(s => s.Local is not null).Select(s => s.Local!.UpdatedAt).DefaultIfEmpty().Max();
+            var name = g.Key ? "Saved position (resume point)" : "In-game save";
+            return $"•  {name}: server {When(server)}" + (g.Any(s => s.Local is not null) ? $", this computer {When(local)}" : ", none on this computer");
+        }).ToList();
 
     /// <summary>
     /// Looks at the server's saves for the game before it starts. If the server has progress that differs from this
@@ -49,8 +52,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
         var need = check.NeedingChoice;
         if (need.Count == 0) return true;
 
-        var lines = need.Select(s => $"\u2022  {Describe(s.Item)}: server {When(s.Server!.UpdatedAt)}" +
-                                     (s.Local is null ? ", none on this computer" : $", this computer {When(s.Local.UpdatedAt)}")).ToList();
+        var lines = Lines(need);
         // Short button names (they have to fit a row of four); the message says what each one does.
         const string ServerChoice = "Server", LocalChoice = "Local", NewChoice = "New", CancelChoice = "Cancel";
         var hasLocal = need.Any(s => s.Local is not null);

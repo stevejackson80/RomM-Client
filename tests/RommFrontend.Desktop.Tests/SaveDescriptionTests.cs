@@ -5,20 +5,26 @@ namespace RommFrontend.Desktop.Tests;
 
 public sealed class SaveDescriptionTests
 {
-    private static SaveItem Item(string slot, SaveKind kind = SaveKind.Save) => new(slot, kind, "x", "azahar");
+    private static readonly DateTimeOffset Time = new(2026, 11, 11, 15, 6, 0, TimeSpan.Zero);
+
+    private static SaveStatus Status(string slot, SaveKind kind = SaveKind.Save, DateTimeOffset? server = null) =>
+        new(new SaveItem(slot, kind, "x", "azahar"), null, new ServerCopy(1, "s", null, server ?? Time, 1, null), SaveAction.Download);
 
     [Fact]
-    public void A_game_with_a_cartridge_save_and_extra_data_lists_two_different_lines()
+    public void A_cartridge_save_and_its_extra_data_are_one_line_because_to_the_player_they_are_one_save()
     {
-        // New Super Mario Bros. 2 on the 3DS keeps both; the question must not show "In-game save" twice
-        var lines = new[] { Item("autosave"), Item("extdata") }.Select(PlayService.Describe).ToList();
-        Assert.Equal(["In-game save", "In-game extra data"], lines);
-        Assert.Equal(lines.Count, lines.Distinct().Count());
+        var lines = PlayService.Lines([Status("autosave"), Status("extdata", server: Time.AddSeconds(2))]);
+        var line = Assert.Single(lines);
+        Assert.Contains("In-game save", line);
+        Assert.DoesNotContain("extra data", line);
+        Assert.Contains("none on this computer", line);
     }
 
     [Fact]
-    public void A_resume_point_keeps_its_own_name()
+    public void A_resume_point_is_listed_apart_from_the_in_game_save()
     {
-        Assert.Equal("Saved position (resume point)", PlayService.Describe(Item("autostate", SaveKind.State)));
+        var lines = PlayService.Lines([Status("autosave"), Status("autostate", SaveKind.State)]);
+        Assert.Equal(2, lines.Count);
+        Assert.Contains(lines, l => l.Contains("resume point"));
     }
 }
