@@ -43,6 +43,34 @@ public sealed class PcmSourceTests : IDisposable
         Assert.InRange(peak, 0.05, 1.0);                      // a tone (a quiet one), not silence
     }
 
+    /// <summary>
+    /// A decoder that produced one constant tone whatever it was given would pass the checks above. This file is four notes in a
+    /// row (C, E, G, high C, 0.6 s each), so the pitch heard in each quarter must be the right one.
+    /// </summary>
+    [Fact]
+    public void A_melody_decodes_with_each_note_at_its_own_pitch()
+    {
+        using var source = PcmSources.Open(Fixture("melody.mp3"));
+        Assert.Equal(2, source.Channels);
+        var all = new List<float>();
+        var buffer = new float[4096];
+        int n;
+        while ((n = source.Read(buffer, 0, buffer.Length)) > 0) all.AddRange(buffer.Take(n));
+
+        var perChannel = all.Where((_, i) => i % 2 == 0).ToArray();            // the left channel
+        var perNote = source.SampleRate * 6 / 10;
+        double[] expected = [262, 330, 392, 523];
+        for (var note = 0; note < 4; note++)
+        {
+            // measure the middle of the note, clear of the joins
+            var segment = perChannel.Skip(note * perNote + perNote / 4).Take(perNote / 2).ToArray();
+            var crossings = 0;
+            for (var i = 1; i < segment.Length; i++) if (segment[i - 1] < 0 != segment[i] < 0) crossings++;
+            var hertz = crossings / 2.0 / (segment.Length / (double)source.SampleRate);
+            Assert.InRange(hertz, expected[note] * 0.97, expected[note] * 1.03);
+        }
+    }
+
     [Theory]
     [InlineData("tone.mp3")]
     [InlineData("tone.ogg")]

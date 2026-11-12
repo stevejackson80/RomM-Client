@@ -134,6 +134,8 @@ public static class EmulatorCatalog
             Id = "duckstation", Name = "DuckStation", ApproxSize = "~30 MB",
             Source = new GitHubAsset("stenzek/duckstation", @"^duckstation-windows-x64-release\.zip$"),
             ExeName = "duckstation-qt-x64-ReleaseLTCG.exe",
+            Linux = new LinuxBuild(new GitHubAsset("stenzek/duckstation", @"^DuckStation-x64\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~90 MB",
+                DataLinks: [new(XdgBase.Data, "duckstation")]),
             Platforms = ["psx"],
             Configure = ctx =>
             {
@@ -163,6 +165,8 @@ public static class EmulatorCatalog
             Id = "pcsx2", Name = "PCSX2", ApproxSize = "~100 MB",
             Source = new GitHubAsset("PCSX2/pcsx2", @"windows-x64-Qt\.7z$"),
             ExeName = "pcsx2-qt.exe",
+            Linux = new LinuxBuild(new GitHubAsset("PCSX2/pcsx2", @"linux-appimage-x64-Qt\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~60 MB",
+                DataLinks: [new(XdgBase.Config, "PCSX2")]),
             Platforms = ["ps2"],
             Configure = ctx =>
             {
@@ -173,7 +177,7 @@ public static class EmulatorCatalog
             // first run it is started once, out of sight, to write its own defaults, and the app's settings go on top of those.
             Prepare = async (ctx, ct) =>
             {
-                await Pcsx2Setup.EnsureBaseConfigAsync(ctx.ExePath, ctx.InstallDir, ct);
+                await Pcsx2Setup.EnsureBaseConfigAsync(ctx.ExePath, ctx.InstallDir, ct, environment: ctx.ProcessEnvironment);
                 Pcsx2Setup.Patch(ctx);
             },
             SaveItems = EmulatorSaves.Pcsx2,
@@ -205,6 +209,8 @@ public static class EmulatorCatalog
             Id = "ppsspp", Name = "PPSSPP", ApproxSize = "~40 MB",
             Source = new GitHubAsset("hrydgard/ppsspp", @"Windows-x64\.zip$"),
             ExeName = "PPSSPPWindows64.exe",
+            Linux = new LinuxBuild(new GitHubAsset("hrydgard/ppsspp", @"anylinux-x86_64\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~50 MB",
+                DataLinks: [new(XdgBase.Config, "ppsspp", "memstick")]),
             Platforms = ["psp"],
             Configure = ctx =>
             {
@@ -225,6 +231,8 @@ public static class EmulatorCatalog
             Id = "melonds", Name = "melonDS", ApproxSize = "~15 MB",
             Source = new GitHubAsset("melonDS-emu/melonDS", @"windows-x86_64\.zip$"),
             ExeName = "melonDS.exe",
+            Linux = new LinuxBuild(new GitHubAsset("melonDS-emu/melonDS", @"appimage-x86_64\.zip$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~35 MB",
+                DataLinks: [new(XdgBase.Config, "melonDS")]),
             Platforms = ["nds"],
             Configure = ctx => CopyBios(ctx.BiosFiles, ctx.InstallDir), // bios7/bios9/firmware.bin next to exe (portable)
             SaveItems = EmulatorSaves.MelonDs,
@@ -235,6 +243,8 @@ public static class EmulatorCatalog
             Id = "azahar", Name = "Azahar (3DS)", ApproxSize = "~60 MB",
             Source = new GitHubAsset("azahar-emu/azahar", @"^azahar-windows-msvc-[\d.]+\.zip$"),
             ExeName = "azahar.exe",
+            Linux = new LinuxBuild(new GitHubAsset("azahar-emu/azahar", @"^azahar\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~100 MB",
+                DataLinks: [new(XdgBase.Config, "azahar-emu", "user/config"), new(XdgBase.Data, "azahar-emu", "user")]),
             Platforms = ["3ds"],
             Configure = ctx =>
             {
@@ -299,6 +309,8 @@ public static class EmulatorCatalog
             Id = "cemu", Name = "Cemu (Wii U)", ApproxSize = "~25 MB",
             Source = new GitHubAsset("Cemu-Project/Cemu", @"windows-x64\.zip$"),
             ExeName = "Cemu.exe",
+            Linux = new LinuxBuild(new GitHubAsset("Cemu-Project/Cemu", @"x86_64\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~60 MB",
+                DataLinks: [new(XdgBase.Config, "Cemu", "portable"), new(XdgBase.Data, "Cemu", "portable")]),
             Platforms = ["wiiu"],
             Configure = ctx => Directory.CreateDirectory(Path.Combine(ctx.InstallDir, "portable")),
             BuildArguments = ctx => $"-f -g {Q(ctx.RomPath)}",
@@ -311,6 +323,8 @@ public static class EmulatorCatalog
             Id = "xemu", Name = "xemu (Xbox)", ApproxSize = "~12 MB",
             Source = new GitHubAsset("xemu-project/xemu", @"^xemu-win-x86_64-release\.zip$"),
             ExeName = "xemu.exe",
+            Linux = new LinuxBuild(new GitHubAsset("xemu-project/xemu", @"^xemu-[\d.]+-x86_64\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~20 MB",
+                DataLinks: [new(XdgBase.Data, "xemu/xemu")]),
             Platforms = ["xbox"],
             CheckFirmware = files => XboxFiles.Classify(files).Problem(),
             SaveItems = EmulatorSaves.Xemu,
@@ -382,8 +396,9 @@ public static class EmulatorCatalog
                 var marker = Path.Combine(ctx.InstallDir, ".firmware-installed");
                 var pup = ctx.BiosFiles.FirstOrDefault(f => f.EndsWith(".pup", StringComparison.OrdinalIgnoreCase));
                 if (pup is null || File.Exists(marker)) return;
-                using var p = Process.Start(new ProcessStartInfo(ctx.ExePath, $"--installfw {Q(pup)}")
-                { WorkingDirectory = ctx.InstallDir, UseShellExecute = false })!;
+                var firmware = new ProcessStartInfo(ctx.ExePath, $"--installfw {Q(pup)}") { WorkingDirectory = ctx.InstallDir, UseShellExecute = false };
+                foreach (var (key, value) in ctx.ProcessEnvironment) firmware.Environment[key] = value;
+                using var p = Process.Start(firmware)!;
                 await p.WaitForExitAsync(ct);
                 if (p.ExitCode == 0) File.WriteAllText(marker, "");
             },

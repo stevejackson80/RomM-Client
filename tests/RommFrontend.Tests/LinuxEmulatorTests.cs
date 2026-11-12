@@ -36,13 +36,24 @@ public sealed class LinuxEmulatorTests : IDisposable
     }
 
     [Theory]
-    [InlineData("psx")]
-    [InlineData("ps2")]
-    [InlineData("psp")]
-    [InlineData("3ds")]
-    [InlineData("xbox")]
+    [InlineData("psx", "duckstation")]
+    [InlineData("ps2", "pcsx2")]
+    [InlineData("psp", "ppsspp")]
+    [InlineData("nds", "melonds")]
+    [InlineData("3ds", "azahar")]
+    [InlineData("wiiu", "cemu")]
+    [InlineData("xbox", "xemu")]
+    public void On_linux_the_consoles_with_a_standalone_appimage_use_it(string platform, string emulator)
+    {
+        Assert.Equal(emulator, EmulatorCatalog.ForPlatform(platform, null, EmulatorHost.Linux)?.Id);
+    }
+
+    [Theory]
+    [InlineData("ngc")]
+    [InlineData("wii")]
     [InlineData("xbox360")]
-    public void Platforms_that_only_have_a_windows_emulator_have_none_on_linux_yet(string platform)
+    [InlineData("ps3")]
+    public void Platforms_whose_emulator_has_no_linux_build_have_none_on_linux_yet(string platform)
     {
         Assert.NotNull(EmulatorCatalog.ForPlatform(platform, null, EmulatorHost.Windows));
         Assert.Null(EmulatorCatalog.ForPlatform(platform, null, EmulatorHost.Linux));
@@ -51,10 +62,79 @@ public sealed class LinuxEmulatorTests : IDisposable
     [Fact]
     public void An_override_to_an_emulator_that_has_no_linux_build_is_ignored_on_linux()
     {
-        var overrides = new Dictionary<string, string> { ["psx"] = "duckstation", ["nes"] = "retroarch" };
-        Assert.Null(EmulatorCatalog.ForPlatform("psx", overrides, EmulatorHost.Linux));
-        Assert.Equal("duckstation", EmulatorCatalog.ForPlatform("psx", overrides, EmulatorHost.Windows)?.Id);
+        var overrides = new Dictionary<string, string> { ["ngc"] = "dolphin", ["nes"] = "retroarch" };
+        Assert.Null(EmulatorCatalog.ForPlatform("ngc", overrides, EmulatorHost.Linux));
+        Assert.Equal("dolphin", EmulatorCatalog.ForPlatform("ngc", overrides, EmulatorHost.Windows)?.Id);
         Assert.Equal("retroarch", EmulatorCatalog.ForPlatform("nes", overrides, EmulatorHost.Linux)?.Id);
+    }
+
+    [Fact]
+    public void Every_standalone_linux_build_is_an_unpacked_appimage_that_keeps_its_data_in_the_install()
+    {
+        foreach (var e in EmulatorCatalog.Standalone.Where(e => e.Linux is not null))
+        {
+            Assert.Equal("AppRun", e.ExeNameFor(EmulatorHost.Linux));
+            Assert.NotNull(e.Linux!.AppImage);
+            Assert.NotEmpty(e.Linux.DataLinks!);   // nothing may be written to the player's own home folder
+        }
+    }
+
+    // ------------------------------------------------------------------ keeping an emulator's data in its install
+
+    [LinuxFact]
+    public void An_emulators_own_folders_are_linked_into_its_install_and_the_xdg_variables_point_at_them()
+    {
+        var manager = Manager(EmulatorHost.Linux);
+        var install = Path.Combine(_root, "emulators", "azahar");
+        Directory.CreateDirectory(install);
+        var azahar = EmulatorCatalog.ById("azahar")!;
+
+        manager.PrepareLinuxData(azahar, install);
+        manager.PrepareLinuxData(azahar, install);   // repeating is harmless
+
+        var configLink = new DirectoryInfo(Path.Combine(install, ".xdg", "config", "azahar-emu"));
+        var dataLink = new DirectoryInfo(Path.Combine(install, ".xdg", "data", "azahar-emu"));
+        Assert.Equal(Path.Combine(install, "user", "config"), Path.GetFullPath(configLink.LinkTarget!));
+        Assert.Equal(Path.Combine(install, "user"), Path.GetFullPath(dataLink.LinkTarget!));
+
+        // what the emulator writes through its own folder lands where the rest of the app looks for it
+        File.WriteAllText(Path.Combine(configLink.FullName, "qt-config.ini"), "x");
+        Assert.True(File.Exists(Path.Combine(install, "user", "config", "qt-config.ini")));
+
+        var env = manager.LinuxEnvironment(azahar, install);
+        Assert.Equal(Path.Combine(install, ".xdg", "config"), env["XDG_CONFIG_HOME"]);
+        Assert.Equal(Path.Combine(install, ".xdg", "data"), env["XDG_DATA_HOME"]);
+        Assert.Equal(Path.Combine(install, ".xdg", "home"), env["HOME"]);   // nothing is written to the player's own home folder
+        Assert.True(Directory.Exists(env["HOME"]));
+    }
+
+    [LinuxFact]
+    public void A_link_to_the_install_itself_does_not_confuse_finding_the_program()
+    {
+        var manager = Manager(EmulatorHost.Linux);
+        var duck = EmulatorCatalog.ById("duckstation")!;
+        var install = manager.InstallDir(duck);
+        Directory.CreateDirectory(Path.Combine(install, "usr", "bin"));
+        File.WriteAllText(Path.Combine(install, "usr", "bin", "AppRun"), "");
+
+        manager.PrepareLinuxData(duck, install);   // .xdg/data/duckstation -> the install folder: a loop if it were followed
+
+        Assert.Equal(Path.Combine(install, "usr", "bin", "AppRun"), manager.FindExe(duck));
+    }
+
+    [LinuxFact]
+    public void Nested_names_and_windows_hosts_are_handled()
+    {
+        var install = Path.Combine(_root, "emulators", "xemu");
+        Directory.CreateDirectory(install);
+        Manager(EmulatorHost.Linux).PrepareLinuxData(EmulatorCatalog.ById("xemu")!, install);
+        Assert.NotNull(new DirectoryInfo(Path.Combine(install, ".xdg", "data", "xemu", "xemu")).LinkTarget);
+
+        var windowsInstall = Path.Combine(_root, "emulators", "win");
+        Directory.CreateDirectory(windowsInstall);
+        Manager(EmulatorHost.Windows).PrepareLinuxData(EmulatorCatalog.ById("xemu")!, windowsInstall);
+        Assert.False(Directory.Exists(Path.Combine(windowsInstall, ".xdg")));   // Windows is left alone
+        Assert.Empty(Manager(EmulatorHost.Windows).LinuxEnvironment(EmulatorCatalog.ById("xemu")!, windowsInstall));
     }
 
     [Fact]
@@ -149,7 +229,7 @@ public sealed class LinuxEmulatorTests : IDisposable
     public async Task Installing_on_linux_unpacks_the_appimage_into_the_install_folder_and_keeps_its_portable_home()
     {
         // A stand-in AppImage: a script that, like a real one, unpacks itself into squashfs-root when asked to.
-        const string Script = """
+        var Script = """
             #!/bin/sh
             if [ "$1" = "--appimage-extract" ]; then
               mkdir -p squashfs-root/usr/bin
@@ -157,7 +237,7 @@ public sealed class LinuxEmulatorTests : IDisposable
               chmod +x squashfs-root/usr/bin/fake
               ln -s usr/bin/fake squashfs-root/AppRun
             fi
-            """ + "\n";
+            """.Replace("\r\n", "\n") + "\n";   // Windows line endings would break the shebang ("#!/bin/sh\r")
         using var server = new PackageServer(ZipOf(("Fake-1/Fake.AppImage", Script), ("Fake-1/Fake.AppImage.home/.config/readme", "assets")));
         var fake = new EmulatorDefinition
         {

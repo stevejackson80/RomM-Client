@@ -26,7 +26,12 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
     {
         var dir = InstallDir(e);
         if (!Directory.Exists(dir)) return null;
-        return Directory.EnumerateFiles(dir, e.ExeNameFor(Host), SearchOption.AllDirectories).FirstOrDefault();
+        var name = e.ExeNameFor(Host);
+        var direct = Path.Combine(dir, name);
+        if (File.Exists(direct)) return direct;
+        // Hidden folders and links are skipped: the private XDG folders (see PrepareLinuxData) link back into the install.
+        var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint };
+        return Directory.EnumerateFiles(dir, name, options).FirstOrDefault();
     }
 
     private static string? CoreFor(EmulatorDefinition e, string platformSlug) =>
@@ -131,6 +136,13 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
                     progress?.Report((label, x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
                 await Api.HttpDownload.CopyToFileAsync(resp, archive, p, ct);
             }
+            if (fileName.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase))
+            {
+                // Not an archive: the AppImage itself is the download.
+                Directory.CreateDirectory(destDir);
+                File.Move(archive, Path.Combine(destDir, AppPaths.Safe(fileName)), overwrite: true);
+                return;
+            }
             progress?.Report(("Extracting " + fileName, double.NaN));
             var staging = Path.Combine(tmpDir, "x");
             await Task.Run(() => CacheService.ExtractArchive(archive, staging, ct), ct);
@@ -177,6 +189,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
             PlatformSlug = req.PlatformSlug,
             CorePath = e.IsRetroArch && CorePath(e, req.PlatformSlug) is { } core ? AsciiLaunchPath.Resolve(core) : CorePath(e, req.PlatformSlug),
             Host = Host,
+            ProcessEnvironment = LinuxEnvironment(e, Path.GetDirectoryName(exe)!),
             PlayerName = settings.PlayerName,
             BiosFiles = biosFiles,
             Paths = paths,
@@ -236,6 +249,67 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* the next launch tries again */ }
     }
 
+    /// <summary>The hidden folder of an install that holds the private XDG folders of an emulator with <see cref="LinuxBuild.DataLinks"/>.</summary>
+    private static string XdgRoot(string installDir) => Path.Combine(installDir, ".xdg");
+
+    /// <summary>
+    /// The variables that make a Linux emulator keep its settings and data inside its install: its XDG folders and its home
+    /// folder are redirected to a private set (see <see cref="PrepareLinuxData"/>), so nothing is written to the player's own
+    /// home folder (some emulators, for example, register a Discord launcher entry under the home folder directly).
+    /// </summary>
+    internal IReadOnlyDictionary<string, string> LinuxEnvironment(EmulatorDefinition e, string installDir)
+    {
+        if (!Host.IsLinux || e.Linux?.DataLinks is not { Count: > 0 }) return new Dictionary<string, string>();
+        var root = XdgRoot(installDir);
+        var env = new Dictionary<string, string>
+        {
+            ["HOME"] = Path.Combine(root, "home"),
+            ["XDG_CONFIG_HOME"] = Path.Combine(root, "config"),
+            ["XDG_DATA_HOME"] = Path.Combine(root, "data"),
+            ["XDG_CACHE_HOME"] = Path.Combine(root, "cache"),
+            ["XDG_STATE_HOME"] = Path.Combine(root, "state"),
+        };
+        // X11 finds its login cookie in ~/.Xauthority unless told where it is; keep it working with the home folder moved.
+        var realHome = System.Environment.GetEnvironmentVariable("HOME");
+        if (string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("XAUTHORITY")) && !string.IsNullOrEmpty(realHome)
+            && File.Exists(Path.Combine(realHome, ".Xauthority")))
+            env["XAUTHORITY"] = Path.Combine(realHome, ".Xauthority");
+        return env;
+    }
+
+    /// <summary>
+    /// Creates the private XDG folders for a Linux emulator and links each of its own folders (for example
+    /// "~/.config/PCSX2") to the matching place inside the install, so the settings, saves and BIOS files the rest of the app
+    /// handles at fixed places in the install are exactly where the emulator reads and writes them. Safe to repeat.
+    /// </summary>
+    internal void PrepareLinuxData(EmulatorDefinition e, string installDir)
+    {
+        if (!Host.IsLinux || e.Linux?.DataLinks is not { Count: > 0 } links) return;
+        var root = XdgRoot(installDir);
+        foreach (var name in new[] { "home", "config", "data", "cache", "state" }) Directory.CreateDirectory(Path.Combine(root, name));
+
+        foreach (var link in links)
+        {
+            var baseDir = Path.Combine(root, link.Base == XdgBase.Config ? "config" : "data");
+            var path = Path.Combine(baseDir, link.Name);
+            var target = link.Target.Length == 0 ? installDir : Path.Combine(installDir, link.Target);
+            Directory.CreateDirectory(target);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+
+            var existing = new DirectoryInfo(path);
+            if (existing.LinkTarget is not null)
+            {
+                if (string.Equals(Path.GetFullPath(existing.LinkTarget, Path.GetDirectoryName(path)!), Path.GetFullPath(target), StringComparison.Ordinal)) continue;
+                existing.Delete();   // a link to somewhere else: replace it
+            }
+            else if (existing.Exists)
+            {
+                continue;            // a real folder is there already; leave the emulator's data alone
+            }
+            Directory.CreateSymbolicLink(path, target);
+        }
+    }
+
     /// <summary>The command line, folder and environment the emulator is started with.</summary>
     internal ProcessStartInfo BuildStartInfo(EmulatorDefinition e, string exe, LaunchContext ctx)
     {
@@ -243,6 +317,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         if (settings.ExtraArgs.TryGetValue(e.Id, out var extra) && !string.IsNullOrWhiteSpace(extra)) args += " " + extra;
 
         var psi = new ProcessStartInfo(exe, args) { WorkingDirectory = ctx.InstallDir, UseShellExecute = false };
+        foreach (var (key, value) in ctx.ProcessEnvironment) psi.Environment[key] = value;
         if (e.Environment is { } vars)
             foreach (var (key, value) in vars) psi.Environment[key] = value;
         // RetroArch's Linux package ships its own home folder (menu assets and so on); use it so nothing lands in the player's real home.
@@ -256,6 +331,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         var e = req.Emulator;
         var exe = FindExe(e) ?? throw new InvalidOperationException($"{e.Name} is not installed.");
         var ctx = BuildContext(req, exe, romPath, biosFiles, romId);
+        PrepareLinuxData(e, ctx.InstallDir);
         e.Configure?.Invoke(ctx);
         e.RestoreSaves?.Invoke(ctx);
         if (e.Prepare != null) await e.Prepare(ctx, ct);

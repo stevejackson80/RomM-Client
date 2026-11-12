@@ -71,6 +71,8 @@ public sealed class LaunchContext
     public string? PlayerName { get; init; }
     public required IReadOnlyList<string> BiosFiles { get; init; }
     public required AppPaths Paths { get; init; }
+    /// <summary>Environment variables every process this app starts for the emulator needs (on Linux, where its settings and data go).</summary>
+    public IReadOnlyDictionary<string, string> ProcessEnvironment { get; init; } = new Dictionary<string, string>();
 }
 
 /// <summary>Describes one emulator: how to get it, configure it, and start it.</summary>
