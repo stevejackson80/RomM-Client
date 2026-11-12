@@ -405,7 +405,12 @@ public static class EmulatorCatalog
             Prepare = (ctx, ct) => Rpcs3Setup.PrepareAsync(ctx, ct),
             // A game is usually one ZIP holding the game's folders: it is unpacked once and RPCS3 is given the game folder.
             ResolveRomPath = Rpcs3Games.Resolve,
-            PrepareRom = (ctx, progress, ct) => Rpcs3Games.PrepareAsync(ctx, progress, ct),
+            // While the preparing screen is showing: the firmware (once, with no windows), then the game's ZIP.
+            PrepareRom = async (ctx, progress, ct) =>
+            {
+                await Rpcs3Setup.EnsureFirmwareAsync(ctx, progress, ct);
+                await Rpcs3Games.PrepareAsync(ctx, progress, ct);
+            },
             SaveItems = Rpcs3Saves.Items,
             RestoreSaves = Rpcs3Saves.Restore,
             ClearSaves = Rpcs3Saves.Clear,

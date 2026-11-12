@@ -126,8 +126,15 @@ public sealed class Rpcs3Tests : IDisposable
         Assert.Null(rpcs3.CheckFirmware!([Path.Combine(_root, "PS3UPDAT.PUP")], install));   // the server has it: it can be installed
         Assert.Null(rpcs3.CheckFirmware!([Path.Combine(_root, "ps3updat.pup")], install));   // whatever the case of its name
 
-        File.WriteAllText(Rpcs3Setup.FirmwareMarker(install), "");                            // already installed earlier
+        InstallFirmwareFiles(install);                                                         // already installed earlier
         Assert.Null(rpcs3.CheckFirmware!([], install));
+    }
+
+    private static void InstallFirmwareFiles(string install)
+    {
+        var sys = Path.Combine(install, "dev_flash", "sys", "external");
+        Directory.CreateDirectory(sys);
+        File.WriteAllText(Path.Combine(sys, "liblv2.sprx"), "x");
     }
 
     [Fact]
@@ -139,6 +146,12 @@ public sealed class Rpcs3Tests : IDisposable
         Assert.False(Rpcs3Setup.FirmwareInstalled(install));   // an empty folder is not firmware
         File.WriteAllText(Path.Combine(install, "dev_flash", "sys", "internal.txt"), "x");
         Assert.True(Rpcs3Setup.FirmwareInstalled(install));
+
+        // a leftover "installed" marker from an earlier version of the app proves nothing
+        var other = Path.Combine(_root, "other-install");
+        Directory.CreateDirectory(other);
+        File.WriteAllText(Path.Combine(other, ".firmware-installed"), "");
+        Assert.False(Rpcs3Setup.FirmwareInstalled(other));
     }
 
     [Fact]
@@ -148,50 +161,104 @@ public sealed class Rpcs3Tests : IDisposable
         Assert.Equal(Rpcs3Setup.FirmwareMissing, ex.Message);
     }
 
-    /// <summary>A stand-in for rpcs3 that records its arguments and exits with the given code.</summary>
-    private string FakeRpcs3(int exitCode, string argsFile)
+    /// <summary>A stand-in for rpcs3 that records its arguments, can "install" firmware, and exits with the given code.</summary>
+    private string FakeRpcs3(int exitCode, string argsFile, bool installsFirmware = false)
     {
-        var path = Path.Combine(_root, RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "fake-rpcs3.bat" : "fake-rpcs3.sh");
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            File.WriteAllText(path, $"@echo off\r\necho %* > \"{argsFile}\"\r\nexit /b {exitCode}\r\n");
+        var install = Path.Combine(_root, "rpcs3");
+        var windows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+        var path = Path.Combine(_root, windows ? "fake-rpcs3.bat" : "fake-rpcs3.sh");
+        if (windows)
+        {
+            var lines = "@echo off\r\necho %* > \"" + argsFile + "\"\r\n";
+            if (installsFirmware) lines += $"mkdir \"{install}\\dev_flash\\sys\" 2>nul\r\necho x> \"{install}\\dev_flash\\sys\\lib.sprx\"\r\n";
+            File.WriteAllText(path, lines + $"exit /b {exitCode}\r\n");
+        }
         else
         {
-            File.WriteAllText(path, $"#!/bin/sh\necho \"$@\" > '{argsFile}'\nexit {exitCode}\n");
+            var lines = $"#!/bin/sh\necho \"$@\" > '{argsFile}'\n";
+            if (installsFirmware) lines += $"mkdir -p '{install}/dev_flash/sys'\necho x > '{install}/dev_flash/sys/lib.sprx'\n";
+            File.WriteAllText(path, lines + $"exit {exitCode}\n");
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
         return path;
     }
 
-    [Fact]
-    public async Task The_firmware_is_installed_once_through_rpcs3_and_remembered()
+    private string FakePup()
     {
-        var argsFile = Path.Combine(_root, "args.txt");
         var pup = Path.Combine(_root, "PS3UPDAT.PUP");
         File.WriteAllText(pup, "fake");
-        var ctx = Context([pup], FakeRpcs3(0, argsFile));
+        return pup;
+    }
 
-        await Rpcs3Setup.PrepareAsync(ctx, default);
+    [Fact]
+    public async Task The_firmware_is_installed_once_with_no_windows_and_only_when_it_is_missing()
+    {
+        var argsFile = Path.Combine(_root, "args.txt");
+        var ctx = Context([FakePup()], FakeRpcs3(0, argsFile, installsFirmware: true));
+        var reports = new List<string>();
 
-        Assert.Contains("--installfw", File.ReadAllText(argsFile));
-        Assert.Contains("PS3UPDAT.PUP", File.ReadAllText(argsFile));
-        Assert.True(File.Exists(Rpcs3Setup.FirmwareMarker(ctx.InstallDir)));
+        await Rpcs3Setup.EnsureFirmwareAsync(ctx, new Progress<(string stage, double fraction)>(p => reports.Add(p.stage)), default);
+
+        var args = File.ReadAllText(argsFile);
+        Assert.Contains("--headless", args);               // no window, so nothing to click and nothing that blocks
+        Assert.Contains("--installfw", args);
+        Assert.Contains("PS3UPDAT.PUP", args);
+        Assert.True(Rpcs3Setup.FirmwareInstalled(ctx.InstallDir));
+        await Task.Delay(50);
+        Assert.Contains("Installing the PlayStation 3 firmware", reports);
 
         File.Delete(argsFile);
-        await Rpcs3Setup.PrepareAsync(ctx, default);   // the second time nothing is run
+        await Rpcs3Setup.EnsureFirmwareAsync(ctx, null, default);   // already there: nothing is run
         Assert.False(File.Exists(argsFile));
     }
 
     [Fact]
-    public async Task A_firmware_file_rpcs3_rejects_is_reported_not_ignored()
+    public async Task An_install_that_leaves_no_firmware_behind_is_reported_even_when_rpcs3_says_it_exited_fine()
     {
-        var pup = Path.Combine(_root, "PS3UPDAT.PUP");
-        File.WriteAllText(pup, "not really firmware");
-        var ctx = Context([pup], FakeRpcs3(3, Path.Combine(_root, "args.txt")));
-
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => Rpcs3Setup.PrepareAsync(ctx, default));
+        // headless RPCS3 exits with 0 whether or not the install worked
+        var ctx = Context([FakePup()], FakeRpcs3(0, Path.Combine(_root, "args.txt"), installsFirmware: false));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => Rpcs3Setup.EnsureFirmwareAsync(ctx, null, default));
         Assert.Contains("could not install", ex.Message);
-        Assert.Contains("exit code 3", ex.Message);
-        Assert.False(File.Exists(Rpcs3Setup.FirmwareMarker(ctx.InstallDir)));   // so it is tried again next time
+        Assert.False(Rpcs3Setup.FirmwareInstalled(ctx.InstallDir));   // so it is tried again next time
+    }
+
+    [Fact]
+    public async Task An_install_that_worked_counts_even_if_rpcs3_crashes_while_closing()
+    {
+        // seen for real: a good install, then exit code -1073740791 as headless RPCS3 shut down
+        var ctx = Context([FakePup()], FakeRpcs3(3, Path.Combine(_root, "args.txt"), installsFirmware: true));
+        await Rpcs3Setup.EnsureFirmwareAsync(ctx, null, default);
+        Assert.True(Rpcs3Setup.FirmwareInstalled(ctx.InstallDir));
+    }
+
+    [Fact]
+    public async Task Preparing_a_game_installs_the_firmware_first_so_it_happens_while_the_preparing_screen_is_showing()
+    {
+        var zip = MakeGameZip("Some Game.zip", "BLUS30443");
+        var ctx = Context([FakePup()], FakeRpcs3(0, Path.Combine(_root, "args.txt"), installsFirmware: true), rom: zip);
+        var stages = new List<string>();
+        var progress = new SyncProgress(stages);
+
+        await EmulatorCatalog.ById("rpcs3")!.PrepareRom!(ctx, progress, default);
+
+        Assert.True(Rpcs3Setup.FirmwareInstalled(ctx.InstallDir));
+        Assert.True(Directory.Exists(Path.Combine(Path.GetDirectoryName(zip)!, "game")));
+        Assert.Equal(["Installing the PlayStation 3 firmware", "Unpacking the PS3 game"], stages);
+    }
+
+    /// <summary>Progress that records at once (Progress&lt;T&gt; posts to another thread, which makes the order uncertain).</summary>
+    private sealed class SyncProgress(List<string> stages) : IProgress<(string stage, double fraction)>
+    {
+        public void Report((string stage, double fraction) value) => stages.Add(value.stage);
+    }
+
+    [Fact]
+    public async Task Without_the_firmware_file_a_game_cannot_be_prepared_and_says_why()
+    {
+        var zip = MakeGameZip("Some Game.zip", "BLUS30443");
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            EmulatorCatalog.ById("rpcs3")!.PrepareRom!(Context(rom: zip), null, default));
+        Assert.Equal(Rpcs3Setup.FirmwareMissing, ex.Message);
     }
 
     // ------------------------------------------------------------------ PARAM.SFO
@@ -260,6 +327,7 @@ public sealed class Rpcs3Tests : IDisposable
     {
         var zip = MakeGameZip("Some Game.zip", "BLUS30443");
         var rpcs3 = EmulatorCatalog.ById("rpcs3")!;
+        InstallFirmwareFiles(Context().InstallDir);   // the firmware is dealt with first; here it is already in place
 
         // before it is unpacked the path is the ZIP itself
         Assert.Equal(zip, rpcs3.ResolveRomPath!(zip));

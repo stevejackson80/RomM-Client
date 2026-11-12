@@ -36,10 +36,12 @@ if (Environment.GetEnvironmentVariable("SMOKE_PAD") is { Length: > 0 } padSpec)
     var parts = padSpec.Split('|');
     pad = new GamepadInfo(parts[0], parts.Length > 1 && Enum.TryParse<GamepadFamily>(parts[1], out var family) ? family : GamepadFamily.Other);
 }
+// SMOKE_BIOS="file;file" gives the emulator its firmware files, as the app does from the server.
+var bios = (Environment.GetEnvironmentVariable("SMOKE_BIOS") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries);
 // Like the app: unpack or otherwise prepare the game file first, and show what would be synced.
-await manager.PrepareRomAsync(req, rom, [], new Progress<(string stage, double fraction)>(p => Console.WriteLine($"  {p.stage}")), default, romId: 1);
+await manager.PrepareRomAsync(req, rom, bios, new Progress<(string stage, double fraction)>(p => Console.WriteLine($"  {p.stage}")), default, romId: 1);
 foreach (var item in manager.SaveItemsFor(req, rom, romId: 1)) Console.WriteLine($"save item: {item.Slot} {(item.IsFolder ? "folder" : "file")} {item.LocalPath}");
-using var process = await manager.LaunchAsync(req, rom, [], default, romId: 1, gamepad: pad);
+using var process = await manager.LaunchAsync(req, rom, bios, default, romId: 1, gamepad: pad);
 Console.WriteLine($"arguments: {process.StartInfo.Arguments}");
 Console.WriteLine($"started pid {process.Id}");
 await Task.Delay(TimeSpan.FromSeconds(seconds));
