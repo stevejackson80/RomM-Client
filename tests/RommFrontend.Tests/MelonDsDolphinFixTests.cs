@@ -29,20 +29,30 @@ public sealed class MelonDsDolphinFixTests : IDisposable
         var ini = new IniFile(Path.Combine(ctx.InstallDir, "melonDS.toml"));
         foreach (var b in new[] { "A", "B", "X", "Y", "L", "R", "Select", "Start", "Up", "Down", "Left", "Right" })
             Assert.NotEqual("-1", Assert.IsType<string>(ini.Get("Instance0.Joystick", b)));
-        Assert.Equal("2", ini.Get("Instance0.Joystick", "A"));      // Circle is the east button
-        Assert.Equal("1", ini.Get("Instance0.Joystick", "B"));      // Cross, south
-        Assert.Equal("257", ini.Get("Instance0.Joystick", "Up"));   // hat up
+        // read from melonDS's own input dialog (which counts from 1) with a DualShock 4 on USB
+        Assert.Equal("1", ini.Get("Instance0.Joystick", "A"));      // Circle is the east button
+        Assert.Equal("0", ini.Get("Instance0.Joystick", "B"));      // Cross, south
+        Assert.Equal("3", ini.Get("Instance0.Joystick", "X"));
+        Assert.Equal("2", ini.Get("Instance0.Joystick", "Y"));
+        Assert.Equal("9", ini.Get("Instance0.Joystick", "L"));
+        Assert.Equal("10", ini.Get("Instance0.Joystick", "R"));
+        Assert.Equal("4", ini.Get("Instance0.Joystick", "Select"));
+        Assert.Equal("6", ini.Get("Instance0.Joystick", "Start"));
+        Assert.Equal("11", ini.Get("Instance0.Joystick", "Up"));    // the D-pad is four buttons on this pad
+        Assert.Equal("12", ini.Get("Instance0.Joystick", "Down"));
+        Assert.Equal("13", ini.Get("Instance0.Joystick", "Left"));
+        Assert.Equal("14", ini.Get("Instance0.Joystick", "Right"));
     }
 
     [Fact]
-    public void An_xbox_pad_uses_its_own_button_numbers_and_melonDS_is_started_with_sdls_plain_drivers_on_windows()
+    public void An_xbox_pad_uses_its_own_button_numbers_and_a_hat_for_the_dpad()
     {
         var ctx = Context("nds", new GamepadInfo("Xbox Controller", GamepadFamily.Xbox));
         EmulatorCatalog.ById("melonds")!.Configure!(ctx);
         var ini = new IniFile(Path.Combine(ctx.InstallDir, "melonDS.toml"));
         Assert.Equal("1", ini.Get("Instance0.Joystick", "A"));
         Assert.Equal("0", ini.Get("Instance0.Joystick", "B"));
-        Assert.Equal("0", EmulatorCatalog.ById("melonds")!.Environment!["SDL_JOYSTICK_HIDAPI"]);
+        Assert.Equal("257", ini.Get("Instance0.Joystick", "Up"));
     }
 
     [Fact]

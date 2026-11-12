@@ -236,7 +236,6 @@ public static class EmulatorCatalog
                 MelonDsControls.Apply(ctx, ini);       // a fresh melonDS has no controller buttons assigned
                 ini.Save();
             },
-            Environment = MelonDsControls.WindowsEnvironment,
             SaveItems = EmulatorSaves.MelonDs,
             BuildArguments = ctx => $"-f {Q(ctx.RomPath)}",
         },
