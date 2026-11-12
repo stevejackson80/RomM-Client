@@ -70,6 +70,21 @@ public sealed class NetworkTests(ITestOutputHelper output)
         }
     }
 
+    [Fact]
+    public async Task Every_standalone_linux_appimage_resolves_to_a_downloadable_url()
+    {
+        if (!Enabled) return;
+        using var http = new HttpClient(new GitHubApiAuthHandler());
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("RommFrontend-tests/1.0");
+        foreach (var e in EmulatorCatalog.Standalone.Where(e => e.Linux is not null))
+        {
+            var (url, name) = await e.SourceFor(EmulatorHost.Linux).ResolveAsync(http, default);
+            using var head = await http.SendAsync(new HttpRequestMessage(HttpMethod.Head, url));
+            output.WriteLine($"{e.Id} (Linux): {name} -> {(int)head.StatusCode} {head.Content.Headers.ContentLength / 1048576} MB");
+            Assert.True(head.IsSuccessStatusCode, $"{e.Id} {url}");
+        }
+    }
+
     [Theory]
     [InlineData("psx")]
     [InlineData("ngc")]

@@ -22,7 +22,7 @@ public static class Pcsx2Setup
     /// Makes sure a valid PCSX2.ini exists. A file written by an earlier version of this app (no version line) is set aside, and
     /// PCSX2 is started out of sight just long enough to write its defaults, which includes the default controller setup.
     /// </summary>
-    public static async Task EnsureBaseConfigAsync(string exePath, string installDir, CancellationToken ct, TimeSpan? timeout = null)
+    public static async Task EnsureBaseConfigAsync(string exePath, string installDir, CancellationToken ct, TimeSpan? timeout = null, IReadOnlyDictionary<string, string>? environment = null)
     {
         var ini = IniPath(installDir);
         if (HasCurrentVersion(ini)) return;
@@ -31,6 +31,7 @@ public static class Pcsx2Setup
         if (!File.Exists(exePath)) return;
 
         var psi = new ProcessStartInfo(exePath) { WorkingDirectory = installDir, UseShellExecute = false, CreateNoWindow = true };
+        if (environment is not null) foreach (var (key, value) in environment) psi.Environment[key] = value;
         using var process = Process.Start(psi);
         if (process is null) return;
         try

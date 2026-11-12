@@ -78,7 +78,10 @@ row of platforms to reach it, then Accept to play.
 
 ## Emulators
 
-On Linux only the RetroArch row applies; it is installed as the official AppImage (unpacked once) with its cores.
+On Linux, RetroArch (with its cores) is used for the retro consoles, and these standalone emulators are installed as their
+official AppImages (unpacked once, no FUSE needed): DuckStation, PCSX2, PPSSPP, melonDS, Azahar, Cemu and xemu. Each keeps all
+its settings and data inside its own install folder, so nothing is written to your home folder. Dolphin (GameCube/Wii), RPCS3
+(PS3) and Xenia (Xbox 360) have no Linux build in the app yet.
 
 | Platforms | Emulator |
 |---|---|
@@ -97,7 +100,7 @@ Nintendo Switch is intentionally not included.
 
 ## Known limits
 
-- On Linux, games are played with RetroArch (retro consoles) only; the standalone emulators in the table below are Windows only for now.
+- On Linux, Dolphin, RPCS3 and Xenia are not available yet; the other emulators run from AppImages and need a working graphics driver (OpenGL or Vulkan).
 - Emulator config is written only for the keys needed to launch fullscreen with BIOS found; it does not map controllers.
 - Emulator versions are resolved at install time ("latest"); upstream packaging changes can break the catalog entry.
 
