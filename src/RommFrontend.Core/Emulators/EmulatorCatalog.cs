@@ -286,7 +286,13 @@ public static class EmulatorCatalog
                 DataLinks: [new(XdgBase.Config, "Cemu", "portable"), new(XdgBase.Data, "Cemu", "portable")]),
             Platforms = ["wiiu"],
             Resume = ResumeSupport.No("Cemu has no save states (a Wii U state would be over 1 GB and its developers don't plan to add them)."),
-            Configure = ctx => Directory.CreateDirectory(Path.Combine(ctx.InstallDir, "portable")),
+            // A settings file before the first start spares a controller player Cemu's "Getting started" window (see CemuSetup).
+            Configure = ctx => CemuSetup.EnsureSettings(Path.Combine(ctx.InstallDir, "portable")),
+            // Saves live in the emulated Wii U storage shared by every game: staged into a per-game store and synced as one zip.
+            SaveItems = CemuSaves.Items,
+            RestoreSaves = CemuSaves.Restore,
+            ClearSaves = CemuSaves.Clear,
+            CaptureSaves = CemuSaves.Capture,
             BuildArguments = ctx => $"-f -g {Q(ctx.RomPath)}",
         },
         new()

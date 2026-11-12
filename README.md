@@ -101,6 +101,10 @@ starts RPCS3 on the game folder (ISO and PlayStation Store folders work too). Pl
 through RPCS3's SDL handler with its own input profile (`romm`), so your own RPCS3 profiles are untouched. Saves
 (`dev_hdd0/home/00000001/savedata`) sync per game, matched by the game's title ID from its `PARAM.SFO`; a game that keeps its
 save folders under a different name isn't covered. Resume points aren't available for PS3 games (see Resume points).
+Cemu (Wii U): saves sync too. Cemu keeps every game's saves in its emulated Wii U storage (`mlc01/usr/save/00050000/<title>`), so
+whichever game-save folders a game wrote during a session are taken to be that game's: they are kept per game after it closes,
+synced as one zip, and put back before the next start. Cemu's own system folders are never touched. The app also writes a minimal
+`settings.xml` before Cemu's first start, which spares you its mouse-driven "Getting started" window.
 Dolphin: GameCube pad 1 is mapped to the controller connected when the game starts (Dolphin's own gamepad bindings). Wii games get
 an emulated Wii Remote with a Nunchuk on the same controller:
 
