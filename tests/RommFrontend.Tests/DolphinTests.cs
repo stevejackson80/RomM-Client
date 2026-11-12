@@ -173,9 +173,10 @@ public sealed class DolphinTests : IDisposable
 
         var ini = new IniFile(Path.Combine(one.InstallDir, "User", "Config", "Dolphin.ini"));
         Assert.Equal("1", ini.Get("Core", "SlotA"));
-        Assert.Equal(DolphinSaves.GameCubeCard(one), ini.Get("Core", "MemcardAPath"));
-        Assert.EndsWith("romm-7.raw", DolphinSaves.GameCubeCard(one));
-        Assert.EndsWith("romm-8.raw", DolphinSaves.GameCubeCard(two));
+        // Dolphin adds the game's region to the configured name, so the synced file is the one it really writes
+        Assert.EndsWith("romm-7.raw", ini.Get("Core", "MemcardAPath"));
+        Assert.EndsWith("romm-7.USA.raw", DolphinSaves.GameCubeCard(one));
+        Assert.EndsWith("romm-8.USA.raw", DolphinSaves.GameCubeCard(two));
 
         var item = Assert.Single(dolphin.SaveItems!(one));
         Assert.False(item.IsFolder);

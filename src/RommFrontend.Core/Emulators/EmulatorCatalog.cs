@@ -229,7 +229,14 @@ public static class EmulatorCatalog
                 DataLinks: [new(XdgBase.Config, "melonDS")]),
             Platforms = ["nds"],
             Resume = ResumeSupport.No("melonDS has save states, but the app has no way to make it save one when you quit or load one when it starts, so resume isn't available yet."),
-            Configure = ctx => CopyBios(ctx.BiosFiles, ctx.InstallDir), // bios7/bios9/firmware.bin next to exe (portable)
+            Configure = ctx =>
+            {
+                CopyBios(ctx.BiosFiles, ctx.InstallDir); // bios7/bios9/firmware.bin next to exe (portable)
+                var ini = new IniFile(Path.Combine(ctx.InstallDir, "melonDS.toml"));
+                MelonDsControls.Apply(ctx, ini);       // a fresh melonDS has no controller buttons assigned
+                ini.Save();
+            },
+            Environment = MelonDsControls.WindowsEnvironment,
             SaveItems = EmulatorSaves.MelonDs,
             BuildArguments = ctx => $"-f {Q(ctx.RomPath)}",
         },
