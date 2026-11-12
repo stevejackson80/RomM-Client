@@ -54,7 +54,7 @@ Where the data lives, in order: the `ROMM_DATA_DIR` environment variable; the pe
 | A / Enter | Select / Play |
 | B / Esc | Back |
 | X / F3 | Search: on-screen keyboard with live matches on a controller, type-ahead dropdown on a keyboard |
-| Y / F4 | Game options (remove from cache) |
+| Y / F4 | Options for the selected game: your progress (status, completion, rating...), synced to the server, and for Wii games the pointer |
 | LB / RB, PgUp / PgDn | Jump to previous / next letter |
 | R2 / RT / F6 | Play / pause the selected game's soundtrack (pause or resume from any screen) |
 | Start / F10 | Menu panel: sync library, server settings, fullscreen, quit |
@@ -180,7 +180,7 @@ the Linux runner needs clang, zlib headers and the GitHub CLI (`gh`):
 
 Inside a platform, each game is a row with its cover, regions and size; a ✓ marks games that are downloaded and a ♪
 marks games with a soundtrack. The panel on the right shows the large cover, a summary and the Play button, tinted
-with the platform's colour. The options menu (Y / F4) is a vertical menu of per-game actions.
+with the platform's colour. The options menu (Y / F4, labelled **Options** in the footer) is a vertical menu of per-game settings.
 
 **Soundtracks.** If a game has audio files on the RomM server (RomM's `soundtrack` category, e.g. the three Road Rash
 games), the detail panel shows a soundtrack card. Press R2 / RT / F6 (or the card's button) to play it:

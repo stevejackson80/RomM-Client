@@ -84,7 +84,7 @@ public sealed partial class GamesView : UserControl, IView
             source.IsSearchPage ? new("Page", Glyph.PageLeft, Glyph.PageRight) : new("Jump letter", Glyph.PageLeft, Glyph.PageRight),
             new("Play", Glyph.Confirm),
             new("Search", Glyph.Search),
-            new("Progress", Glyph.Options),
+            new("Options", Glyph.Options),
             new(source.IsSearchPage ? "Home" : "Back", Glyph.Back),
         ];
 
@@ -605,8 +605,8 @@ public sealed partial class GamesView : UserControl, IView
             // A Wii game also has a setting that stays on this computer: how its pointer is driven from the controller.
             var isWii = WiiPointerMenu.IsWii(rom.PlatformSlug);
             if (isWii) entries.Add(new("play", "Wii pointer", WiiPointerMenu.Value(_svc.Settings.WiiPointerFor(rom.Id))));
-            var pick = await _host.ShowMenuAsync(isWii ? "Options" : "Your progress", entries,
-                g.Title + (isWii ? " · progress is saved to your RomM server, the pointer on this computer" : " · saved to your RomM server"));
+            var pick = await _host.ShowMenuAsync("Options", entries,
+                g.Title + (isWii ? " · progress is saved to your RomM server, the pointer on this computer" : " · progress is saved to your RomM server"));
             if (pick < 0) return;
 
             if (isWii && pick == 6)
