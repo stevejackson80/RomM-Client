@@ -97,6 +97,26 @@ public sealed class Rpcs3Tests : IDisposable
     }
 
     [Fact]
+    public void The_exit_question_and_the_other_boxes_a_controller_cannot_answer_are_switched_off()
+    {
+        var ctx = Context();
+        var file = Rpcs3Setup.GuiSettingsFile(ctx);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllLines(file, ["[Meta]", "attachCommandLine=false", "", "[main_window]", "geometry=abc", "confirmationBoxExitGame=true"]);
+
+        EmulatorCatalog.ById("rpcs3")!.Configure!(ctx);
+
+        var ini = new IniFile(file);
+        Assert.Equal("false", ini.Get("main_window", "confirmationBoxExitGame"));   // RPCS3's own "Don't show again" for exiting
+        Assert.Equal("false", ini.Get("main_window", "confirmationBoxBootGame"));
+        Assert.Equal("false", ini.Get("main_window", "infoBoxEnabledWelcome"));
+        Assert.Equal("abc", ini.Get("main_window", "geometry"));                    // RPCS3's other settings are left as they were
+        Assert.Equal("false", ini.Get("Meta", "attachCommandLine"));
+        Assert.Equal(Path.Combine(ctx.InstallDir, "GuiConfigs", "CurrentSettings.ini"), file);
+        Assert.Equal(file, Rpcs3Setup.GuiSettingsFile(Context(host: EmulatorHost.Linux)));   // the same place on Linux
+    }
+
+    [Fact]
     public void On_linux_the_settings_go_where_rpcs3_reads_them_which_is_not_where_windows_keeps_them()
     {
         var linux = Context(host: EmulatorHost.Linux);

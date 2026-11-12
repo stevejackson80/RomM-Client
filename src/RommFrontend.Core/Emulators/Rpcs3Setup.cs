@@ -46,7 +46,34 @@ public static class Rpcs3Setup
         settings.Set("Miscellaneous", "Show shader compilation hint", "false");
         settings.Set("Miscellaneous", "Show autosave/autoload hint", "false");
         settings.Save();
+        TurnOffPrompts(ctx);
         Rpcs3Controls.Apply(ctx);   // a fresh RPCS3 has player 1 on the keyboard
+    }
+
+    /// <summary>RPCS3 keeps its window settings in GuiConfigs/CurrentSettings.ini (in its data folder on both systems).</summary>
+    public static string GuiSettingsFile(LaunchContext ctx) => Path.Combine(ctx.InstallDir, "GuiConfigs", "CurrentSettings.ini");
+
+    /// <summary>
+    /// The yes/no and information boxes RPCS3 offers to stop showing ("Don't show again" stores false under these names in the
+    /// [main_window] group). A controller can't answer them, and the one asking whether to exit when the game is closed was the
+    /// first thing to get in the way.
+    /// </summary>
+    internal static readonly string[] Prompts =
+    [
+        "confirmationBoxExitGame",   // "Exit?" when the game is closed
+        "confirmationBoxBootGame",   // "Stop the current game and start this one?"
+        "confirmationRestart",       // "Restart RPCS3 for this to take effect?"
+        "confirmationObsoleteCfg",   // "This configuration is obsolete"
+        "infoBoxEnabledWelcome",     // the first-run welcome
+        "infoBoxEnabledInstallPUP",  // "Firmware installed"
+        "infoBoxEnabledInstallPKG",  // "Package installed"
+    ];
+
+    public static void TurnOffPrompts(LaunchContext ctx)
+    {
+        var ini = new IniFile(GuiSettingsFile(ctx));
+        foreach (var key in Prompts) ini.Set("main_window", key, "false");
+        ini.Save();
     }
 
     /// <summary>
