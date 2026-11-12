@@ -91,8 +91,8 @@ public sealed class XboxTests : IDisposable
     public void The_firmware_is_checked_before_the_game_is_downloaded()
     {
         var xemu = EmulatorCatalog.ById("xemu")!;
-        Assert.NotNull(xemu.CheckFirmware!([]));
-        Assert.Null(xemu.CheckFirmware!(Everything()));
+        Assert.NotNull(xemu.CheckFirmware!([], "install"));
+        Assert.Null(xemu.CheckFirmware!(Everything(), "install"));
     }
 
     private LaunchContext Context(string install, IReadOnlyList<string> bios, string rom = "C:\\games\\Halo.iso")

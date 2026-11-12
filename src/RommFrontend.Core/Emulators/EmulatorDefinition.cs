@@ -106,6 +106,11 @@ public sealed class EmulatorDefinition
     public Action<LaunchContext>? Configure { get; init; }
     public required Func<LaunchContext, string> BuildArguments { get; init; }
     /// <summary>
+    /// Optional: turns the path the cache hands over into what the emulator is started with (for example the game folder inside
+    /// an unpacked ZIP). Used wherever the game's path is needed, so saves and launching agree.
+    /// </summary>
+    public Func<string, string>? ResolveRomPath { get; init; }
+    /// <summary>
     /// Optional step run once the game file is on disk and before the emulator starts (e.g. making a 3DS game Azahar accepts).
     /// May take a while, so it reports progress; throw to stop the launch with a message for the player.
     /// </summary>
@@ -113,10 +118,10 @@ public sealed class EmulatorDefinition
     /// <summary>Optional async pre-launch step (e.g. RPCS3 firmware install).</summary>
     public Func<LaunchContext, CancellationToken, Task>? Prepare { get; init; }
     /// <summary>
-    /// Optional check of the platform's firmware files, run before the (possibly large) game download.
+    /// Optional check of the platform's firmware files (and the emulator's install folder), run before the (possibly large) game download.
     /// Returns a message to show the player, or null when everything needed is there.
     /// </summary>
-    public Func<IReadOnlyList<string>, string?>? CheckFirmware { get; init; }
+    public Func<IReadOnlyList<string>, string, string?>? CheckFirmware { get; init; }
     /// <summary>Where this emulator keeps one game's save data, for syncing with the server. Null = not supported yet.</summary>
     public Func<LaunchContext, IReadOnlyList<SaveItem>>? SaveItems { get; init; }
     /// <summary>Before launch: put this game's synced save data where the emulator reads it (for emulators with one shared save folder).</summary>

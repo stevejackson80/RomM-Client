@@ -183,7 +183,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         {
             RomId = romId,
             // RetroArch can't read a command line with accented letters in it (it exits at once), so give it plain ASCII paths.
-            RomPath = e.IsRetroArch ? AsciiLaunchPath.Resolve(romPath) : romPath,
+            RomPath = e.IsRetroArch ? AsciiLaunchPath.Resolve(romPath) : e.ResolveRomPath?.Invoke(romPath) ?? romPath,
             InstallDir = Path.GetDirectoryName(exe)!,
             ExePath = exe,
             PlatformSlug = req.PlatformSlug,

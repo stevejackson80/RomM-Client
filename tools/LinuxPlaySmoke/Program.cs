@@ -5,7 +5,8 @@ var platform = args.Length > 0 ? args[0] : "nes";
 var rom = args.Length > 1 ? args[1] : throw new ArgumentException("Usage: LinuxPlaySmoke <platform> <rom file> [seconds]");
 var seconds = args.Length > 2 ? int.Parse(args[2]) : 12;
 
-var root = Path.Combine(Path.GetTempPath(), "romm-playsmoke");
+// SMOKE_ROOT moves the data folder (RPCS3, for one, refuses to run from a temporary location).
+var root = Environment.GetEnvironmentVariable("SMOKE_ROOT") is { Length: > 0 } custom ? custom : Path.Combine(Path.GetTempPath(), "romm-playsmoke");
 var paths = new AppPaths(root);
 paths.EnsureCreated();
 var settings = new AppSettings();
@@ -35,7 +36,13 @@ if (Environment.GetEnvironmentVariable("SMOKE_PAD") is { Length: > 0 } padSpec)
     var parts = padSpec.Split('|');
     pad = new GamepadInfo(parts[0], parts.Length > 1 && Enum.TryParse<GamepadFamily>(parts[1], out var family) ? family : GamepadFamily.Other);
 }
-using var process = await manager.LaunchAsync(req, rom, [], default, romId: 1, gamepad: pad);
+// SMOKE_BIOS="file;file" gives the emulator its firmware files, as the app does from the server.
+var bios = (Environment.GetEnvironmentVariable("SMOKE_BIOS") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries);
+// Like the app: unpack or otherwise prepare the game file first, and show what would be synced.
+await manager.PrepareRomAsync(req, rom, bios, new Progress<(string stage, double fraction)>(p => Console.WriteLine($"  {p.stage}")), default, romId: 1);
+foreach (var item in manager.SaveItemsFor(req, rom, romId: 1)) Console.WriteLine($"save item: {item.Slot} {(item.IsFolder ? "folder" : "file")} {item.LocalPath}");
+using var process = await manager.LaunchAsync(req, rom, bios, default, romId: 1, gamepad: pad);
+Console.WriteLine($"arguments: {process.StartInfo.Arguments}");
 Console.WriteLine($"started pid {process.Id}");
 await Task.Delay(TimeSpan.FromSeconds(seconds));
 Console.WriteLine($"after {seconds}s: running = {!process.HasExited}");

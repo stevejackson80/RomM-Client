@@ -43,6 +43,7 @@ public sealed class LinuxEmulatorTests : IDisposable
     [InlineData("3ds", "azahar")]
     [InlineData("wiiu", "cemu")]
     [InlineData("xbox", "xemu")]
+    [InlineData("ps3", "rpcs3")]
     [InlineData("ngc", "dolphin")]
     [InlineData("wii", "dolphin")]
     public void On_linux_the_consoles_with_a_standalone_appimage_use_it(string platform, string emulator)
@@ -52,7 +53,6 @@ public sealed class LinuxEmulatorTests : IDisposable
 
     [Theory]
     [InlineData("xbox360")]
-    [InlineData("ps3")]
     public void Platforms_whose_emulator_has_no_linux_build_have_none_on_linux_yet(string platform)
     {
         Assert.NotNull(EmulatorCatalog.ForPlatform(platform, null, EmulatorHost.Windows));

@@ -80,14 +80,14 @@ row of platforms to reach it, then Accept to play.
 
 On Linux, RetroArch (with its cores) is used for the retro consoles, and these standalone emulators are installed as their
 official AppImages (unpacked once, no FUSE needed): DuckStation, PCSX2, PPSSPP, melonDS, Azahar, Cemu, xemu and Dolphin. Each keeps all
-its settings and data inside its own install folder, so nothing is written to your home folder. RPCS3 (PS3) and Xenia (Xbox 360)
-have no Linux build in the app yet.
+its settings and data inside its own install folder, so nothing is written to your home folder. Xenia (Xbox 360) has no Linux
+build in the app yet.
 
 | Platforms | Emulator |
 |---|---|
 | PS1 | DuckStation |
 | PS2 | PCSX2 |
-| PS3 | RPCS3 (installs `PS3UPDAT.PUP` from RomM firmware on first run) |
+| PS3 | RPCS3 (installs `PS3UPDAT.PUP` from the RomM firmware on first run) |
 | GameCube, Wii | Dolphin |
 | Wii U | Cemu |
 | 3DS | Azahar |
@@ -96,6 +96,11 @@ have no Linux build in the app yet.
 | NES, SNES, N64, GB/GBC/GBA, Genesis/SMS/Game Gear/Sega CD, 32X, Saturn, Dreamcast, Atari, Lynx, Jaguar, PC Engine, Neo Geo, arcade, 3DO, WonderSwan, and more | RetroArch + libretro core |
 
 Add or change emulators in `Core/Emulators/EmulatorCatalog.cs` and platform aliases in `PlatformCatalog.cs`.
+PS3 games are usually kept on the server as one ZIP holding the game's folders; the app unpacks it once (removing the ZIP) and
+starts RPCS3 on the game folder (ISO and PlayStation Store folders work too). Player 1 is mapped to the connected controller
+through RPCS3's SDL handler with its own input profile (`romm`), so your own RPCS3 profiles are untouched. Saves
+(`dev_hdd0/home/00000001/savedata`) sync per game, matched by the game's title ID from its `PARAM.SFO`; a game that keeps its
+save folders under a different name isn't covered. There are no resume points for PS3 games (RPCS3's save states are experimental).
 Dolphin: GameCube pad 1 is mapped to the controller connected when the game starts (Dolphin's own gamepad bindings). Wii games
 need a Wii Remote mapping, which the app doesn't set up yet. Saves sync with the server: each GameCube game gets a memory card
 file of its own, and a Wii game's save folder is found from the game ID on its disc (ISO, WBFS, RVZ, WIA and CISO images; a GCZ
@@ -104,7 +109,7 @@ Nintendo Switch is intentionally not included.
 
 ## Known limits
 
-- On Linux, RPCS3 and Xenia are not available yet; the other emulators run from AppImages and need a working graphics driver (OpenGL or Vulkan).
+- On Linux, Xenia is not available yet; the other emulators run from AppImages and need a working graphics driver (OpenGL or Vulkan).
 - Emulator config is written only for the keys needed to launch fullscreen with BIOS found; it does not map controllers.
 - Emulator versions are resolved at install time ("latest"); upstream packaging changes can break the catalog entry.
 
