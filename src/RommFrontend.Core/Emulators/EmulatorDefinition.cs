@@ -113,10 +113,10 @@ public sealed class EmulatorDefinition
     /// <summary>Optional async pre-launch step (e.g. RPCS3 firmware install).</summary>
     public Func<LaunchContext, CancellationToken, Task>? Prepare { get; init; }
     /// <summary>
-    /// Optional check of the platform's firmware files, run before the (possibly large) game download.
+    /// Optional check of the platform's firmware files (and the emulator's install folder), run before the (possibly large) game download.
     /// Returns a message to show the player, or null when everything needed is there.
     /// </summary>
-    public Func<IReadOnlyList<string>, string?>? CheckFirmware { get; init; }
+    public Func<IReadOnlyList<string>, string, string?>? CheckFirmware { get; init; }
     /// <summary>Where this emulator keeps one game's save data, for syncing with the server. Null = not supported yet.</summary>
     public Func<LaunchContext, IReadOnlyList<SaveItem>>? SaveItems { get; init; }
     /// <summary>Before launch: put this game's synced save data where the emulator reads it (for emulators with one shared save folder).</summary>

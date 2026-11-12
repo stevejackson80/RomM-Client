@@ -333,7 +333,7 @@ public static class EmulatorCatalog
             Linux = new LinuxBuild(new GitHubAsset("xemu-project/xemu", @"^xemu-[\d.]+-x86_64\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~20 MB",
                 DataLinks: [new(XdgBase.Data, "xemu/xemu")]),
             Platforms = ["xbox"],
-            CheckFirmware = files => XboxFiles.Classify(files).Problem(),
+            CheckFirmware = (files, _) => XboxFiles.Classify(files).Problem(),
             SaveItems = EmulatorSaves.Xemu,
             Configure = ctx =>
             {
@@ -396,20 +396,14 @@ public static class EmulatorCatalog
             Id = "rpcs3", Name = "RPCS3 (PS3)", ApproxSize = "~40 MB",
             Source = new GitHubAsset("RPCS3/rpcs3-binaries-win", @"win64_msvc\.7z$"),
             ExeName = "rpcs3.exe",
+            Linux = new LinuxBuild(new GitHubAsset("RPCS3/rpcs3-binaries-linux", @"_linux64\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~80 MB",
+                DataLinks: [new(XdgBase.Config, "rpcs3")]),
             Platforms = ["ps3"],
             // PS3 "BIOS" is the official PS3UPDAT.PUP; RPCS3 must install it once before games run.
-            Prepare = async (ctx, ct) =>
-            {
-                var marker = Path.Combine(ctx.InstallDir, ".firmware-installed");
-                var pup = ctx.BiosFiles.FirstOrDefault(f => f.EndsWith(".pup", StringComparison.OrdinalIgnoreCase));
-                if (pup is null || File.Exists(marker)) return;
-                var firmware = new ProcessStartInfo(ctx.ExePath, $"--installfw {Q(pup)}") { WorkingDirectory = ctx.InstallDir, UseShellExecute = false };
-                foreach (var (key, value) in ctx.ProcessEnvironment) firmware.Environment[key] = value;
-                using var p = Process.Start(firmware)!;
-                await p.WaitForExitAsync(ct);
-                if (p.ExitCode == 0) File.WriteAllText(marker, "");
-            },
-            BuildArguments = ctx => $"--no-gui {Q(ctx.RomPath)}",
+            CheckFirmware = Rpcs3Setup.CheckFirmware,
+            Configure = Rpcs3Setup.Configure,
+            Prepare = (ctx, ct) => Rpcs3Setup.PrepareAsync(ctx, ct),
+            BuildArguments = ctx => $"--no-gui --fullscreen {Q(ctx.RomPath)}",
         },
     ];
 

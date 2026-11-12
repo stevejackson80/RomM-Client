@@ -1,0 +1,68 @@
+using System.Diagnostics;
+
+namespace RommFrontend.Core.Emulators;
+
+/// <summary>
+/// RPCS3 (PlayStation 3). It needs Sony's official firmware (PS3UPDAT.PUP, kept on the RomM server as the platform's firmware)
+/// installed once, and a few settings so that it starts fullscreen, asks nothing when the game is closed, and exits when the
+/// game ends (otherwise a closed game could leave RPCS3 running, and the app would wait for it).
+/// </summary>
+public static class Rpcs3Setup
+{
+    public const string FirmwareMissing =
+        "PlayStation 3 games need Sony's firmware file, PS3UPDAT.PUP, to be installed in RPCS3 first. " +
+        "Add it to your RomM server as firmware for the PlayStation 3 platform, then try again.";
+
+    public static string FirmwareMarker(string installDir) => Path.Combine(installDir, ".firmware-installed");
+
+    public static string? FindPup(IEnumerable<string> biosFiles) =>
+        biosFiles.FirstOrDefault(f => f.EndsWith(".pup", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>True once the firmware has been installed (RPCS3 unpacks it into its dev_flash folder).</summary>
+    public static bool FirmwareInstalled(string installDir) =>
+        File.Exists(FirmwareMarker(installDir)) ||
+        (Directory.Exists(Path.Combine(installDir, "dev_flash", "sys")) && Directory.EnumerateFileSystemEntries(Path.Combine(installDir, "dev_flash", "sys")).Any());
+
+    /// <summary>The message to show before a game is downloaded when the firmware can't be installed, or null when all is well.</summary>
+    public static string? CheckFirmware(IReadOnlyList<string> biosFiles, string installDir) =>
+        FirmwareInstalled(installDir) || FindPup(biosFiles) is not null ? null : FirmwareMissing;
+
+    /// <summary>RPCS3 keeps its settings in config/config.yml on Windows but straight in its data folder on Linux.</summary>
+    public static string ConfigFile(LaunchContext ctx) =>
+        ctx.Host.IsLinux ? Path.Combine(ctx.InstallDir, "config.yml") : Path.Combine(ctx.InstallDir, "config", "config.yml");
+
+    /// <summary>The settings this app needs, on top of whatever RPCS3 has written itself (a file that doesn't exist yet is started).</summary>
+    public static void Configure(LaunchContext ctx)
+    {
+        var settings = new YamlSettings(ConfigFile(ctx));
+        settings.Set("Miscellaneous", "Exit RPCS3 when process finishes", "true");
+        settings.Set("Miscellaneous", "Start games in fullscreen mode", "true");
+        settings.Set("Miscellaneous", "Automatically start games after boot", "true");
+        settings.Set("Miscellaneous", "Show shader compilation hint", "false");
+        settings.Set("Miscellaneous", "Show autosave/autoload hint", "false");
+        settings.Save();
+    }
+
+    /// <summary>Installs the firmware the first time (RPCS3 does this on its own and exits), and says plainly when it can't.</summary>
+    public static async Task PrepareAsync(LaunchContext ctx, CancellationToken ct, TimeSpan? timeout = null)
+    {
+        if (FirmwareInstalled(ctx.InstallDir)) return;
+        var pup = FindPup(ctx.BiosFiles) ?? throw new InvalidOperationException(FirmwareMissing);
+
+        var psi = new ProcessStartInfo(ctx.ExePath, $"--installfw \"{pup}\"") { WorkingDirectory = ctx.InstallDir, UseShellExecute = false };
+        foreach (var (key, value) in ctx.ProcessEnvironment) psi.Environment[key] = value;
+        using var process = Process.Start(psi) ?? throw new InvalidOperationException("RPCS3 could not be started to install the firmware.");
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(timeout ?? TimeSpan.FromMinutes(10));
+        try { await process.WaitForExitAsync(limit.Token); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            throw new InvalidOperationException("Installing the PlayStation 3 firmware took too long and was stopped. Try again.");
+        }
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException($"RPCS3 could not install the PlayStation 3 firmware file ({Path.GetFileName(pup)}, exit code {process.ExitCode}). Check that it is Sony's official PS3UPDAT.PUP.");
+        File.WriteAllText(FirmwareMarker(ctx.InstallDir), "");
+    }
+}

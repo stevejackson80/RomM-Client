@@ -5,7 +5,8 @@ var platform = args.Length > 0 ? args[0] : "nes";
 var rom = args.Length > 1 ? args[1] : throw new ArgumentException("Usage: LinuxPlaySmoke <platform> <rom file> [seconds]");
 var seconds = args.Length > 2 ? int.Parse(args[2]) : 12;
 
-var root = Path.Combine(Path.GetTempPath(), "romm-playsmoke");
+// SMOKE_ROOT moves the data folder (RPCS3, for one, refuses to run from a temporary location).
+var root = Environment.GetEnvironmentVariable("SMOKE_ROOT") is { Length: > 0 } custom ? custom : Path.Combine(Path.GetTempPath(), "romm-playsmoke");
 var paths = new AppPaths(root);
 paths.EnsureCreated();
 var settings = new AppSettings();

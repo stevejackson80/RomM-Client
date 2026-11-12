@@ -80,14 +80,14 @@ row of platforms to reach it, then Accept to play.
 
 On Linux, RetroArch (with its cores) is used for the retro consoles, and these standalone emulators are installed as their
 official AppImages (unpacked once, no FUSE needed): DuckStation, PCSX2, PPSSPP, melonDS, Azahar, Cemu, xemu and Dolphin. Each keeps all
-its settings and data inside its own install folder, so nothing is written to your home folder. RPCS3 (PS3) and Xenia (Xbox 360)
-have no Linux build in the app yet.
+its settings and data inside its own install folder, so nothing is written to your home folder. Xenia (Xbox 360) has no Linux
+build in the app yet.
 
 | Platforms | Emulator |
 |---|---|
 | PS1 | DuckStation |
 | PS2 | PCSX2 |
-| PS3 | RPCS3 (installs `PS3UPDAT.PUP` from RomM firmware on first run) |
+| PS3 | RPCS3 (installs `PS3UPDAT.PUP` from the RomM firmware on first run; PS3 saves, resume points and controller mapping aren't set up yet) |
 | GameCube, Wii | Dolphin |
 | Wii U | Cemu |
 | 3DS | Azahar |
@@ -104,7 +104,7 @@ Nintendo Switch is intentionally not included.
 
 ## Known limits
 
-- On Linux, RPCS3 and Xenia are not available yet; the other emulators run from AppImages and need a working graphics driver (OpenGL or Vulkan).
+- On Linux, Xenia is not available yet; the other emulators run from AppImages and need a working graphics driver (OpenGL or Vulkan).
 - Emulator config is written only for the keys needed to launch fullscreen with BIOS found; it does not map controllers.
 - Emulator versions are resolved at install time ("latest"); upstream packaging changes can break the catalog entry.
 
