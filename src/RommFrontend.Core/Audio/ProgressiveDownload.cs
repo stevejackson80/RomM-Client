@@ -104,12 +104,32 @@ public sealed class ProgressiveDownload : IDisposable
         }
     }
 
+    /// <summary>
+    /// Opens the file for reading: the ".part" file while the download runs, the real file once it has finished. The download
+    /// can finish and rename its file at any moment, so if the name that was tried has just gone, the other one is used.
+    /// </summary>
+    private FileStream OpenForReading()
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            var first = IsComplete ? _destination : _part;
+            var second = first == _part ? _destination : _part;
+            foreach (var path in new[] { first, second })
+            {
+                try { return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); }
+                catch (FileNotFoundException) { }
+            }
+            // Neither exists: either the rename is a moment away from showing, or the download failed and cleaned up.
+            if (attempt >= 20 || Error != null) throw new FileNotFoundException("The downloaded file is not available.", _destination);
+            Thread.Sleep(5);
+        }
+    }
+
     /// <summary>The first bytes of the file (up to <paramref name="count"/>), for reading headers.</summary>
     public byte[] PeekHead(int count)
     {
         var available = (int)Math.Min(count, Written);
-        var path = IsComplete ? _destination : _part;
-        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var file = OpenForReading();
         var buffer = new byte[available];
         var read = 0;
         while (read < available)
@@ -125,9 +145,7 @@ public sealed class ProgressiveDownload : IDisposable
     public Stream OpenReader()
     {
         Interlocked.Increment(ref _readers);
-        var path = File.Exists(_part) ? _part : _destination;
-        var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        return new Reader(this, file);
+        return new Reader(this, OpenForReading());
     }
 
     /// <summary>Stops the download (and deletes the partial file) if it hasn't finished.</summary>

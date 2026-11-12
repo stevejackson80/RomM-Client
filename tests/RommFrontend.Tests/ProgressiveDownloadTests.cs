@@ -135,6 +135,24 @@ public sealed class ProgressiveDownloadTests : IDisposable
     }
 
     [Fact]
+    public async Task Reading_never_fails_when_the_download_finishes_and_renames_its_file_at_that_moment()
+    {
+        var bytes = new byte[40_000];
+        new Random(7).NextBytes(bytes);
+        for (var i = 0; i < 300; i++)
+        {
+            using var download = ProgressiveDownload.Start(Source(bytes, chunk: 40_000, delayMs: 0), Path.Combine(_dir, $"race{i}.bin"), default);
+            Assert.True(download.WaitForBytes(bytes.Length, TimeSpan.FromSeconds(5)));
+            // The bytes are all in; the rename to the real name is happening right now on another thread.
+            Assert.Equal(bytes[..8192], download.PeekHead(8192));
+            using var reader = download.OpenReader();
+            var first = new byte[16];
+            Assert.Equal(16, await reader.ReadAsync(first));
+            Assert.Equal(bytes[..16], first);
+        }
+    }
+
+    [Fact]
     public async Task A_song_can_be_decoded_while_it_is_still_downloading()
     {
         var bytes = await File.ReadAllBytesAsync(Fixture("tone.mp3"));
