@@ -602,8 +602,25 @@ public sealed partial class GamesView : UserControl, IView
                 new("flag", "Backlog", u.Backlogged ? "On" : "Off"),
                 new("play", "Now playing", u.NowPlaying ? "On" : "Off"),
             };
-            var pick = await _host.ShowMenuAsync("Your progress", entries, g.Title + " · saved to your RomM server");
+            // A Wii game also has a setting that stays on this computer: how its pointer is driven from the controller.
+            var isWii = WiiPointerMenu.IsWii(rom.PlatformSlug);
+            if (isWii) entries.Add(new("play", "Wii pointer", WiiPointerMenu.Value(_svc.Settings.WiiPointerFor(rom.Id))));
+            var pick = await _host.ShowMenuAsync(isWii ? "Options" : "Your progress", entries,
+                g.Title + (isWii ? " · progress is saved to your RomM server, the pointer on this computer" : " · saved to your RomM server"));
             if (pick < 0) return;
+
+            if (isWii && pick == 6)
+            {
+                var current = _svc.Settings.WiiPointerFor(rom.Id);
+                var chosen = await _host.ShowMenuAsync("Wii pointer", WiiPointerMenu.Entries(current),
+                    "How the cursor is moved. Right stick works on any controller; Motion needs one with motion sensors.");
+                if (chosen >= 0)
+                {
+                    _svc.Settings.SetWiiPointer(rom.Id, WiiPointerMenu.Modes[chosen]);
+                    _svc.SaveSettings();
+                }
+                continue;   // nothing to send to the server
+            }
 
             var w = new RomUserWrite
             {

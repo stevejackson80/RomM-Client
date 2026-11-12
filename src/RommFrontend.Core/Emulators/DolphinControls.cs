@@ -65,6 +65,15 @@ public static class DolphinControls
         ini.Set(WiimoteSection, "Source", "1");                         // 1 = an emulated Wii Remote (2 = a real one)
         ini.Set(WiimoteSection, "Device", DeviceFor(pad, ctx.Host));
         foreach (var (control, binding) in WiimoteBindings) ini.Set(WiimoteSection, control, binding);
+
+        // The pointer: Dolphin points with the pad's motion sensors whenever "IMUIR" is enabled (its default), and otherwise
+        // with the right stick above. Which one is the player's choice for each game. Left and right are the gyroscope's yaw,
+        // always written so that switching back from a reversed setting puts them the right way round again.
+        var motion = ctx.WiiPointer != WiiPointerMode.RightStick;
+        var reversed = ctx.WiiPointer == WiiPointerMode.MotionReversed;
+        ini.Set(WiimoteSection, "IMUIR/Enabled", motion ? "True" : "False");
+        ini.Set(WiimoteSection, "IMUGyroscope/Yaw Left", reversed ? "`Gyro Yaw Right`" : "`Gyro Yaw Left`");
+        ini.Set(WiimoteSection, "IMUGyroscope/Yaw Right", reversed ? "`Gyro Yaw Left`" : "`Gyro Yaw Right`");
         ini.Save();
     }
 

@@ -76,6 +76,8 @@ public sealed class LaunchContext
     public required AppPaths Paths { get; init; }
     /// <summary>The controller connected when the game was started, if any (for emulators that must be told which one to read).</summary>
     public GamepadInfo? Gamepad { get; init; }
+    /// <summary>How the player wants this Wii game's pointer driven (a per-game choice).</summary>
+    public WiiPointerMode WiiPointer { get; init; }
     /// <summary>Environment variables every process this app starts for the emulator needs (on Linux, where its settings and data go).</summary>
     public IReadOnlyDictionary<string, string> ProcessEnvironment { get; init; } = new Dictionary<string, string>();
 }

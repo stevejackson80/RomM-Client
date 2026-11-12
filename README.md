@@ -110,10 +110,15 @@ an emulated Wii Remote with a Nunchuk on the same controller:
 | 1 / 2 | X / Y |
 | - / + / Home | Back / Start / Guide |
 | D-pad | D-pad |
-| Pointer | right stick (moves the cursor like a mouse; click the stick to recentre) |
+| Pointer | right stick by default (moves the cursor like a mouse; click the stick to recentre); see below |
 | Shake the Remote | right shoulder |
 | Nunchuk stick / C / Z | left stick / left shoulder / left trigger |
 | Shake the Nunchuk | click the left stick |
+
+The pointer can be set for each Wii game: open the game's options (Y / F4) and choose **Wii pointer**: *Right stick* (works on any
+controller), *Motion* (move the controller to point, like a real Wii Remote; needs a pad with motion sensors such as a PlayStation
+pad) or *Motion, left/right reversed* (for a pad whose sensors report the other way round). The choice stays on this computer and can
+be changed at any time.
 
 Games that need to be tilted or swung (steering by tilting the Remote, for example) have no mapping yet. Saves sync with the server: each GameCube game gets a memory card
 file of its own, and a Wii game's save folder is found from the game ID on its disc (ISO, WBFS, RVZ, WIA and CISO images; a GCZ

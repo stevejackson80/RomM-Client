@@ -176,7 +176,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         }
     }
 
-    private LaunchContext BuildContext(EmulatorRequirement req, string exe, string romPath, IReadOnlyList<string> biosFiles, int romId, GamepadInfo? gamepad = null)
+    internal LaunchContext BuildContext(EmulatorRequirement req, string exe, string romPath, IReadOnlyList<string> biosFiles, int romId, GamepadInfo? gamepad = null)
     {
         var e = req.Emulator;
         return new LaunchContext
@@ -190,6 +190,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
             CorePath = e.IsRetroArch && CorePath(e, req.PlatformSlug) is { } core ? AsciiLaunchPath.Resolve(core) : CorePath(e, req.PlatformSlug),
             Host = Host,
             Gamepad = gamepad,
+            WiiPointer = settings.WiiPointerFor(romId),
             ProcessEnvironment = LinuxEnvironment(e, Path.GetDirectoryName(exe)!),
             PlayerName = settings.PlayerName,
             BiosFiles = biosFiles,
