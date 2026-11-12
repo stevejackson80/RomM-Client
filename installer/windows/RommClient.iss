@@ -7,8 +7,9 @@
 ;              uninstaller, and all data (settings, library, games, saves) in %LOCALAPPDATA%\RomM-Client. An "installed.marker"
 ;              file next to the program tells the app to use that per-user data folder.
 ;   Portable - any folder (default <system drive>\Games\RomM-Client) holding the program and a "data" folder next to it.
-;              No marker, no shortcuts, no uninstaller: delete the folder to remove it.
-; Silent installs: /VERYSILENT /PORTABLE=1 for portable; add /DIR="path" to choose the folder.
+;              No marker and no uninstaller (delete the folder to remove it); Start menu and desktop shortcuts are optional.
+; Silent installs: /VERYSILENT /PORTABLE=1 for portable; add /DIR="path" to choose the folder, and /TASKS="portablestartmenu,portabledesktop"
+; to create the optional shortcuts.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -50,6 +51,10 @@ OutputBaseFilename=RommClient-Setup-{#AppVersion}
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; Flags: unchecked; Check: not IsPortable
+; A portable install touches nothing outside its folder unless you ask: these shortcuts are optional, and because a portable
+; copy has no uninstaller they stay until you delete them yourself.
+Name: "portablestartmenu"; Description: "Create a &Start menu shortcut (not removed if you delete the folder)"; Flags: unchecked; Check: IsPortable
+Name: "portabledesktop"; Description: "Create a &desktop shortcut (not removed if you delete the folder)"; Flags: unchecked; Check: IsPortable
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -57,6 +62,8 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Check: not IsPortable
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon; Check: not IsPortable
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: portablestartmenu; Check: IsPortable
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: portabledesktop; Check: IsPortable
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent
