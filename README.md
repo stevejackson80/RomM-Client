@@ -101,8 +101,21 @@ starts RPCS3 on the game folder (ISO and PlayStation Store folders work too). Pl
 through RPCS3's SDL handler with its own input profile (`romm`), so your own RPCS3 profiles are untouched. Saves
 (`dev_hdd0/home/00000001/savedata`) sync per game, matched by the game's title ID from its `PARAM.SFO`; a game that keeps its
 save folders under a different name isn't covered. There are no resume points for PS3 games (RPCS3's save states are experimental).
-Dolphin: GameCube pad 1 is mapped to the controller connected when the game starts (Dolphin's own gamepad bindings). Wii games
-need a Wii Remote mapping, which the app doesn't set up yet. Saves sync with the server: each GameCube game gets a memory card
+Dolphin: GameCube pad 1 is mapped to the controller connected when the game starts (Dolphin's own gamepad bindings). Wii games get
+an emulated Wii Remote with a Nunchuk on the same controller:
+
+| Wii | Controller |
+|---|---|
+| A / B | A (south) / right trigger or B (east) |
+| 1 / 2 | X / Y |
+| - / + / Home | Back / Start / Guide |
+| D-pad | D-pad |
+| Pointer | right stick (moves the cursor like a mouse; click the stick to recentre) |
+| Shake the Remote | right shoulder |
+| Nunchuk stick / C / Z | left stick / left shoulder / left trigger |
+| Shake the Nunchuk | click the left stick |
+
+Games that need to be tilted or swung (steering by tilting the Remote, for example) have no mapping yet. Saves sync with the server: each GameCube game gets a memory card
 file of its own, and a Wii game's save folder is found from the game ID on its disc (ISO, WBFS, RVZ, WIA and CISO images; a GCZ
 image can't be read cheaply, so its saves aren't synced). There is no resume point for Dolphin games.
 Nintendo Switch is intentionally not included.

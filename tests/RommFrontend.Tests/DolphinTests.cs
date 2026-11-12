@@ -190,4 +190,71 @@ public sealed class DolphinTests : IDisposable
         var ini = new IniFile(Path.Combine(ctx.InstallDir, "User", "Config", "Dolphin.ini"));
         Assert.Null(ini.Get("Core", "MemcardAPath"));
     }
+
+    // ------------------------------------------------------------------ Wii Remote
+
+    [Fact]
+    public void A_wii_game_gets_an_emulated_wii_remote_with_a_nunchuk_on_the_connected_pad()
+    {
+        var ctx = Context(new GamepadInfo("Xbox Series X Controller", GamepadFamily.Xbox), EmulatorHost.Windows, "wii", Disc("wii.iso", 0, "RMGE01"));
+        EmulatorCatalog.ById("dolphin")!.Configure!(ctx);
+
+        var ini = new IniFile(Path.Combine(ctx.InstallDir, "User", "Config", "WiimoteNew.ini"));
+        Assert.Equal("1", ini.Get("Wiimote1", "Source"));                          // an emulated remote, not a real one
+        Assert.Equal("XInput/0/Gamepad", ini.Get("Wiimote1", "Device"));
+        Assert.Equal("Nunchuk", ini.Get("Wiimote1", "Extension"));
+        Assert.Equal("`Button A`", ini.Get("Wiimote1", "Buttons/A"));
+        Assert.Equal("`Trigger R` | `Button B`", ini.Get("Wiimote1", "Buttons/B"));
+        Assert.Equal("`Start`", ini.Get("Wiimote1", "Buttons/+"));
+        Assert.Equal("`Pad N`", ini.Get("Wiimote1", "D-Pad/Up"));
+        Assert.Equal("`Right Y+`", ini.Get("Wiimote1", "IR/Up"));                  // the pointer is the right stick...
+        Assert.Equal("True", ini.Get("Wiimote1", "IR/Relative Input"));            // ...moving the cursor like a mouse
+        Assert.Equal("`Left Y+`", ini.Get("Wiimote1", "Nunchuk/Stick/Up"));
+        Assert.Equal("`Shoulder L`", ini.Get("Wiimote1", "Nunchuk/Buttons/C"));
+        Assert.Equal("`Trigger L`", ini.Get("Wiimote1", "Nunchuk/Buttons/Z"));
+        Assert.Equal("`Shoulder R`", ini.Get("Wiimote1", "Shake/Z"));
+    }
+
+    [Fact]
+    public void The_wii_remote_uses_the_same_pad_naming_as_the_gamecube_pad_on_each_system()
+    {
+        var linux = Context(new GamepadInfo("PS4 Controller", GamepadFamily.PlayStation), EmulatorHost.Linux, "wii", Disc("w.iso", 0, "RMGE01"));
+        EmulatorCatalog.ById("dolphin")!.Configure!(linux);
+        var wii = new IniFile(Path.Combine(linux.InstallDir, "User", "Config", "WiimoteNew.ini"));
+        var gc = new IniFile(Path.Combine(linux.InstallDir, "User", "Config", "GCPadNew.ini"));
+        Assert.Equal("SDL/0/PS4 Controller", wii.Get("Wiimote1", "Device"));
+        Assert.Equal(gc.Get("GCPad1", "Device"), wii.Get("Wiimote1", "Device"));      // a Wii game can still use a GameCube controller
+    }
+
+    [Fact]
+    public void A_gamecube_game_or_no_controller_leaves_the_wii_remote_alone()
+    {
+        var gameCube = Context(new GamepadInfo("Controller", GamepadFamily.Other), EmulatorHost.Windows, "ngc", Disc("gc.iso", 0, "GALE01"));
+        EmulatorCatalog.ById("dolphin")!.Configure!(gameCube);
+        Assert.False(File.Exists(Path.Combine(gameCube.InstallDir, "User", "Config", "WiimoteNew.ini")));
+        Assert.True(File.Exists(Path.Combine(gameCube.InstallDir, "User", "Config", "GCPadNew.ini")));
+
+        var noPad = Context(null, EmulatorHost.Windows, "wii", Disc("w2.iso", 0, "RMGE01"));
+        EmulatorCatalog.ById("dolphin")!.Configure!(noPad);
+        Assert.False(File.Exists(Path.Combine(noPad.InstallDir, "User", "Config", "WiimoteNew.ini")));
+    }
+
+    /// <summary>Every pad control named in the mappings is one Dolphin really gives an XInput or SDL gamepad (from its source).</summary>
+    [Fact]
+    public void Only_real_dolphin_gamepad_control_names_are_used()
+    {
+        string[] real =
+        [
+            "Button A", "Button B", "Button X", "Button Y", "Back", "Start", "Guide", "Thumb L", "Thumb R", "Shoulder L", "Shoulder R",
+            "Pad N", "Pad S", "Pad W", "Pad E", "Trigger L", "Trigger R", "Motor L", "Motor R",
+            "Left X-", "Left X+", "Left Y-", "Left Y+", "Right X-", "Right X+", "Right Y-", "Right Y+",
+        ];
+        var used = DolphinControls.WiimoteBindings.Concat(DolphinControls.Bindings)
+            .SelectMany(b => System.Text.RegularExpressions.Regex.Matches(b.Binding, "`([^`]+)`").Select(m => m.Groups[1].Value))
+            .Distinct().ToList();
+        Assert.NotEmpty(used);
+        Assert.Empty(used.Except(real));
+
+        Assert.Equal(DolphinControls.WiimoteBindings.Length, DolphinControls.WiimoteBindings.Select(b => b.Control).Distinct().Count());   // no control set twice
+    }
 }
