@@ -97,7 +97,9 @@ have no Linux build in the app yet.
 
 Add or change emulators in `Core/Emulators/EmulatorCatalog.cs` and platform aliases in `PlatformCatalog.cs`.
 Dolphin: GameCube pad 1 is mapped to the controller connected when the game starts (Dolphin's own gamepad bindings). Wii games
-need a Wii Remote mapping, which the app doesn't set up yet.
+need a Wii Remote mapping, which the app doesn't set up yet. Saves sync with the server: each GameCube game gets a memory card
+file of its own, and a Wii game's save folder is found from the game ID on its disc (ISO, WBFS, RVZ, WIA and CISO images; a GCZ
+image can't be read cheaply, so its saves aren't synced). There is no resume point for Dolphin games.
 Nintendo Switch is intentionally not included.
 
 ## Known limits

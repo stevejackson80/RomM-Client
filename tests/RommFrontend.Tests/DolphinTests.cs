@@ -66,13 +66,13 @@ public sealed class DolphinTests : IDisposable
         Assert.Equal(expected, DolphinControls.DeviceFor(new GamepadInfo(name, family), linux ? EmulatorHost.Linux : EmulatorHost.Windows));
     }
 
-    private LaunchContext Context(GamepadInfo? pad, EmulatorHost host)
+    private LaunchContext Context(GamepadInfo? pad, EmulatorHost host, string platform = "ngc", string? rom = null, int romId = 0)
     {
         var paths = new AppPaths(_root);
         return new LaunchContext
         {
-            RomPath = Path.Combine(_root, "game.iso"), InstallDir = Path.Combine(_root, "dolphin"), ExePath = Path.Combine(_root, "dolphin", "Dolphin.exe"),
-            PlatformSlug = "ngc", BiosFiles = [], Paths = paths, Host = host, Gamepad = pad,
+            RomPath = rom ?? Path.Combine(_root, "game.iso"), InstallDir = Path.Combine(_root, "dolphin"), ExePath = Path.Combine(_root, "dolphin", "Dolphin.exe"),
+            PlatformSlug = platform, BiosFiles = [], Paths = paths, Host = host, Gamepad = pad, RomId = romId,
         };
     }
 
@@ -106,5 +106,88 @@ public sealed class DolphinTests : IDisposable
 
         var ini = new IniFile(Path.Combine(later.InstallDir, "User", "Config", "GCPadNew.ini"));
         Assert.Equal("SDL/0/PS5 Controller", ini.Get("GCPad1", "Device"));
+    }
+
+    // ------------------------------------------------------------------ saves
+
+    private string Disc(string name, int offset, string id, byte[]? magic = null)
+    {
+        var bytes = new byte[offset + 0x100];
+        magic?.CopyTo(bytes, 0);
+        Encoding.ASCII.GetBytes(id).CopyTo(bytes, offset);
+        var path = Path.Combine(_root, name);
+        File.WriteAllBytes(path, bytes);
+        return path;
+    }
+
+    [Fact]
+    public void The_game_id_is_read_from_wherever_each_disc_format_keeps_it()
+    {
+        Assert.Equal("RMGE", DolphinSaves.GameId(Disc("game.iso", 0, "RMGE01")));
+        Assert.Equal("GALE", DolphinSaves.GameId(Disc("gc.gcm", 0, "GALE01")));
+        Assert.Equal("SOUP", DolphinSaves.GameId(Disc("game.wbfs", 0x200, "SOUP01", Encoding.ASCII.GetBytes("WBFS"))));
+        Assert.Equal("R3DE", DolphinSaves.GameId(Disc("game.rvz", 0x58, "R3DE01", [(byte)'R', (byte)'V', (byte)'Z', 1])));
+        Assert.Equal("R3DE", DolphinSaves.GameId(Disc("game.wia", 0x58, "R3DE01", [(byte)'W', (byte)'I', (byte)'A', 1])));
+        Assert.Equal("RSBE", DolphinSaves.GameId(Disc("game.ciso", 0x8000, "RSBE01", Encoding.ASCII.GetBytes("CISO"))));
+    }
+
+    [Fact]
+    public void Something_that_is_not_a_readable_disc_has_no_game_id()
+    {
+        File.WriteAllBytes(Path.Combine(_root, "zeros.iso"), new byte[0x300]);
+        File.WriteAllBytes(Path.Combine(_root, "tiny.iso"), [1, 2]);
+        File.WriteAllBytes(Path.Combine(_root, "game.gcz"), [0x01, 0xC0, 0x0B, 0xB1, 0, 0, 0, 0, 0, 0, 0, 0]);
+        Assert.Null(DolphinSaves.GameId(Path.Combine(_root, "zeros.iso")));
+        Assert.Null(DolphinSaves.GameId(Path.Combine(_root, "tiny.iso")));
+        Assert.Null(DolphinSaves.GameId(Path.Combine(_root, "game.gcz")));   // compressed: not readable cheaply
+        Assert.Null(DolphinSaves.GameId(Path.Combine(_root, "missing.iso")));
+    }
+
+    [Fact]
+    public void A_wii_game_is_saved_in_the_folder_named_after_its_id_in_hex()
+    {
+        Assert.Equal("524d4745", DolphinSaves.TitleFolderName("RMGE"));
+
+        var ctx = Context(null, EmulatorHost.Windows, "wii", Disc("wii.iso", 0, "RMGE01"));
+        var item = Assert.Single(DolphinSaves.Items(ctx));
+        Assert.True(item.IsFolder);
+        Assert.Equal(Path.Combine(ctx.InstallDir, "User", "Wii", "title", "00010000", "524d4745"), item.LocalPath);
+        Assert.Equal("524d4745.zip", item.ServerFileName);
+        Assert.Equal("dolphin", item.Emulator);
+    }
+
+    [Fact]
+    public void A_wii_game_whose_id_cannot_be_read_is_not_synced_rather_than_guessed_at()
+    {
+        File.WriteAllBytes(Path.Combine(_root, "odd.iso"), new byte[0x300]);
+        Assert.Empty(DolphinSaves.Items(Context(null, EmulatorHost.Windows, "wii", Path.Combine(_root, "odd.iso"))));
+    }
+
+    [Fact]
+    public void Each_gamecube_game_gets_a_memory_card_of_its_own_in_slot_a()
+    {
+        var one = Context(null, EmulatorHost.Windows, "ngc", Disc("a.iso", 0, "GALE01"), romId: 7);
+        var two = Context(null, EmulatorHost.Windows, "ngc", Disc("b.iso", 0, "GZLE01"), romId: 8);
+        var dolphin = EmulatorCatalog.ById("dolphin")!;
+        dolphin.Configure!(one);
+
+        var ini = new IniFile(Path.Combine(one.InstallDir, "User", "Config", "Dolphin.ini"));
+        Assert.Equal("1", ini.Get("Core", "SlotA"));
+        Assert.Equal(DolphinSaves.GameCubeCard(one), ini.Get("Core", "MemcardAPath"));
+        Assert.EndsWith("romm-7.raw", DolphinSaves.GameCubeCard(one));
+        Assert.EndsWith("romm-8.raw", DolphinSaves.GameCubeCard(two));
+
+        var item = Assert.Single(dolphin.SaveItems!(one));
+        Assert.False(item.IsFolder);
+        Assert.Equal(DolphinSaves.GameCubeCard(one), item.LocalPath);
+    }
+
+    [Fact]
+    public void A_wii_game_leaves_the_memory_card_settings_alone()
+    {
+        var ctx = Context(null, EmulatorHost.Windows, "wii", Disc("w.iso", 0, "RMGE01"));
+        EmulatorCatalog.ById("dolphin")!.Configure!(ctx);
+        var ini = new IniFile(Path.Combine(ctx.InstallDir, "User", "Config", "Dolphin.ini"));
+        Assert.Null(ini.Get("Core", "MemcardAPath"));
     }
 }

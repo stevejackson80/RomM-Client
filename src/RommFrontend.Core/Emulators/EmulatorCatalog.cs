@@ -204,9 +204,11 @@ public static class EmulatorCatalog
                 ini.Set("Display", "Fullscreen", "True");
                 ini.Set("Interface", "ConfirmStop", "False");
                 ini.Set("Interface", "UsePanicHandlers", "False");
+                DolphinSaves.Configure(ctx, ini);   // a memory card of its own for each GameCube game
                 ini.Save();
                 DolphinControls.Apply(ctx);   // a fresh Dolphin has no controller mapped
             },
+            SaveItems = DolphinSaves.Items,
             BuildArguments = ctx => $"--batch --exec={Q(ctx.RomPath)}",
         },
         new()

@@ -1,0 +1,83 @@
+using System.Text;
+using RommFrontend.Core.Saves;
+
+namespace RommFrontend.Core.Emulators;
+
+/// <summary>
+/// Where Dolphin keeps a game's save data, for syncing it with the server.
+/// A Wii game's save is a folder named after the game's ID (<c>User/Wii/title/00010000/&lt;ID as hex&gt;</c>), so it is found
+/// by reading the ID from the disc and synced in place. GameCube games all share one memory card by default, which can't be
+/// split per game, so each game is given a memory card file of its own (like DuckStation and PCSX2 here) and that file is synced.
+/// </summary>
+public static class DolphinSaves
+{
+    /// <summary>Wii saves belong to this "title type": it is what discs (as opposed to channels) use.</summary>
+    private const string WiiDiscTitleType = "00010000";
+
+    /// <summary>The 4-letter game ID (for example "RMGE") of a disc image, or null when it can't be read.</summary>
+    public static string? GameId(string path)
+    {
+        try
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var magic = ReadAt(file, 0, 4);
+            if (magic is null) return null;
+
+            // Where the 128-byte disc header (starting with the 6-letter game ID) sits depends on the file format.
+            var offset = Encoding.ASCII.GetString(magic) switch
+            {
+                "WBFS" => 0x200L,        // WBFS keeps a copy of the disc header after its own
+                "WIA\u0001" or "RVZ\u0001" => 0x58L,   // WIA / RVZ: stored uncompressed in the file header
+                "CISO" => 0x8000L,       // CISO: the disc follows a 32 KB header
+                _ => IsGcz(magic) ? -1L : 0L,   // a plain disc image (ISO, GCM) starts with it; GCZ is compressed, so can't be read cheaply
+            };
+            if (offset < 0) return null;
+
+            var id = ReadAt(file, offset, 4);
+            if (id is null || !id.All(b => b is >= 0x30 and <= 0x7A)) return null;   // letters and digits only, or this isn't a disc
+            return Encoding.ASCII.GetString(id);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private static bool IsGcz(byte[] magic) => magic[0] == 0x01 && magic[1] == 0xC0 && magic[2] == 0x0B && magic[3] == 0xB1;
+
+    private static byte[]? ReadAt(FileStream file, long offset, int count)
+    {
+        if (file.Length < offset + count) return null;
+        file.Seek(offset, SeekOrigin.Begin);
+        var buffer = new byte[count];
+        return file.Read(buffer, 0, count) == count ? buffer : null;
+    }
+
+    /// <summary>The ID as Dolphin writes it in a folder name: the four letters' codes in hex, lower case.</summary>
+    public static string TitleFolderName(string gameId) => Convert.ToHexString(Encoding.ASCII.GetBytes(gameId)).ToLowerInvariant();
+
+    private static bool IsWii(LaunchContext ctx) => PlatformCatalog.Canonical(ctx.PlatformSlug) == "wii";
+
+    /// <summary>This Wii game's whole save folder, or null when the game's ID can't be read.</summary>
+    public static string? WiiSaveFolder(LaunchContext ctx) =>
+        GameId(ctx.RomPath) is { } id
+            ? Path.Combine(ctx.InstallDir, "User", "Wii", "title", WiiDiscTitleType, TitleFolderName(id))
+            : null;
+
+    /// <summary>The memory card file given to this GameCube game.</summary>
+    public static string GameCubeCard(LaunchContext ctx) =>
+        Path.Combine(ctx.InstallDir, "User", "GC", $"romm-{(ctx.RomId > 0 ? ctx.RomId.ToString() : EmulatorSaves.SafeFileName(Path.GetFileNameWithoutExtension(ctx.RomPath)))}.raw");
+
+    public static IReadOnlyList<SaveItem> Items(LaunchContext ctx)
+    {
+        if (IsWii(ctx))
+            return WiiSaveFolder(ctx) is { } folder ? [new SaveItem("autosave", SaveKind.Save, folder, "dolphin", IsFolder: true)] : [];
+        return [new SaveItem("autosave", SaveKind.Save, GameCubeCard(ctx), "dolphin")];
+    }
+
+    /// <summary>Gives a GameCube game its own memory card in slot A (Wii games keep their saves in Dolphin's Wii storage and need nothing).</summary>
+    public static void Configure(LaunchContext ctx, IniFile ini)
+    {
+        if (IsWii(ctx)) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(GameCubeCard(ctx))!);
+        ini.Set("Core", "SlotA", "1");                       // 1 = a memory card file (Dolphin's default is a shared folder of saves)
+        ini.Set("Core", "MemcardAPath", GameCubeCard(ctx));  // this game's own file; Dolphin creates it on first use
+    }
+}

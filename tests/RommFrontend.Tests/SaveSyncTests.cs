@@ -282,6 +282,35 @@ public sealed class SaveSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task A_wii_save_folder_with_its_data_subfolder_round_trips_through_the_server()
+    {
+        // Dolphin's Wii save: User/Wii/title/00010000/<id in hex>/data/..., found from the game's disc.
+        var disc = Path.Combine(_root, "work", "wii.iso");
+        Directory.CreateDirectory(Path.GetDirectoryName(disc)!);
+        var header = new byte[0x100];
+        System.Text.Encoding.ASCII.GetBytes("RMGE01").CopyTo(header, 0);
+        File.WriteAllBytes(disc, header);
+        var ctx = new RommFrontend.Core.Emulators.LaunchContext
+        {
+            RomPath = disc, InstallDir = Path.Combine(_root, "work", "dolphin"), ExePath = "x", PlatformSlug = "wii", BiosFiles = [],
+            Paths = new RommFrontend.Core.Storage.AppPaths(Path.Combine(_root, "work")), RomId = 1,
+        };
+        var item = Assert.Single(RommFrontend.Core.Emulators.DolphinSaves.Items(ctx));
+        WriteLocal(Path.Combine(item.LocalPath, "data", "RMGE.dat"), "wii progress");
+        WriteLocal(Path.Combine(item.LocalPath, "data", "banner.bin"), "banner");
+
+        var svc = Service();
+        Assert.Equal(1, await svc.PushChangesAsync(Rom, [item], default));
+        Assert.Equal("524d4745.zip", _server.Saves[0].FileName);
+
+        Directory.Delete(item.LocalPath, true);
+        await svc.DownloadAsync(Rom, (await svc.InspectAsync(Rom, [item], default)).Items[0], default);
+
+        Assert.Equal("wii progress", File.ReadAllText(Path.Combine(item.LocalPath, "data", "RMGE.dat")));
+        Assert.Equal("banner", File.ReadAllText(Path.Combine(item.LocalPath, "data", "banner.bin")));
+    }
+
+    [Fact]
     public async Task Discarding_a_stale_resume_point_keeps_a_backup()
     {
         var svc = Service();
