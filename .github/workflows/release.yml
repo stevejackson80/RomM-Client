@@ -62,15 +62,28 @@ jobs:
       # The installer must be able to put the app in a folder and have it start; a quick portable install proves that.
       - name: Check a silent portable install
         shell: powershell
+        timeout-minutes: 5
         run: |
           $setup = Get-ChildItem installer-out -Filter *.exe | Select-Object -First 1
           $dir = Join-Path $env:RUNNER_TEMP 'portable-check'
-          Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/NORESTART', '/PORTABLE=1', "/DIR=$dir" -Wait
-          # The setup program can hand over to a second copy of itself, so wait for the files rather than for the first process.
+          $log = Join-Path $env:RUNNER_TEMP 'portable-install.log'
+          # /SUPPRESSMSGBOXES: a message box would wait forever on a runner service, which has no desktop to show it on.
+          $proc = Start-Process $setup.FullName -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/PORTABLE=1', "/DIR=$dir", "/LOG=$log"
+          if (-not $proc.WaitForExit(120000)) {
+            Write-Host 'The installer did not finish within 2 minutes; its log so far:'
+            if (Test-Path $log) { Get-Content $log -Tail 40 }
+            Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'RommClient-Setup*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+            throw 'The installer hung.'
+          }
+          # The setup program can hand over to a second copy of itself, so also wait for the files.
           for ($i = 0; $i -lt 60 -and -not (Test-Path "$dir\RommFrontend.exe"); $i++) { Start-Sleep 1 }
-          if (-not (Test-Path "$dir\RommFrontend.exe")) { throw 'The portable install did not put the app in the chosen folder.' }
+          if (-not (Test-Path "$dir\RommFrontend.exe")) {
+            if (Test-Path $log) { Get-Content $log -Tail 40 }
+            throw 'The portable install did not put the app in the chosen folder.'
+          }
           if (Test-Path "$dir\installed.marker") { throw 'A portable install must not carry the installed marker.' }
-          $p = Start-Process "$dir\RommFrontend.exe" -ArgumentList '--controllers' -Wait -PassThru
+          $p = Start-Process "$dir\RommFrontend.exe" -ArgumentList '--controllers' -PassThru
+          if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; throw 'The installed app did not finish its controller check within a minute.' }
           if ($p.ExitCode -ne 0) { throw "The installed app did not start properly (exit code $($p.ExitCode))" }
 
       - uses: actions/upload-artifact@v7
