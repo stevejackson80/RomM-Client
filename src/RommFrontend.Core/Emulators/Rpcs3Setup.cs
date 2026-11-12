@@ -27,9 +27,10 @@ public static class Rpcs3Setup
     public static string? CheckFirmware(IReadOnlyList<string> biosFiles, string installDir) =>
         FirmwareInstalled(installDir) || FindPup(biosFiles) is not null ? null : FirmwareMissing;
 
-    /// <summary>RPCS3 keeps its settings in config/config.yml on Windows but straight in its data folder on Linux.</summary>
-    public static string ConfigFile(LaunchContext ctx) =>
-        ctx.Host.IsLinux ? Path.Combine(ctx.InstallDir, "config.yml") : Path.Combine(ctx.InstallDir, "config", "config.yml");
+    /// <summary>RPCS3 keeps its settings (config.yml, input profiles) in a "config" folder on Windows but straight in its data folder on Linux.</summary>
+    public static string ConfigDir(LaunchContext ctx) => ctx.Host.IsLinux ? ctx.InstallDir : Path.Combine(ctx.InstallDir, "config");
+
+    public static string ConfigFile(LaunchContext ctx) => Path.Combine(ConfigDir(ctx), "config.yml");
 
     /// <summary>The settings this app needs, on top of whatever RPCS3 has written itself (a file that doesn't exist yet is started).</summary>
     public static void Configure(LaunchContext ctx)
@@ -41,6 +42,7 @@ public static class Rpcs3Setup
         settings.Set("Miscellaneous", "Show shader compilation hint", "false");
         settings.Set("Miscellaneous", "Show autosave/autoload hint", "false");
         settings.Save();
+        Rpcs3Controls.Apply(ctx);   // a fresh RPCS3 has player 1 on the keyboard
     }
 
     /// <summary>Installs the firmware the first time (RPCS3 does this on its own and exits), and says plainly when it can't.</summary>

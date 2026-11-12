@@ -1,0 +1,71 @@
+using System.Text;
+
+namespace RommFrontend.Core.Emulators;
+
+/// <summary>
+/// Controls for RPCS3. A fresh RPCS3 maps player 1 to the keyboard, so a game started from a controller-driven frontend would
+/// have no working pad. The app writes its own input profile ("romm") for the connected controller and starts the game with
+/// it (<c>--input-config romm</c>), leaving the player's own profiles alone. It uses RPCS3's SDL pad handler, which reads every
+/// pad SDL recognises (Xbox, PlayStation, Switch Pro...) on both Windows and Linux, names a pad "&lt;SDL name&gt; 1", and has these
+/// default button names (taken from RPCS3's sdl_pad_handler).
+/// </summary>
+public static class Rpcs3Controls
+{
+    public const string ProfileName = "romm";
+
+    /// <summary>The PlayStation control, then the SDL pad control that drives it.</summary>
+    internal static readonly (string Control, string Button)[] Buttons =
+    [
+        ("Left Stick Left", "LS X-"), ("Left Stick Down", "LS Y-"), ("Left Stick Right", "LS X+"), ("Left Stick Up", "LS Y+"),
+        ("Right Stick Left", "RS X-"), ("Right Stick Down", "RS Y-"), ("Right Stick Right", "RS X+"), ("Right Stick Up", "RS Y+"),
+        ("Start", "Start"), ("Select", "Back"), ("PS Button", "Guide"),
+        ("Square", "West"), ("Cross", "South"), ("Circle", "East"), ("Triangle", "North"),
+        ("Left", "Left"), ("Down", "Down"), ("Right", "Right"), ("Up", "Up"),
+        ("R1", "RB"), ("R2", "RT"), ("R3", "RS"), ("L1", "LB"), ("L2", "LT"), ("L3", "LS"),
+    ];
+
+    /// <summary>Numbers the SDL handler starts from (its own defaults): without them a stick with no dead zone would drift.</summary>
+    internal static readonly (string Setting, string Value)[] Tuning =
+    [
+        ("Left Stick Deadzone", "8000"), ("Right Stick Deadzone", "8000"),
+        ("Left Stick Anti-Deadzone", "4259"), ("Right Stick Anti-Deadzone", "4259"),
+        ("Left Trigger Threshold", "0"), ("Right Trigger Threshold", "0"),
+        ("Color Value R", "0"), ("Color Value G", "0"), ("Color Value B", "20"),
+        ("Blink LED when battery is below 20%", "false"), ("Use LED as a battery indicator", "false"),
+        ("LED battery indicator brightness", "10"), ("Player LED enabled", "true"),
+    ];
+
+    /// <summary>How RPCS3's SDL handler names the first pad of that name.</summary>
+    public static string DeviceName(GamepadInfo pad) => pad.Name + " 1";
+
+    private static string Quote(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+
+    /// <summary>The profile file: player 1 on the connected pad, nobody else.</summary>
+    public static string ProfileText(GamepadInfo pad)
+    {
+        var text = new StringBuilder();
+        text.AppendLine("Player 1 Input:");
+        text.AppendLine("  Handler: SDL");
+        text.AppendLine("  Device: " + Quote(DeviceName(pad)));
+        text.AppendLine("  Config:");
+        foreach (var (control, button) in Buttons) text.AppendLine($"    {control}: {button}");
+        foreach (var (setting, value) in Tuning) text.AppendLine($"    {setting}: {value}");
+        text.AppendLine("  Buddy Device: \"\"");
+        return text.ToString();
+    }
+
+    /// <summary>RPCS3's global input profiles live in input_configs/global under its settings folder.</summary>
+    public static string ProfilePath(LaunchContext ctx) =>
+        Path.Combine(Rpcs3Setup.ConfigDir(ctx), "input_configs", "global", ProfileName + ".yml");
+
+    /// <summary>Writes the profile for the connected controller. With none connected nothing is written and the game is started without it.</summary>
+    public static void Apply(LaunchContext ctx)
+    {
+        if (ctx.Gamepad is not { } pad) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(ProfilePath(ctx))!);
+        File.WriteAllText(ProfilePath(ctx), ProfileText(pad), new UTF8Encoding(false));
+    }
+
+    /// <summary>The command-line option that makes RPCS3 use the profile, or "" when no controller is connected.</summary>
+    public static string Argument(LaunchContext ctx) => ctx.Gamepad is null ? "" : $" --input-config {ProfileName}";
+}

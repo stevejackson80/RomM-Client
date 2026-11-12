@@ -106,6 +106,11 @@ public sealed class EmulatorDefinition
     public Action<LaunchContext>? Configure { get; init; }
     public required Func<LaunchContext, string> BuildArguments { get; init; }
     /// <summary>
+    /// Optional: turns the path the cache hands over into what the emulator is started with (for example the game folder inside
+    /// an unpacked ZIP). Used wherever the game's path is needed, so saves and launching agree.
+    /// </summary>
+    public Func<string, string>? ResolveRomPath { get; init; }
+    /// <summary>
     /// Optional step run once the game file is on disk and before the emulator starts (e.g. making a 3DS game Azahar accepts).
     /// May take a while, so it reports progress; throw to stop the launch with a message for the player.
     /// </summary>

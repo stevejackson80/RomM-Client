@@ -403,7 +403,14 @@ public static class EmulatorCatalog
             CheckFirmware = Rpcs3Setup.CheckFirmware,
             Configure = Rpcs3Setup.Configure,
             Prepare = (ctx, ct) => Rpcs3Setup.PrepareAsync(ctx, ct),
-            BuildArguments = ctx => $"--no-gui --fullscreen {Q(ctx.RomPath)}",
+            // A game is usually one ZIP holding the game's folders: it is unpacked once and RPCS3 is given the game folder.
+            ResolveRomPath = Rpcs3Games.Resolve,
+            PrepareRom = (ctx, progress, ct) => Rpcs3Games.PrepareAsync(ctx, progress, ct),
+            SaveItems = Rpcs3Saves.Items,
+            RestoreSaves = Rpcs3Saves.Restore,
+            ClearSaves = Rpcs3Saves.Clear,
+            CaptureSaves = Rpcs3Saves.Capture,
+            BuildArguments = ctx => $"--no-gui --fullscreen{Rpcs3Controls.Argument(ctx)} {Q(ctx.RomPath)}",
         },
     ];
 

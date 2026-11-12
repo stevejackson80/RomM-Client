@@ -87,7 +87,7 @@ build in the app yet.
 |---|---|
 | PS1 | DuckStation |
 | PS2 | PCSX2 |
-| PS3 | RPCS3 (installs `PS3UPDAT.PUP` from the RomM firmware on first run; PS3 saves, resume points and controller mapping aren't set up yet) |
+| PS3 | RPCS3 (installs `PS3UPDAT.PUP` from the RomM firmware on first run) |
 | GameCube, Wii | Dolphin |
 | Wii U | Cemu |
 | 3DS | Azahar |
@@ -96,6 +96,11 @@ build in the app yet.
 | NES, SNES, N64, GB/GBC/GBA, Genesis/SMS/Game Gear/Sega CD, 32X, Saturn, Dreamcast, Atari, Lynx, Jaguar, PC Engine, Neo Geo, arcade, 3DO, WonderSwan, and more | RetroArch + libretro core |
 
 Add or change emulators in `Core/Emulators/EmulatorCatalog.cs` and platform aliases in `PlatformCatalog.cs`.
+PS3 games are usually kept on the server as one ZIP holding the game's folders; the app unpacks it once (removing the ZIP) and
+starts RPCS3 on the game folder (ISO and PlayStation Store folders work too). Player 1 is mapped to the connected controller
+through RPCS3's SDL handler with its own input profile (`romm`), so your own RPCS3 profiles are untouched. Saves
+(`dev_hdd0/home/00000001/savedata`) sync per game, matched by the game's title ID from its `PARAM.SFO`; a game that keeps its
+save folders under a different name isn't covered. There are no resume points for PS3 games (RPCS3's save states are experimental).
 Dolphin: GameCube pad 1 is mapped to the controller connected when the game starts (Dolphin's own gamepad bindings). Wii games
 need a Wii Remote mapping, which the app doesn't set up yet. Saves sync with the server: each GameCube game gets a memory card
 file of its own, and a Wii game's save folder is found from the game ID on its disc (ISO, WBFS, RVZ, WIA and CISO images; a GCZ

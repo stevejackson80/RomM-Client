@@ -11,14 +11,15 @@ public sealed class Rpcs3Tests : IDisposable
     public Rpcs3Tests() => Directory.CreateDirectory(_root);
     public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
 
-    private LaunchContext Context(string[]? bios = null, string? exe = null, EmulatorHost? host = null)
+    private LaunchContext Context(string[]? bios = null, string? exe = null, EmulatorHost? host = null, string? rom = null, GamepadInfo? pad = null, int romId = 0)
     {
         var install = Path.Combine(_root, "rpcs3");
         Directory.CreateDirectory(install);
         return new LaunchContext
         {
-            RomPath = Path.Combine(_root, "game.iso"), InstallDir = install, ExePath = exe ?? Path.Combine(install, "rpcs3.exe"),
+            RomPath = rom ?? Path.Combine(_root, "game.iso"), InstallDir = install, ExePath = exe ?? Path.Combine(install, "rpcs3.exe"),
             PlatformSlug = "ps3", BiosFiles = bios ?? [], Paths = new AppPaths(_root), Host = host ?? EmulatorHost.Windows,
+            Gamepad = pad, RomId = romId,
         };
     }
 
@@ -191,5 +192,269 @@ public sealed class Rpcs3Tests : IDisposable
         Assert.Contains("could not install", ex.Message);
         Assert.Contains("exit code 3", ex.Message);
         Assert.False(File.Exists(Rpcs3Setup.FirmwareMarker(ctx.InstallDir)));   // so it is tried again next time
+    }
+
+    // ------------------------------------------------------------------ PARAM.SFO
+
+    /// <summary>A PARAM.SFO holding the given text entries (the real file format: a header, a key table and a data table).</summary>
+    internal static byte[] Sfo(params (string Key, string Value)[] entries)
+    {
+        var keys = new List<byte>();
+        var data = new List<byte>();
+        var table = new List<byte>();
+        foreach (var (key, value) in entries)
+        {
+            var keyOffset = keys.Count;
+            keys.AddRange(System.Text.Encoding.ASCII.GetBytes(key)); keys.Add(0);
+            var valueOffset = data.Count;
+            var bytes = System.Text.Encoding.UTF8.GetBytes(value);
+            data.AddRange(bytes); data.Add(0);
+            table.AddRange(BitConverter.GetBytes((ushort)keyOffset));
+            table.AddRange(BitConverter.GetBytes((ushort)0x0204));            // UTF-8 text
+            table.AddRange(BitConverter.GetBytes((uint)(bytes.Length + 1)));
+            table.AddRange(BitConverter.GetBytes((uint)(bytes.Length + 1)));
+            table.AddRange(BitConverter.GetBytes((uint)valueOffset));
+        }
+        var keyTable = 20 + table.Count;
+        var dataTable = keyTable + keys.Count;
+        var file = new List<byte> { 0, (byte)'P', (byte)'S', (byte)'F' };
+        file.AddRange(BitConverter.GetBytes(0x101u));
+        file.AddRange(BitConverter.GetBytes((uint)keyTable));
+        file.AddRange(BitConverter.GetBytes((uint)dataTable));
+        file.AddRange(BitConverter.GetBytes((uint)entries.Length));
+        file.AddRange(table); file.AddRange(keys); file.AddRange(data);
+        return file.ToArray();
+    }
+
+    [Fact]
+    public void The_title_id_is_read_from_a_param_sfo()
+    {
+        var bytes = Sfo(("CATEGORY", "DG"), ("TITLE", "Some Game"), ("TITLE_ID", "BLUS30443"));
+        Assert.Equal("BLUS30443", RommFrontend.Core.Emulators.Sfo.ReadString(bytes, "TITLE_ID"));
+        Assert.Equal("Some Game", RommFrontend.Core.Emulators.Sfo.ReadString(bytes, "TITLE"));
+        Assert.Null(RommFrontend.Core.Emulators.Sfo.ReadString(bytes, "MISSING"));
+        Assert.Null(RommFrontend.Core.Emulators.Sfo.ReadString([1, 2, 3], "TITLE_ID"));              // not an SFO
+        Assert.Null(RommFrontend.Core.Emulators.Sfo.ReadString(bytes[..30], "TITLE_ID"));            // cut short
+    }
+
+    // ------------------------------------------------------------------ ZIP games
+
+    private static string Disc(string root, string game) => Path.Combine(root, game, "PS3_GAME");
+
+    /// <summary>Makes the ZIP a PS3 game is usually kept as: the game's folders inside, under one top folder.</summary>
+    private string MakeGameZip(string name, string titleId, string top = "Some Game [BLUS30443]")
+    {
+        var dir = Path.Combine(_root, "rom");
+        Directory.CreateDirectory(dir);
+        var zipPath = Path.Combine(dir, name);
+        using var zip = System.IO.Compression.ZipFile.Open(zipPath, System.IO.Compression.ZipArchiveMode.Create);
+        void Add(string path, byte[] bytes) { using var s = zip.CreateEntry(path).Open(); s.Write(bytes); }
+        Add($"{top}/PS3_GAME/PARAM.SFO", Sfo(("TITLE_ID", titleId)));
+        Add($"{top}/PS3_GAME/USRDIR/EBOOT.BIN", [1, 2, 3]);
+        Add($"{top}/PS3_DISC.SFB", [9]);
+        return zipPath;
+    }
+
+    [Fact]
+    public async Task A_zip_game_is_unpacked_once_and_rpcs3_is_given_the_game_folder()
+    {
+        var zip = MakeGameZip("Some Game.zip", "BLUS30443");
+        var rpcs3 = EmulatorCatalog.ById("rpcs3")!;
+
+        // before it is unpacked the path is the ZIP itself
+        Assert.Equal(zip, rpcs3.ResolveRomPath!(zip));
+
+        var progress = new List<string>();
+        await rpcs3.PrepareRom!(Context(rom: zip), new Progress<(string stage, double fraction)>(p => progress.Add(p.stage)), default);
+
+        Assert.False(File.Exists(zip));                                                           // removed: the space is not taken twice
+        var folder = Path.Combine(Path.GetDirectoryName(zip)!, "game", "Some Game [BLUS30443]");
+        Assert.True(File.Exists(Path.Combine(folder, "PS3_GAME", "USRDIR", "EBOOT.BIN")));
+        Assert.False(Directory.Exists(Path.Combine(Path.GetDirectoryName(zip)!, "game.partial")));
+
+        // from then on, the cache's path (still named after the ZIP) resolves to the game folder, which is what RPCS3 boots
+        Assert.Equal(folder, rpcs3.ResolveRomPath!(zip));
+        Assert.Equal("BLUS30443", Rpcs3Games.TitleId(folder));
+
+        // and preparing again does nothing
+        await rpcs3.PrepareRom!(Context(rom: rpcs3.ResolveRomPath!(zip)), null, default);
+    }
+
+    [Fact]
+    public void An_iso_is_passed_to_rpcs3_as_it_is()
+    {
+        var iso = Path.Combine(_root, "rom", "Game.iso");
+        Directory.CreateDirectory(Path.GetDirectoryName(iso)!);
+        File.WriteAllText(iso, "x");
+        Assert.Equal(iso, Rpcs3Games.Resolve(iso));
+    }
+
+    [Fact]
+    public void A_game_already_unpacked_in_the_cache_resolves_to_the_folder_that_holds_ps3_game()
+    {
+        var content = Path.Combine(_root, "rom", "content", "Some Game");
+        Directory.CreateDirectory(Path.Combine(content, "PS3_GAME", "USRDIR"));
+        var biggest = Path.Combine(content, "PS3_GAME", "USRDIR", "data.pkd");   // the cache picks the biggest file as "the game"
+        File.WriteAllText(biggest, "x");
+        Assert.Equal(content, Rpcs3Games.Resolve(biggest));
+
+        // a file beside PS3_GAME (PS3_DISC.SFB) resolves the same way
+        var sfb = Path.Combine(content, "PS3_DISC.SFB");
+        File.WriteAllText(sfb, "x");
+        Assert.Equal(content, Rpcs3Games.Resolve(sfb));
+    }
+
+    [Fact]
+    public void A_game_from_the_playstation_store_is_booted_from_its_folder()
+    {
+        var game = Path.Combine(_root, "psn", "NPUB30001");
+        Directory.CreateDirectory(Path.Combine(game, "USRDIR"));
+        File.WriteAllBytes(Path.Combine(game, "USRDIR", "EBOOT.BIN"), [1]);
+        File.WriteAllBytes(Path.Combine(game, "PARAM.SFO"), Sfo(("TITLE_ID", "NPUB30001")));
+        Assert.Equal(game, Rpcs3Games.BootPath(Path.Combine(_root, "psn")));
+        Assert.Equal("NPUB30001", Rpcs3Games.TitleId(game));
+    }
+
+    [Fact]
+    public void Something_that_is_not_a_ps3_game_has_no_boot_path()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "empty", "docs"));
+        File.WriteAllText(Path.Combine(_root, "empty", "docs", "readme.txt"), "x");
+        Assert.Null(Rpcs3Games.BootPath(Path.Combine(_root, "empty")));
+    }
+
+    // ------------------------------------------------------------------ saves
+
+    /// <summary>A context for a game that has been unpacked, so its title ID can be read.</summary>
+    private LaunchContext UnpackedGame(string titleId, int romId = 7, GamepadInfo? pad = null)
+    {
+        var folder = Path.Combine(_root, "rom", "game", "Game");
+        Directory.CreateDirectory(Path.Combine(folder, "PS3_GAME"));
+        File.WriteAllBytes(Path.Combine(folder, "PS3_GAME", "PARAM.SFO"), Sfo(("TITLE_ID", titleId)));
+        return Context(rom: folder, romId: romId, pad: pad);
+    }
+
+    private static string SaveData(LaunchContext ctx) => Path.Combine(ctx.InstallDir, "dev_hdd0", "home", "00000001", "savedata");
+
+    private static void WriteSave(LaunchContext ctx, string folder, string file, string text, DateTime? when = null)
+    {
+        var path = Path.Combine(SaveData(ctx), folder, file);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+        if (when is { } w) File.SetLastWriteTime(path, w);
+    }
+
+    [Fact]
+    public void A_game_whose_title_id_is_known_has_a_save_folder_to_sync_and_others_have_none()
+    {
+        var rpcs3 = EmulatorCatalog.ById("rpcs3")!;
+        var item = Assert.Single(rpcs3.SaveItems!(UnpackedGame("BLUS30443", romId: 7)));
+        Assert.True(item.IsFolder);
+        Assert.Equal("rpcs3", item.Emulator);
+        Assert.EndsWith(Path.Combine("saves", "rpcs3", "7", "savedata"), item.LocalPath);
+
+        Assert.Empty(rpcs3.SaveItems!(Context(rom: Path.Combine(_root, "game.iso"))));          // an ISO: the ID can't be read
+        Assert.Empty(rpcs3.SaveItems!(Context(rom: Path.Combine(_root, "never-unpacked.zip"))));
+    }
+
+    [Fact]
+    public void After_a_game_closes_only_its_own_changed_save_folders_are_kept()
+    {
+        var ctx = UnpackedGame("BLUS30443");
+        var started = DateTime.Now;
+        WriteSave(ctx, "BLUS30443-AUTOSAVE", "SAVE.DAT", "progress");                              // this game, changed
+        WriteSave(ctx, "BLUS30443-SLOT2", "SAVE.DAT", "old", when: started.AddHours(-3));          // this game, untouched this session
+        WriteSave(ctx, "BLES01234-AUTOSAVE", "SAVE.DAT", "other game");                            // another game, changed
+
+        Rpcs3Saves.Capture(ctx, started);
+
+        var store = Path.Combine(_root, "saves", "rpcs3", "7", "savedata");
+        Assert.Equal("progress", File.ReadAllText(Path.Combine(store, "BLUS30443-AUTOSAVE", "SAVE.DAT")));
+        Assert.False(Directory.Exists(Path.Combine(store, "BLUS30443-SLOT2")));
+        Assert.False(Directory.Exists(Path.Combine(store, "BLES01234-AUTOSAVE")));
+    }
+
+    [Fact]
+    public void Synced_saves_are_put_back_where_rpcs3_looks_and_other_games_are_left_alone()
+    {
+        var ctx = UnpackedGame("BLUS30443");
+        var store = Path.Combine(_root, "saves", "rpcs3", "7", "savedata", "BLUS30443-AUTOSAVE");
+        Directory.CreateDirectory(store);
+        File.WriteAllText(Path.Combine(store, "SAVE.DAT"), "from the server");
+        WriteSave(ctx, "BLUS30443-AUTOSAVE", "SAVE.DAT", "stale local copy");
+        WriteSave(ctx, "BLES01234-AUTOSAVE", "SAVE.DAT", "other game");
+
+        Rpcs3Saves.Restore(ctx);
+
+        Assert.Equal("from the server", File.ReadAllText(Path.Combine(SaveData(ctx), "BLUS30443-AUTOSAVE", "SAVE.DAT")));
+        Assert.Equal("other game", File.ReadAllText(Path.Combine(SaveData(ctx), "BLES01234-AUTOSAVE", "SAVE.DAT")));
+    }
+
+    [Fact]
+    public void Starting_fresh_removes_this_games_saves_and_nobody_elses()
+    {
+        var ctx = UnpackedGame("BLUS30443");
+        WriteSave(ctx, "BLUS30443-AUTOSAVE", "SAVE.DAT", "x");
+        WriteSave(ctx, "BLUS30443-SLOT2", "SAVE.DAT", "x");
+        WriteSave(ctx, "BLES01234-AUTOSAVE", "SAVE.DAT", "keep me");
+
+        Rpcs3Saves.Clear(ctx);
+
+        Assert.False(Directory.Exists(Path.Combine(SaveData(ctx), "BLUS30443-AUTOSAVE")));
+        Assert.False(Directory.Exists(Path.Combine(SaveData(ctx), "BLUS30443-SLOT2")));
+        Assert.True(Directory.Exists(Path.Combine(SaveData(ctx), "BLES01234-AUTOSAVE")));
+    }
+
+    // ------------------------------------------------------------------ controller
+
+    [Fact]
+    public void The_profile_puts_player_one_on_the_connected_pad_through_the_sdl_handler()
+    {
+        var text = Rpcs3Controls.ProfileText(new GamepadInfo("Xbox Series X Controller", GamepadFamily.Xbox));
+        var lines = text.Replace("\r\n", "\n").Split('\n');
+
+        Assert.Equal("Player 1 Input:", lines[0]);
+        Assert.Contains("  Handler: SDL", lines);
+        Assert.Contains("  Device: \"Xbox Series X Controller 1\"", lines);             // the SDL handler numbers pads of one name from 1
+        Assert.Contains("    Cross: South", lines);                                        // RPCS3's own SDL button names
+        Assert.Contains("    Circle: East", lines);
+        Assert.Contains("    Left Stick Left: LS X-", lines);
+        Assert.Contains("    L2: LT", lines);
+        Assert.Contains("    Left Stick Deadzone: 8000", lines);                           // so the stick does not drift
+        Assert.Equal(1, lines.Count(l => l.StartsWith("Player ")));                        // nobody else is configured
+    }
+
+    [Fact]
+    public void A_pad_name_with_quotes_cannot_break_the_profile()
+    {
+        var text = Rpcs3Controls.ProfileText(new GamepadInfo("Pad \"X\" \\ Pro", GamepadFamily.Other));
+        Assert.Contains("  Device: \"Pad \\\"X\\\" \\\\ Pro 1\"", text);
+    }
+
+    [Fact]
+    public void The_profile_is_written_where_rpcs3_reads_input_profiles_on_each_system()
+    {
+        var pad = new GamepadInfo("Controller", GamepadFamily.Other);
+        var windows = Context(pad: pad);
+        var linux = Context(pad: pad, host: EmulatorHost.Linux);
+        Assert.Equal(Path.Combine(windows.InstallDir, "config", "input_configs", "global", "romm.yml"), Rpcs3Controls.ProfilePath(windows));
+        Assert.Equal(Path.Combine(linux.InstallDir, "input_configs", "global", "romm.yml"), Rpcs3Controls.ProfilePath(linux));
+
+        EmulatorCatalog.ById("rpcs3")!.Configure!(windows);
+        Assert.Contains("Handler: SDL", File.ReadAllText(Rpcs3Controls.ProfilePath(windows)));
+    }
+
+    [Fact]
+    public void The_game_is_started_with_the_profile_only_when_a_controller_is_connected()
+    {
+        var rpcs3 = EmulatorCatalog.ById("rpcs3")!;
+        var with = Context(pad: new GamepadInfo("Controller", GamepadFamily.Other));
+        var without = Context();
+
+        Assert.Contains("--input-config romm", rpcs3.BuildArguments(with));
+        Assert.DoesNotContain("--input-config", rpcs3.BuildArguments(without));
+
+        rpcs3.Configure!(without);
+        Assert.False(File.Exists(Rpcs3Controls.ProfilePath(without)));                     // nothing is written without a controller
     }
 }
