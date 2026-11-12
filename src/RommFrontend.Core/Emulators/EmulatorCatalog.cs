@@ -77,6 +77,7 @@ public static class EmulatorCatalog
         Linux = new LinuxBuild(new DirectUrl("https://buildbot.libretro.com/nightly/linux/x86_64/RetroArch.7z"),
             "AppRun", AppImage: "RetroArch-Linux-x86_64.AppImage", ApproxSize: "~190 MB"),
         Platforms = PlatformCatalog.RetroArchCores.Keys.ToArray(),
+        Resume = ResumeSupport.Yes("Saves a state when you quit and loads it when the game starts."),
         Configure = ctx =>
         {
             CopyBios(ctx.BiosFiles, Path.Combine(ctx.InstallDir, "system"));
@@ -90,8 +91,8 @@ public static class EmulatorCatalog
             cfg.Set("sort_savefiles_enable", "false");
             cfg.Set("sort_savestates_enable", "false");
             // Save the game's state when it is closed and pick it up again on the next start, so play resumes where it stopped.
-            cfg.Set("savestate_auto_save", "true");
-            cfg.Set("savestate_auto_load", "true");
+            cfg.Set("savestate_auto_save", ctx.ResumeEnabled ? "true" : "false");
+            cfg.Set("savestate_auto_load", ctx.ResumeEnabled ? "true" : "false");
             // RetroArch's default WASAPI driver fails on devices that expose only a multichannel (e.g. 7.1)
             // shared-mode format: audio is then disabled, nothing throttles the core, and games run far too fast.
             // XAudio2 negotiates stereo through Windows' mixer and works on those devices.
@@ -137,6 +138,7 @@ public static class EmulatorCatalog
             Linux = new LinuxBuild(new GitHubAsset("stenzek/duckstation", @"^DuckStation-x64\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~90 MB",
                 DataLinks: [new(XdgBase.Data, "duckstation")]),
             Platforms = ["psx"],
+            Resume = ResumeSupport.Yes("Saves a state when you quit and loads it when the game starts."),
             Configure = ctx =>
             {
                 Touch(Path.Combine(ctx.InstallDir, "portable.txt"));
@@ -148,7 +150,7 @@ public static class EmulatorCatalog
                 // One memory card per game (named after the game file) so each RomM game has its own save to sync,
                 // and a resume state saved when the game closes.
                 ini.Set("MemoryCards", "Card1Type", "PerGameFileTitle");
-                ini.Set("Main", "SaveStateOnExit", "true");
+                ini.Set("Main", "SaveStateOnExit", ctx.ResumeEnabled ? "true" : "false");
                 ini.Set("Main", "ConfirmPowerOff", "false"); // closing the game (or the controller quit combo) shouldn't ask "are you sure?"
                 DuckStationControls.Apply(ini); // the setup wizard is skipped, so map the controller ourselves
                 ini.Save();
@@ -156,7 +158,7 @@ public static class EmulatorCatalog
             SaveItems = EmulatorSaves.DuckStation,
             CaptureSaves = EmulatorSaves.DuckStationCapture,
             BuildArguments = ctx =>
-                File.Exists(EmulatorSaves.DuckStationResume(ctx))
+                ctx.ResumeEnabled && File.Exists(EmulatorSaves.DuckStationResume(ctx))
                     ? $"-batch -fullscreen -statefile {Q(EmulatorSaves.DuckStationResume(ctx))} -- {Q(ctx.RomPath)}"   // pick up where it was left
                     : $"-batch -fullscreen -- {Q(ctx.RomPath)}",
         },
@@ -168,6 +170,7 @@ public static class EmulatorCatalog
             Linux = new LinuxBuild(new GitHubAsset("PCSX2/pcsx2", @"linux-appimage-x64-Qt\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~60 MB",
                 DataLinks: [new(XdgBase.Config, "PCSX2")]),
             Platforms = ["ps2"],
+            Resume = ResumeSupport.Yes("Saves a state when you quit and loads it when the game starts."),
             Configure = ctx =>
             {
                 Touch(Path.Combine(ctx.InstallDir, "portable.txt"));
@@ -183,7 +186,7 @@ public static class EmulatorCatalog
             SaveItems = EmulatorSaves.Pcsx2,
             CaptureSaves = EmulatorSaves.Pcsx2Capture,
             BuildArguments = ctx =>
-                File.Exists(EmulatorSaves.Pcsx2Resume(ctx))
+                ctx.ResumeEnabled && File.Exists(EmulatorSaves.Pcsx2Resume(ctx))
                     ? $"-batch -fullscreen -statefile {Q(EmulatorSaves.Pcsx2Resume(ctx))} -- {Q(ctx.RomPath)}"
                     : $"-batch -fullscreen -- {Q(ctx.RomPath)}",
         },
@@ -197,6 +200,7 @@ public static class EmulatorCatalog
             Linux = new LinuxBuild(new DolphinLatest(@"-x64\.AppImage$", "Linux x64 (AppImage)"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~95 MB",
                 DataLinks: [new(XdgBase.Config, "dolphin-emu", "User/Config"), new(XdgBase.Data, "dolphin-emu", "User")]),
             Platforms = ["ngc", "wii"],
+            Resume = ResumeSupport.No("Dolphin can load a save state when it starts but has no way to save one when you quit, so the app can't keep a resume point for it yet."),
             Configure = ctx =>
             {
                 Touch(Path.Combine(ctx.InstallDir, "portable.txt"));
@@ -220,6 +224,7 @@ public static class EmulatorCatalog
             Linux = new LinuxBuild(new GitHubAsset("hrydgard/ppsspp", @"anylinux-x86_64\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~50 MB",
                 DataLinks: [new(XdgBase.Config, "ppsspp", "memstick")]),
             Platforms = ["psp"],
+            Resume = ResumeSupport.No("PPSSPP has save states, but the app has no way to make it save one when you quit or load one when it starts, so resume isn't available yet."),
             Configure = ctx =>
             {
                 var ini = new IniFile(Path.Combine(ctx.InstallDir, "memstick", "PSP", "SYSTEM", "ppsspp.ini"));
@@ -242,6 +247,7 @@ public static class EmulatorCatalog
             Linux = new LinuxBuild(new GitHubAsset("melonDS-emu/melonDS", @"appimage-x86_64\.zip$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~35 MB",
                 DataLinks: [new(XdgBase.Config, "melonDS")]),
             Platforms = ["nds"],
+            Resume = ResumeSupport.No("melonDS has save states, but the app has no way to make it save one when you quit or load one when it starts, so resume isn't available yet."),
             Configure = ctx => CopyBios(ctx.BiosFiles, ctx.InstallDir), // bios7/bios9/firmware.bin next to exe (portable)
             SaveItems = EmulatorSaves.MelonDs,
             BuildArguments = ctx => $"-f {Q(ctx.RomPath)}",
@@ -254,6 +260,8 @@ public static class EmulatorCatalog
             Linux = new LinuxBuild(new GitHubAsset("azahar-emu/azahar", @"^azahar\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~100 MB",
                 DataLinks: [new(XdgBase.Config, "azahar-emu", "user/config"), new(XdgBase.Data, "azahar-emu", "user")]),
             Platforms = ["3ds"],
+            Resume = ResumeSupport.Yes("Presses Azahar's quick-save key as the game closes and its quick-load key when it starts."),
+            ResumeLinux = ResumeSupport.No("Azahar can only save and load a state through keyboard shortcuts, and the app can only press them on Windows so far."),
             Configure = ctx =>
             {
                 var sysdata = Path.Combine(ctx.InstallDir, "user", "sysdata"); // portable mode keeps everything beside the exe
@@ -287,6 +295,7 @@ public static class EmulatorCatalog
             SaveItems = EmulatorSaves.Azahar,
             AfterStart = async (ctx, proc, ct) =>
             {
+                if (!ctx.ResumeEnabled) return;
                 var state = EmulatorSaves.AzaharState(ctx);
                 if (state is null || !File.Exists(state)) return;
                 if (!await WaitForGameWindowAsync(proc, TimeSpan.FromSeconds(90), ct)) return;
@@ -299,6 +308,7 @@ public static class EmulatorCatalog
             },
             BeforeStop = async (ctx, proc, ct) =>
             {
+                if (!ctx.ResumeEnabled) return;
                 var state = EmulatorSaves.AzaharState(ctx);
                 if (state is null || !IsGameRunning(proc)) return;
                 var before = File.Exists(state) ? File.GetLastWriteTimeUtc(state) : DateTime.MinValue;
@@ -320,6 +330,7 @@ public static class EmulatorCatalog
             Linux = new LinuxBuild(new GitHubAsset("Cemu-Project/Cemu", @"x86_64\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~60 MB",
                 DataLinks: [new(XdgBase.Config, "Cemu", "portable"), new(XdgBase.Data, "Cemu", "portable")]),
             Platforms = ["wiiu"],
+            Resume = ResumeSupport.No("Cemu has no save states (a Wii U state would be over 1 GB and its developers don't plan to add them)."),
             Configure = ctx => Directory.CreateDirectory(Path.Combine(ctx.InstallDir, "portable")),
             BuildArguments = ctx => $"-f -g {Q(ctx.RomPath)}",
         },
@@ -334,6 +345,7 @@ public static class EmulatorCatalog
             Linux = new LinuxBuild(new GitHubAsset("xemu-project/xemu", @"^xemu-[\d.]+-x86_64\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~20 MB",
                 DataLinks: [new(XdgBase.Data, "xemu/xemu")]),
             Platforms = ["xbox"],
+            Resume = ResumeSupport.No("xemu's snapshots cover the whole Xbox hard disk, not one game, and can only be taken from its menu, so the app can't keep one for each game."),
             CheckFirmware = (files, _) => XboxFiles.Classify(files).Problem(),
             SaveItems = EmulatorSaves.Xemu,
             Configure = ctx =>
@@ -370,6 +382,7 @@ public static class EmulatorCatalog
             Source = new GitHubAsset("xenia-canary/xenia-canary-releases", @"^xenia_canary_windows.*\.zip$"),
             ExeName = "xenia_canary.exe",
             Platforms = ["xbox360"],
+            Resume = ResumeSupport.No("Xenia has no save states, so there is nothing to resume from."),
             Configure = ctx =>
             {
                 Touch(Path.Combine(ctx.InstallDir, "portable.txt"));
@@ -400,6 +413,7 @@ public static class EmulatorCatalog
             Linux = new LinuxBuild(new GitHubAsset("RPCS3/rpcs3-binaries-linux", @"_linux64\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~80 MB",
                 DataLinks: [new(XdgBase.Config, "rpcs3")]),
             Platforms = ["ps3"],
+            Resume = ResumeSupport.No("RPCS3's save states can't be made automatically when a game closes, and a big RPCS3 update can stop older ones from loading, so a resume point could be lost."),
             // PS3 "BIOS" is the official PS3UPDAT.PUP; RPCS3 must install it once before games run.
             CheckFirmware = Rpcs3Setup.CheckFirmware,
             Configure = Rpcs3Setup.Configure,

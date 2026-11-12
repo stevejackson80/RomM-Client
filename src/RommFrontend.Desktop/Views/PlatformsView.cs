@@ -1,3 +1,4 @@
+using RommFrontend.Core.Emulators;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
@@ -108,6 +109,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
         new("Move", Glyph.Move),
         new("Open", Glyph.Confirm),
         new("Page", Glyph.PageLeft, Glyph.PageRight),
+        new("Options", Glyph.Options),
         new("Menu", Glyph.Menu),
         new("Home", Glyph.Back),
     ];
@@ -458,6 +460,38 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
 
     private bool OnTopRow => _tiles.SelectedIndex >= 0 && _tiles.SelectedIndex < Columns();
 
+    /// <summary>A platform's settings: which emulator plays it, and whether its games keep resume points.</summary>
+    private async Task ShowOptionsAsync(PlatformItem item)
+    {
+        var slug = item.Platform.Slug;
+        while (true)
+        {
+            var emulator = ResumeMenu.EmulatorFor(_svc, slug);
+            var choice = _svc.Settings.ResumeForPlatform(slug);
+            // romId -1: no game, so this is what the platform alone decides
+            var resume = ResumePolicy.Resolve(_svc.Settings, emulator, _svc.Emulators.Host, slug, -1);
+            var entries = new List<MenuEntry>
+            {
+                new("play", "Emulator", emulator?.Name ?? "None for this system"),
+                new("play", "Resume points", ResumeMenu.PlatformValue(resume, choice)),
+            };
+            var pick = await _host.ShowMenuAsync("Options", entries,
+                item.Title + " · these apply to every game here unless a game has its own choice");
+            if (pick < 0) return;
+            if (pick != 1) continue;   // the emulator row only shows what is used
+
+            if (!resume.Available)
+            {
+                await _host.ChoiceAsync("Resume points aren't available", ResumeMenu.WhyNot(resume), "OK");
+                continue;
+            }
+            var chosen = await _host.ShowMenuAsync("Resume points", ResumeMenu.PlatformChoices(choice), ResumeMenu.Explain(resume));
+            if (chosen < 0) continue;
+            _svc.Settings.SetResumeForPlatform(slug, ResumeMenu.Choices[chosen]);
+            _svc.SaveSettings();
+        }
+    }
+
     private void Open()
     {
         if (_tiles.SelectedItem is PlatformItem p) _host.Navigate(new GamesView(_svc, _host, p.Platform));
@@ -490,6 +524,9 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
                 return true;
             case InputAction.Down: MoveTilesVertical(1); return true;
             case InputAction.Accept: Open(); return true;
+            case InputAction.Options:
+                if (_tiles.SelectedItem is PlatformItem selected) _ = ShowOptionsAsync(selected);
+                return true;
         }
         return false;   // the shoulder buttons, Back and Menu belong to the main window
     }

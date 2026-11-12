@@ -1,3 +1,4 @@
+using RommFrontend.Core.Emulators;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Animation;
@@ -602,14 +603,45 @@ public sealed partial class GamesView : UserControl, IView
                 new("flag", "Backlog", u.Backlogged ? "On" : "Off"),
                 new("play", "Now playing", u.NowPlaying ? "On" : "Off"),
             };
-            // A Wii game also has a setting that stays on this computer: how its pointer is driven from the controller.
+            // Settings that stay on this computer, below the progress that is saved to the server.
+            var emulator = ResumeMenu.EmulatorFor(_svc, rom.PlatformSlug);
+            var resume = ResumePolicy.Resolve(_svc.Settings, emulator, _svc.Emulators.Host, rom.PlatformSlug ?? "", rom.Id);
+            var resumeRow = -1;
+            if (emulator is not null)
+            {
+                resumeRow = entries.Count;
+                entries.Add(new("play", "Resume point", ResumeMenu.GameValue(resume)));
+            }
             var isWii = WiiPointerMenu.IsWii(rom.PlatformSlug);
-            if (isWii) entries.Add(new("play", "Wii pointer", WiiPointerMenu.Value(_svc.Settings.WiiPointerFor(rom.Id))));
+            var pointerRow = -1;
+            if (isWii)
+            {
+                pointerRow = entries.Count;
+                entries.Add(new("play", "Wii pointer", WiiPointerMenu.Value(_svc.Settings.WiiPointerFor(rom.Id))));
+            }
             var pick = await _host.ShowMenuAsync("Options", entries,
-                g.Title + (isWii ? " · progress is saved to your RomM server, the pointer on this computer" : " · progress is saved to your RomM server"));
+                g.Title + (entries.Count > 6 ? " · progress is saved to your RomM server, the other settings on this computer" : " · progress is saved to your RomM server"));
             if (pick < 0) return;
 
-            if (isWii && pick == 6)
+            if (pick == resumeRow)
+            {
+                if (!resume.Available)
+                {
+                    await _host.ChoiceAsync("Resume point isn't available", ResumeMenu.WhyNot(resume), "OK");
+                    continue;
+                }
+                var platformLevel = ResumePolicy.Resolve(_svc.Settings, emulator, _svc.Emulators.Host, rom.PlatformSlug ?? "", -1);   // what the platform alone says
+                var chosen = await _host.ShowMenuAsync("Resume point", ResumeMenu.GameChoices(_svc.Settings.ResumeForGame(rom.Id), platformLevel),
+                    ResumeMenu.Explain(resume));
+                if (chosen >= 0)
+                {
+                    _svc.Settings.SetResumeForGame(rom.Id, ResumeMenu.Choices[chosen]);
+                    _svc.SaveSettings();
+                }
+                continue;   // nothing to send to the server
+            }
+
+            if (pick == pointerRow)
             {
                 var current = _svc.Settings.WiiPointerFor(rom.Id);
                 var chosen = await _host.ShowMenuAsync("Wii pointer", WiiPointerMenu.Entries(current),

@@ -34,6 +34,29 @@ public sealed class AppSettings
     /// <summary>RomM game id -> how that Wii game's pointer is driven (a <see cref="Emulators.WiiPointerMode"/> name). Missing = the right stick.</summary>
     public Dictionary<string, string> WiiPointer { get; set; } = new();
 
+    /// <summary>Canonical platform name -> "On" or "Off": whether resume points are used for that platform's games. Missing = the default.</summary>
+    public Dictionary<string, string> ResumeByPlatform { get; set; } = new();
+    /// <summary>RomM game id -> "On" or "Off": this game's own choice, which beats its platform's. Missing = follow the platform.</summary>
+    public Dictionary<string, string> ResumeByGame { get; set; } = new();
+
+    private static Emulators.ResumeChoice ParseChoice(Dictionary<string, string> from, string key) =>
+        from.TryGetValue(key, out var value) && Enum.TryParse<Emulators.ResumeChoice>(value, true, out var choice) && Enum.IsDefined(choice)
+            ? choice
+            : Emulators.ResumeChoice.Default;
+
+    private static void StoreChoice(Dictionary<string, string> into, string key, Emulators.ResumeChoice choice)
+    {
+        if (choice == Emulators.ResumeChoice.Default) into.Remove(key);   // the default needs no entry
+        else into[key] = choice.ToString();
+    }
+
+    private static string PlatformKey(string platformSlug) => Emulators.PlatformCatalog.Canonical(platformSlug);
+
+    public Emulators.ResumeChoice ResumeForGame(int romId) => ParseChoice(ResumeByGame, romId.ToString());
+    public Emulators.ResumeChoice ResumeForPlatform(string platformSlug) => ParseChoice(ResumeByPlatform, PlatformKey(platformSlug));
+    public void SetResumeForGame(int romId, Emulators.ResumeChoice choice) => StoreChoice(ResumeByGame, romId.ToString(), choice);
+    public void SetResumeForPlatform(string platformSlug, Emulators.ResumeChoice choice) => StoreChoice(ResumeByPlatform, PlatformKey(platformSlug), choice);
+
     public Emulators.WiiPointerMode WiiPointerFor(int romId) =>
         WiiPointer.TryGetValue(romId.ToString(), out var value) && Enum.TryParse<Emulators.WiiPointerMode>(value, true, out var mode) && Enum.IsDefined(mode)
             ? mode

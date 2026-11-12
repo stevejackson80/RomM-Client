@@ -76,6 +76,8 @@ public sealed class LaunchContext
     public required AppPaths Paths { get; init; }
     /// <summary>The controller connected when the game was started, if any (for emulators that must be told which one to read).</summary>
     public GamepadInfo? Gamepad { get; init; }
+    /// <summary>Whether this game keeps a resume point (loads one when it starts, saves one when it closes): the player's choice, when the emulator can do it.</summary>
+    public bool ResumeEnabled { get; init; } = true;
     /// <summary>How the player wants this Wii game's pointer driven (a per-game choice).</summary>
     public WiiPointerMode WiiPointer { get; init; }
     /// <summary>Environment variables every process this app starts for the emulator needs (on Linux, where its settings and data go).</summary>
@@ -89,6 +91,16 @@ public sealed class EmulatorDefinition
     public required string Name { get; init; }
     public required DownloadSource Source { get; init; }
     public required string ExeName { get; init; }
+
+    /// <summary>
+    /// Whether the app can keep a resume point (a save state) for this emulator: see <see cref="ResumeSupport"/>. Nothing is
+    /// claimed unless the app really can load a state when a game starts and save one when it closes.
+    /// </summary>
+    public ResumeSupport Resume { get; init; } = ResumeSupport.No("The app can't keep a resume point for this emulator yet.");
+    /// <summary>The answer on Linux when it differs from <see cref="Resume"/>.</summary>
+    public ResumeSupport? ResumeLinux { get; init; }
+
+    public ResumeSupport ResumeOn(EmulatorHost host) => host.IsLinux && ResumeLinux is not null ? ResumeLinux : Resume;
 
     /// <summary>The Linux build, or null if this emulator isn't available on Linux yet.</summary>
     public LinuxBuild? Linux { get; init; }

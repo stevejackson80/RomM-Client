@@ -100,7 +100,7 @@ PS3 games are usually kept on the server as one ZIP holding the game's folders; 
 starts RPCS3 on the game folder (ISO and PlayStation Store folders work too). Player 1 is mapped to the connected controller
 through RPCS3's SDL handler with its own input profile (`romm`), so your own RPCS3 profiles are untouched. Saves
 (`dev_hdd0/home/00000001/savedata`) sync per game, matched by the game's title ID from its `PARAM.SFO`; a game that keeps its
-save folders under a different name isn't covered. There are no resume points for PS3 games (RPCS3's save states are experimental).
+save folders under a different name isn't covered. Resume points aren't available for PS3 games (see Resume points).
 Dolphin: GameCube pad 1 is mapped to the controller connected when the game starts (Dolphin's own gamepad bindings). Wii games get
 an emulated Wii Remote with a Nunchuk on the same controller:
 
@@ -122,7 +122,7 @@ be changed at any time.
 
 Games that need to be tilted or swung (steering by tilting the Remote, for example) have no mapping yet. Saves sync with the server: each GameCube game gets a memory card
 file of its own, and a Wii game's save folder is found from the game ID on its disc (ISO, WBFS, RVZ, WIA and CISO images; a GCZ
-image can't be read cheaply, so its saves aren't synced). There is no resume point for Dolphin games.
+image can't be read cheaply, so its saves aren't synced). Resume points aren't available for Dolphin yet (see Resume points).
 Nintendo Switch is intentionally not included.
 
 ## Known limits
@@ -199,6 +199,28 @@ not the whole folder, and launch from it directly.
 scrolling past games stays quiet), switches when you move to another game with a soundtrack, and stops when you move
 to one without, or leave the games list. If you stop it yourself from the options menu it stays off for that game
 until you move on. Turn autoplay off with **Menu → Autoplay soundtracks**.
+
+## Resume points
+
+A resume point lets you stop in the middle of a game and carry on from the same spot next time (it is the emulator's save state,
+saved when you quit and loaded when the game starts, and synced with your server like any other save). It is separate from a
+game's own saves (memory cards, battery saves, save folders), which are **always** kept and synced whatever you choose here.
+
+It is on by default wherever the app can really drive the emulator, and you can change it per platform and per game:
+
+- **Per platform:** on the Platforms page, press Y / F4 / Triangle on a platform and choose *Resume points* (default, on or off).
+- **Per game:** open the game's options (Y / F4 / Triangle) and choose *Resume point* (same as the platform, on or off). A game's own
+  choice beats its platform's.
+
+| Emulator | Resume point |
+|---|---|
+| RetroArch (retro consoles), DuckStation (PS1), PCSX2 (PS2) | Available, on by default |
+| Azahar (3DS) | Available on Windows (the app presses its quick-save and quick-load keys); not on Linux yet |
+| Dolphin, PPSSPP, melonDS, RPCS3 | Not available yet: the emulator has save states, but the app can't make it save one when you quit and load one when it starts |
+| xemu | Not available: its snapshots cover the whole Xbox disk, not one game |
+| Cemu, Xenia | Not available: they have no save states |
+
+Where it isn't available the choice is never offered; choosing the row explains why.
 
 ## Save files and versions
 
