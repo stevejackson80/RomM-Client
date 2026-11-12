@@ -41,8 +41,11 @@ public sealed record GitHubAsset(string Repo, string AssetPattern) : DownloadSou
     }
 }
 
-/// <summary>Dolphin publishes its own update feed rather than GitHub releases.</summary>
-public sealed record DolphinLatest : DownloadSource
+/// <summary>
+/// Dolphin publishes its own update feed rather than GitHub releases. It lists a build for each system (Windows .7z, Linux
+/// AppImage, ...); <paramref name="UrlPattern"/> picks the one wanted.
+/// </summary>
+public sealed record DolphinLatest(string UrlPattern = @"-x64\.7z$", string System = "Windows x64") : DownloadSource
 {
     public override async Task<(string, string)> ResolveAsync(HttpClient http, CancellationToken ct)
     {
@@ -50,9 +53,9 @@ public sealed record DolphinLatest : DownloadSource
         foreach (var a in doc.RootElement.GetProperty("artifacts").EnumerateArray())
         {
             var url = a.GetProperty("url").GetString()!;
-            if (Regex.IsMatch(url, @"-x64\.7z$")) return (url, Path.GetFileName(url));
+            if (Regex.IsMatch(url, UrlPattern)) return (url, Path.GetFileName(url));
         }
-        throw new InvalidOperationException("No Windows x64 build in the Dolphin feed");
+        throw new InvalidOperationException($"No {System} build in the Dolphin feed");
     }
 }
 
@@ -71,6 +74,8 @@ public sealed class LaunchContext
     public string? PlayerName { get; init; }
     public required IReadOnlyList<string> BiosFiles { get; init; }
     public required AppPaths Paths { get; init; }
+    /// <summary>The controller connected when the game was started, if any (for emulators that must be told which one to read).</summary>
+    public GamepadInfo? Gamepad { get; init; }
     /// <summary>Environment variables every process this app starts for the emulator needs (on Linux, where its settings and data go).</summary>
     public IReadOnlyDictionary<string, string> ProcessEnvironment { get; init; } = new Dictionary<string, string>();
 }

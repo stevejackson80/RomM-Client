@@ -197,7 +197,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
             var started = DateTime.UtcNow;
             try
             {
-                using var proc = await services.Emulators.LaunchAsync(req, romPath, bios, CancellationToken.None, rom.Id);
+                using var proc = await services.Emulators.LaunchAsync(req, romPath, bios, CancellationToken.None, rom.Id, ui.CurrentGamepad);
                 _running = proc;
                 _runningReq = req;
                 _runningRomPath = romPath;

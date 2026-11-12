@@ -176,7 +176,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         }
     }
 
-    private LaunchContext BuildContext(EmulatorRequirement req, string exe, string romPath, IReadOnlyList<string> biosFiles, int romId)
+    private LaunchContext BuildContext(EmulatorRequirement req, string exe, string romPath, IReadOnlyList<string> biosFiles, int romId, GamepadInfo? gamepad = null)
     {
         var e = req.Emulator;
         return new LaunchContext
@@ -189,6 +189,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
             PlatformSlug = req.PlatformSlug,
             CorePath = e.IsRetroArch && CorePath(e, req.PlatformSlug) is { } core ? AsciiLaunchPath.Resolve(core) : CorePath(e, req.PlatformSlug),
             Host = Host,
+            Gamepad = gamepad,
             ProcessEnvironment = LinuxEnvironment(e, Path.GetDirectoryName(exe)!),
             PlayerName = settings.PlayerName,
             BiosFiles = biosFiles,
@@ -326,11 +327,11 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
     }
 
     /// <summary>Configures the emulator and starts the game. The returned process exits when the player quits.</summary>
-    public async Task<Process> LaunchAsync(EmulatorRequirement req, string romPath, IReadOnlyList<string> biosFiles, CancellationToken ct, int romId = 0)
+    public async Task<Process> LaunchAsync(EmulatorRequirement req, string romPath, IReadOnlyList<string> biosFiles, CancellationToken ct, int romId = 0, GamepadInfo? gamepad = null)
     {
         var e = req.Emulator;
         var exe = FindExe(e) ?? throw new InvalidOperationException($"{e.Name} is not installed.");
-        var ctx = BuildContext(req, exe, romPath, biosFiles, romId);
+        var ctx = BuildContext(req, exe, romPath, biosFiles, romId, gamepad);
         PrepareLinuxData(e, ctx.InstallDir);
         e.Configure?.Invoke(ctx);
         e.RestoreSaves?.Invoke(ctx);

@@ -72,6 +72,22 @@ internal sealed class GamepadInput : IDisposable
             : _open.Values.Any(p => Sdl.IsPlayStation(Sdl.Type(p))) ? InputSource.PlayStation : InputSource.Xbox;
     }
 
+    /// <summary>The first connected controller, for setting an emulator up to read it (null when none is connected).</summary>
+    public RommFrontend.Core.Emulators.GamepadInfo? Primary
+    {
+        get
+        {
+            foreach (var pad in _open.Values)
+            {
+                var type = Sdl.Type(pad);
+                var family = Sdl.IsPlayStation(type) ? RommFrontend.Core.Emulators.GamepadFamily.PlayStation
+                    : Sdl.IsXbox(type) ? RommFrontend.Core.Emulators.GamepadFamily.Xbox : RommFrontend.Core.Emulators.GamepadFamily.Other;
+                return new RommFrontend.Core.Emulators.GamepadInfo(Sdl.Name(pad), family);
+            }
+            return null;
+        }
+    }
+
     private static PadState Read(nint pad) => new(
         Up: Sdl.Button(pad, Sdl.ButtonDpadUp), Down: Sdl.Button(pad, Sdl.ButtonDpadDown),
         Left: Sdl.Button(pad, Sdl.ButtonDpadLeft), Right: Sdl.Button(pad, Sdl.ButtonDpadRight),

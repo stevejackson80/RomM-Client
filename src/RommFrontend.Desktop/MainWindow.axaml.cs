@@ -29,6 +29,9 @@ public partial class MainWindow : Window
     private InputSource _device = InputSource.KeyboardMouse;
     private GamepadInput? _pads;
 
+    /// <summary>The controller in use, so an emulator can be told which one to read.</summary>
+    internal RommFrontend.Core.Emulators.GamepadInfo? CurrentGamepad => _pads?.Primary;
+
     /// <summary>Plays a game's soundtrack; one for the whole app, shown in the footer while it plays.</summary>
     internal SoundtrackPlayer Soundtrack { get; }
 
