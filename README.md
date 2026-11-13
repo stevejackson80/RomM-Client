@@ -114,7 +114,7 @@ another's server. Window mode and update choices are the same for every account.
 
 Menu → **Discord status** (off by default, and set per account) shows what you are playing on your Discord profile: "Playing RomM
 Client", the game, the platform and emulator (for example *Sega Mega Drive/Genesis on RetroArch · Genesis Plus GX*) and how long you
-have been playing. It disappears when the game closes. The Discord desktop app has to be running on the same computer; if it is
+have been playing. It stays until the game has closed and its progress is saved, plus a few seconds (Discord notices the emulator by itself and is slow to see it has gone), then disappears. The Discord desktop app has to be running on the same computer; if it is
 not, or it is closed, the game is not affected and the status simply is not shown (it is looked for again every 15 seconds while a game runs).
 The name after "Playing" is the name of the Discord application the app is registered under; to use your own, put its application id
 in `settings.json` as `"DiscordApplicationId"`.

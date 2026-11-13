@@ -244,8 +244,8 @@ public sealed class FakeRommServer : IDisposable
             if (parts.Length == 2 && ctx.Request.HttpMethod == "GET")
             {
                 LastSaveQuery = ctx.Request.Url.Query;
-                var rom = int.Parse(q["rom_id"] ?? "0");
-                json(store.Where(a => a.RomId == rom).Select(a => Describe(a, isSave, listing: true)).ToArray());
+                var rom = q["rom_id"] is { } id ? int.Parse(id) : (int?)null;   // no game given: all of the user's
+                json(store.Where(a => rom is null || a.RomId == rom).Select(a => Describe(a, isSave, listing: true)).ToArray());
             }
             else if (parts.Length == 2 && ctx.Request.HttpMethod == "POST")
             {
