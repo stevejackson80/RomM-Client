@@ -54,7 +54,7 @@ public sealed class DiscordPresenceTests
     {
         var calls = 0;
         var settings = new AppSettings { DiscordPresence = true };
-        using var presence = new DiscordPresence(() => settings, _ => { calls++; return Task.FromResult<IDiscordConnection?>(new FakeDiscord()); });
+        using var presence = new DiscordPresence(() => settings, _ => { calls++; return Task.FromResult<IDiscordConnection?>(new FakeDiscord()); }, defaultApplicationId: "");
 
         presence.Playing(Playing);
         await presence.Pending;
@@ -202,6 +202,14 @@ public sealed class DiscordPresenceTests
     {
         Assert.Equal(128, DiscordFrames.Clip(new string('x', 300)).Length);
         Assert.Equal("A.", DiscordFrames.Clip("A"));
+    }
+
+    [Fact]
+    public void This_app_has_its_own_discord_application_built_in()
+    {
+        Assert.Equal("1570871176295878787", DiscordPresence.DefaultApplicationId);
+        Assert.True(new DiscordPresence(() => new AppSettings()).IsAvailable);
+        Assert.Equal("42", new DiscordPresence(() => new AppSettings { DiscordApplicationId = " 42 " }).ApplicationId);   // the settings can override it
     }
 
     [Fact]

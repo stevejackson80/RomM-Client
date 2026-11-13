@@ -170,7 +170,7 @@ public sealed class DiscordPresence : IDisposable
     /// The application registered for this app at the Discord developer portal. Its name is what Discord shows after "Playing".
     /// An id in <see cref="AppSettings.DiscordApplicationId"/> overrides it.
     /// </summary>
-    public const string DefaultApplicationId = "";
+    public const string DefaultApplicationId = "1570871176295878787";
 
     private static readonly TimeSpan RetryEvery = TimeSpan.FromSeconds(15);
 
@@ -184,14 +184,17 @@ public sealed class DiscordPresence : IDisposable
     private CancellationTokenSource? _retry;
     private bool _disposed;
 
-    public DiscordPresence(Func<AppSettings> settings, DiscordConnector? connector = null)
+    private readonly string _defaultId;
+
+    public DiscordPresence(Func<AppSettings> settings, DiscordConnector? connector = null, string? defaultApplicationId = null)
     {
         _settings = settings;
         _connector = connector ?? DiscordLocator.ConnectAsync;
+        _defaultId = defaultApplicationId ?? DefaultApplicationId;
     }
 
     /// <summary>The application id in use, or empty when none has been set up.</summary>
-    public string ApplicationId => !string.IsNullOrWhiteSpace(_settings().DiscordApplicationId) ? _settings().DiscordApplicationId.Trim() : DefaultApplicationId;
+    public string ApplicationId => !string.IsNullOrWhiteSpace(_settings().DiscordApplicationId) ? _settings().DiscordApplicationId.Trim() : _defaultId;
 
     /// <summary>True when this build knows which Discord application to show the game under.</summary>
     public bool IsAvailable => ApplicationId.Length > 0;
