@@ -87,20 +87,20 @@ If any of these fail, stop and report before going further.
 - [x] 1.4 Search (X / F3) finds a game by typing; the on-screen keyboard works with a controller.
 - [x] 1.5 Start a RetroArch game (an already-installed one): the Playing dialog appears (section 2), the game runs, closing it returns to the app.
 - [x] 1.6 Quit from the menu asks "Quit or Stay" and quits.
-- [ ] 1.7 **Pointer and controller:** rest the mouse pointer on a button or menu row, then use only the controller. The pointer disappears as soon as you press a controller button; the highlight still moves between buttons/rows (menus, dialogs, the on-screen keyboard), including the one under the resting pointer. Moving the mouse brings the pointer back and the highlight follows it; a tiny nudge does not.
+- [x] 1.7 **Pointer and controller:** rest the mouse pointer on a button or menu row, then use only the controller. The pointer disappears as soon as you press a controller button; the highlight still moves between buttons/rows (menus, dialogs, the on-screen keyboard), including the one under the resting pointer. Moving the mouse brings the pointer back and the highlight follows it; a tiny nudge does not.
 
 ---
 
 ## 2. The Now playing screen
 
 **Start and stages**
-- [ ] 2.1 Press play on an installed game. The window does **not** minimise; a full-window screen appears at once showing the game's name, a letter tile (the cover replaces it when it has loaded), *Starting <emulator>…*, a moving bar, and the stage line with the first stage active.
-- [ ] 2.2 When the emulator window appears, the heading changes to *Now playing in <emulator>*, the first stage shows a tick (*<emulator> started*), *Playing* is active, the cover ring gently breathes, the bar is replaced by moving bars, and the *This session* clock counts up.
-- [ ] 2.3 The emulator window opens **in front** of the app (not behind it) and has keyboard/controller focus without clicking. Repeat with RetroArch, Dolphin, PCSX2 and one more.
+- [x] 2.1 Press play on an installed game. The window does **not** minimise; a full-window screen appears at once showing the game's name, a letter tile (the cover replaces it when it has loaded), *Starting <emulator>…*, a moving bar, and the stage line with the first stage active.
+- [x] 2.2 When the emulator window appears, the heading changes to *Now playing in <emulator>*, the first stage shows a tick (*<emulator> started*), *Playing* is active, the cover ring gently breathes, the bar is replaced by moving bars, and the *This session* clock counts up.
+- [x] 2.3 The emulator window opens **in front** of the app (not behind it) and has keyboard/controller focus without clicking. Repeat with RetroArch, Dolphin, PCSX2 and one more.
 - [x] 2.4 The soundtrack (if one was playing) stopped when the game started.
-- [ ] 2.5 The chips are right: platform, emulator and core (for RetroArch, e.g. `RetroArch · PicoDrive`), *Resuming where you left off* when a resume point exists (or *Resume point on* / *off*; nothing for emulators without resume), and *Saves sync to your server* when connected.
-- [ ] 2.6 The tiles show this session's clock, the game's total played time and when it was last played (compare with the server's play stats).
-- [ ] 2.7 The quit hint names the right buttons for your controller (Back + Start, or Share + Options on a PlayStation pad).
+- [x] 2.5 The chips are right: platform, emulator and core (for RetroArch, e.g. `RetroArch · PicoDrive`), *Resuming where you left off* when a resume point exists (or *Resume point on* / *off*; nothing for emulators without resume), and *Saves sync to your server* when connected.
+- [x] 2.6 The tiles show this session's clock, the game's total played time and when it was last played (compare with the server's play stats).
+- [x] 2.7 The quit hint names the right buttons for your controller (Back + Start, or Share + Options on a PlayStation pad).
 
 **Closing**
 - [ ] 2.8 Quit the game from inside the emulator. The heading becomes *Game closed*, the stages show ticks for *closed* and *Played <time>*, the third stage is active (*Saving progress…*, then *Sending your progress to the server…*), the session clock stops, **Stop game** disappears, and the screen goes away by itself when done.
