@@ -575,6 +575,7 @@ public partial class MainWindow : Window
                 new("server", "Server settings", server),
                 new("fullscreen", "Fullscreen", WindowState == WindowState.FullScreen ? "On" : "Off"),
                 new("music", "Autoplay soundtracks", _svc.Settings.AutoplaySoundtrack ? "On" : "Off"),
+                new("user", "Discord status", !_svc.Presence.IsAvailable ? "Not set up" : _svc.Settings.DiscordPresence ? "On" : "Off"),
                 new("download", "Check for updates", "Version " + Core.Updates.UpdateService.CurrentVersion),
                 new("power", "Quit", null, Danger: true),
             };
@@ -590,11 +591,29 @@ public partial class MainWindow : Window
                     _svc.Settings.AutoplaySoundtrack = !_svc.Settings.AutoplaySoundtrack;
                     _svc.SaveSettings();
                     break;
-                case 5: await Updates.CheckAsync(askedByUser: true); break;
-                case 6: await ConfirmQuitAsync(); break;
+                case 5: await ToggleDiscordAsync(); break;
+                case 6: await Updates.CheckAsync(askedByUser: true); break;
+                case 7: await ConfirmQuitAsync(); break;
             }
         }
         finally { _menuOpen = false; }
+    }
+
+    /// <summary>Turns the Discord status ("Playing <game> on <emulator>") on or off for this account.</summary>
+    private async Task ToggleDiscordAsync()
+    {
+        if (!_svc.Presence.IsAvailable)
+        {
+            await ChoiceAsync("Discord status isn't set up",
+                "This copy of the app doesn't know which Discord application to show your game under. Put a Discord application id in settings.json as \"DiscordApplicationId\" to use it.", "OK");
+            return;
+        }
+        _svc.Settings.DiscordPresence = !_svc.Settings.DiscordPresence;
+        _svc.SaveSettings();
+        _svc.Presence.SettingChanged();
+        if (_svc.Settings.DiscordPresence)
+            await ChoiceAsync("Discord status is on",
+                "While you play, your Discord profile shows the game and the emulator, and how long you have been playing. The Discord app needs to be running on this computer. It is shown for this account only.", "OK");
     }
 
     /// <summary>Asks one question only: quit or stay. Starts on "Stay" so a stray press can't exit.</summary>
@@ -607,6 +626,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _svc.ProfileChanged -= _profileChanged;
+        _svc.Presence.Dispose();   // takes the status off Discord
         _pads?.Dispose();
         Soundtrack.Dispose();
         _svc.Client?.Dispose();

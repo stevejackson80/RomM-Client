@@ -307,6 +307,21 @@ Back up `DATA` first. You need a second RomM user (on the same server, or anothe
 - [ ] 10.12 Removing the account you are signed in as reopens as the other one. Removing the last account shows the first-run *Connect to RomM* screen.
 - [ ] 10.13 Menu → **Server settings** still edits the current account's server/login.
 
+## 11. Discord status
+
+Needs the Discord desktop app running and signed in. Use a second Discord account or a friend's view to see it from outside, or look
+at your own profile card.
+
+- [ ] 11.1 Menu → **Discord status** shows *Off*. Nothing appears on your Discord profile while you play.
+- [ ] 11.2 Turn it on: a short box explains what is shown. The row now says *On*.
+- [ ] 11.3 Play a game: Discord shows *Playing RomM Client* with the game's name, the platform and emulator (RetroArch shows the core, e.g. `Sega Mega Drive/Genesis on RetroArch · Genesis Plus GX`) and an elapsed time that starts when the emulator opens.
+- [ ] 11.4 Close the game: the status disappears within a few seconds (while the progress is being saved it is already gone).
+- [ ] 11.5 Turning it off while a game is running removes the status at once; turning it on again shows the running game again.
+- [ ] 11.6 Per account: turn it on for account 1 only. Playing as account 2 shows nothing; switching back to account 1 shows it again.
+- [ ] 11.7 Close Discord, play a game (no error, the game starts normally), then start Discord during the game: the status appears within about 15 seconds.
+- [ ] 11.8 Quit Discord and restart it while a game runs: the status comes back within about 15 seconds.
+- [ ] 11.9 Quit the app while a game is not running: nothing is left on your profile.
+
 ---
 
 ## Reporting

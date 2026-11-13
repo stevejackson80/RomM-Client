@@ -119,10 +119,14 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
         }
     }
 
+    /// <summary>What plays a game, in words ("RetroArch \u00b7 Genesis Plus GX", "Dolphin").</summary>
+    private static string EmulatorLabel(EmulatorRequirement req) =>
+        req.Core is { } core ? $"{req.Emulator.Name} \u00b7 {PlatformCatalog.CoreLabel(core)}" : req.Emulator.Name;
+
     /// <summary>What the "Playing" screen shows: the platform, what plays the game, whether it resumes, and how long it has been played.</summary>
     private PlayingInfo PlayingInfoFor(RommRom rom, RommPlatform platform, EmulatorRequirement req, IReadOnlyList<SaveItem> saveItems)
     {
-        var emulator = req.Core is { } core ? $"{req.Emulator.Name} \u00b7 {PlatformCatalog.CoreLabel(core)}" : req.Emulator.Name;
+        var emulator = EmulatorLabel(req);
         var chips = new List<string> { platform.Title, emulator };
         var resume = ResumePolicy.Resolve(services.Settings, req.Emulator, services.Emulators.Host, platform.Slug, rom.Id);
         if (resume.Available)
@@ -251,6 +255,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                 _runningRomPath = romPath;
                 _runningRomId = rom.Id;
                 playing.Set(PlayingStage.Playing);
+                services.Presence.Playing(new Core.Discord.PresenceInfo(rom.Title, platform.Title, EmulatorLabel(req), new DateTimeOffset(started, TimeSpan.Zero)));   // on Discord, if the player turned that on
                 _ = services.Emulators.AfterStartAsync(req, romPath, rom.Id, proc, CancellationToken.None);
                 _ = WindowFocus.BringToFrontAsync(proc); // this window is still up, so make sure the emulator opens in front of it
                 try { await proc.WaitForExitAsync(); }
@@ -260,6 +265,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
             finally
             {
                 playing.Set(PlayingStage.Closing);
+                services.Presence.Clear();
                 try
                 {
                     ui.SetGameRunning(false);
