@@ -62,6 +62,10 @@ off, set `"CheckForUpdates": false` in `settings.json`.
    before anything is downloaded; it is then installed and configured automatically.
 4. BIOS/firmware the server holds for the platform is downloaded as needed, and the ROM is cached.
    Cached games launch with no network.
+5. While a game runs this window stays where it is, under a "Playing" dialog that names the game and the emulator and says when
+   it is starting, running and closing (so there is always an answer on screen). Close the game in the emulator as usual, press
+   **Stop game** with the mouse, or hold **Back + Start** (**Share + Options** on a PlayStation pad) on a controller. The dialog
+   goes away by itself once the game has closed and its saves have been put away.
 
 | Input | Action |
 |---|---|

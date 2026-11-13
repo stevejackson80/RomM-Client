@@ -352,6 +352,14 @@ public partial class MainWindow : Window
         finally { PopDialog(); }
     }
 
+    /// <summary>Shows the "Playing" dialog for a game that is starting; dispose it when the game has closed.</summary>
+    public PlayingDialog BeginPlaying(string game, string emulator, Action stop)
+    {
+        var dlg = new PlayingDialog(game, emulator, stop, PopDialog, _device);
+        PushDialog(dlg);
+        return dlg;
+    }
+
     public ProgressDialog BeginProgress(string title)
     {
         var dlg = new ProgressDialog(title, PopDialog, _device);
@@ -382,26 +390,15 @@ public partial class MainWindow : Window
     /// <summary>Starts a game in its emulator (installing it, fetching BIOS and the game, and syncing saves first).</summary>
     public Task PlayAsync(RommRom rom) => Play.PlayAsync(rom);
 
-    private WindowState _stateBeforeGame = WindowState.Normal;
-
     /// <summary>
-    /// While an emulator owns the screen, this window steps out of the way and stops listening to the controller
-    /// (except for the quit chord), so the game gets every button.
+    /// While an emulator owns the screen, this window stays where it is (under the "Playing" dialog) and stops listening to
+    /// the controller, except for the quit chord, so the game gets every button.
     /// </summary>
     public void SetGameRunning(bool running)
     {
         if (_pads is { } pads) pads.Enabled = !running;
-        if (running)
-        {
-            Soundtrack.Stop();   // the emulator owns the audio now
-            _stateBeforeGame = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
-            WindowState = WindowState.Minimized;
-        }
-        else
-        {
-            WindowState = _stateBeforeGame;
-            Activate();
-        }
+        if (running) Soundtrack.Stop();   // the emulator owns the audio now
+        else Activate();                  // take the focus back from the emulator that has just closed
     }
 
     // ---------- connect / sync / menu ----------

@@ -1,4 +1,5 @@
 using RommFrontend.Core;
+using RommFrontend.Desktop.Views;
 using System.IO;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Emulators;
@@ -201,6 +202,9 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
             if (saveItems.Count > 0 && !await PrepareSavesAsync(rom, saveItems, req, romPath)) return;
 
             services.History.Record(rom.Id); // feeds the "Continue playing" row
+            // This window stays where it is, under a dialog that says what is happening, so there is an answer on screen the
+            // moment the emulator is asked to start and again the moment it closes.
+            var playing = ui.BeginPlaying(rom.Title, req.Emulator.Name, StopRunningGame);
             ui.SetGameRunning(true);
             var started = DateTime.UtcNow;
             try
@@ -210,16 +214,19 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                 _runningReq = req;
                 _runningRomPath = romPath;
                 _runningRomId = rom.Id;
+                playing.Set(PlayingStage.Playing);
                 _ = services.Emulators.AfterStartAsync(req, romPath, rom.Id, proc, CancellationToken.None);
-                _ = WindowFocus.BringToFrontAsync(proc); // the app has just minimised itself, so the emulator would open behind
+                _ = WindowFocus.BringToFrontAsync(proc); // this window is still up, so make sure the emulator opens in front of it
                 try { await proc.WaitForExitAsync(); }
                 finally { _running = null; }
             }
             finally
             {
+                playing.Set(PlayingStage.Closing);
                 ui.SetGameRunning(false);
                 await services.NoteSessionAsync(rom.Id, started, DateTime.UtcNow); // playtime for the server's stats
                 services.Emulators.CaptureSaves(req, romPath, rom.Id, started);
+                playing.Dispose();   // before the saving dialog below, so the dialogs close in the order they opened
                 if (saveItems.Count > 0) await PushSavesAsync(rom, saveItems);
             }
         }

@@ -1,10 +1,12 @@
 using Avalonia;
+using Avalonia.Headless;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Input;
 using RommFrontend.Desktop.Services;
+using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Tests;
 
@@ -28,20 +30,95 @@ public sealed class PlayTests
         }
     }
 
+    /// <summary>Saves a picture when ROMM_SCREENSHOT_DIR is set (for looking at the result; asserts nothing).</summary>
+    private static void Shot(MainWindow w, string name)
+    {
+        Settle();
+        if (Environment.GetEnvironmentVariable("ROMM_SCREENSHOT_DIR") is not { Length: > 0 } dir) return;
+        Directory.CreateDirectory(dir);
+#pragma warning disable CS0618
+        w.CaptureRenderedFrame()?.Save(Path.Combine(dir, name + ".png"));
+#pragma warning restore CS0618
+    }
+
     private static RommRom Rom101 => Fixture.Services.Library.Current!.Roms.Single(r => r.Id == 101);
 
     private static List<string> Texts(Visual root) =>
         root.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").Where(t => t.Length > 0).ToList();
 
     [Fact]
-    public void While_a_game_runs_the_window_steps_aside_and_the_music_stops_and_it_comes_back_after() => Headless.Run(() =>
+    public void While_a_game_runs_the_window_stays_where_it_is_and_the_music_stops() => Headless.Run(() =>
     {
         var w = Open();
+        var before = w.WindowState;
         w.SetGameRunning(true);
-        Assert.Equal(WindowState.Minimized, w.WindowState);
+        Assert.Equal(before, w.WindowState);          // not minimised: the dialog below says what is happening
 
         w.SetGameRunning(false);
-        Assert.Equal(WindowState.Normal, w.WindowState);
+        Assert.Equal(before, w.WindowState);
+    });
+
+    [Fact]
+    public void The_playing_dialog_names_the_game_and_the_emulator_and_follows_the_game_through_its_stages() => Headless.Run(() =>
+    {
+        var w = Open();
+        var playing = w.BeginPlaying("Altered Beast", "RetroArch", () => { });
+        Settle();
+        Assert.True(w.HasDialogOpen);
+        var starting = Texts(w);
+        Assert.Contains("Altered Beast", starting);
+        Assert.Contains("Starting RetroArch\u2026", starting);
+
+        playing.Set(PlayingStage.Playing);
+        Settle();
+        var running = Texts(w);
+        Assert.Contains("Playing in RetroArch. Close the emulator to come back here.", running);
+        Shot(w, "playing-dialog");
+        Assert.Contains(running, t => t.Contains("hold Back and Start"));
+        Assert.Contains("Stop game", running);
+
+        playing.Set(PlayingStage.Closing);
+        Settle();
+        var closing = Texts(w);
+        Assert.Contains(closing, t => t.StartsWith("Game closed"));
+        Assert.False(w.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Stop game")).IsVisible);   // nothing left to stop
+
+        playing.Dispose();
+        Settle();
+        Assert.False(w.HasDialogOpen);
+    });
+
+    [Fact]
+    public void The_playing_dialog_swallows_every_input_and_its_button_stops_the_game() => Headless.Run(() =>
+    {
+        var w = Open();
+        var stopped = 0;
+        var playing = w.BeginPlaying("Altered Beast", "RetroArch", () => stopped++);
+        Settle();
+
+        foreach (var action in new[] { InputAction.Accept, InputAction.Back, InputAction.Down, InputAction.Menu })
+        {
+            w.OnAction(action);
+            Settle();
+        }
+        Assert.True(w.HasDialogOpen);                 // the game has the controller: nothing here closed or changed
+        Assert.Equal(0, stopped);
+
+        var button = w.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Stop game"));
+        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(1, stopped);
+        playing.Dispose();
+    });
+
+    [Fact]
+    public void A_playstation_controller_is_told_its_own_button_names() => Headless.Run(() =>
+    {
+        var w = Open();
+        w.SetDevice(InputSource.PlayStation);
+        var playing = w.BeginPlaying("Altered Beast", "RetroArch", () => { });
+        Settle();
+        Assert.Contains(Texts(w), t => t.Contains("hold Share and Options"));
+        playing.Dispose();
     });
 
     [Fact]
