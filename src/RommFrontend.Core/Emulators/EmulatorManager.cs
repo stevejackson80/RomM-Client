@@ -355,6 +355,11 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         // Last, so the player's choices for settings-file options win over anything the steps above wrote.
         if (EmulatorConfigApplier.Apply(settings, e, ctx)) settingsChanged?.Invoke();
 
-        return Process.Start(BuildStartInfo(e, exe, ctx)) ?? throw new InvalidOperationException($"Failed to start {e.Name}.");
+        var psi = BuildStartInfo(e, exe, ctx);
+        psi.RedirectStandardOutput = true;   // read into a short tail so a failure can say why (see EmulatorExit)
+        psi.RedirectStandardError = true;
+        var process = Process.Start(psi) ?? throw new InvalidOperationException($"Failed to start {e.Name}.");
+        OutputTail.Attach(process);
+        return process;
     }
 }

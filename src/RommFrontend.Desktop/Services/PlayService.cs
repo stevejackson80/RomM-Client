@@ -13,6 +13,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
 {
     private System.Diagnostics.Process? _running;
     private EmulatorRequirement? _runningReq;
+    private volatile bool _stopRequested;
     private string _runningRomPath = "";
     private int _runningRomId;
 
@@ -151,6 +152,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
     {
         var proc = _running;
         if (proc is null) return;
+        _stopRequested = true;   // the player asked for this, so the exit is not a failure
         var req = _runningReq;
         var romPath = _runningRomPath;
         var romId = _runningRomId;
@@ -238,6 +240,8 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
             _ = ShowCoverAsync(rom, playing);
             ui.SetGameRunning(true);
             var started = DateTime.UtcNow;
+            string? failure = null;
+            _stopRequested = false;
             try
             {
                 using var proc = await services.Emulators.LaunchAsync(req, romPath, bios, CancellationToken.None, rom.Id, ui.CurrentGamepad);
@@ -250,6 +254,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                 _ = WindowFocus.BringToFrontAsync(proc); // this window is still up, so make sure the emulator opens in front of it
                 try { await proc.WaitForExitAsync(); }
                 finally { _running = null; }
+                failure = EmulatorExit.Describe(req.Emulator.Name, proc.ExitCode, DateTime.UtcNow - started, _stopRequested, OutputTail.Of(proc));
             }
             finally
             {
@@ -263,6 +268,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                 }
                 finally { playing.Dispose(); }
             }
+            if (failure is not null) await ui.ChoiceAsync($"{req.Emulator.Name} closed unexpectedly", failure, "OK");
         }
         catch (OperationCanceledException) { /* user cancelled */ }
         catch (Exception ex)
