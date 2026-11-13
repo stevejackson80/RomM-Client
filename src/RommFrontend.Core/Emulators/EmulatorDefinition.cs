@@ -150,5 +150,7 @@ public sealed class EmulatorDefinition
     public Action<LaunchContext, DateTime>? CaptureSaves { get; init; }
     /// <summary>Extra environment variables for the emulator process (e.g. to switch off a driver that hangs on some machines).</summary>
     public IReadOnlyDictionary<string, string>? Environment { get; init; }
+    /// <summary>Settings the player can change per platform or per game without knowing the command line (see <see cref="EmulatorOption"/>).</summary>
+    public IReadOnlyList<EmulatorOption> Options { get; init; } = [];
     public bool IsRetroArch { get; init; }
 }

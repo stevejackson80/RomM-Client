@@ -318,10 +318,10 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
     /// <summary>The command line, folder and environment the emulator is started with.</summary>
     internal ProcessStartInfo BuildStartInfo(EmulatorDefinition e, string exe, LaunchContext ctx)
     {
-        // The player's extra arguments go first: several emulators take the game as the last argument (or after "--"), so
-        // anything placed after it would be taken for part of the game.
+        // The player's settings (chosen options, then text arguments) go first: several emulators take the game as the last
+        // argument (or after "--"), so anything placed after it would be taken for part of the game.
         var args = e.BuildArguments(ctx);
-        if (settings.ExtraArgsFor(e.Id) is { Length: > 0 } extra) args = extra + " " + args;
+        if (EmulatorOptionPolicy.BuildArguments(settings, e, ctx.Host, ctx.PlatformSlug, ctx.RomId) is { Length: > 0 } extra) args = extra + " " + args;
 
         var psi = new ProcessStartInfo(exe, args) { WorkingDirectory = ctx.InstallDir, UseShellExecute = false };
         foreach (var (key, value) in ctx.ProcessEnvironment) psi.Environment[key] = value;

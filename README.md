@@ -219,18 +219,37 @@ scrolling past games stays quiet), switches when you move to another game with a
 to one without, or leave the games list. If you stop it yourself from the options menu it stays off for that game
 until you move on. Turn autoplay off with **Menu → Autoplay soundtracks**.
 
-## Extra emulator arguments
+## Emulator settings and arguments
 
-If an emulator needs a command-line option the app doesn't set for you, add it yourself: on the Platforms page press
-Y / F4 / Triangle on a platform and choose *Extra arguments*. The on-screen keyboard opens with the current text; type the
-options (for example `--verbose` or `-nogui`) and press Done. Clear the text to remove them.
+Each platform and each game can have its own emulator settings, without knowing the emulator's command line. On the Platforms
+page press Y / F4 / Triangle on a platform; in a game list press it on a game. Below the resume choice you find:
 
-- They belong to the **emulator**, not the platform: every system played with that emulator gets them (RetroArch's apply to all
-  its cores).
-- They are added **before** the game on the command line, because several emulators (Azahar, RPCS3, melonDS, Cemu) only
-  take the game as the last argument.
-- Separate options with spaces. There are no quotes on the keyboard, so an option value can't contain a space.
-- They are stored in `settings.json` (`ExtraArgs`, emulator id to text), so they can also be edited there.
+- **Emulator options**: switches and lists for common settings. Choosing **Default** (for a game: **Same as the platform**)
+  leaves the setting to the emulator (or to the level above).
+- **Extra arguments**: free text added to the emulator's command line, for anything the lists don't cover.
+
+**Platform and game.** A game follows its platform unless it has a choice of its own. Every row says which it is showing:
+`2x · from the platform` (inherited), `4x · this game (platform: 2x)` (the game differs) or `Default`. Choosing *Same as the
+platform* in a game removes its own choice again.
+
+**The options offered** are only ones the emulator really accepts on its command line:
+
+| Emulator | Options |
+|---|---|
+| Dolphin | Internal resolution, aspect ratio, widescreen hack, anisotropic filtering, shader compilation, vertical sync, dual core, emulated CPU speed, graphics backend, show frame rate |
+| Xenia Canary | Render resolution, display resolution, anti-aliasing, scaling and sharpening (FSR / CAS), vertical sync, frame rate limit, a fix for missing Team Ninja characters, game language |
+| PCSX2, DuckStation | Fast boot |
+| RetroArch | Detailed log |
+
+The other emulators (PPSSPP, melonDS, Azahar, Cemu, RPCS3, xemu) keep their settings in their own files rather than on the
+command line, so only text arguments are offered for them.
+
+**Text arguments** use the on-screen keyboard (there is no quote key, so a value can't contain a space). The final command line
+is: the chosen options, then the text for the whole emulator (`ExtraArgs` in `settings.json`, keyed by emulator id), the
+platform and the game, then the emulator's own arguments with the game last (several emulators only accept the game as the
+last argument). Later text wins over earlier text when two set the same thing.
+
+All of it is stored in `settings.json` (`OptionsByPlatform`, `OptionsByGame`, `ExtraArgsByPlatform`, `ExtraArgsByGame`).
 
 ## Resume points
 

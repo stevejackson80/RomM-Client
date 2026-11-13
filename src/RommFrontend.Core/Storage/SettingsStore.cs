@@ -41,10 +41,58 @@ public sealed class AppSettings
     /// <summary>Sets an emulator's extra arguments; empty text removes them.</summary>
     public void SetExtraArgs(string emulatorId, string? text)
     {
-        var clean = string.Join(' ', (text ?? "").Split((char[])[' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
+        var clean = TidyArguments(text);
         if (clean.Length == 0) ExtraArgs.Remove(emulatorId);
         else ExtraArgs[emulatorId] = clean;
     }
+
+    /// <summary>"platform|emulator|option" -> the id of the choice made for every game on that platform. Missing = nothing chosen.</summary>
+    public Dictionary<string, string> OptionsByPlatform { get; set; } = new();
+    /// <summary>"romId|emulator|option" -> the choice made for that game alone, which beats its platform's. Missing = follow the platform.</summary>
+    public Dictionary<string, string> OptionsByGame { get; set; } = new();
+    /// <summary>"platform|emulator" -> text arguments for every game on that platform.</summary>
+    public Dictionary<string, string> ExtraArgsByPlatform { get; set; } = new();
+    /// <summary>"romId|emulator" -> text arguments for that game alone (added after the platform's).</summary>
+    public Dictionary<string, string> ExtraArgsByGame { get; set; } = new();
+
+    private static string OptionKeyPlatform(string platformSlug, string emulatorId, string optionId) => $"{PlatformKey(platformSlug)}|{emulatorId}|{optionId}";
+    private static string OptionKeyGame(int romId, string emulatorId, string optionId) => $"{romId}|{emulatorId}|{optionId}";
+
+    private static void StoreText(Dictionary<string, string> into, string key, string? text)
+    {
+        var clean = TidyArguments(text);
+        if (clean.Length == 0) into.Remove(key); else into[key] = clean;
+    }
+
+    /// <summary>Single spaces between arguments, nothing at either end.</summary>
+    public static string TidyArguments(string? text) =>
+        string.Join(' ', (text ?? "").Split((char[])[' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
+
+    public string? OptionForPlatform(string platformSlug, string emulatorId, string optionId) =>
+        OptionsByPlatform.TryGetValue(OptionKeyPlatform(platformSlug, emulatorId, optionId), out var v) ? v : null;
+    public string? OptionForGame(int romId, string emulatorId, string optionId) =>
+        OptionsByGame.TryGetValue(OptionKeyGame(romId, emulatorId, optionId), out var v) ? v : null;
+
+    /// <summary>Stores a choice for a platform; null removes it (back to the emulator's own setting).</summary>
+    public void SetOptionForPlatform(string platformSlug, string emulatorId, string optionId, string? value)
+    {
+        var key = OptionKeyPlatform(platformSlug, emulatorId, optionId);
+        if (string.IsNullOrEmpty(value)) OptionsByPlatform.Remove(key); else OptionsByPlatform[key] = value;
+    }
+
+    /// <summary>Stores a choice for one game; null removes it (back to following the platform).</summary>
+    public void SetOptionForGame(int romId, string emulatorId, string optionId, string? value)
+    {
+        var key = OptionKeyGame(romId, emulatorId, optionId);
+        if (string.IsNullOrEmpty(value)) OptionsByGame.Remove(key); else OptionsByGame[key] = value;
+    }
+
+    public string ExtraArgsForPlatform(string platformSlug, string emulatorId) =>
+        ExtraArgsByPlatform.TryGetValue($"{PlatformKey(platformSlug)}|{emulatorId}", out var v) ? v : "";
+    public string ExtraArgsForGame(int romId, string emulatorId) =>
+        ExtraArgsByGame.TryGetValue($"{romId}|{emulatorId}", out var v) ? v : "";
+    public void SetExtraArgsForPlatform(string platformSlug, string emulatorId, string? text) => StoreText(ExtraArgsByPlatform, $"{PlatformKey(platformSlug)}|{emulatorId}", text);
+    public void SetExtraArgsForGame(int romId, string emulatorId, string? text) => StoreText(ExtraArgsByGame, $"{romId}|{emulatorId}", text);
 
     /// <summary>Platform slug -> emulator id override.</summary>
     public Dictionary<string, string> EmulatorOverrides { get; set; } = new();

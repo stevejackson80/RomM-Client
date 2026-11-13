@@ -50,6 +50,7 @@ public static class EmulatorCatalog
         Id = "retroarch",
         Name = "RetroArch",
         IsRetroArch = true,
+        Options = EmulatorOptionCatalog.RetroArch,
         Source = new DirectUrl("https://buildbot.libretro.com/nightly/windows/x86_64/RetroArch.7z"),
         ExeName = "retroarch.exe",
         ApproxSize = "~200 MB",
@@ -114,6 +115,7 @@ public static class EmulatorCatalog
         new()
         {
             Id = "duckstation", Name = "DuckStation", ApproxSize = "~30 MB",
+            Options = EmulatorOptionCatalog.DuckStation,
             Source = new GitHubAsset("stenzek/duckstation", @"^duckstation-windows-x64-release\.zip$"),
             ExeName = "duckstation-qt-x64-ReleaseLTCG.exe",
             Linux = new LinuxBuild(new GitHubAsset("stenzek/duckstation", @"^DuckStation-x64\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~90 MB",
@@ -146,6 +148,7 @@ public static class EmulatorCatalog
         new()
         {
             Id = "pcsx2", Name = "PCSX2", ApproxSize = "~100 MB",
+            Options = EmulatorOptionCatalog.Pcsx2,
             Source = new GitHubAsset("PCSX2/pcsx2", @"windows-x64-Qt\.7z$"),
             ExeName = "pcsx2-qt.exe",
             Linux = new LinuxBuild(new GitHubAsset("PCSX2/pcsx2", @"linux-appimage-x64-Qt\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~60 MB",
@@ -174,6 +177,7 @@ public static class EmulatorCatalog
         new()
         {
             Id = "dolphin", Name = "Dolphin", ApproxSize = "~25 MB",
+            Options = EmulatorOptionCatalog.Dolphin,
             Source = new DolphinLatest(),
             ExeName = "Dolphin.exe",
             // The AppImage is built by the Dolphin team and listed in the same feed. Its settings and data (Config, GC, Wii,
@@ -347,6 +351,7 @@ public static class EmulatorCatalog
             // controller-first flow. It needs no console files. On Windows it keeps its config next to the exe.
             // Like Xenia Manager, it also fetches the community per-game settings; Xenia applies them by title ID.
             Id = "xenia", Name = "Xenia Canary (Xbox 360)", ApproxSize = "~5 MB",
+            Options = EmulatorOptionCatalog.Xenia,
             Source = new GitHubAsset("xenia-canary/xenia-canary-releases", @"^xenia_canary_windows.*\.zip$"),
             ExeName = "xenia_canary.exe",
             // The Linux package is a bare "xenia_canary" binary in a .tar.xz (older releases used .tar.gz). Like the Windows build it

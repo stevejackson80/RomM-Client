@@ -156,6 +156,7 @@ public sealed class MenuPanel : ContentControl, IInputHandler
     private readonly IReadOnlyList<MenuEntry> _items;
     private readonly List<Border> _rows = new();
     private readonly List<TextBlock> _labels = new();
+    private readonly List<TextBlock?> _details = [];
     private readonly TaskCompletionSource<int> _tcs = new();
     private int _index;
 
@@ -202,6 +203,7 @@ public sealed class MenuPanel : ContentControl, IInputHandler
         var color = entry.Danger ? Palette.Hex("#F85149") : Palette.Fg;
         var label = new TextBlock { Text = entry.Label, FontSize = 24, Foreground = color, VerticalAlignment = VerticalAlignment.Center };
         _labels.Add(label);
+        _details.Add(null);
 
         var line = new DockPanel();
         var icon = Icons.Make(entry.Icon, 24, color);
@@ -211,6 +213,7 @@ public sealed class MenuPanel : ContentControl, IInputHandler
         if (!string.IsNullOrEmpty(entry.Detail))
         {
             var detail = new TextBlock { Text = entry.Detail, FontSize = 15, Foreground = Palette.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
+            _details[^1] = detail;
             DockPanel.SetDock(detail, Dock.Right);
             line.Children.Add(detail);
         }
@@ -234,6 +237,8 @@ public sealed class MenuPanel : ContentControl, IInputHandler
             _rows[i].Background = on ? Palette.Accent : Brushes.Transparent;
             // Dark text on the accent bar; the danger item keeps its colour so it still reads as destructive.
             _labels[i].Foreground = on ? Brushes.Black : _items[i].Danger ? Palette.Hex("#F85149") : Palette.Fg;
+            // The value beside a row (muted grey) would disappear on the accent bar, so it turns dark with the label.
+            if (_details[i] is { } detail) detail.Foreground = on ? Brushes.Black : Palette.Muted;
         }
     }
 
