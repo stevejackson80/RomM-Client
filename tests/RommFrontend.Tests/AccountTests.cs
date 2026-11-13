@@ -54,7 +54,7 @@ public sealed class AccountTests : IDisposable
         svc.SaveSettings();
 
         Assert.True(entry.IsOriginal);   // the first account keeps the usual files
-        Assert.Equal(1, Open().Accounts.Accounts.Count);
+        Assert.Single(Open().Accounts.Accounts);
     }
 
     [Fact]
