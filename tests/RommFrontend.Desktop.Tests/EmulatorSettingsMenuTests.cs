@@ -162,7 +162,7 @@ public sealed class EmulatorSettingsMenuTests
         {
             Clean();
             var w = Open(1);                                          // the platforms page
-            Press(w, InputAction.Right, InputAction.Right);           // Nintendo Wii, played with Dolphin
+            // Nintendo Wii, played with Dolphin, is the first platform
             Press(w, InputAction.Options);
             var menu = Texts(w);
             Assert.Contains("Emulator options", menu);
@@ -195,8 +195,7 @@ public sealed class EmulatorSettingsMenuTests
             Clean();
             Settings.SetOptionForPlatform("wii", "dolphin", "resolution", "2x");
             var w = Open(1);
-            Press(w, InputAction.Right, InputAction.Right);           // Nintendo Wii
-            Press(w, InputAction.Accept);                             // Wii Sports is selected
+            Press(w, InputAction.Accept);                             // Nintendo Wii (the first platform): Wii Sports is selected
             Press(w, InputAction.Options);
             var menu = Texts(w);
             Assert.Contains("Emulator options", menu);
@@ -232,8 +231,7 @@ public sealed class EmulatorSettingsMenuTests
             Settings.SetExtraArgsForPlatform("wii", "dolphin", "--platform-wide");
             Settings.SetExtraArgsForGame(301, "dolphin", "--just-this -C Graphics.Settings.InternalResolution=3 -C Dolphin.Core.OverclockEnable=True -C Dolphin.Core.Overclock=1.5 --video_backend=Vulkan");
             var w = Open(1);
-            Press(w, InputAction.Right, InputAction.Right);
-            Press(w, InputAction.Accept);
+            Press(w, InputAction.Accept);                             // Nintendo Wii, the first platform
             Press(w, InputAction.Options);
             Assert.Contains(Texts(w), t => t.StartsWith("--just-this") && t.Contains("this game (platform: --platform-wide)"));
 

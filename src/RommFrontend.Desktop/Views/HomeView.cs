@@ -12,6 +12,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using RommFrontend.Core;
 using RommFrontend.Core.Api;
+using RommFrontend.Core.Audio;
 using RommFrontend.Core.Input;
 using RommFrontend.Core.Library;
 using RommFrontend.Core.Stats;
@@ -68,6 +69,8 @@ public sealed class HomeView : UserControl, IView, IReloadable
     private readonly TextBlock _emptyText = new() { FontSize = 24, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsVisible = false, Foreground = Palette.Fg };
     private readonly List<ListBox> _rows;
     private CancellationTokenSource? _coverCts;
+    private CancellationTokenSource? _autoplayCts;
+    private int _musicRomId = -1;   // the game whose soundtrack this page started
     private int _row, _col;
 
     public IReadOnlyList<Hint> Hints { get; } =
@@ -271,6 +274,63 @@ public sealed class HomeView : UserControl, IView, IReloadable
         if (list.SelectedItem is CardItem item) { item.Selected = true; list.ScrollIntoView(item); }
         (list.Parent as Control)?.BringIntoView();
         if (_row == 0) _scroller.ScrollToHome();   // the totals sit above the first row
+        ApplyAutoplay();
+    }
+
+    // ------------------------------------------------------------------ the music follows the selected game
+
+    private CardItem? SelectedCard => _row < Visible.Count ? Visible[_row].SelectedItem as CardItem : null;
+
+    /// <summary>
+    /// Like the game list: moving to another game stops the old game's music at once, and a game with a soundtrack starts
+    /// playing once it has stayed selected for a moment (so scrolling past stays silent).
+    /// </summary>
+    private void ApplyAutoplay()
+    {
+        _autoplayCts?.Cancel();
+        var player = _host.Soundtrack;
+        var card = SelectedCard;
+
+        if (SoundtrackAutoplay.ShouldStop(player.IsActive, player.Rom?.Id, card?.Rom.Id)) { player.Stop(); _musicRomId = -1; }
+        if (card is null) return;
+
+        var hasSoundtrack = card.Rom.HasSoundtrack || RomFiles.Soundtrack(card.Rom).Count > 0;
+        if (!SoundtrackAutoplay.ShouldStart(_svc.Settings.AutoplaySoundtrack, hasSoundtrack, stoppedByUser: false, alreadyPlaying: player.IsFor(card.Rom))) return;
+
+        var cts = _autoplayCts = new CancellationTokenSource();
+        _ = StartAutoplayAfterSettlingAsync(card, cts.Token);
+    }
+
+    private async Task StartAutoplayAfterSettlingAsync(CardItem card, CancellationToken ct)
+    {
+        try { await Task.Delay(SoundtrackAutoplay.Settle, ct); }
+        catch (OperationCanceledException) { return; }
+
+        // Still the selected game, this page still showing, and nothing (menu, keyboard, message) open on top of it?
+        if (SelectedCard != card || _host.HasDialogOpen || ct.IsCancellationRequested || !this.IsAttachedToVisualTree()) return;
+        if (!await EnsureSoundtrackFilesAsync(card.Rom) || SelectedCard != card || ct.IsCancellationRequested) return;
+        _host.Soundtrack.Play(card.Rom);
+        _musicRomId = card.Rom.Id;
+    }
+
+    /// <summary>Old snapshots may know a game has a soundtrack without listing the files; ask the server once (never with a message: this is automatic).</summary>
+    private async Task<bool> EnsureSoundtrackFilesAsync(RommRom rom)
+    {
+        if (RomFiles.Soundtrack(rom).Count > 0) return true;
+        if (_svc.Client is null) return false;
+        try { rom.Files = (await _svc.Client.GetRomAsync(rom.Id)).Files; }
+        catch (RommApiException) { return false; }
+        return RomFiles.Soundtrack(rom).Count > 0;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _autoplayCts?.Cancel();
+        // Leaving this page (another page, a game list, a game): the music it started goes with it.
+        var player = _host.Soundtrack;
+        if (_musicRomId != -1 && player.IsActive && player.Rom?.Id == _musicRomId) player.Stop();
+        _musicRomId = -1;
+        base.OnDetachedFromVisualTree(e);
     }
 
     private static void Deselect(ListBox list)

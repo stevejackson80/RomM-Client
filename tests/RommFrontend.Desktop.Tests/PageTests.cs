@@ -107,6 +107,7 @@ public sealed class PageTests
         Assert.Contains("Sega Genesis", texts);
         Assert.Contains("Super Nintendo", texts);
 
+        foreach (var _ in new[] { 1, 2 }) { w.OnAction(InputAction.Right); Settle(); }   // Sega Genesis comes after Nintendo's two
         w.OnAction(InputAction.Accept);
         Settle();
         var games = Assert.IsType<GamesView>(CurrentPage(w));

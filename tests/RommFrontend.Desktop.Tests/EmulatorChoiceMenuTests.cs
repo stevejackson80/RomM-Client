@@ -99,6 +99,7 @@ public sealed class EmulatorChoiceMenuTests
         {
             Clean();
             var w = Open();
+            Press(w, InputAction.Right, InputAction.Right);                                     // Sega Genesis: the page behind says RetroArch, not Dolphin
             var task = Menu(w, progress: false).ChooseForGameAsync(Altered);
             Settle();
             var list = Texts(w);
@@ -271,7 +272,8 @@ public sealed class EmulatorChoiceMenuTests
             Clean();
             Settings.SetEmulatorForPlatform("genesis", "retroarch/picodrive_libretro");
             var w = Open();
-            Press(w, InputAction.Options);                                                         // Sega Genesis
+            Press(w, InputAction.Right, InputAction.Right);                                        // Sega Genesis (after Nintendo's two)
+            Press(w, InputAction.Options);
             var platform = Texts(w);
             Assert.Contains("Emulator", platform);
             Assert.Contains("RetroArch · PicoDrive", platform);
