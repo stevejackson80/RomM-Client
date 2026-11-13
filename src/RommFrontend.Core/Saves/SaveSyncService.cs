@@ -82,7 +82,10 @@ public sealed class SaveSyncService
                            .OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
             return s is null ? null : new ServerCopy(s.Id, s.Stamp, s.ContentHash, s.UpdatedAt, s.FileSizeBytes, s.OriginDeviceId);
         }
-        var st = states?.Where(x => string.Equals(x.FileName, item.ServerFileName, StringComparison.OrdinalIgnoreCase))
+        // A resume point belongs to the emulator (and RetroArch core) that made it: another one cannot load it, so a state
+        // with the same file name from a different emulator is not this item's copy.
+        var st = states?.Where(x => string.Equals(x.FileName, item.ServerFileName, StringComparison.OrdinalIgnoreCase)
+                                    && (x.Emulator is null || string.Equals(x.Emulator, item.Emulator, StringComparison.OrdinalIgnoreCase)))
                         .OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
         return st is null ? null : new ServerCopy(st.Id, st.Stamp, null, st.UpdatedAt, st.FileSizeBytes, null);
     }

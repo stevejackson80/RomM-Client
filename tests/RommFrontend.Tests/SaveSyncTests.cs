@@ -261,6 +261,21 @@ public sealed class SaveSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task A_resume_point_from_another_emulator_is_not_offered_as_this_ones()
+    {
+        // The same file name under a different RetroArch core: it cannot be loaded, so it must not be offered or downloaded.
+        WriteLocal(StateFile, "made with Genesis Plus GX");
+        await Service().PushChangesAsync(Rom, [StateItem], default);
+        File.Delete(StateFile);
+
+        var other = new SaveItem("autostate", SaveKind.State, StateFile, "retroarch-blastem", "blastem_libretro");
+        var check = await Service().InspectAsync(Rom, [other], default);
+
+        Assert.Null(check.Items[0].Server);
+        Assert.Empty(check.NeedingChoice);
+    }
+
+    [Fact]
     public async Task A_folder_save_travels_as_a_zip_and_comes_back_as_a_folder()
     {
         var folder = Path.Combine(_root, "work", "SAVEDATA", "ULUS10041");

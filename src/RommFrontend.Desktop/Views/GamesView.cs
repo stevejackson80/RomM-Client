@@ -644,9 +644,31 @@ public sealed partial class GamesView : UserControl, IView
                 textRow = entries.Count;
                 entries.Add(new("menu", "Extra arguments", emuSettings.TextRowValue(emulator, platformSlug, rom.Id)));
             }
+            // On this computer only: delete its saved progress, or the downloaded game (rows appear only when there is something to delete).
+            var gameData = new GameDataMenu(_svc, _host);
+            var saveRow = -1;
+            var removeRow = -1;
+            var localSaves = (await gameData.LocalSavesAsync(rom)).Items;
+            if (localSaves.Count > 0)
+            {
+                saveRow = entries.Count;
+                entries.Add(new("back", "Delete local save", "Start this game over on this computer; a backup is kept", Danger: true));
+            }
+            if (_svc.Cache.IsRomCached(rom))
+            {
+                removeRow = entries.Count;
+                entries.Add(new("back", "Remove downloaded game", "Frees disk space; it downloads again when played", Danger: true));
+            }
             var pick = await _host.ShowMenuAsync("Options", entries,
                 g.Title + (entries.Count > 6 ? " · progress is saved to your RomM server, the other settings on this computer" : " · progress is saved to your RomM server"));
             if (pick < 0) return;
+
+            if (pick == saveRow) { await gameData.RemoveLocalSaveAsync(rom); continue; }
+            if (pick == removeRow)
+            {
+                if (await gameData.RemoveGameAsync(rom)) { g.Cached = false; UpdateChips(); }
+                continue;
+            }
 
             if (pick == emulatorRow)
             {
