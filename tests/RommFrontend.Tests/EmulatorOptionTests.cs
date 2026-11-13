@@ -75,6 +75,15 @@ public sealed class EmulatorOptionTests : IDisposable
         Assert.Equal("--draw_resolution_scale_x=2 --draw_resolution_scale_y=2", xenia.Single(o => o.Id == "resolution").Choices.Single(c => c.Value == "2x").Arguments);
         Assert.Equal("--postprocess_antialiasing=fxaa", xenia.Single(o => o.Id == "antialiasing").Choices.Single(c => c.Value == "fxaa").Arguments);
 
+        // controller input: the choice of backend, both sticks' dead zone, vibration (all documented in Xenia's own config)
+        var hid = xenia.Single(o => o.Id == "hid");
+        Assert.Equal("any", hid.DefaultValue);
+        Assert.Equal("--hid=sdl", hid.Choices.Single(c => c.Value == "sdl").Arguments);
+        Assert.Equal("--hid=xinput", hid.Choices.Single(c => c.Value == "xinput").Arguments);
+        Assert.DoesNotContain(hid.ChoicesFor(EmulatorHost.Linux), c => c.Value == "xinput");   // there is no XInput on Linux
+        Assert.Equal("--left_stick_deadzone_percentage=0.1 --right_stick_deadzone_percentage=0.1", xenia.Single(o => o.Id == "deadzone").Choices.Single(c => c.Value == "medium").Arguments);
+        Assert.Equal("--vibration=false", xenia.Single(o => o.Id == "vibration").Choices[1].Arguments);
+
         foreach (var id in new[] { "pcsx2", "duckstation" })
         {
             var boot = EmulatorCatalog.ById(id)!.Options.Single(o => o.Id == "fastboot");
