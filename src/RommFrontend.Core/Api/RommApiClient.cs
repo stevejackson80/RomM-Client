@@ -255,6 +255,42 @@ public sealed class RommApiClient : IDisposable
         catch (RommApiException) { return null; }
     }
 
+    /// <summary>Who the server says is signed in: name and where the profile picture is kept. Null if it won't say.</summary>
+    public async Task<UserProfile?> GetCurrentUserAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var el = await GetJsonAsync<JsonElement>("/api/users/me", ct);
+            if (el.ValueKind != JsonValueKind.Object) return null;
+            return new UserProfile(
+                el.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.Number ? id.GetInt32() : 0,
+                el.TryGetProperty("username", out var u) ? u.GetString() ?? "" : "",
+                el.TryGetProperty("avatar_path", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString() : null);
+        }
+        catch (RommApiException) { return null; }
+    }
+
+    /// <summary>
+    /// Saves the user's profile picture to <paramref name="destination"/>. Returns false when the user has none (or it could not be
+    /// fetched). The picture is looked for where RomM's own pages serve it, then at the user avatar endpoint.
+    /// </summary>
+    public async Task<bool> DownloadAvatarAsync(UserProfile profile, string destination, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(profile.AvatarPath)) return false;
+        var candidates = new List<string> { "/assets/romm/assets/" + profile.AvatarPath!.TrimStart('/') };
+        if (profile.Id > 0) candidates.Add($"/api/users/{profile.Id}/avatar");
+        foreach (var path in candidates)
+        {
+            try
+            {
+                await DownloadAsync(path, destination, null, ct);
+                if (File.Exists(destination) && new FileInfo(destination).Length > 0) return true;
+            }
+            catch (RommApiException) { /* try the next place */ }
+        }
+        return false;
+    }
+
     /// <summary>The device with this id if it is yours, otherwise null (deleted, or registered by another user).</summary>
     public async Task<bool> DeviceExistsAsync(string deviceId, CancellationToken ct = default)
     {
@@ -357,6 +393,9 @@ public sealed class RommApiClient : IDisposable
 
     public void Dispose() { _http.Dispose(); _authLock.Dispose(); }
 }
+
+/// <summary>The signed-in user as the server describes them.</summary>
+public sealed record UserProfile(int Id, string Username, string? AvatarPath);
 
 public static class HttpDownload
 {

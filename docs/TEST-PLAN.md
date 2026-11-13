@@ -289,6 +289,24 @@ You can only test the update flow once there is a release newer than the one ins
 - [ ] 9.7 Emulator choice and options: same checks as sections 3 and 4 (settings files live under `~/.local/share/RomM-Client/emulators/<id>/…`).
 - [ ] 9.8 Azahar graphics API / sound output on Linux (defaults may differ from Windows).
 
+## 10. Accounts and profile pictures
+
+Back up `DATA` first. You need a second RomM user (on the same server, or another server).
+
+- [ ] 10.1 After installing this version, the app opens as before, signed in as the same user, with the same library, history, saves and settings. The top bar shows your name and picture (RomM's profile picture, or your first letter on a colour if you have none). Menu has an **Accounts** row showing `<name> · <server>`.
+- [ ] 10.2 `DATA` now has `accounts.json` and `app.json`. Nothing was moved: your `library.json`, `saves\`, `cache\` and `emulators\` are where they were.
+- [ ] 10.3 The picture is the same one you see in RomM's own profile. (If it shows a letter although you have a picture set, tell me: the app asked the server for it in two places.)
+- [ ] 10.4 Menu → Accounts → **Add account**: the screen says *Add an account*, the server is filled in, the user is empty. Wrong password → *Connection failed* and nothing is added. Right details → the app reopens as the new user, with that user's own (empty until synced) library; it syncs on its own if auto-sync is on, or use Menu → Sync library.
+- [ ] 10.5 The second account's picture and name show in the top bar. Menu → Accounts lists both, with *signed in* beside the current one. Clicking the name/picture in the top bar opens the same list.
+- [ ] 10.6 **Switch to** the first account: it reopens with the first user's library, history and settings (their own emulator choices and options, their Continue playing row). Switching back and forth keeps each one's settings separate.
+- [ ] 10.7 A game downloaded by one account is already downloaded for another account on the same server (no second download). Played time, saved progress and Continue playing are separate per account.
+- [ ] 10.8 Shared emulator saves: play a Dolphin or PCSX2 game as account 1 and make progress; switch to account 2, play the same game: it starts fresh (account 1's save was set aside, and is **not** uploaded to account 2's server). Switch back to account 1: its progress is back.
+- [ ] 10.9 RetroArch saves are separate per account (`accounts\<id>\saves\` for a new account).
+- [ ] 10.10 Window mode (F11) and update choices are the same in both accounts.
+- [ ] 10.11 **Remove** the second account (it asks first, default *Cancel*): it disappears from the list and its `accounts\<id>` folder is gone. Games already downloaded, and the emulators, are kept. Your RomM server is unchanged.
+- [ ] 10.12 Removing the account you are signed in as reopens as the other one. Removing the last account shows the first-run *Connect to RomM* screen.
+- [ ] 10.13 Menu → **Server settings** still edits the current account's server/login.
+
 ---
 
 ## Reporting

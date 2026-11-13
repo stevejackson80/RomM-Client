@@ -180,31 +180,76 @@ public sealed class AppSettings
     public void SetSecret(string secret) => ProtectedSecret = SecretProtector.Protect(secret);
 }
 
+/// <summary>The settings that are about the app and the shared emulators rather than one account, so every account sees the same.</summary>
+public sealed class GlobalSettings
+{
+    public bool Fullscreen { get; set; } = true;
+    public bool CheckForUpdates { get; set; } = true;
+    public string IgnoredUpdateVersion { get; set; } = "";
+    public DateTimeOffset? UpdateRemindAfter { get; set; }
+    /// <summary>What the app last wrote into the (shared) emulators' own settings files.</summary>
+    public Dictionary<string, string> AppliedConfigOptions { get; set; } = new();
+}
+
 public sealed class SettingsStore
 {
     private readonly string _file;
+    private readonly string? _globalFile;
 
-    public SettingsStore(string file) => _file = file;
+    /// <param name="file">The account's settings file.</param>
+    /// <param name="globalFile">Where the settings every account shares are kept (none: they stay in <paramref name="file"/>).</param>
+    public SettingsStore(string file, string? globalFile = null)
+    {
+        _file = file;
+        _globalFile = globalFile;
+    }
 
     /// <summary>Default location of the bootstrap settings file (before a DataRoot override is known).</summary>
     public static string DefaultFile => new AppPaths().SettingsFile;
 
     public AppSettings Load()
     {
+        var settings = new AppSettings();
         try
         {
-            if (File.Exists(_file))
-                return CoreJson.DeserializeIndented<AppSettings>(File.ReadAllText(_file)) ?? new();
+            if (File.Exists(_file)) settings = CoreJson.DeserializeIndented<AppSettings>(File.ReadAllText(_file)) ?? new();
         }
         catch (JsonException) { }
-        return new();
+
+        try
+        {
+            if (_globalFile is not null && File.Exists(_globalFile) && CoreJson.DeserializeIndented<GlobalSettings>(File.ReadAllText(_globalFile)) is { } g)
+            {
+                settings.Fullscreen = g.Fullscreen;
+                settings.CheckForUpdates = g.CheckForUpdates;
+                settings.IgnoredUpdateVersion = g.IgnoredUpdateVersion;
+                settings.UpdateRemindAfter = g.UpdateRemindAfter;
+                settings.AppliedConfigOptions = g.AppliedConfigOptions;
+            }
+        }
+        catch (JsonException) { }
+        return settings;
     }
 
     public void Save(AppSettings settings)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
-        var tmp = _file + ".tmp";
-        File.WriteAllText(tmp, CoreJson.SerializeIndented(settings));
-        File.Move(tmp, _file, overwrite: true);
+        Write(_file, CoreJson.SerializeIndented(settings));
+        if (_globalFile is null) return;
+        Write(_globalFile, CoreJson.SerializeIndented(new GlobalSettings
+        {
+            Fullscreen = settings.Fullscreen,
+            CheckForUpdates = settings.CheckForUpdates,
+            IgnoredUpdateVersion = settings.IgnoredUpdateVersion,
+            UpdateRemindAfter = settings.UpdateRemindAfter,
+            AppliedConfigOptions = settings.AppliedConfigOptions,
+        }));
+    }
+
+    private static void Write(string file, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        var tmp = file + ".tmp";
+        File.WriteAllText(tmp, text);
+        File.Move(tmp, file, overwrite: true);
     }
 }

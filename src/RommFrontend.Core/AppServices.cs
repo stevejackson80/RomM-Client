@@ -10,6 +10,14 @@ namespace RommFrontend.Core;
 public sealed class AppServices
 {
     private readonly SettingsStore _store;
+    private string _originalSettingsFile = SettingsStore.DefaultFile;
+
+    /// <summary>The accounts on this computer and where each one's data lives.</summary>
+    public AccountStore Accounts { get; }
+    /// <summary>The account in use, or null before the first one is set up.</summary>
+    public AccountEntry? ActiveAccount { get; private set; }
+    /// <summary>Sets aside saves that another account left in the emulators' shared folders (see <see cref="SharedSaveGuard"/>).</summary>
+    public SharedSaveGuard SaveGuard => new(Accounts, Paths, ActiveAccount?.Id ?? "");
 
     public AppSettings Settings { get; }
     public AppPaths Paths { get; }
@@ -21,9 +29,11 @@ public sealed class AppServices
     public StatsService Stats { get; }
     public RommApiClient? Client { get; private set; }
 
-    private AppServices(SettingsStore store, AppSettings settings, AppPaths paths)
+    private AppServices(SettingsStore store, AppSettings settings, AppPaths paths, AccountStore accounts, AccountEntry? active)
     {
         _store = store;
+        Accounts = accounts;
+        ActiveAccount = active;
         Settings = settings;
         Paths = paths;
         Library = new LibraryService(paths);
@@ -34,16 +44,111 @@ public sealed class AppServices
         Saves = new SaveSyncService(paths, () => Client, () => string.IsNullOrEmpty(Settings.DeviceId) ? null : Settings.DeviceId);
     }
 
-    public static AppServices Create()
+    /// <summary>
+    /// Opens the app for an account: the given one, else the one used last. The first time after an update, whoever was signed in
+    /// becomes the original account, with all its data where it already was.
+    /// </summary>
+    public static AppServices Create(string? accountId = null)
     {
-        var store = new SettingsStore(SettingsStore.DefaultFile);
+        var originalFile = SettingsStore.DefaultFile;
+        var bootstrap = new SettingsStore(originalFile).Load();
+        var sharedRoot = string.IsNullOrWhiteSpace(bootstrap.DataRoot) ? new AppPaths().Root : bootstrap.DataRoot;
+        return CreateAt(sharedRoot, originalFile, accountId);
+    }
+
+    /// <summary>The same with the folders given (so tests can use their own).</summary>
+    internal static AppServices CreateAt(string sharedRoot, string originalFile, string? accountId)
+    {
+        var bootstrap = new SettingsStore(originalFile).Load();
+        var accounts = new AccountStore(sharedRoot);
+
+        if (accounts.Accounts.Count == 0 && bootstrap.IsConfigured)
+            accounts.Add(bootstrap.ServerUrl, bootstrap.Username, original: true);
+
+        var active = accountId is not null ? accounts.Find(accountId) : null;
+        active ??= accounts.Active;
+        if (active is not null && accounts.Index.ActiveId != active.Id) accounts.SetActive(active.Id);
+
+        // No account yet: the first one made will be the original, so it starts in the same files the app always used.
+        var paths = active is null ? new AppPaths(sharedRoot) : accounts.PathsFor(active);
+        var settingsFile = active is null ? originalFile : accounts.SettingsFile(active, originalFile);
+        var store = new SettingsStore(settingsFile, accounts.GlobalSettingsFile);
         var settings = store.Load();
-        var paths = new AppPaths(string.IsNullOrWhiteSpace(settings.DataRoot) ? null : settings.DataRoot);
         paths.EnsureCreated();
-        var svc = new AppServices(store, settings, paths);
+
+        var svc = new AppServices(store, settings, paths, accounts, active) { _originalSettingsFile = originalFile };
         svc.Library.LoadCached();
         if (settings.IsConfigured) svc.Connect();
         return svc;
+    }
+
+    /// <summary>Tells the account list who is signed in now (called after a successful connection).</summary>
+    public AccountEntry RegisterSignIn()
+    {
+        var entry = ActiveAccount;
+        if (entry is null)
+        {
+            entry = Accounts.Add(Settings.ServerUrl, Settings.Username, original: Accounts.Accounts.Count == 0);
+            ActiveAccount = entry;
+        }
+        else
+        {
+            entry.ServerUrl = Settings.ServerUrl;
+            entry.Username = Settings.Username;
+            Accounts.Save();
+        }
+        return entry;
+    }
+
+    /// <summary>
+    /// Saves a new account's sign-in so it can be opened (the caller has already checked the details work), and returns it.
+    /// </summary>
+    public AccountEntry AddAccount(string serverUrl, string username, string secret, bool isToken)
+    {
+        var entry = Accounts.Add(RommApiClient.NormalizeUrl(serverUrl), username);
+        var settings = new SettingsStore(Accounts.SettingsFile(entry, _originalSettingsFile), Accounts.GlobalSettingsFile).Load();
+        settings.ServerUrl = entry.ServerUrl;
+        settings.Username = username;
+        settings.SecretIsToken = isToken;
+        settings.SetSecret(secret);
+        Directory.CreateDirectory(Accounts.AccountRoot(entry));
+        new SettingsStore(Accounts.SettingsFile(entry, _originalSettingsFile), Accounts.GlobalSettingsFile).Save(settings);
+        return entry;
+    }
+
+    /// <summary>Forgets an account and its own data (downloaded games and emulators stay).</summary>
+    public void RemoveAccount(string id) => Accounts.Remove(id, _originalSettingsFile);
+
+    /// <summary>Raised when the account's name or picture was (re)read from the server, so screens showing them can redraw.</summary>
+    public event Action? ProfileChanged;
+
+    private string? _profileCheckedFor;
+
+    /// <summary>
+    /// Learns the account's name and picture from the server (once per connection) and keeps them for the account list and
+    /// the top bar. Returns true when something changed, so the screen can redraw.
+    /// </summary>
+    public async Task<bool> RefreshProfileAsync(RommApiClient client, CancellationToken ct = default)
+    {
+        if (ActiveAccount is not { } account) return false;
+        var key = client.BaseUrl + "|" + Settings.Username + "|" + Settings.ProtectedSecret?.Length;
+        if (_profileCheckedFor == key) return false;
+        UserProfile? profile;
+        try { profile = await client.GetCurrentUserAsync(ct); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception) { return false; }
+        if (profile is null) return false;
+        _profileCheckedFor = key;
+
+        var changed = false;
+        if (!string.IsNullOrWhiteSpace(profile.Username) && account.DisplayName != profile.Username) { account.DisplayName = profile.Username; changed = true; }
+        var hasPicture = false;
+        try { hasPicture = await client.DownloadAvatarAsync(profile, Paths.AvatarFile, ct); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { /* keep the old picture */ hasPicture = account.HasAvatar; }
+        if (account.HasAvatar != hasPicture) { account.HasAvatar = hasPicture; changed = true; }
+        if (changed) Accounts.Save();
+        if (changed || hasPicture) ProfileChanged?.Invoke();
+        return changed || hasPicture;
     }
 
     public void Connect()

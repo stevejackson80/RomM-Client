@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="RommFrontend.Tests" />
+    <InternalsVisibleTo Include="RommFrontend.Desktop.Tests" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="NLayer" Version="3.0.1" />

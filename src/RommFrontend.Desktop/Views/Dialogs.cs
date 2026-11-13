@@ -295,8 +295,11 @@ public sealed class NotesChoiceDialog : ContentControl, IInputHandler
     }
 }
 
-/// <summary>One row in a <see cref="MenuPanel"/>. <paramref name="Icon"/> names one of <see cref="Icons"/>.</summary>
-public sealed record MenuEntry(string Icon, string Label, string? Detail = null, bool Danger = false);
+/// <summary>
+/// One row in a <see cref="MenuPanel"/>. <paramref name="Icon"/> names one of <see cref="Icons"/>; <paramref name="Leading"/>, when
+/// given, is shown instead (a profile picture).
+/// </summary>
+public sealed record MenuEntry(string Icon, string Label, string? Detail = null, bool Danger = false, Avalonia.Controls.Control? Leading = null);
 
 /// <summary>
 /// A real menu: a full-height panel docked to the right edge with a vertical list of items.
@@ -358,7 +361,7 @@ public sealed class MenuPanel : ContentControl, IInputHandler
         _details.Add(null);
 
         var line = new DockPanel();
-        var icon = Icons.Make(entry.Icon, 24, color);
+        Avalonia.Controls.Control icon = entry.Leading ?? Icons.Make(entry.Icon, 24, color);
         icon.Margin = new Thickness(0, 0, 16, 0);
         DockPanel.SetDock(icon, Dock.Left);
         line.Children.Add(icon);
