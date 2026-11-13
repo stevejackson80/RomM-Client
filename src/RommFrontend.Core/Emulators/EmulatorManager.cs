@@ -6,7 +6,7 @@ namespace RommFrontend.Core.Emulators;
 public sealed record EmulatorRequirement(EmulatorDefinition Emulator, string PlatformSlug, string? Core, bool Installed);
 
 /// <summary>Resolves, installs, configures and launches emulators.</summary>
-public sealed class EmulatorManager(AppPaths paths, AppSettings settings, EmulatorHost? hostOverride = null)
+public sealed class EmulatorManager(AppPaths paths, AppSettings settings, EmulatorHost? hostOverride = null, Action? settingsChanged = null)
 {
     /// <summary>The system emulators are set up for (this one, unless a test says otherwise).</summary>
     public EmulatorHost Host => hostOverride ?? EmulatorHost.Current;
@@ -318,8 +318,10 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
     /// <summary>The command line, folder and environment the emulator is started with.</summary>
     internal ProcessStartInfo BuildStartInfo(EmulatorDefinition e, string exe, LaunchContext ctx)
     {
+        // The player's settings (chosen options, then text arguments) go first: several emulators take the game as the last
+        // argument (or after "--"), so anything placed after it would be taken for part of the game.
         var args = e.BuildArguments(ctx);
-        if (settings.ExtraArgs.TryGetValue(e.Id, out var extra) && !string.IsNullOrWhiteSpace(extra)) args += " " + extra;
+        if (EmulatorOptionPolicy.BuildArguments(settings, e, ctx.Host, ctx.PlatformSlug, ctx.RomId) is { Length: > 0 } extra) args = extra + " " + args;
 
         var psi = new ProcessStartInfo(exe, args) { WorkingDirectory = ctx.InstallDir, UseShellExecute = false };
         foreach (var (key, value) in ctx.ProcessEnvironment) psi.Environment[key] = value;
@@ -340,6 +342,8 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         e.Configure?.Invoke(ctx);
         e.RestoreSaves?.Invoke(ctx);
         if (e.Prepare != null) await e.Prepare(ctx, ct);
+        // Last, so the player's choices for settings-file options win over anything the steps above wrote.
+        if (EmulatorConfigApplier.Apply(settings, e, ctx)) settingsChanged?.Invoke();
 
         return Process.Start(BuildStartInfo(e, exe, ctx)) ?? throw new InvalidOperationException($"Failed to start {e.Name}.");
     }

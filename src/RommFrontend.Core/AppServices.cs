@@ -30,7 +30,7 @@ public sealed class AppServices
         History = new PlayHistory(paths.HistoryFile);
         Stats = new StatsService(paths.StatsOutboxFile, () => string.IsNullOrEmpty(Settings.DeviceId) ? null : Settings.DeviceId);
         Cache = new CacheService(paths, () => Client);
-        Emulators = new EmulatorManager(paths, settings);
+        Emulators = new EmulatorManager(paths, settings, null, () => _store.Save(settings));
         Saves = new SaveSyncService(paths, () => Client, () => string.IsNullOrEmpty(Settings.DeviceId) ? null : Settings.DeviceId);
     }
 

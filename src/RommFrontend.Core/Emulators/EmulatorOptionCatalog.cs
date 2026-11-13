@@ -1,0 +1,247 @@
+namespace RommFrontend.Core.Emulators;
+
+/// <summary>
+/// The settings offered as switches and lists, per emulator. Each one is either something the emulator really accepts on its
+/// command line or a value in its settings file, checked against its own source or a settings file it wrote, so choosing it
+/// changes what the emulator does and nothing is guessed. Wherever the emulator's own default is known it is recorded, so the
+/// player can see what "default" means. Emulators with nothing worth offering here keep the free-text arguments.
+/// </summary>
+public static class EmulatorOptionCatalog
+{
+    private static OptionChoice C(string value, string label, string arguments, bool windowsOnly = false) => new(value, label, arguments, windowsOnly);
+
+    /// <summary>A choice that writes one value into the emulator's settings file.</summary>
+    private static OptionChoice F(string value, string label, string section, string key, string fileValue) =>
+        new(value, label, "", Config: [new(section, key, fileValue)]);
+
+    /// <summary>Dolphin sets any of its configuration values with -C System.Section.Key=Value (the graphics system is called "Graphics", the main one "Dolphin").</summary>
+    private static string Dol(string key, string value) => $"-C {key}={value}";
+
+    // ------------------------------------------------------------------ command line
+
+    public static readonly IReadOnlyList<EmulatorOption> Dolphin =
+    [
+        new("resolution", "Internal resolution", "How sharp the game is drawn: higher is sharper but needs a faster graphics card.",
+        [
+            C("auto", "Auto (to fit the window)", Dol("Graphics.Settings.InternalResolution", "0")),
+            C("1x", "1x (native)", Dol("Graphics.Settings.InternalResolution", "1")),
+            C("2x", "2x", Dol("Graphics.Settings.InternalResolution", "2")),
+            C("3x", "3x", Dol("Graphics.Settings.InternalResolution", "3")),
+            C("4x", "4x", Dol("Graphics.Settings.InternalResolution", "4")),
+            C("6x", "6x", Dol("Graphics.Settings.InternalResolution", "6")),
+        ], DefaultValue: "1x"),
+        new("aspect", "Aspect ratio", "The shape of the picture.",
+        [
+            C("auto", "Auto", Dol("Graphics.Settings.AspectRatio", "0")),
+            C("16-9", "Force 16:9", Dol("Graphics.Settings.AspectRatio", "1")),
+            C("4-3", "Force 4:3", Dol("Graphics.Settings.AspectRatio", "2")),
+            C("stretch", "Stretch to the window", Dol("Graphics.Settings.AspectRatio", "3")),
+        ], DefaultValue: "auto"),
+        EmulatorOption.Switch("widescreen", "Widescreen hack", "Draws a 4:3 game in true widescreen instead of stretching it. A few games look wrong with it.",
+            Dol("Graphics.Settings.wideScreenHack", "True"), Dol("Graphics.Settings.wideScreenHack", "False"), defaultValue: "off"),
+        new("anisotropic", "Anisotropic filtering", "Keeps textures sharp at steep angles.",
+        [
+            C("1x", "1x (off)", Dol("Graphics.Enhancements.MaxAnisotropy", "0")),
+            C("2x", "2x", Dol("Graphics.Enhancements.MaxAnisotropy", "1")),
+            C("4x", "4x", Dol("Graphics.Enhancements.MaxAnisotropy", "2")),
+            C("8x", "8x", Dol("Graphics.Enhancements.MaxAnisotropy", "3")),
+            C("16x", "16x", Dol("Graphics.Enhancements.MaxAnisotropy", "4")),
+        ]),
+        new("shaders", "Shader compilation", "How Dolphin builds the graphics shaders. Ubershaders avoid the stutter when something new appears on screen.",
+        [
+            C("specialized", "Specialized", Dol("Graphics.Settings.ShaderCompilationMode", "0")),
+            C("exclusive", "Exclusive ubershaders", Dol("Graphics.Settings.ShaderCompilationMode", "1")),
+            C("hybrid", "Hybrid ubershaders (no stutter)", Dol("Graphics.Settings.ShaderCompilationMode", "2")),
+            C("skip", "Skip drawing until ready", Dol("Graphics.Settings.ShaderCompilationMode", "3")),
+        ], DefaultValue: "specialized"),
+        EmulatorOption.Switch("vsync", "Wait for vertical sync", "Stops the picture tearing, at a small cost in smoothness.",
+            Dol("Graphics.Hardware.VSync", "True"), Dol("Graphics.Hardware.VSync", "False"), defaultValue: "off"),
+        EmulatorOption.Switch("dualcore", "Dual core", "Uses a second processor core: faster, but a few games become unstable.",
+            Dol("Dolphin.Core.CPUThread", "True"), Dol("Dolphin.Core.CPUThread", "False"), defaultValue: "off"),
+        new("overclock", "Emulated CPU speed", "Runs the game's processor faster than the real console. It can remove slowdown, but can also upset a game's timing.",
+        [
+            C("100", "100% (as the console)", Dol("Dolphin.Core.OverclockEnable", "False")),
+            C("150", "150%", Dol("Dolphin.Core.OverclockEnable", "True") + " " + Dol("Dolphin.Core.Overclock", "1.5")),
+            C("200", "200%", Dol("Dolphin.Core.OverclockEnable", "True") + " " + Dol("Dolphin.Core.Overclock", "2.0")),
+            C("300", "300%", Dol("Dolphin.Core.OverclockEnable", "True") + " " + Dol("Dolphin.Core.Overclock", "3.0")),
+        ], DefaultValue: "100"),
+        new("backend", "Graphics backend", "Which graphics system Dolphin draws with. Try another if a game has graphical problems.",
+        [
+            C("vulkan", "Vulkan", Dol("Dolphin.Core.GFXBackend", "Vulkan")),
+            C("opengl", "OpenGL", Dol("Dolphin.Core.GFXBackend", "OGL")),
+            C("d3d12", "Direct3D 12", Dol("Dolphin.Core.GFXBackend", "D3D12"), windowsOnly: true),
+            C("d3d11", "Direct3D 11", Dol("Dolphin.Core.GFXBackend", "D3D"), windowsOnly: true),
+        ]),
+        EmulatorOption.Switch("fps", "Show frame rate", "Shows the frames per second on screen.",
+            Dol("Graphics.Settings.ShowFPS", "True"), Dol("Graphics.Settings.ShowFPS", "False"), defaultValue: "off"),
+    ];
+
+    /// <summary>Xenia takes every one of its settings as --name=value; these are the ones its own config file documents (with the defaults it lists).</summary>
+    public static readonly IReadOnlyList<EmulatorOption> Xenia =
+    [
+        new("resolution", "Render resolution", "Draws the game at a multiple of its normal resolution: sharper, but needs a faster graphics card.",
+        [
+            C("1x", "1x (native)", "--draw_resolution_scale_x=1 --draw_resolution_scale_y=1"),
+            C("2x", "2x", "--draw_resolution_scale_x=2 --draw_resolution_scale_y=2"),
+            C("3x", "3x", "--draw_resolution_scale_x=3 --draw_resolution_scale_y=3"),
+        ], DefaultValue: "1x"),
+        new("display", "Display resolution", "For games that can render in more than one resolution. Not every game follows it.",
+        [
+            C("480", "640 x 480", "--internal_display_resolution=0"),
+            C("720", "1280 x 720", "--internal_display_resolution=8"),
+            C("1080", "1920 x 1080", "--internal_display_resolution=16"),
+        ], DefaultValue: "720"),
+        new("antialiasing", "Anti-aliasing", "Smooths jagged edges after the picture is drawn.",
+        [
+            C("none", "Off", "--postprocess_antialiasing=none"),
+            C("fxaa", "FXAA", "--postprocess_antialiasing=fxaa"),
+            C("fxaa-extreme", "FXAA (extreme)", "--postprocess_antialiasing=fxaa_extreme"),
+        ], DefaultValue: "none"),
+        new("scaling", "Scaling and sharpening", "How the picture is stretched to the screen.",
+        [
+            C("bilinear", "Plain stretch", "--postprocess_scaling_and_sharpening=bilinear"),
+            C("cas", "AMD contrast adaptive sharpening", "--postprocess_scaling_and_sharpening=cas"),
+            C("fsr", "AMD FidelityFX Super Resolution", "--postprocess_scaling_and_sharpening=fsr"),
+        ], DefaultValue: "bilinear"),
+        EmulatorOption.Switch("vsync", "Wait for vertical sync", "Stops the picture tearing.", "--vsync=true", "--vsync=false", defaultValue: "on"),
+        new("framerate", "Frame rate limit", "The most frames per second Xenia will draw.",
+        [
+            C("30", "30", "--framerate_limit=30"),
+            C("60", "60", "--framerate_limit=60"),
+            C("unlimited", "Unlimited", "--framerate_limit=0"),
+        ], DefaultValue: "unlimited"),
+        EmulatorOption.Switch("teamninja", "Fix missing characters (Team Ninja games)", "Fixes games from Team Ninja (such as Ninja Gaiden) whose character models do not appear.",
+            "--clear_memory_page_state=true", "--clear_memory_page_state=false", defaultValue: "off"),
+        new("language", "Game language", "The language the game is started in, for games that offer it.",
+        [
+            C("en", "English", "--user_language=1"),
+            C("ja", "Japanese", "--user_language=2"),
+            C("de", "German", "--user_language=3"),
+            C("fr", "French", "--user_language=4"),
+            C("es", "Spanish", "--user_language=5"),
+            C("it", "Italian", "--user_language=6"),
+            C("ko", "Korean", "--user_language=7"),
+            C("pt", "Portuguese", "--user_language=9"),
+            C("pl", "Polish", "--user_language=11"),
+            C("ru", "Russian", "--user_language=12"),
+            C("nl", "Dutch", "--user_language=16"),
+        ], DefaultValue: "en"),
+    ];
+
+    private static EmulatorOption FastBoot(string system) =>
+        EmulatorOption.Switch("fastboot", "Fast boot", $"Skips the {system} start-up screen and goes straight to the game. Off shows it, which a few games need.", "-fastboot", "-slowboot");
+
+    // ------------------------------------------------------------------ settings files
+
+    /// <summary>PCSX2: values in inis/PCSX2.ini ([EmuCore] and [EmuCore/GS]).</summary>
+    public static readonly IReadOnlyList<EmulatorOption> Pcsx2 =
+    [
+        FastBoot("PlayStation 2"),
+        new("resolution", "Internal resolution", "How sharp the game is drawn: higher is sharper but needs a faster graphics card.",
+        [
+            F("1x", "1x (native)", "EmuCore/GS", "upscale_multiplier", "1"),
+            F("2x", "2x (about 720p)", "EmuCore/GS", "upscale_multiplier", "2"),
+            F("3x", "3x (about 1080p)", "EmuCore/GS", "upscale_multiplier", "3"),
+            F("4x", "4x (about 1440p)", "EmuCore/GS", "upscale_multiplier", "4"),
+            F("6x", "6x (about 4K)", "EmuCore/GS", "upscale_multiplier", "6"),
+        ], DefaultValue: "1x"),
+        new("aspect", "Aspect ratio", "The shape of the picture.",
+        [
+            F("stretch", "Stretch to the window", "EmuCore/GS", "AspectRatio", "Stretch"),
+            F("auto", "Auto (4:3 or 3:2)", "EmuCore/GS", "AspectRatio", "Auto 4:3/3:2"),
+            F("4-3", "4:3", "EmuCore/GS", "AspectRatio", "4:3"),
+            F("16-9", "16:9", "EmuCore/GS", "AspectRatio", "16:9"),
+        ], DefaultValue: "auto"),
+        EmulatorOption.ConfigSwitch("widescreen", "Widescreen patches", "Lets games that support it draw in true widescreen. Use it together with the 16:9 aspect ratio.",
+            "EmuCore", "EnableWideScreenPatches", "true", "false", defaultValue: "off"),
+        EmulatorOption.ConfigSwitch("progressive", "Progressive-scan patches", "Removes the flicker of interlaced video in games that have a patch for it.",
+            "EmuCore", "EnableNoInterlacingPatches", "true", "false", defaultValue: "off"),
+    ];
+
+    /// <summary>DuckStation: values in settings.ini.</summary>
+    public static readonly IReadOnlyList<EmulatorOption> DuckStation =
+    [
+        FastBoot("PlayStation"),
+        new("resolution", "Internal resolution", "How sharp the game is drawn: higher is sharper but needs a faster graphics card.",
+        [
+            F("auto", "Auto (to fit the window)", "GPU", "ResolutionScale", "0"),
+            F("1x", "1x (native)", "GPU", "ResolutionScale", "1"),
+            F("2x", "2x", "GPU", "ResolutionScale", "2"),
+            F("3x", "3x", "GPU", "ResolutionScale", "3"),
+            F("4x", "4x", "GPU", "ResolutionScale", "4"),
+            F("5x", "5x", "GPU", "ResolutionScale", "5"),
+            F("6x", "6x", "GPU", "ResolutionScale", "6"),
+            F("8x", "8x", "GPU", "ResolutionScale", "8"),
+        ], DefaultValue: "1x"),
+        EmulatorOption.ConfigSwitch("pgxp", "Geometry correction (PGXP)", "Makes 3D models steadier by correcting the PlayStation's rounding. A few games look wrong with it.",
+            "GPU", "PGXPEnable", "true", "false", defaultValue: "off"),
+        EmulatorOption.ConfigSwitch("widescreen", "Widescreen hack", "Draws 3D games in true widescreen instead of stretching them. A few games look wrong with it.",
+            "GPU", "WidescreenHack", "true", "false", defaultValue: "off"),
+        EmulatorOption.ConfigSwitch("vsync", "Wait for vertical sync", "Stops the picture tearing, at a small cost in smoothness.",
+            "Display", "VSync", "true", "false", defaultValue: "off"),
+    ];
+
+    /// <summary>Azahar: values in user/config/qt-config.ini (a Qt settings file).</summary>
+    public static readonly IReadOnlyList<EmulatorOption> Azahar =
+    [
+        new("resolution", "Internal resolution", "How sharp the game is drawn: higher is sharper but needs a faster graphics card.",
+        [
+            F("auto", "Auto (to fit the window)", "Renderer", "resolution_factor", "0"),
+            F("1x", "1x (native)", "Renderer", "resolution_factor", "1"),
+            F("2x", "2x", "Renderer", "resolution_factor", "2"),
+            F("3x", "3x", "Renderer", "resolution_factor", "3"),
+            F("4x", "4x", "Renderer", "resolution_factor", "4"),
+            F("5x", "5x", "Renderer", "resolution_factor", "5"),
+            F("6x", "6x", "Renderer", "resolution_factor", "6"),
+        ], DefaultValue: "1x"),
+        EmulatorOption.ConfigSwitch("vsync", "Wait for vertical sync", "Stops the picture tearing, at a small cost in smoothness.",
+            "Renderer", "use_vsync", "true", "false", defaultValue: "on"),
+        EmulatorOption.ConfigSwitch("integer", "Whole-number scaling", "Keeps pixels sharp and square by only scaling the picture by whole numbers (it may leave borders).",
+            "Renderer", "use_integer_scaling", "true", "false", defaultValue: "off"),
+        EmulatorOption.ConfigSwitch("shaders", "Build shaders in the background", "Avoids the stutter when something new appears on screen, but things can flicker for a moment.",
+            "Renderer", "async_shader_compilation", "true", "false", defaultValue: "off"),
+        new("speed", "Speed limit", "How fast the game is allowed to run, as a percentage of the real console.",
+        [
+            F("100", "100% (as the console)", "Renderer", "frame_limit", "100"),
+            F("150", "150%", "Renderer", "frame_limit", "150"),
+            F("200", "200%", "Renderer", "frame_limit", "200"),
+            F("300", "300%", "Renderer", "frame_limit", "300"),
+        ], DefaultValue: "100"),
+        EmulatorOption.ConfigSwitch("swap", "Swap the screens", "Puts the touch screen on top and the upper screen below.",
+            "Layout", "swap_screen", "true", "false", defaultValue: "off"),
+    ];
+
+    /// <summary>RPCS3: values in config.yml (under Video).</summary>
+    public static readonly IReadOnlyList<EmulatorOption> Rpcs3 =
+    [
+        new("resolution", "Resolution scale", "How sharp the game is drawn, as a percentage of its normal resolution: higher is sharper but needs a faster graphics card.",
+        [
+            F("100", "100% (native)", "Video", "Resolution Scale", "100"),
+            F("150", "150%", "Video", "Resolution Scale", "150"),
+            F("200", "200%", "Video", "Resolution Scale", "200"),
+            F("300", "300%", "Video", "Resolution Scale", "300"),
+            F("400", "400%", "Video", "Resolution Scale", "400"),
+        ], DefaultValue: "100"),
+        new("anisotropic", "Anisotropic filtering", "Keeps textures sharp at steep angles.",
+        [
+            F("auto", "Automatic (the game decides)", "Video", "Anisotropic Filter Override", "0"),
+            F("2x", "2x", "Video", "Anisotropic Filter Override", "2"),
+            F("4x", "4x", "Video", "Anisotropic Filter Override", "4"),
+            F("8x", "8x", "Video", "Anisotropic Filter Override", "8"),
+            F("16x", "16x", "Video", "Anisotropic Filter Override", "16"),
+        ], DefaultValue: "auto"),
+        EmulatorOption.ConfigSwitch("mtrsx", "Multithreaded graphics (RSX)", "Can make games faster on a computer with many processor cores; a few games become unstable.",
+            "Video", "Multithreaded RSX", "true", "false", defaultValue: "off"),
+    ];
+
+    /// <summary>RetroArch: a command-line switch and values in retroarch.cfg (which has no sections).</summary>
+    public static readonly IReadOnlyList<EmulatorOption> RetroArch =
+    [
+        EmulatorOption.Switch("verbose", "Detailed log", "Writes a more detailed log, for tracking down a problem.", "--verbose", "", defaultValue: "off"),
+        EmulatorOption.ConfigSwitch("vsync", "Wait for vertical sync", "Stops the picture tearing, at a small cost in smoothness.", "", "video_vsync", "true", "false", defaultValue: "on"),
+        EmulatorOption.ConfigSwitch("smooth", "Smooth the picture", "Blurs the pixels slightly (a bilinear filter) instead of leaving them sharp.", "", "video_smooth", "true", "false", defaultValue: "off"),
+        EmulatorOption.ConfigSwitch("integer", "Whole-number scaling", "Keeps pixels sharp and square by only scaling the picture by whole numbers (it may leave borders).", "", "video_scale_integer", "true", "false", defaultValue: "off"),
+        EmulatorOption.ConfigSwitch("rewind", "Rewind", "Lets you step back in time in games that support it. Uses more memory.", "", "rewind_enable", "true", "false", defaultValue: "off"),
+        EmulatorOption.ConfigSwitch("runahead", "Run-ahead (less input lag)", "Removes some of the delay between pressing a button and seeing it, in games that support it. Needs a faster computer.", "", "run_ahead_enabled", "true", "false", defaultValue: "off"),
+    ];
+}

@@ -619,9 +619,34 @@ public sealed partial class GamesView : UserControl, IView
                 pointerRow = entries.Count;
                 entries.Add(new("play", "Wii pointer", WiiPointerMenu.Value(_svc.Settings.WiiPointerFor(rom.Id))));
             }
+            var emuSettings = new EmulatorSettingsMenu(_svc, _host);
+            var optionsRow = -1;
+            var textRow = -1;
+            var platformSlug = rom.PlatformSlug ?? "";
+            if (emulator is not null)
+            {
+                if (emuSettings.OptionsRowValue(emulator, platformSlug, rom.Id) is { } summary)
+                {
+                    optionsRow = entries.Count;
+                    entries.Add(new("menu", "Emulator options", summary));
+                }
+                textRow = entries.Count;
+                entries.Add(new("menu", "Extra arguments", emuSettings.TextRowValue(emulator, platformSlug, rom.Id)));
+            }
             var pick = await _host.ShowMenuAsync("Options", entries,
                 g.Title + (entries.Count > 6 ? " · progress is saved to your RomM server, the other settings on this computer" : " · progress is saved to your RomM server"));
             if (pick < 0) return;
+
+            if (pick == optionsRow && emulator is not null)
+            {
+                await emuSettings.ShowOptionsAsync(emulator, platformSlug, rom.Id, g.Title);
+                continue;   // nothing to send to the server
+            }
+            if (pick == textRow && emulator is not null)
+            {
+                await emuSettings.EditTextAsync(emulator, platformSlug, rom.Id, g.Title, platformSlug);
+                continue;
+            }
 
             if (pick == resumeRow)
             {

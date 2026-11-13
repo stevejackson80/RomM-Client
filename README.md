@@ -219,6 +219,51 @@ scrolling past games stays quiet), switches when you move to another game with a
 to one without, or leave the games list. If you stop it yourself from the options menu it stays off for that game
 until you move on. Turn autoplay off with **Menu → Autoplay soundtracks**.
 
+## Emulator settings and arguments
+
+Each platform and each game can have its own emulator settings, without knowing the emulator's command line. On the Platforms
+page press Y / F4 / Triangle on a platform; in a game list press it on a game. Below the resume choice you find:
+
+- **Emulator options**: switches and lists for common settings. Choosing **Default** (for a game: **Same as the platform**)
+  leaves the setting to the emulator (or to the level above).
+- **Extra arguments**: free text added to the emulator's command line, for anything the lists don't cover.
+
+**Platform and game.** A game follows its platform unless it has a choice of its own. Every row says which it is showing:
+`2x · from the platform` (inherited), `4x · this game (platform: 2x)` (the game differs) or `Default`. Choosing *Same as the
+platform* in a game removes its own choice again.
+
+**What the emulator does by default is shown.** A row you haven't touched says `Default: 1x (native)` instead of just
+"Default", the choice list marks the default (`1x (native) · default`) and the note under it repeats it. Where the default
+depends on your computer (for example Dolphin's graphics backend) or couldn't be confirmed, it just says `Default`.
+
+**The options offered** are only ones the emulator really supports, checked against its own source or a settings file it
+wrote. Some are command-line switches; others are values the app writes into the emulator's settings file just before it starts
+(marked "file" below), for settings that have no switch:
+
+| Emulator | Options |
+|---|---|
+| Dolphin | Internal resolution, aspect ratio, widescreen hack, anisotropic filtering, shader compilation, vertical sync, dual core, emulated CPU speed, graphics backend, show frame rate |
+| Xenia Canary | Render resolution, display resolution, anti-aliasing, scaling and sharpening (FSR / CAS), vertical sync, frame rate limit, a fix for missing Team Ninja characters, game language |
+| PCSX2 | Fast boot; file: internal resolution, aspect ratio, widescreen patches, progressive-scan patches |
+| DuckStation | Fast boot; file: internal resolution, PGXP geometry correction, widescreen hack, vertical sync |
+| Azahar (3DS) | File: internal resolution, vertical sync, whole-number scaling, background shader building, speed limit, swap the screens |
+| RPCS3 (PS3) | File: resolution scale, anisotropic filtering, multithreaded graphics |
+| RetroArch | Detailed log; file: vertical sync, smoothing, whole-number scaling, rewind, run-ahead |
+
+PPSSPP, melonDS, Cemu and xemu don't have options yet, so only text arguments are offered for them.
+
+**Settings-file options and the shared file.** An emulator has one settings file for all its games, so the app puts back what
+it changed: when a game (or its platform) chooses a value, the app remembers that it wrote it; when the next game chooses
+nothing for that setting, the emulator's default is written back instead of leaving the earlier game's value behind. A setting
+the app has never written is never touched, so changes you make inside the emulator itself are left alone.
+
+**Text arguments** use the on-screen keyboard, which has `=`, `-`, `"` and `\` keys (Shift turns the quote and backslash keys into `(` and `)`). Put an argument that contains spaces, such as a path, in double quotes: `--config="C:\My Games\x.ini"`; text inside quotes is kept exactly as typed, everything else is tidied to single spaces. The final command line
+is: the chosen options, then the text for the whole emulator (`ExtraArgs` in `settings.json`, keyed by emulator id), the
+platform and the game, then the emulator's own arguments with the game last (several emulators only accept the game as the
+last argument). Later text wins over earlier text when two set the same thing.
+
+All of it is stored in `settings.json` (`OptionsByPlatform`, `OptionsByGame`, `ExtraArgsByPlatform`, `ExtraArgsByGame`; `AppliedConfigOptions` is the app's record of what it last wrote into the emulators' files).
+
 ## Resume points
 
 A resume point lets you stop in the middle of a game and carry on from the same spot next time (it is the emulator's save state,

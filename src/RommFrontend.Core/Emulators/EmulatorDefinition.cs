@@ -150,5 +150,24 @@ public sealed class EmulatorDefinition
     public Action<LaunchContext, DateTime>? CaptureSaves { get; init; }
     /// <summary>Extra environment variables for the emulator process (e.g. to switch off a driver that hangs on some machines).</summary>
     public IReadOnlyDictionary<string, string>? Environment { get; init; }
+    /// <summary>The emulator's settings file, for options that are values in it (see <see cref="OptionChoice.Config"/>); null when it has none.</summary>
+    public Func<LaunchContext, string>? ConfigFile { get; init; }
+    /// <summary>How <see cref="ConfigFile"/> is laid out.</summary>
+    public ConfigFormat ConfigFormat { get; init; }
+    /// <summary>Settings the player can change per platform or per game without knowing the command line (see <see cref="EmulatorOption"/>).</summary>
+    public IReadOnlyList<EmulatorOption> Options { get; init; } = [];
     public bool IsRetroArch { get; init; }
+}
+
+/// <summary>The kinds of settings file the app can write values into.</summary>
+public enum ConfigFormat
+{
+    /// <summary>[Section] / key = value (also TOML with plain values).</summary>
+    Ini,
+    /// <summary>A Qt settings file: every key has a "key\default" partner that says whether the value is the default.</summary>
+    QtIni,
+    /// <summary>key = "value" lines with no sections (RetroArch).</summary>
+    Flat,
+    /// <summary>Two-level YAML (RPCS3's config.yml).</summary>
+    Yaml,
 }

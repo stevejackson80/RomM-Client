@@ -156,6 +156,7 @@ public sealed class MenuPanel : ContentControl, IInputHandler
     private readonly IReadOnlyList<MenuEntry> _items;
     private readonly List<Border> _rows = new();
     private readonly List<TextBlock> _labels = new();
+    private readonly List<TextBlock?> _details = [];
     private readonly TaskCompletionSource<int> _tcs = new();
     private int _index;
 
@@ -183,14 +184,15 @@ public sealed class MenuPanel : ContentControl, IInputHandler
         layout.Children.Add(list);
 
         var bottom = new StackPanel();
-        if (footer != null) bottom.Children.Add(new TextBlock { Text = footer, FontSize = 15, Foreground = Palette.Muted, TextWrapping = TextWrapping.Wrap });
+        if (footer != null) bottom.Children.Add(new TextBlock { Text = footer, FontSize = 15, Foreground = Palette.Muted, TextWrapping = TextWrapping.Wrap, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left });
         bottom.Children.Add(hints);
         Grid.SetRow(bottom, 2);
         layout.Children.Add(bottom);
 
         Content = new Border
         {
-            Width = 560, Background = Palette.Panel, Padding = new Thickness(36, 40, 36, 28),
+            // As wide as its longest row needs (so values such as "4x · this game (platform: 2x)" are not cut off), within limits.
+            MinWidth = 560, MaxWidth = 980, Background = Palette.Panel, Padding = new Thickness(36, 40, 36, 28),
             BorderBrush = Palette.Accent, BorderThickness = new Thickness(2, 0, 0, 0),
             Child = layout,
         };
@@ -200,8 +202,9 @@ public sealed class MenuPanel : ContentControl, IInputHandler
     private Border BuildRow(MenuEntry entry, int index, bool gap)
     {
         var color = entry.Danger ? Palette.Hex("#F85149") : Palette.Fg;
-        var label = new TextBlock { Text = entry.Label, FontSize = 24, Foreground = color, VerticalAlignment = VerticalAlignment.Center };
+        var label = new TextBlock { Text = entry.Label, FontSize = 24, Foreground = color, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         _labels.Add(label);
+        _details.Add(null);
 
         var line = new DockPanel();
         var icon = Icons.Make(entry.Icon, 24, color);
@@ -210,7 +213,12 @@ public sealed class MenuPanel : ContentControl, IInputHandler
         line.Children.Add(icon);
         if (!string.IsNullOrEmpty(entry.Detail))
         {
-            var detail = new TextBlock { Text = entry.Detail, FontSize = 15, Foreground = Palette.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
+            var detail = new TextBlock
+            {
+                Text = entry.Detail, FontSize = 15, Foreground = Palette.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24, 0, 0, 0),
+                TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Right, MaxWidth = 460,
+            };
+            _details[^1] = detail;
             DockPanel.SetDock(detail, Dock.Right);
             line.Children.Add(detail);
         }
@@ -234,6 +242,8 @@ public sealed class MenuPanel : ContentControl, IInputHandler
             _rows[i].Background = on ? Palette.Accent : Brushes.Transparent;
             // Dark text on the accent bar; the danger item keeps its colour so it still reads as destructive.
             _labels[i].Foreground = on ? Brushes.Black : _items[i].Danger ? Palette.Hex("#F85149") : Palette.Fg;
+            // The value beside a row (muted grey) would disappear on the accent bar, so it turns dark with the label.
+            if (_details[i] is { } detail) detail.Foreground = on ? Brushes.Black : Palette.Muted;
         }
     }
 

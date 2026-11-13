@@ -35,6 +35,85 @@ public sealed class AppSettings
     public string? DataRoot { get; set; }
     /// <summary>Extra args per emulator id, e.g. "retroarch" -> "--verbose".</summary>
     public Dictionary<string, string> ExtraArgs { get; set; } = new();
+    /// <summary>The extra command-line arguments the player added for an emulator (empty = none).</summary>
+    public string ExtraArgsFor(string emulatorId) => ExtraArgs.TryGetValue(emulatorId, out var v) ? v.Trim() : "";
+
+    /// <summary>Sets an emulator's extra arguments; empty text removes them.</summary>
+    public void SetExtraArgs(string emulatorId, string? text)
+    {
+        var clean = TidyArguments(text);
+        if (clean.Length == 0) ExtraArgs.Remove(emulatorId);
+        else ExtraArgs[emulatorId] = clean;
+    }
+
+    /// <summary>"platform|emulator|option" -> the id of the choice made for every game on that platform. Missing = nothing chosen.</summary>
+    public Dictionary<string, string> OptionsByPlatform { get; set; } = new();
+    /// <summary>"romId|emulator|option" -> the choice made for that game alone, which beats its platform's. Missing = follow the platform.</summary>
+    public Dictionary<string, string> OptionsByGame { get; set; } = new();
+    /// <summary>"emulator|option" -> the choice the app last wrote into that emulator's settings file, so it can be put back to the default when no game asks for it.</summary>
+    public Dictionary<string, string> AppliedConfigOptions { get; set; } = new();
+    /// <summary>"platform|emulator" -> text arguments for every game on that platform.</summary>
+    public Dictionary<string, string> ExtraArgsByPlatform { get; set; } = new();
+    /// <summary>"romId|emulator" -> text arguments for that game alone (added after the platform's).</summary>
+    public Dictionary<string, string> ExtraArgsByGame { get; set; } = new();
+
+    private static string OptionKeyPlatform(string platformSlug, string emulatorId, string optionId) => $"{PlatformKey(platformSlug)}|{emulatorId}|{optionId}";
+    private static string OptionKeyGame(int romId, string emulatorId, string optionId) => $"{romId}|{emulatorId}|{optionId}";
+
+    private static void StoreText(Dictionary<string, string> into, string key, string? text)
+    {
+        var clean = TidyArguments(text);
+        if (clean.Length == 0) into.Remove(key); else into[key] = clean;
+    }
+
+    /// <summary>
+    /// Single spaces between arguments, nothing at either end. Text inside double quotes (an argument that contains spaces, such as
+    /// a path) is kept exactly as typed.
+    /// </summary>
+    public static string TidyArguments(string? text)
+    {
+        var tokens = new List<string>();
+        var current = new StringBuilder();
+        var quoted = false;
+        foreach (var c in text ?? "")
+        {
+            if (c == '"') { quoted = !quoted; current.Append(c); }
+            else if (char.IsWhiteSpace(c) && !quoted)
+            {
+                if (current.Length > 0) { tokens.Add(current.ToString()); current.Clear(); }
+            }
+            else current.Append(c is '\r' or '\n' or '\t' ? ' ' : c);   // a line break inside quotes is just a space
+        }
+        if (current.Length > 0) tokens.Add(current.ToString());
+        return string.Join(' ', tokens);
+    }
+
+    public string? OptionForPlatform(string platformSlug, string emulatorId, string optionId) =>
+        OptionsByPlatform.TryGetValue(OptionKeyPlatform(platformSlug, emulatorId, optionId), out var v) ? v : null;
+    public string? OptionForGame(int romId, string emulatorId, string optionId) =>
+        OptionsByGame.TryGetValue(OptionKeyGame(romId, emulatorId, optionId), out var v) ? v : null;
+
+    /// <summary>Stores a choice for a platform; null removes it (back to the emulator's own setting).</summary>
+    public void SetOptionForPlatform(string platformSlug, string emulatorId, string optionId, string? value)
+    {
+        var key = OptionKeyPlatform(platformSlug, emulatorId, optionId);
+        if (string.IsNullOrEmpty(value)) OptionsByPlatform.Remove(key); else OptionsByPlatform[key] = value;
+    }
+
+    /// <summary>Stores a choice for one game; null removes it (back to following the platform).</summary>
+    public void SetOptionForGame(int romId, string emulatorId, string optionId, string? value)
+    {
+        var key = OptionKeyGame(romId, emulatorId, optionId);
+        if (string.IsNullOrEmpty(value)) OptionsByGame.Remove(key); else OptionsByGame[key] = value;
+    }
+
+    public string ExtraArgsForPlatform(string platformSlug, string emulatorId) =>
+        ExtraArgsByPlatform.TryGetValue($"{PlatformKey(platformSlug)}|{emulatorId}", out var v) ? v : "";
+    public string ExtraArgsForGame(int romId, string emulatorId) =>
+        ExtraArgsByGame.TryGetValue($"{romId}|{emulatorId}", out var v) ? v : "";
+    public void SetExtraArgsForPlatform(string platformSlug, string emulatorId, string? text) => StoreText(ExtraArgsByPlatform, $"{PlatformKey(platformSlug)}|{emulatorId}", text);
+    public void SetExtraArgsForGame(int romId, string emulatorId, string? text) => StoreText(ExtraArgsByGame, $"{romId}|{emulatorId}", text);
+
     /// <summary>Platform slug -> emulator id override.</summary>
     public Dictionary<string, string> EmulatorOverrides { get; set; } = new();
     /// <summary>RomM game id -> how that Wii game's pointer is driven (a <see cref="Emulators.WiiPointerMode"/> name). Missing = the right stick.</summary>

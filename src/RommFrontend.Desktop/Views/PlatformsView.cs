@@ -475,9 +475,32 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
                 new("play", "Emulator", emulator?.Name ?? "None for this system"),
                 new("play", "Resume points", ResumeMenu.PlatformValue(resume, choice)),
             };
+            var settings = new EmulatorSettingsMenu(_svc, _host);
+            var optionsRow = -1;
+            var textRow = -1;
+            if (emulator is not null)
+            {
+                if (settings.OptionsRowValue(emulator, slug, 0) is { } summary)
+                {
+                    optionsRow = entries.Count;
+                    entries.Add(new("menu", "Emulator options", summary));
+                }
+                textRow = entries.Count;
+                entries.Add(new("menu", "Extra arguments", settings.TextRowValue(emulator, slug, 0)));
+            }
             var pick = await _host.ShowMenuAsync("Options", entries,
                 item.Title + " · these apply to every game here unless a game has its own choice");
             if (pick < 0) return;
+            if (pick == optionsRow && emulator is not null)
+            {
+                await settings.ShowOptionsAsync(emulator, slug, 0, item.Title);
+                continue;
+            }
+            if (pick == textRow && emulator is not null)
+            {
+                await settings.EditTextAsync(emulator, slug, 0, null, item.Title);
+                continue;
+            }
             if (pick != 1) continue;   // the emulator row only shows what is used
 
             if (!resume.Available)
