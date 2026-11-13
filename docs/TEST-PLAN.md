@@ -169,9 +169,9 @@ If any of these fail, stop and report before going further.
 - [x] 4.8 *Extra arguments* opens the on-screen keyboard titled with the emulator and platform/game. It starts with what is saved.
 - [x] 4.9 The keyboard has `=`, `-`, `"` and `\` keys. Shift turns the quote and backslash keys into `(` and `)`.
 - [x] 4.10 A long argument string wraps onto more lines instead of running off the screen.
-- [ ] 4.11 Type `--verbose` for a RetroArch platform, play a game, and confirm in PowerShell (see section 0) that it is on the command line **before** the game path. Clearing the text removes it.
-- [ ] 4.12 Quotes: enter `--some-option="C:\My Games\x.ini"` for any emulator: the command line shows it unchanged (including the spaces inside the quotes) and the game path is still last.
-- [ ] 4.13 Order: set text at platform and game level (`--a`, then `--b`): the command line shows `--a` then `--b`.
+- [x] 4.11 Type `--verbose` for a RetroArch platform, play a game, and confirm in PowerShell (see section 0) that it is on the command line **before** the game path. Clearing the text removes it.
+- [x] 4.12 Quotes: enter `--some-option="C:\My Games\x.ini"` for any emulator: the command line shows it unchanged (including the spaces inside the quotes) and the game path is still last.
+- [x] 4.13 Order: set text at platform and game level (`--a`, then `--b`): the command line shows `--a` then `--b`.
 
 **Do the options really take effect?** For each emulator below, set the option on **one game**, start it, and check the effect. Then start a **different** game on the same emulator that has nothing set and check it went back to the default (the app puts the emulator's default back).
 
