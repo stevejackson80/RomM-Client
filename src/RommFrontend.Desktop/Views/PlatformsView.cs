@@ -461,6 +461,15 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
     private bool OnTopRow => _tiles.SelectedIndex >= 0 && _tiles.SelectedIndex < Columns();
 
     /// <summary>A platform's settings: which emulator plays it, and whether its games keep resume points.</summary>
+    /// <summary>The value beside a platform's "Emulator" row: what plays it, or why nothing does.</summary>
+    private string PlatformEmulatorValue(string slug)
+    {
+        var valid = EmulatorCatalog.ChoicesFor(slug, _svc.Emulators.Host);
+        if (valid.Count == 0) return "None for this system";
+        var current = EmulatorCatalog.Resolve(slug, null, _svc.Settings.EmulatorForPlatform(slug), _svc.Emulators.Host)!;
+        return EmulatorChoiceMenu.Value(current, chosenForGame: false, chosenForPlatform: EmulatorCatalog.Match(valid, _svc.Settings.EmulatorForPlatform(slug)) is not null, forGame: false);
+    }
+
     private async Task ShowOptionsAsync(PlatformItem item)
     {
         var slug = item.Platform.Slug;
@@ -472,7 +481,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
             var resume = ResumePolicy.Resolve(_svc.Settings, emulator, _svc.Emulators.Host, slug, -1);
             var entries = new List<MenuEntry>
             {
-                new("play", "Emulator", emulator?.Name ?? "None for this system"),
+                new("play", "Emulator", PlatformEmulatorValue(slug)),
                 new("play", "Resume points", ResumeMenu.PlatformValue(resume, choice)),
             };
             var settings = new EmulatorSettingsMenu(_svc, _host);
@@ -501,7 +510,12 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
                 await settings.EditTextAsync(emulator, slug, 0, null, item.Title);
                 continue;
             }
-            if (pick != 1) continue;   // the emulator row only shows what is used
+            if (pick == 0)
+            {
+                await new EmulatorChoiceMenu(_svc, _host).ChooseForPlatformAsync(slug, item.Title);
+                continue;
+            }
+            if (pick != 1) continue;
 
             if (!resume.Available)
             {

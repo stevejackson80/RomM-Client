@@ -223,6 +223,21 @@ scrolling past games stays quiet), switches when you move to another game with a
 to one without, or leave the games list. If you stop it yourself from the options menu it stays off for that game
 until you move on. Turn autoplay off with **Menu → Autoplay soundtracks**.
 
+## Choosing the emulator
+
+Each platform has a default emulator, but you can choose another for a whole platform or for a single game. Press
+Y / F4 / Triangle on a platform or a game and choose **Emulator**. Only emulators that can really play that system on your
+computer are listed: for example a Mega Drive game can use RetroArch with Genesis Plus GX (the default), PicoDrive or BlastEm,
+while a Wii game can only use Dolphin. A game follows its platform unless it has a choice of its own, and the row says which
+it is showing (`RetroArch · PicoDrive · this game`, `RetroArch · PicoDrive · from the platform`).
+
+**Saves and resume points belong to the emulator that made them** (and for RetroArch, to the core: two cores keep them in
+different formats). A game's progress under one emulator is therefore not seen by another. When you change the emulator of a
+game that has progress (on this computer or on your RomM server), you are warned first; for a platform you are warned when
+games on it have been played. Nothing is deleted: switch back and your progress is there again. RetroArch's usual core for a
+platform keeps the save folders and server name it always had, so nothing already saved moves; any other core has folders of
+its own and is filed on the server as `retroarch-<core>` (for example `retroarch-picodrive`).
+
 ## Emulator settings and arguments
 
 Each platform and each game can have its own emulator settings, without knowing the emulator's command line. On the Platforms

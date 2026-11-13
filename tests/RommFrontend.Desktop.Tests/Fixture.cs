@@ -73,7 +73,8 @@ internal static class Fixture
       "ServerUrl": "http://127.0.0.1:9",
       "Platforms": [
         {"id":1,"slug":"genesis","name":"Sega Genesis","display_name":"Sega Genesis","rom_count":5,"firmware":[]},
-        {"id":2,"slug":"snes","name":"Super Nintendo","display_name":"Super Nintendo","rom_count":4,"firmware":[]}
+        {"id":2,"slug":"snes","name":"Super Nintendo","display_name":"Super Nintendo","rom_count":4,"firmware":[]},
+        {"id":3,"slug":"wii","name":"Nintendo Wii","display_name":"Nintendo Wii","rom_count":1,"firmware":[]}
       ],
       "Roms": [
         {"id":101,"platform_id":1,"platform_slug":"genesis","name":"Altered Beast","fs_name":"Altered Beast.md","created_at":"2026-03-01T10:00:00Z",
@@ -85,9 +86,10 @@ internal static class Fixture
         {"id":201,"platform_id":2,"platform_slug":"snes","name":"Super Mario World","fs_name":"SMW.sfc","created_at":"2026-03-06T10:00:00Z"},
         {"id":202,"platform_id":2,"platform_slug":"snes","name":"Donkey Kong Country","fs_name":"DKC.sfc","created_at":"2026-03-07T10:00:00Z"},
         {"id":203,"platform_id":2,"platform_slug":"snes","name":"Chrono Trigger","fs_name":"CT.sfc","created_at":"2026-03-08T10:00:00Z"},
-        {"id":204,"platform_id":2,"platform_slug":"snes","name":"F-Zero","fs_name":"FZ.sfc","created_at":"2026-03-09T10:00:00Z"}
+        {"id":204,"platform_id":2,"platform_slug":"snes","name":"F-Zero","fs_name":"FZ.sfc","created_at":"2026-03-09T10:00:00Z"},
+        {"id":301,"platform_id":3,"platform_slug":"wii","name":"Wii Sports","fs_name":"Wii Sports.wbfs","created_at":"2026-03-04T11:00:00Z"}
       ],
-      "Stats": {"PLATFORMS":2,"ROMS":9,"SAVES":3,"STATES":2,"SCREENSHOTS":0,"TOTAL_FILESIZE_BYTES":987654321},
+      "Stats": {"PLATFORMS":3,"ROMS":10,"SAVES":3,"STATES":2,"SCREENSHOTS":0,"TOTAL_FILESIZE_BYTES":987654321},
       "Recommendations": [
         {"rom":{"id":203},"score":0.9,"reasons":[{"facet":"genre","value":"RPG"}],"seed_rom_id":103,"seed_rom_name":"Sonic the Hedgehog 2"},
         {"rom":{"id":201},"score":0.8,"reasons":[{"facet":"franchise","value":"Mario"}]}

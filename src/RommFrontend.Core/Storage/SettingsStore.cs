@@ -114,8 +114,25 @@ public sealed class AppSettings
     public void SetExtraArgsForPlatform(string platformSlug, string emulatorId, string? text) => StoreText(ExtraArgsByPlatform, $"{PlatformKey(platformSlug)}|{emulatorId}", text);
     public void SetExtraArgsForGame(int romId, string emulatorId, string? text) => StoreText(ExtraArgsByGame, $"{romId}|{emulatorId}", text);
 
-    /// <summary>Platform slug -> emulator id override.</summary>
+    /// <summary>Platform slug -> the emulator chosen for every game there ("dolphin", or "retroarch/picodrive_libretro" for a RetroArch core).</summary>
     public Dictionary<string, string> EmulatorOverrides { get; set; } = new();
+    /// <summary>RomM game id -> the emulator chosen for that game alone (same form), which beats its platform's.</summary>
+    public Dictionary<string, string> EmulatorByGame { get; set; } = new();
+
+    public string? EmulatorForPlatform(string platformSlug) => EmulatorOverrides.TryGetValue(platformSlug, out var v) ? v : null;
+    public string? EmulatorForGame(int romId) => EmulatorByGame.TryGetValue(romId.ToString(), out var v) ? v : null;
+
+    /// <summary>Stores the emulator for a platform; null removes it (back to the default).</summary>
+    public void SetEmulatorForPlatform(string platformSlug, string? choice)
+    {
+        if (string.IsNullOrEmpty(choice)) EmulatorOverrides.Remove(platformSlug); else EmulatorOverrides[platformSlug] = choice;
+    }
+
+    /// <summary>Stores the emulator for one game; null removes it (back to following the platform).</summary>
+    public void SetEmulatorForGame(int romId, string? choice)
+    {
+        if (string.IsNullOrEmpty(choice)) EmulatorByGame.Remove(romId.ToString()); else EmulatorByGame[romId.ToString()] = choice;
+    }
     /// <summary>RomM game id -> how that Wii game's pointer is driven (a <see cref="Emulators.WiiPointerMode"/> name). Missing = the right stick.</summary>
     public Dictionary<string, string> WiiPointer { get; set; } = new();
 

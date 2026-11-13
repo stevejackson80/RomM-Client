@@ -117,9 +117,8 @@ public sealed class ResumeMenuTests
     {
         try
         {
-            Settings.EmulatorOverrides["snes"] = "cemu";       // Cemu has no save states
             var w = Open(1);
-            Press(w, InputAction.Right);                         // Super Nintendo
+            Press(w, InputAction.Right, InputAction.Right);      // Nintendo Wii, played with Dolphin, which cannot save a state when it closes
             Press(w, InputAction.Options);
             Assert.Contains("Not available", Texts(w));
 
@@ -127,12 +126,12 @@ public sealed class ResumeMenuTests
             var dialog = Texts(w);
             Shot(w, "resume-unavailable");
             Assert.Contains("Resume points aren't available", dialog);
-            Assert.Contains(dialog, t => t.Contains("Cemu has no save states"));
+            Assert.Contains(dialog, t => t.Contains("Dolphin can load a save state"));
             Assert.Contains(dialog, t => t.Contains("always kept and synced"));
             Assert.DoesNotContain("Default (on where supported)", dialog);   // no choices were offered
-            Assert.Equal(ResumeChoice.Default, Settings.ResumeForPlatform("snes"));
+            Assert.Equal(ResumeChoice.Default, Settings.ResumeForPlatform("wii"));
         }
-        finally { Settings.EmulatorOverrides.Remove("snes"); }
+        finally { Settings.SetResumeForPlatform("wii", ResumeChoice.Default); }
     });
 
     // ------------------------------------------------------------------ a game's options
@@ -151,7 +150,7 @@ public sealed class ResumeMenuTests
             Assert.Contains("Off (platform setting)", menu);    // it follows the platform for now
             Shot(w, "resume-game-options");
 
-            for (var i = 0; i < 6; i++) Press(w, InputAction.Down);   // past the six progress rows
+            for (var i = 0; i < 7; i++) Press(w, InputAction.Down);   // past the six progress rows and the emulator
             Press(w, InputAction.Accept);
             Assert.Contains("Same as the platform (off)", Texts(w));
             Press(w, InputAction.Down, InputAction.Accept);      // On, for this game only
@@ -171,20 +170,20 @@ public sealed class ResumeMenuTests
     {
         try
         {
-            Settings.EmulatorOverrides["genesis"] = "xemu";    // xemu's snapshots cover the whole disk, not one game
             var w = Open(1);
-            Press(w, InputAction.Accept);
+            Press(w, InputAction.Right, InputAction.Right);      // Nintendo Wii
+            Press(w, InputAction.Accept);                        // Wii Sports
             Press(w, InputAction.Options);
             Assert.Contains("Not available", Texts(w));
 
-            for (var i = 0; i < 6; i++) Press(w, InputAction.Down);
+            for (var i = 0; i < 7; i++) Press(w, InputAction.Down);   // six progress rows, the emulator, then the resume point
             Press(w, InputAction.Accept);
             var dialog = Texts(w);
             Assert.Contains("Resume point isn't available", dialog);
-            Assert.Contains(dialog, t => t.Contains("xemu"));
+            Assert.Contains(dialog, t => t.Contains("Dolphin"));
             Assert.DoesNotContain(dialog, t => t.StartsWith("Same as the platform"));
-            Assert.Equal(ResumeChoice.Default, Settings.ResumeForGame(101));
+            Assert.Equal(ResumeChoice.Default, Settings.ResumeForGame(301));
         }
-        finally { Settings.EmulatorOverrides.Remove("genesis"); }
+        finally { Settings.SetResumeForGame(301, ResumeChoice.Default); }
     });
 }

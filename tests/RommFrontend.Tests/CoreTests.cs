@@ -130,11 +130,15 @@ public sealed class CoreTests : IDisposable
     public void Unknown_platform_has_no_emulator() => Assert.Null(EmulatorCatalog.ForPlatform("zx-spectrum-next-xyz"));
 
     [Fact]
-    public void User_override_beats_default_emulator()
+    public void A_valid_override_beats_the_default_emulator_and_an_invalid_one_is_ignored()
     {
-        var o = new Dictionary<string, string> { ["psx"] = "retroarch" };
-        // retroarch has no psx core mapping, but overrides are explicit user intent
-        Assert.Equal("retroarch", EmulatorCatalog.ForPlatform("psx", o, EmulatorHost.Windows)!.Id);
+        var picodrive = new Dictionary<string, string> { ["genesis"] = "retroarch/picodrive_libretro" };
+        Assert.Equal("retroarch", EmulatorCatalog.ForPlatform("genesis", picodrive, EmulatorHost.Windows)!.Id);
+        Assert.Equal("picodrive_libretro", EmulatorCatalog.Resolve("genesis", null, "retroarch/picodrive_libretro", EmulatorHost.Windows)!.Choice.Core);
+
+        // RetroArch has no PlayStation core here, so that override is not valid and DuckStation stays
+        var invalid = new Dictionary<string, string> { ["psx"] = "retroarch" };
+        Assert.Equal("duckstation", EmulatorCatalog.ForPlatform("psx", invalid, EmulatorHost.Windows)!.Id);
     }
 
     [Fact]

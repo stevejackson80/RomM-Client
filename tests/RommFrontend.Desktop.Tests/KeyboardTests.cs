@@ -92,7 +92,7 @@ public sealed class KeyboardTests
         Assert.True(w.HasDialogOpen);
 
         var page = (GamesView)w.FindControl<ContentControl>("ViewHost")!.Content!;
-        var list = page.GetVisualDescendants().OfType<ListBox>().First(l => l.ItemCount == 9);
+        var list = page.GetVisualDescendants().OfType<ListBox>().First(l => l.ItemCount == 10);
         var keyboard = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
         keyboard.TypeText("mario");
         Settle();
@@ -127,7 +127,7 @@ public sealed class KeyboardTests
         w.OnAction(InputAction.Accept);
         Settle();
 
-        var list = page.GetVisualDescendants().OfType<ListBox>().First(l => l.ItemCount == 9);
+        var list = page.GetVisualDescendants().OfType<ListBox>().First(l => l.ItemCount == 10);
         Assert.Equal("Chrono Trigger", ((GameItem)list.SelectedItem!).Title);   // selected in the full, unfiltered list
         Assert.Equal("", box.Text);
     });
