@@ -12,17 +12,24 @@ internal sealed class EmulatorSettingsMenu(AppServices services, MainWindow host
 {
     // ------------------------------------------------------------------ wording (pure, tested)
 
-    /// <summary>The value beside an option's row. For a game it says where the value came from and where it differs from the platform.</summary>
+    /// <summary>What the emulator does when nothing is chosen: "Default: 1x (native)", or just "Default" when that isn't known.</summary>
+    public static string DefaultText(ResolvedOption r) => r.DefaultChoice is { } d ? $"Default: {d.Label}" : "Default";
+
+    /// <summary>What a game inherits when the platform has no choice: the emulator's default, named when it is known.</summary>
+    private static string DefaultName(ResolvedOption r) => r.DefaultChoice is { } d ? $"default: {d.Label}" : "default";
+
+    /// <summary>The value beside an option's row. For a game it says where the value came from and where it differs from the platform or the default.</summary>
     public static string Value(ResolvedOption r, bool forGame)
     {
-        if (!forGame) return r.PlatformChoice?.Label ?? "Default";
+        if (!forGame) return r.PlatformChoice?.Label ?? DefaultText(r);
         return (r.GameChoice, r.PlatformChoice) switch
         {
-            ({ } game, { } platform) when game.Value == platform.Value => $"{game.Label} · this game (same as the platform)",
-            ({ } game, { } platform) => $"{game.Label} · this game (platform: {platform.Label})",
-            ({ } game, null) => $"{game.Label} · this game (platform: default)",
-            (null, { } platform) => $"{platform.Label} · from the platform",
-            _ => "Default",
+            ({ } game, { } platform) when game.Value == platform.Value => $"{game.Label} \u00b7 this game (same as the platform)",
+            ({ } game, { } platform) => $"{game.Label} \u00b7 this game (platform: {platform.Label})",
+            ({ } game, null) when r.DefaultChoice?.Value == game.Value => $"{game.Label} \u00b7 this game (same as the default)",
+            ({ } game, null) => $"{game.Label} \u00b7 this game ({DefaultName(r)})",
+            (null, { } platform) => $"{platform.Label} \u00b7 from the platform",
+            _ => DefaultText(r),
         };
     }
 
@@ -39,18 +46,22 @@ internal sealed class EmulatorSettingsMenu(AppServices services, MainWindow host
         return string.Join(", ", parts);
     }
 
-    /// <summary>The choices offered for one option: the level's own way of saying "not chosen" first, then the values, with the current one ticked.</summary>
+    /// <summary>The choices offered for one option: the level's own way of saying "not chosen" first, then the values (the emulator's default marked), with the current one ticked.</summary>
     public static IReadOnlyList<MenuEntry> Choices(ResolvedOption r, EmulatorHost host, bool forGame)
     {
         var current = forGame ? r.GameChoice : r.PlatformChoice;
         var notChosen = forGame
-            ? $"Same as the platform ({r.PlatformChoice?.Label ?? "default"})"
-            : "Default (the emulator's own setting)";
+            ? $"Same as the platform ({r.PlatformChoice?.Label ?? DefaultName(r)})"
+            : r.DefaultChoice is { } d ? $"Default: {d.Label}" : "Default (the emulator's own setting)";
         var entries = new List<MenuEntry> { new(current is null ? "check" : "play", notChosen) };
         foreach (var c in r.Option.ChoicesFor(host))
-            entries.Add(new(current?.Value == c.Value ? "check" : "play", c.Label));
+            entries.Add(new(current?.Value == c.Value ? "check" : "play", c.Value == r.Option.DefaultValue ? c.Label + " \u00b7 default" : c.Label));
         return entries;
     }
+
+    /// <summary>The note under an option's choices: what it does, and what the emulator does by default.</summary>
+    public static string Footer(ResolvedOption r) =>
+        r.DefaultChoice is { } d ? $"{r.Option.Description} The emulator's default is {d.Label}." : r.Option.Description;
 
     /// <summary>The value beside the "Extra arguments" row.</summary>
     public static string TextValue(string platformText, string gameText, bool forGame)
@@ -93,7 +104,7 @@ internal sealed class EmulatorSettingsMenu(AppServices services, MainWindow host
 
             var r = resolved[pick];
             var choices = r.Option.ChoicesFor(hostSystem);
-            var chosen = await host.ShowMenuAsync(r.Option.Label, Choices(r, hostSystem, forGame), r.Option.Description);
+            var chosen = await host.ShowMenuAsync(r.Option.Label, Choices(r, hostSystem, forGame), Footer(r));
             if (chosen < 0) continue;
             var value = chosen == 0 ? null : choices[chosen - 1].Value;
             if (forGame) services.Settings.SetOptionForGame(romId, emulator.Id, r.Option.Id, value);

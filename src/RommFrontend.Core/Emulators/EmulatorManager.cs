@@ -6,7 +6,7 @@ namespace RommFrontend.Core.Emulators;
 public sealed record EmulatorRequirement(EmulatorDefinition Emulator, string PlatformSlug, string? Core, bool Installed);
 
 /// <summary>Resolves, installs, configures and launches emulators.</summary>
-public sealed class EmulatorManager(AppPaths paths, AppSettings settings, EmulatorHost? hostOverride = null)
+public sealed class EmulatorManager(AppPaths paths, AppSettings settings, EmulatorHost? hostOverride = null, Action? settingsChanged = null)
 {
     /// <summary>The system emulators are set up for (this one, unless a test says otherwise).</summary>
     public EmulatorHost Host => hostOverride ?? EmulatorHost.Current;
@@ -342,6 +342,8 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         e.Configure?.Invoke(ctx);
         e.RestoreSaves?.Invoke(ctx);
         if (e.Prepare != null) await e.Prepare(ctx, ct);
+        // Last, so the player's choices for settings-file options win over anything the steps above wrote.
+        if (EmulatorConfigApplier.Apply(settings, e, ctx)) settingsChanged?.Invoke();
 
         return Process.Start(BuildStartInfo(e, exe, ctx)) ?? throw new InvalidOperationException($"Failed to start {e.Name}.");
     }

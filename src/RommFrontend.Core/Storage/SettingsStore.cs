@@ -50,6 +50,8 @@ public sealed class AppSettings
     public Dictionary<string, string> OptionsByPlatform { get; set; } = new();
     /// <summary>"romId|emulator|option" -> the choice made for that game alone, which beats its platform's. Missing = follow the platform.</summary>
     public Dictionary<string, string> OptionsByGame { get; set; } = new();
+    /// <summary>"emulator|option" -> the choice the app last wrote into that emulator's settings file, so it can be put back to the default when no game asks for it.</summary>
+    public Dictionary<string, string> AppliedConfigOptions { get; set; } = new();
     /// <summary>"platform|emulator" -> text arguments for every game on that platform.</summary>
     public Dictionary<string, string> ExtraArgsByPlatform { get; set; } = new();
     /// <summary>"romId|emulator" -> text arguments for that game alone (added after the platform's).</summary>

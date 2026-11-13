@@ -75,7 +75,7 @@ public sealed class EmulatorSettingsMenuTests
         try
         {
             Clean();
-            Assert.Equal("Default", EmulatorSettingsMenu.Value(Resolved("resolution", 101), forGame: true));
+            Assert.Equal("Default: 1x (native)", EmulatorSettingsMenu.Value(Resolved("resolution", 101), forGame: true));   // the emulator's default is named
 
             Settings.SetOptionForPlatform("genesis", "dolphin", "resolution", "2x");
             Assert.Equal("2x · from the platform", EmulatorSettingsMenu.Value(Resolved("resolution", 101), forGame: true));
@@ -88,7 +88,13 @@ public sealed class EmulatorSettingsMenuTests
             Assert.Equal("2x · this game (same as the platform)", EmulatorSettingsMenu.Value(Resolved("resolution", 101), forGame: true));
 
             Settings.SetOptionForPlatform("genesis", "dolphin", "resolution", null);
-            Assert.Equal("2x · this game (platform: default)", EmulatorSettingsMenu.Value(Resolved("resolution", 101), forGame: true));
+            Assert.Equal("2x · this game (default: 1x (native))", EmulatorSettingsMenu.Value(Resolved("resolution", 101), forGame: true));
+
+            Settings.SetOptionForGame(101, "dolphin", "resolution", "1x");
+            Assert.Equal("1x (native) · this game (same as the default)", EmulatorSettingsMenu.Value(Resolved("resolution", 101), forGame: true));
+
+            // an option whose default isn't known says only "Default"
+            Assert.Equal("Default", EmulatorSettingsMenu.Value(Resolved("backend", 101), forGame: true));
         }
         finally { Clean(); }
     }
@@ -123,7 +129,7 @@ public sealed class EmulatorSettingsMenuTests
             var follow = EmulatorSettingsMenu.Choices(Resolved("vsync", 101), EmulatorHost.Windows, forGame: true);
             Assert.Equal("Same as the platform (On)", follow[0].Label);
             Assert.Equal("check", follow[0].Icon);                      // not chosen for this game: it follows
-            Assert.Equal(["On", "Off"], follow.Skip(1).Select(e => e.Label));
+            Assert.Equal(["On", "Off · default"], follow.Skip(1).Select(e => e.Label));   // the emulator's own default is marked
 
             Settings.SetOptionForGame(101, "dolphin", "vsync", "off");
             var own = EmulatorSettingsMenu.Choices(Resolved("vsync", 101), EmulatorHost.Windows, forGame: true);
@@ -131,7 +137,7 @@ public sealed class EmulatorSettingsMenuTests
             Assert.Equal("check", own[2].Icon);                         // Off is ticked
 
             var platform = EmulatorSettingsMenu.Choices(Resolved("vsync", 0), EmulatorHost.Windows, forGame: false);
-            Assert.Equal("Default (the emulator's own setting)", platform[0].Label);
+            Assert.Equal("Default: Off", platform[0].Label);                             // and named in place of the bare "Default"
             Assert.Equal("check", platform[1].Icon);                    // the platform chose On
         }
         finally { Clean(); }
@@ -172,7 +178,7 @@ public sealed class EmulatorSettingsMenuTests
             Assert.Contains("Dual core", options);
 
             Press(w, InputAction.Accept);                             // Internal resolution
-            Assert.Contains("Default (the emulator's own setting)", Texts(w));
+            Assert.Contains("Default: 1x (native)", Texts(w));
             Down(w, 3);                                               // Default, Auto, 1x, then 2x
             Press(w, InputAction.Accept);
 
@@ -226,17 +232,18 @@ public sealed class EmulatorSettingsMenuTests
             Clean();
             Settings.EmulatorOverrides["genesis"] = "dolphin";
             Settings.SetExtraArgsForPlatform("genesis", "dolphin", "--platform-wide");
-            Settings.SetExtraArgsForGame(101, "dolphin", "--just-this");
+            Settings.SetExtraArgsForGame(101, "dolphin", "--just-this -C Graphics.Settings.InternalResolution=3 -C Dolphin.Core.OverclockEnable=True -C Dolphin.Core.Overclock=1.5 --video_backend=Vulkan");
             var w = Open(1);
             Press(w, InputAction.Accept);
             Press(w, InputAction.Options);
-            Assert.Contains("--just-this · this game (platform: --platform-wide)", Texts(w));
+            Assert.Contains(Texts(w), t => t.StartsWith("--just-this") && t.Contains("this game (platform: --platform-wide)"));
 
             Down(w, 8);                                               // ... Emulator options, then Extra arguments
             Press(w, InputAction.Accept);
             var keyboard = Texts(w);
             Assert.Contains(keyboard, t => t.StartsWith("Extra arguments for Dolphin"));
             Assert.Contains(keyboard, t => t.Contains("--just-this"));        // the game's own text, not the platform's
+            Shot(w, "emulator-settings-keyboard-long");
             Assert.DoesNotContain(keyboard, t => t.Contains("--platform-wide"));
         }
         finally { Clean(); }

@@ -34,6 +34,16 @@ public sealed class EmulatorOptionTests : IDisposable
                     Assert.DoesNotContain('"', c.Arguments);               // no quoting to get wrong
                     Assert.True(c.Arguments.Length == 0 || c.Arguments.StartsWith('-'), $"{e.Id}/{o.Id}/{c.Value}: {c.Arguments}");
                 });
+                // the emulator's default, when recorded, is one of the choices
+                if (o.DefaultValue is not null) Assert.Contains(o.Choices, c => c.Value == o.DefaultValue);
+                // a settings-file option writes a value for every choice, and its default is known so it can be put back
+                if (o.IsConfigOption)
+                {
+                    Assert.All(o.Choices, c => Assert.NotEmpty(c.Config!));
+                    Assert.NotNull(o.DefaultValue);
+                    Assert.NotNull(e.ConfigFile);
+                    Assert.All(o.Choices.SelectMany(c => c.Config!), w => Assert.False(string.IsNullOrWhiteSpace(w.Key)));
+                }
             }
         }
     }
@@ -41,9 +51,9 @@ public sealed class EmulatorOptionTests : IDisposable
     [Fact]
     public void The_emulators_with_real_command_line_switches_offer_them_and_the_rest_keep_text_arguments_only()
     {
-        foreach (var id in new[] { "dolphin", "xenia", "pcsx2", "duckstation", "retroarch" })
+        foreach (var id in new[] { "dolphin", "xenia", "pcsx2", "duckstation", "retroarch", "azahar", "rpcs3" })
             Assert.NotEmpty(EmulatorCatalog.ById(id)!.Options);
-        foreach (var id in new[] { "azahar", "melonds", "rpcs3", "cemu", "xemu", "ppsspp" })
+        foreach (var id in new[] { "melonds", "cemu", "xemu", "ppsspp" })
             Assert.Empty(EmulatorCatalog.ById(id)!.Options);
     }
 
@@ -69,7 +79,7 @@ public sealed class EmulatorOptionTests : IDisposable
 
         foreach (var id in new[] { "pcsx2", "duckstation" })
         {
-            var boot = Assert.Single(EmulatorCatalog.ById(id)!.Options);
+            var boot = EmulatorCatalog.ById(id)!.Options.Single(o => o.Id == "fastboot");
             Assert.True(boot.IsSwitch);
             Assert.Equal("-fastboot", boot.Choices[0].Arguments);
             Assert.Equal("-slowboot", boot.Choices[1].Arguments);

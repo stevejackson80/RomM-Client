@@ -51,6 +51,8 @@ public static class EmulatorCatalog
         Name = "RetroArch",
         IsRetroArch = true,
         Options = EmulatorOptionCatalog.RetroArch,
+        ConfigFile = ctx => Path.Combine(ctx.InstallDir, "retroarch.cfg"),
+        ConfigFormat = ConfigFormat.Flat,
         Source = new DirectUrl("https://buildbot.libretro.com/nightly/windows/x86_64/RetroArch.7z"),
         ExeName = "retroarch.exe",
         ApproxSize = "~200 MB",
@@ -116,6 +118,7 @@ public static class EmulatorCatalog
         {
             Id = "duckstation", Name = "DuckStation", ApproxSize = "~30 MB",
             Options = EmulatorOptionCatalog.DuckStation,
+            ConfigFile = ctx => Path.Combine(ctx.InstallDir, "settings.ini"),
             Source = new GitHubAsset("stenzek/duckstation", @"^duckstation-windows-x64-release\.zip$"),
             ExeName = "duckstation-qt-x64-ReleaseLTCG.exe",
             Linux = new LinuxBuild(new GitHubAsset("stenzek/duckstation", @"^DuckStation-x64\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~90 MB",
@@ -149,6 +152,7 @@ public static class EmulatorCatalog
         {
             Id = "pcsx2", Name = "PCSX2", ApproxSize = "~100 MB",
             Options = EmulatorOptionCatalog.Pcsx2,
+            ConfigFile = ctx => Pcsx2Setup.IniPath(ctx.InstallDir),
             Source = new GitHubAsset("PCSX2/pcsx2", @"windows-x64-Qt\.7z$"),
             ExeName = "pcsx2-qt.exe",
             Linux = new LinuxBuild(new GitHubAsset("PCSX2/pcsx2", @"linux-appimage-x64-Qt\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~60 MB",
@@ -247,6 +251,9 @@ public static class EmulatorCatalog
         new()
         {
             Id = "azahar", Name = "Azahar (3DS)", ApproxSize = "~60 MB",
+            Options = EmulatorOptionCatalog.Azahar,
+            ConfigFile = ctx => Path.Combine(ctx.InstallDir, "user", "config", "qt-config.ini"),
+            ConfigFormat = ConfigFormat.QtIni,
             Source = new GitHubAsset("azahar-emu/azahar", @"^azahar-windows-msvc-[\d.]+\.zip$"),
             ExeName = "azahar.exe",
             Linux = new LinuxBuild(new GitHubAsset("azahar-emu/azahar", @"^azahar\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~100 MB",
@@ -384,6 +391,9 @@ public static class EmulatorCatalog
         new()
         {
             Id = "rpcs3", Name = "RPCS3 (PS3)", ApproxSize = "~40 MB",
+            Options = EmulatorOptionCatalog.Rpcs3,
+            ConfigFile = Rpcs3Setup.ConfigFile,
+            ConfigFormat = ConfigFormat.Yaml,
             Source = new GitHubAsset("RPCS3/rpcs3-binaries-win", @"win64_msvc\.7z$"),
             ExeName = "rpcs3.exe",
             Linux = new LinuxBuild(new GitHubAsset("RPCS3/rpcs3-binaries-linux", @"_linux64\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~80 MB",

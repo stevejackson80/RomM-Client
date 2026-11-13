@@ -232,24 +232,37 @@ page press Y / F4 / Triangle on a platform; in a game list press it on a game. B
 `2x · from the platform` (inherited), `4x · this game (platform: 2x)` (the game differs) or `Default`. Choosing *Same as the
 platform* in a game removes its own choice again.
 
-**The options offered** are only ones the emulator really accepts on its command line:
+**What the emulator does by default is shown.** A row you haven't touched says `Default: 1x (native)` instead of just
+"Default", the choice list marks the default (`1x (native) · default`) and the note under it repeats it. Where the default
+depends on your computer (for example Dolphin's graphics backend) or couldn't be confirmed, it just says `Default`.
+
+**The options offered** are only ones the emulator really supports, checked against its own source or a settings file it
+wrote. Some are command-line switches; others are values the app writes into the emulator's settings file just before it starts
+(marked "file" below), for settings that have no switch:
 
 | Emulator | Options |
 |---|---|
 | Dolphin | Internal resolution, aspect ratio, widescreen hack, anisotropic filtering, shader compilation, vertical sync, dual core, emulated CPU speed, graphics backend, show frame rate |
 | Xenia Canary | Render resolution, display resolution, anti-aliasing, scaling and sharpening (FSR / CAS), vertical sync, frame rate limit, a fix for missing Team Ninja characters, game language |
-| PCSX2, DuckStation | Fast boot |
-| RetroArch | Detailed log |
+| PCSX2 | Fast boot; file: internal resolution, aspect ratio, widescreen patches, progressive-scan patches |
+| DuckStation | Fast boot; file: internal resolution, PGXP geometry correction, widescreen hack, vertical sync |
+| Azahar (3DS) | File: internal resolution, vertical sync, whole-number scaling, background shader building, speed limit, swap the screens |
+| RPCS3 (PS3) | File: resolution scale, anisotropic filtering, multithreaded graphics |
+| RetroArch | Detailed log; file: vertical sync, smoothing, whole-number scaling, rewind, run-ahead |
 
-The other emulators (PPSSPP, melonDS, Azahar, Cemu, RPCS3, xemu) keep their settings in their own files rather than on the
-command line, so only text arguments are offered for them.
+PPSSPP, melonDS, Cemu and xemu don't have options yet, so only text arguments are offered for them.
+
+**Settings-file options and the shared file.** An emulator has one settings file for all its games, so the app puts back what
+it changed: when a game (or its platform) chooses a value, the app remembers that it wrote it; when the next game chooses
+nothing for that setting, the emulator's default is written back instead of leaving the earlier game's value behind. A setting
+the app has never written is never touched, so changes you make inside the emulator itself are left alone.
 
 **Text arguments** use the on-screen keyboard (there is no quote key, so a value can't contain a space). The final command line
 is: the chosen options, then the text for the whole emulator (`ExtraArgs` in `settings.json`, keyed by emulator id), the
 platform and the game, then the emulator's own arguments with the game last (several emulators only accept the game as the
 last argument). Later text wins over earlier text when two set the same thing.
 
-All of it is stored in `settings.json` (`OptionsByPlatform`, `OptionsByGame`, `ExtraArgsByPlatform`, `ExtraArgsByGame`).
+All of it is stored in `settings.json` (`OptionsByPlatform`, `OptionsByGame`, `ExtraArgsByPlatform`, `ExtraArgsByGame`; `AppliedConfigOptions` is the app's record of what it last wrote into the emulators' files).
 
 ## Resume points
 
