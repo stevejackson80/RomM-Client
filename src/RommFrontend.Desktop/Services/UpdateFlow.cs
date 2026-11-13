@@ -48,14 +48,12 @@ internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<Cance
 
     private async Task OfferAsync(UpdateInfo update)
     {
-        var notes = UpdateNotes.Summarize(update.Notes);
-        var message = $"Version {update.Version} is available (you have {UpdateService.CurrentVersion})." +
-                      (update.Published == default ? "" : $"\nReleased {update.Published.LocalDateTime:d MMM yyyy}" + (update.Prerelease ? " (pre-release)" : "") + ".") +
-                      (update.Size > 0 ? $"\nDownload: {update.Size / 1024.0 / 1024.0:0.#} MB." : "") +
-                      (notes.Length > 0 ? "\n\nWhat's new:\n" + notes : "");
+        var header = $"Version {update.Version} is available (you have {UpdateService.CurrentVersion})." +
+                     (update.Published == default ? "" : $"\nReleased {update.Published.LocalDateTime:d MMM yyyy}" + (update.Prerelease ? " (pre-release)" : "") + ".") +
+                     (update.Size > 0 ? $"\nDownload: {update.Size / 1024.0 / 1024.0:0.#} MB." : "");
 
         const int Install = 0, Later = 1, Ignore = 2;
-        var pick = await ui.ChoiceAsync("Update available", message, 0, ["Download and install", "Remind me later", "Ignore this version"]);
+        var pick = await ui.ShowNotesChoiceAsync("Update available", header, UpdateNotes.Blocks(update.Notes), ["Download and install", "Remind me later", "Ignore this version"]);
         switch (pick)
         {
             case Install: await (install is null ? InstallAsync(update) : install(update)); break;

@@ -265,4 +265,50 @@ public sealed class UpdateTests : IDisposable
         Assert.EndsWith("\u2026", text);
         Assert.Equal("", UpdateNotes.Summarize(null));
     }
+
+    [Fact]
+    public void The_notes_are_split_into_blocks_with_their_markdown_removed()
+    {
+        var notes = """
+            ## What's new in v0.5.0
+
+            ### Choose the emulator
+            - Press **Y / F4** on a [platform](https://x.test) and choose `Emulator`.
+              - A nested point.
+            - Second point.
+
+            Some text after the list.
+
+            | Wii | Controller |
+            |---|---|
+            | A / B | A (south) |
+
+            ---
+            **Windows:** run the installer.
+            """;
+        var blocks = UpdateNotes.Blocks(notes);
+
+        Assert.Equal(
+        [
+            (NoteKind.Heading, "What's new in v0.5.0"),
+            (NoteKind.Subheading, "Choose the emulator"),
+            (NoteKind.Bullet, "Press Y / F4 on a platform and choose Emulator."),
+            (NoteKind.SubBullet, "A nested point."),
+            (NoteKind.Bullet, "Second point."),
+            (NoteKind.Paragraph, "Some text after the list."),
+            (NoteKind.Row, "Wii  \u2014  Controller"),
+            (NoteKind.Row, "A / B  \u2014  A (south)"),               // the |---|---| line is dropped
+            (NoteKind.Paragraph, "Windows: run the installer."),       // the rule is dropped
+        ], blocks.Select(b => (b.Kind, b.Text)));
+        Assert.All(blocks, b => Assert.DoesNotMatch(@"\*\*|`|\]\(|^#", b.Text));
+    }
+
+    [Fact]
+    public void Nothing_is_cut_from_long_notes_and_empty_notes_give_no_blocks()
+    {
+        var notes = string.Join("\n", Enumerable.Range(1, 80).Select(i => "- item " + i));
+        Assert.Equal(80, UpdateNotes.Blocks(notes).Count);          // unlike the short summary, which stops after a few lines
+        Assert.Empty(UpdateNotes.Blocks(null));
+        Assert.Empty(UpdateNotes.Blocks("  \n\n"));
+    }
 }

@@ -360,6 +360,15 @@ public partial class MainWindow : Window
         return dlg;
     }
 
+    /// <summary>A question with notes that can be scrolled (see <see cref="NotesChoiceDialog"/>). Returns the chosen index, or -1.</summary>
+    public async Task<int> ShowNotesChoiceAsync(string title, string header, IReadOnlyList<RommFrontend.Core.Updates.NoteBlock> notes, string[] options)
+    {
+        var dlg = new NotesChoiceDialog(title, header, notes, options, _device, Bounds.Height - 430);   // leaves room for the title, header and buttons
+        PushDialog(dlg);
+        try { return await dlg.Result; }
+        finally { PopDialog(); }
+    }
+
     public ProgressDialog BeginProgress(string title)
     {
         var dlg = new ProgressDialog(title, PopDialog, _device);
