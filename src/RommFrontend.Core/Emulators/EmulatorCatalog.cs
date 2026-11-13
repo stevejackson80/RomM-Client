@@ -349,6 +349,9 @@ public static class EmulatorCatalog
             Id = "xenia", Name = "Xenia Canary (Xbox 360)", ApproxSize = "~5 MB",
             Source = new GitHubAsset("xenia-canary/xenia-canary-releases", @"^xenia_canary_windows.*\.zip$"),
             ExeName = "xenia_canary.exe",
+            // The Linux package is a bare "xenia_canary" binary in a .tar.xz (older releases used .tar.gz). Like the Windows build it
+            // keeps its config and data beside itself when "portable.txt" is there, so it needs no folder redirection.
+            Linux = new LinuxBuild(new GitHubAsset("xenia-canary/xenia-canary-releases", @"^xenia_canary_linux.*\.tar.*\.(xz|gz)$"), "xenia_canary", ApproxSize: "~5 MB"),
             Platforms = ["xbox360"],
             Resume = ResumeSupport.No("Xenia has no save states, so there is nothing to resume from."),
             Configure = ctx =>

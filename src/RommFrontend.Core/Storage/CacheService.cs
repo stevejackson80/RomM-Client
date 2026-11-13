@@ -94,6 +94,13 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
         return path;
     }
 
+    private static bool IsXz(string path)
+    {
+        using var f = File.OpenRead(path);
+        Span<byte> magic = stackalloc byte[6];
+        return f.Read(magic) == 6 && magic.SequenceEqual(new byte[] { 0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00 });
+    }
+
     /// <summary>Server path to stream one track from (the proxy adds authentication and forwards range requests).</summary>
     public string AudioServerPath(RommRom rom, RommRomFile track) => Client.RomContentPath(rom.Id, track.FileName, [track.Id]);
 
@@ -127,6 +134,20 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     public static void ExtractArchive(string archive, string destination, CancellationToken ct = default)
     {
         Directory.CreateDirectory(destination);
+        // A .tar.xz (Xenia's Linux package) is a tar wrapped in XZ, which the archive reader can't open directly: unwrap it first.
+        if (IsXz(archive))
+        {
+            var tar = archive + ".tar";
+            try
+            {
+                using (var xz = new SharpCompress.Compressors.Xz.XZStream(File.OpenRead(archive)))
+                using (var output = File.Create(tar))
+                    xz.CopyTo(output);
+                ExtractArchive(tar, destination, ct);
+            }
+            finally { try { File.Delete(tar); } catch { } }
+            return;
+        }
         using var a = ArchiveFactory.OpenArchive(archive);
         var root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
 

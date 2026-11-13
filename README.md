@@ -79,9 +79,9 @@ row of platforms to reach it, then Accept to play.
 ## Emulators
 
 On Linux, RetroArch (with its cores) is used for the retro consoles, and these standalone emulators are installed as their
-official AppImages (unpacked once, no FUSE needed): DuckStation, PCSX2, PPSSPP, melonDS, Azahar, Cemu, xemu and Dolphin. Each keeps all
-its settings and data inside its own install folder, so nothing is written to your home folder. Xenia (Xbox 360) has no Linux
-build in the app yet.
+official AppImages (unpacked once, no FUSE needed): DuckStation, PCSX2, PPSSPP, melonDS, Azahar, Cemu, xemu, Dolphin and RPCS3. Xenia
+Canary (Xbox 360) uses its own Linux build, a single binary downloaded from its releases. Each keeps all its settings and data
+inside its own install folder, so nothing is written to your home folder.
 
 | Platforms | Emulator |
 |---|---|
@@ -131,7 +131,7 @@ Nintendo Switch is intentionally not included.
 
 ## Known limits
 
-- On Linux, Xenia is not available yet; the other emulators run from AppImages and need a working graphics driver (OpenGL or Vulkan).
+- On Linux the emulators need a working graphics driver (OpenGL or Vulkan); Xenia Canary needs Vulkan. Its Linux build is newer than the Windows one and has had less testing here.
 - Emulator config is written only for the keys needed to launch fullscreen with BIOS found; it does not map controllers.
 - Emulator versions are resolved at install time ("latest"); upstream packaging changes can break the catalog entry.
 
