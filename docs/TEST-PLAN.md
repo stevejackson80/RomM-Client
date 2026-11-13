@@ -166,9 +166,9 @@ If any of these fail, stop and report before going further.
 - [x] 4.7 The highlighted row's value stays readable (dark text on the blue bar).
 
 **Text arguments**
-- [ ] 4.8 *Extra arguments* opens the on-screen keyboard titled with the emulator and platform/game. It starts with what is saved.
-- [ ] 4.9 The keyboard has `=`, `-`, `"` and `\` keys. Shift turns the quote and backslash keys into `(` and `)`.
-- [ ] 4.10 A long argument string wraps onto more lines instead of running off the screen.
+- [x] 4.8 *Extra arguments* opens the on-screen keyboard titled with the emulator and platform/game. It starts with what is saved.
+- [x] 4.9 The keyboard has `=`, `-`, `"` and `\` keys. Shift turns the quote and backslash keys into `(` and `)`.
+- [x] 4.10 A long argument string wraps onto more lines instead of running off the screen.
 - [ ] 4.11 Type `--verbose` for a RetroArch platform, play a game, and confirm in PowerShell (see section 0) that it is on the command line **before** the game path. Clearing the text removes it.
 - [ ] 4.12 Quotes: enter `--some-option="C:\My Games\x.ini"` for any emulator: the command line shows it unchanged (including the spaces inside the quotes) and the game path is still last.
 - [ ] 4.13 Order: set text at platform and game level (`--a`, then `--b`): the command line shows `--a` then `--b`.
