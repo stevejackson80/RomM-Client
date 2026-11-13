@@ -114,7 +114,7 @@ If any of these fail, stop and report before going further.
 - [x] 2.14 App fullscreen and app windowed: the emulator still opens above it.
 
 **Failure cases**
-- [x] 2.15 Make a game fail to start by renaming the emulator's exe in `emulators<id>` temporarily (for example `retroarch.exe` to `retroarch.exe.dead_test`). The app sees the emulator is missing and shows the *Emulator required* dialog (Install / Cancel) instead of starting; no Now playing screen appears and nothing is left stuck on screen. Cancel returns to the game. Restore the name afterwards.
+- [x] 2.15 Make a game fail to start by renaming the emulator's exe in `emulators\<id>\` temporarily (for example `retroarch.exe` to `retroarch.exe.dead_test`). The app sees the emulator is missing and shows the *Emulator required* dialog (Install / Cancel) instead of starting; no Now playing screen appears and nothing is left stuck on screen. Cancel returns to the game. Restore the name afterwards.
 - [ ] 2.16 A game that crashes immediately closes the screen by itself.
 
 ---
