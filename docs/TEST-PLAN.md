@@ -148,7 +148,7 @@ If any of these fail, stop and report before going further.
 - [x] 3.18 On a platform: if any game on it has been played, changing the platform's emulator warns ("N games here have been played…"); a game with its own choice is not counted.
 - [x] 3.19 Local files: `saves\retroarch\<gameId>\` is used by the default core; another core uses `saves\retroarch\<core>\<gameId>\` (same for `states\`).
 - [x] 3.20 Conflict dialog ("Saved progress"): with two cores' saves present, the dialog only talks about the core you are about to play.
-- [ ] 3.21 An old setting still works: in `settings.json` set `"EmulatorOverrides": { "<platform slug>": "retroarch" }` — the default core is used. Set one to an emulator that can't play it (for example `dolphin` on Genesis): it is ignored and the default is used.
+- [x] 3.21 An old setting still works: in `settings.json` set `"EmulatorOverrides": { "<platform slug>": "retroarch" }` — the default core is used. Set one to an emulator that can't play it (for example `dolphin` on Genesis): it is ignored and the default is used.
 
 ---
 
@@ -157,21 +157,21 @@ If any of these fail, stop and report before going further.
 **Where:** Y / F4 / Triangle on a platform (applies to every game there) or on a game (that game only) → **Emulator options** and **Extra arguments**.
 
 **The screens**
-- [ ] 4.1 *Emulator options* lists the emulator's options, each with a value. An untouched option reads `Default: <value>` (for example `Default: 1x (native)`), or plain `Default` when the default isn't known (Dolphin's graphics backend and anisotropic filtering, PCSX2 and DuckStation fast boot).
-- [ ] 4.2 Opening an option lists its choices; the default is marked `· default`; the current one is ticked; the note underneath explains it and names the default.
-- [ ] 4.3 On a game, the first entry is `Same as the platform (…)`.
-- [ ] 4.4 **Inheritance:** set an option on a platform to value A. A game on it shows `A · from the platform`. Set the game to value B: `B · this game (platform: A)`. Set the game to A: `A · this game (same as the platform)`. Set the platform back to default and the game to the emulator's default value: `… (same as the default)`.
-- [ ] 4.5 The options row summary says "N set" (platform) or "N for this game, N from the platform" (game).
-- [ ] 4.6 Menus are wide enough: no value or label is cut off (check the longest: `Hybrid ubershaders (no stutter)`, `Accurate, on its own processor core (LLE multithreaded)`, a long value like `4x · this game (platform: 2x)`).
-- [ ] 4.7 The highlighted row's value stays readable (dark text on the blue bar).
+- [x] 4.1 *Emulator options* lists the emulator's options, each with a value. An untouched option reads `Default: <value>` (for example `Default: 1x (native)`), or plain `Default` when the default isn't known (Dolphin's graphics backend and anisotropic filtering, PCSX2 and DuckStation fast boot).
+- [x] 4.2 Opening an option lists its choices; the default is marked `· default`; the current one is ticked; the note underneath explains it and names the default.
+- [x] 4.3 On a game, the first entry is `Same as the platform (…)`.
+- [x] 4.4 **Inheritance:** set an option on a platform to value A. A game on it shows `A · from the platform`. Set the game to value B: `B · this game (platform: A)`. Set the game to A: `A · this game (same as the platform)`. Set the platform back to default and the game to the emulator's default value: `… (same as the default)`.
+- [x] 4.5 The options row summary says "N set" (platform) or "N for this game, N from the platform" (game).
+- [x] 4.6 Menus are wide enough: no value or label is cut off (check the longest: `Hybrid ubershaders (no stutter)`, `Accurate, on its own processor core (LLE multithreaded)`, a long value like `4x · this game (platform: 2x)`).
+- [x] 4.7 The highlighted row's value stays readable (dark text on the blue bar).
 
 **Text arguments**
-- [ ] 4.8 *Extra arguments* opens the on-screen keyboard titled with the emulator and platform/game. It starts with what is saved.
-- [ ] 4.9 The keyboard has `=`, `-`, `"` and `\` keys. Shift turns the quote and backslash keys into `(` and `)`.
-- [ ] 4.10 A long argument string wraps onto more lines instead of running off the screen.
-- [ ] 4.11 Type `--verbose` for a RetroArch platform, play a game, and confirm in PowerShell (see section 0) that it is on the command line **before** the game path. Clearing the text removes it.
-- [ ] 4.12 Quotes: enter `--some-option="C:\My Games\x.ini"` for any emulator: the command line shows it unchanged (including the spaces inside the quotes) and the game path is still last.
-- [ ] 4.13 Order: set text at platform and game level (`--a`, then `--b`): the command line shows `--a` then `--b`.
+- [x] 4.8 *Extra arguments* opens the on-screen keyboard titled with the emulator and platform/game. It starts with what is saved.
+- [x] 4.9 The keyboard has `=`, `-`, `"` and `\` keys. Shift turns the quote and backslash keys into `(` and `)`.
+- [x] 4.10 A long argument string wraps onto more lines instead of running off the screen.
+- [x] 4.11 Type `--verbose` for a RetroArch platform, play a game, and confirm in PowerShell (see section 0) that it is on the command line **before** the game path. Clearing the text removes it.
+- [x] 4.12 Quotes: enter `--some-option="C:\My Games\x.ini"` for any emulator: the command line shows it unchanged (including the spaces inside the quotes) and the game path is still last.
+- [x] 4.13 Order: set text at platform and game level (`--a`, then `--b`): the command line shows `--a` then `--b`.
 
 **Do the options really take effect?** For each emulator below, set the option on **one game**, start it, and check the effect. Then start a **different** game on the same emulator that has nothing set and check it went back to the default (the app puts the emulator's default back).
 
