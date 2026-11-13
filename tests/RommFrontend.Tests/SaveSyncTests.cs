@@ -311,6 +311,35 @@ public sealed class SaveSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task A_wii_u_save_travels_as_a_zip_of_its_title_folders_and_comes_back_the_same()
+    {
+        // Cemu: portable/mlc01/usr/save/00050000/<title>/{user,meta}, staged into the game's own store and synced from there.
+        var ctx = new RommFrontend.Core.Emulators.LaunchContext
+        {
+            RomPath = "Game.wua", InstallDir = Path.Combine(_root, "work", "cemu"), ExePath = "x", PlatformSlug = "wiiu", BiosFiles = [],
+            Paths = new RommFrontend.Core.Storage.AppPaths(Path.Combine(_root, "work")), RomId = 1,
+        };
+        var title = Path.Combine(RommFrontend.Core.Emulators.CemuSaves.SaveRoot(ctx), "101c9400");
+        WriteLocal(Path.Combine(title, "user", "80000001", "game_data.sav"), "wii u progress");
+        WriteLocal(Path.Combine(title, "meta", "saveinfo.xml"), "<info/>");
+        RommFrontend.Core.Emulators.CemuSaves.Capture(ctx, DateTime.Now.AddMinutes(-1));
+        var item = Assert.Single(RommFrontend.Core.Emulators.CemuSaves.Items(ctx));
+
+        var svc = Service();
+        Assert.Equal(1, await svc.PushChangesAsync(Rom, [item], default));
+        Assert.Equal("WiiUSave.zip", _server.Saves[0].FileName);
+
+        // a different computer: nothing local, the store and Cemu's own folder are empty
+        Directory.Delete(item.LocalPath, true);
+        Directory.Delete(title, true);
+        await svc.DownloadAsync(Rom, (await svc.InspectAsync(Rom, [item], default)).Items[0], default);
+        RommFrontend.Core.Emulators.CemuSaves.Restore(ctx);
+
+        Assert.Equal("wii u progress", File.ReadAllText(Path.Combine(title, "user", "80000001", "game_data.sav")));
+        Assert.Equal("<info/>", File.ReadAllText(Path.Combine(title, "meta", "saveinfo.xml")));
+    }
+
+    [Fact]
     public async Task Discarding_a_stale_resume_point_keeps_a_backup()
     {
         var svc = Service();

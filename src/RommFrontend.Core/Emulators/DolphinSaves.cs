@@ -61,9 +61,41 @@ public static class DolphinSaves
             ? Path.Combine(ctx.InstallDir, "User", "Wii", "title", WiiDiscTitleType, TitleFolderName(id))
             : null;
 
-    /// <summary>The memory card file given to this GameCube game.</summary>
-    public static string GameCubeCard(LaunchContext ctx) =>
-        Path.Combine(ctx.InstallDir, "User", "GC", $"romm-{(ctx.RomId > 0 ? ctx.RomId.ToString() : EmulatorSaves.SafeFileName(Path.GetFileNameWithoutExtension(ctx.RomPath)))}.raw");
+    /// <summary>The name this game's memory card is configured with. Dolphin does not use it as it is (see <see cref="GameCubeCard"/>).</summary>
+    private static string CardBaseName(LaunchContext ctx) =>
+        $"romm-{(ctx.RomId > 0 ? ctx.RomId.ToString() : EmulatorSaves.SafeFileName(Path.GetFileNameWithoutExtension(ctx.RomPath)))}";
+
+    private static string GcFolder(LaunchContext ctx) => Path.Combine(ctx.InstallDir, "User", "GC");
+
+    /// <summary>The memory card path handed to Dolphin.</summary>
+    private static string ConfiguredCard(LaunchContext ctx) => Path.Combine(GcFolder(ctx), CardBaseName(ctx) + ".raw");
+
+    /// <summary>
+    /// Dolphin always inserts the game's region before the extension of a configured card ("romm-230.raw" becomes
+    /// "romm-230.USA.raw"), so that is the file that really holds the save. It is found by name when it exists, and otherwise
+    /// worked out from the region letter of the game's ID, so a save downloaded before the first start lands where Dolphin looks.
+    /// </summary>
+    public static string GameCubeCard(LaunchContext ctx)
+    {
+        var folder = GcFolder(ctx);
+        var name = CardBaseName(ctx);
+        if (Directory.Exists(folder))
+        {
+            var existing = Directory.GetFiles(folder, name + ".*.raw").OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+            if (existing.Count > 0) return existing[0];
+        }
+        return Path.Combine(folder, $"{name}.{RegionFolder(GameId(ctx.RomPath))}.raw");
+    }
+
+    /// <summary>The region name Dolphin puts in a memory card's file name, from the last letter of the game's ID.</summary>
+    internal static string RegionFolder(string? gameId) => gameId is { Length: 4 }
+        ? gameId[3] switch
+        {
+            'E' or 'N' => "USA",
+            'J' or 'W' or 'K' or 'Q' or 'T' => "JAP",
+            _ => "EUR",
+        }
+        : "USA";
 
     public static IReadOnlyList<SaveItem> Items(LaunchContext ctx)
     {
@@ -76,8 +108,8 @@ public static class DolphinSaves
     public static void Configure(LaunchContext ctx, IniFile ini)
     {
         if (IsWii(ctx)) return;
-        Directory.CreateDirectory(Path.GetDirectoryName(GameCubeCard(ctx))!);
+        Directory.CreateDirectory(GcFolder(ctx));
         ini.Set("Core", "SlotA", "1");                       // 1 = a memory card file (Dolphin's default is a shared folder of saves)
-        ini.Set("Core", "MemcardAPath", GameCubeCard(ctx));  // this game's own file; Dolphin creates it on first use
+        ini.Set("Core", "MemcardAPath", ConfiguredCard(ctx));  // this game's own file; Dolphin adds the region to its name and creates it on first use
     }
 }

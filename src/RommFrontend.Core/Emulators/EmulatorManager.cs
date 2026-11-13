@@ -191,6 +191,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
             Host = Host,
             Gamepad = gamepad,
             WiiPointer = settings.WiiPointerFor(romId),
+            ResumeEnabled = ResumePolicy.Resolve(settings, e, Host, req.PlatformSlug, romId).Enabled,
             ProcessEnvironment = LinuxEnvironment(e, Path.GetDirectoryName(exe)!),
             PlayerName = settings.PlayerName,
             BiosFiles = biosFiles,
@@ -212,7 +213,9 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
     {
         var e = req.Emulator;
         if (e.SaveItems is null || FindExe(e) is not { } exe) return [];
-        return e.SaveItems(BuildContext(req, exe, romPath, [], romId));
+        var ctx = BuildContext(req, exe, romPath, [], romId);
+        // With resume off, the saved state is neither downloaded nor sent: only the game's own saves are synced.
+        return e.SaveItems(ctx).Where(i => i.Kind != Saves.SaveKind.State || ctx.ResumeEnabled).ToList();
     }
 
     /// <summary>Runs the emulator's after-start step (if it has one). Never throws: it is a convenience on top of playing.</summary>

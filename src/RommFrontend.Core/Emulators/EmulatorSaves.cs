@@ -164,18 +164,11 @@ public static class EmulatorSaves
             ? Path.Combine(AzaharSd(ctx), "extdata", "00000000", (((uint)id) >> 8).ToString("X8"))
             : null;
 
-    /// <summary>Azahar's quick-save slot (slot 0) for this game.</summary>
-    public static string? AzaharState(LaunchContext ctx) =>
-        N3dsRom.ProgramId(ctx.RomPath) is { } id
-            ? Path.Combine(ctx.InstallDir, "user", "states", $"{id:X16}.00.cst")
-            : null;
-
     public static IReadOnlyList<SaveItem> Azahar(LaunchContext ctx)
     {
         var items = new List<SaveItem>();
         if (AzaharSaveFolder(ctx) is { } save) items.Add(new SaveItem("autosave", SaveKind.Save, save, "azahar", IsFolder: true));
         if (AzaharExtData(ctx) is { } ext) items.Add(new SaveItem("extdata", SaveKind.Save, ext, "azahar", IsFolder: true));
-        if (AzaharState(ctx) is { } state) items.Add(new SaveItem("autostate", SaveKind.State, state, "azahar"));
         return items;
     }
 

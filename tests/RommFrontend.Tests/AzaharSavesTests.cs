@@ -51,18 +51,18 @@ public sealed class AzaharSavesTests : IDisposable
     }
 
     [Fact]
-    public void Saves_and_the_quick_state_are_found_by_title_id_inside_azahars_folders()
+    public void Saves_are_found_by_title_id_inside_azahars_folders_and_no_state_is_synced()
     {
         var ctx = Context(Rom());
         var items = EmulatorCatalog.ById("azahar")!.SaveItems!(ctx);
 
         var save = items.Single(i => i.Slot == "autosave");
         var ext = items.Single(i => i.Slot == "extdata");
-        var state = items.Single(i => i.Kind == SaveKind.State);
         var zero = new string('0', 32);
         Assert.Equal(Path.Combine(ctx.InstallDir, "user", "sdmc", "Nintendo 3DS", zero, zero, "title", "00040000", "0007af00", "data"), save.LocalPath);
         Assert.Equal(Path.Combine(ctx.InstallDir, "user", "sdmc", "Nintendo 3DS", zero, zero, "extdata", "00000000", "000007AF"), ext.LocalPath);
-        Assert.Equal(Path.Combine(ctx.InstallDir, "user", "states", "000400000007AF00.00.cst"), state.LocalPath);
+        Assert.DoesNotContain(items, i => i.Kind == SaveKind.State);   // Azahar's developers say states must not replace in-game saves
+        Assert.Equal(2, items.Count);
         Assert.True(save.IsFolder && ext.IsFolder);
         Assert.All(items, i => Assert.Equal("azahar", i.Emulator));
     }
@@ -80,28 +80,5 @@ public sealed class AzaharSavesTests : IDisposable
     {
         using var me = Process.GetCurrentProcess();       // the test host has no window in front
         Assert.False(WindowKeys.SendChord(me, WindowKeys.Ctrl, WindowKeys.Shift, WindowKeys.F(5)));
-    }
-
-    [Fact]
-    public async Task Closing_does_not_try_to_save_a_state_when_no_game_is_running()
-    {
-        var ctx = Context(Rom());
-        using var me = Process.GetCurrentProcess();
-
-        await EmulatorCatalog.ById("azahar")!.BeforeStop!(ctx, me, default);
-
-        Assert.False(File.Exists(EmulatorSaves.AzaharState(ctx)!));
-    }
-
-    [Fact]
-    public async Task Starting_without_a_saved_state_presses_nothing_and_returns_at_once()
-    {
-        var ctx = Context(Rom());
-        using var me = Process.GetCurrentProcess();
-        var before = DateTime.UtcNow;
-
-        await EmulatorCatalog.ById("azahar")!.AfterStart!(ctx, me, default);
-
-        Assert.True(DateTime.UtcNow - before < TimeSpan.FromSeconds(2));
     }
 }

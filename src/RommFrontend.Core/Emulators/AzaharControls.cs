@@ -33,23 +33,9 @@ public static class AzaharControls
         ("c_stick", Stick(AxisRightX, AxisRightY)),
     ];
 
-    /// <summary>Keys the app presses itself: Azahar has no save-on-exit, so "Quick Save" is pressed as the game closes and "Quick Load" after it starts.</summary>
-    public static readonly ushort[] QuickSaveChord = [WindowKeys.Ctrl, WindowKeys.Shift, WindowKeys.F(5)];
-    public static readonly ushort[] QuickLoadChord = [WindowKeys.Ctrl, WindowKeys.Shift, WindowKeys.F(7)];
-
     /// <summary>Writes the gamepad bindings unless the player has already changed Azahar's controls (then they are left alone).</summary>
     public static void Apply(IniFile ini)
     {
-        ini.Set("UI", @"Shortcuts\Main%20Window\Quick%20Save\KeySeq\default", "false");
-        ini.Set("UI", @"Shortcuts\Main%20Window\Quick%20Save\KeySeq", "Ctrl+Shift+F5");
-        ini.Set("UI", @"Shortcuts\Main%20Window\Quick%20Load\KeySeq\default", "false");
-        ini.Set("UI", @"Shortcuts\Main%20Window\Quick%20Load\KeySeq", "Ctrl+Shift+F7");
-
-        // The first time a state is loaded Azahar shows a modal "savestates are not a replacement for saves" box, which would
-        // freeze the automatic resume until someone clicked it.
-        ini.Set("UI", @"saveStateWarning\default", "false");
-        ini.Set("UI", "saveStateWarning", "false");
-
         // No closing confirmation: it blocks the controller quit combo until it times out.
         ini.Set("UI", @"confirmClose\default", "false");
         ini.Set("UI", "confirmClose", "false");

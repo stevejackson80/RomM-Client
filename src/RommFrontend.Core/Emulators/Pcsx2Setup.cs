@@ -72,7 +72,7 @@ public static class Pcsx2Setup
         // A memory card of its own for each game (made on first use), and a resume state saved when it closes.
         ini.Set("MemoryCards", "Slot1_Enable", "true");
         ini.Set("MemoryCards", "Slot1_Filename", EmulatorSaves.Pcsx2CardName(ctx));
-        ini.Set("UI", "SaveStateOnShutdown", "true");
+        ini.Set("UI", "SaveStateOnShutdown", ctx.ResumeEnabled ? "true" : "false");
         ini.Set("UI", "ConfirmShutdown", "false");
         Pcsx2Controls.Apply(ini);
         ini.Save();
