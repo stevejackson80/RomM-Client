@@ -25,6 +25,12 @@ public sealed class AppSettings
     public string DeviceId { get; set; } = "";
     /// <summary>The server (and user) <see cref="DeviceId"/> was issued by; a different one means registering again.</summary>
     public string DeviceOwner { get; set; } = "";
+    /// <summary>Look for a newer version of the app when it starts (in the background).</summary>
+    public bool CheckForUpdates { get; set; } = true;
+    /// <summary>The version the player chose to ignore: it is not offered again by the start-up check (a newer one is).</summary>
+    public string IgnoredUpdateVersion { get; set; } = "";
+    /// <summary>"Remind me later": no update is offered at start-up before this time.</summary>
+    public DateTimeOffset? UpdateRemindAfter { get; set; }
     /// <summary>Overrides the default data root; null = "data" folder next to the executable.</summary>
     public string? DataRoot { get; set; }
     /// <summary>Extra args per emulator id, e.g. "retroarch" -> "--verbose".</summary>

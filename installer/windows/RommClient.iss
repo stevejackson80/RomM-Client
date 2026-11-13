@@ -9,7 +9,7 @@
 ;   Portable - any folder (default <system drive>\Games\RomM-Client) holding the program and a "data" folder next to it.
 ;              No marker and no uninstaller (delete the folder to remove it); Start menu and desktop shortcuts are optional.
 ; Silent installs: /VERYSILENT /PORTABLE=1 for portable; add /DIR="path" to choose the folder, and /TASKS="portablestartmenu,portabledesktop"
-; to create the optional shortcuts.
+; to create the optional shortcuts. /RELAUNCH=1 starts the app again when the install is done (used by the in-app update).
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -67,6 +67,8 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: portablede
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent
+; An update started from inside the app (silent, /RELAUNCH=1) starts the new version when it is done.
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: RelaunchRequested
 
 [UninstallDelete]
 Type: files; Name: "{app}\installed.marker"
@@ -74,6 +76,11 @@ Type: files; Name: "{app}\installed.marker"
 [Code]
 var
   ModePage: TInputOptionWizardPage;
+
+function RelaunchRequested: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
 
 function IsPortable: Boolean;
 begin

@@ -1,0 +1,268 @@
+using System.Text;
+using RommFrontend.Core.Storage;
+using RommFrontend.Core.Updates;
+
+namespace RommFrontend.Tests;
+
+public sealed class UpdateTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "romm-update-" + Guid.NewGuid().ToString("N"));
+    public UpdateTests() => Directory.CreateDirectory(_dir);
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
+
+    // ------------------------------------------------------------------ versions
+
+    [Theory]
+    [InlineData("0.4.0", "0.3.0", true)]
+    [InlineData("v0.3.1", "0.3.0", true)]
+    [InlineData("1.0.0", "0.9.9", true)]
+    [InlineData("0.10.0", "0.9.0", true)]        // numbers, not text
+    [InlineData("0.3.0", "0.3.0", false)]
+    [InlineData("0.2.9", "0.3.0", false)]
+    [InlineData("1.0.0", "1.0.0-beta.1", true)]   // a release is newer than its own pre-release
+    [InlineData("1.0.0-beta.2", "1.0.0-beta.1", true)]
+    [InlineData("1.0.0-beta.10", "1.0.0-beta.9", true)]
+    [InlineData("1.0.0-beta", "1.0.0", false)]
+    public void Versions_are_compared_the_way_semantic_versions_are(string a, string b, bool aIsNewer)
+    {
+        Assert.Equal(aIsNewer, AppVersion.Parse(a)! > AppVersion.Parse(b)!);
+    }
+
+    [Fact]
+    public void The_build_suffix_and_a_missing_patch_number_are_understood_and_rubbish_is_not_a_version()
+    {
+        Assert.Equal("0.3.0", AppVersion.Parse("0.3.0+abc123def")!.ToString());
+        Assert.Equal("1.2.0", AppVersion.Parse("1.2")!.ToString());
+        Assert.Null(AppVersion.Parse("latest"));
+        Assert.Null(AppVersion.Parse(""));
+        Assert.Null(AppVersion.Parse(null));
+    }
+
+    [Fact]
+    public void This_build_knows_its_own_version()
+    {
+        Assert.NotNull(AppVersion.Parse(UpdateService.CurrentVersion));
+    }
+
+    // ------------------------------------------------------------------ choosing a release
+
+    private static string Release(string tag, bool draft = false, bool pre = true, params string[] assets) =>
+        $$"""
+        {"tag_name":"{{tag}}","name":"RomM Client {{tag}}","draft":{{(draft ? "true" : "false")}},"prerelease":{{(pre ? "true" : "false")}},
+         "published_at":"2026-11-13T10:00:00Z","body":"## What's new\n- a thing",
+         "assets":[{{string.Join(",", assets.Select(a => $$"""{"name":"{{a}}","size":1048576,"browser_download_url":"https://example.test/{{tag}}/{{a}}"}"""))}}]}
+        """;
+
+    private static string Feed(params string[] releases) => "[" + string.Join(",", releases) + "]";
+
+    [Fact]
+    public void The_newest_release_with_a_package_for_this_system_is_offered()
+    {
+        var json = Feed(
+            Release("v0.5.0", assets: ["RommClient-Setup-0.5.0.exe", "RomM-Client-0.5.0-x86_64.AppImage", "SHA256SUMS.txt"]),
+            Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe", "RomM-Client-0.4.0-x86_64.AppImage"]),
+            Release("v0.3.0", assets: ["RommClient-Setup-0.3.0.exe"]));
+
+        var win = UpdateService.Newest(json, "0.3.0", linux: false)!;
+        Assert.Equal("0.5.0", win.Version);
+        Assert.Equal("RommClient-Setup-0.5.0.exe", win.AssetName);
+        Assert.Equal("https://example.test/v0.5.0/RommClient-Setup-0.5.0.exe", win.AssetUrl);
+        Assert.Equal("https://example.test/v0.5.0/SHA256SUMS.txt", win.ChecksumsUrl);
+        Assert.True(win.Prerelease);
+        Assert.Equal(1048576, win.Size);
+        Assert.Contains("a thing", win.Notes);
+
+        var linux = UpdateService.Newest(json, "0.3.0", linux: true)!;
+        Assert.Equal("RomM-Client-0.5.0-x86_64.AppImage", linux.AssetName);
+    }
+
+    [Fact]
+    public void Nothing_is_offered_when_this_is_the_newest_or_the_newer_release_has_no_package_or_is_a_draft()
+    {
+        Assert.Null(UpdateService.Newest(Feed(Release("v0.3.0", assets: ["RommClient-Setup-0.3.0.exe"])), "0.3.0", false));
+        Assert.Null(UpdateService.Newest(Feed(Release("v0.4.0", assets: ["notes.txt"])), "0.3.0", false));
+        Assert.Null(UpdateService.Newest(Feed(Release("v0.4.0", draft: true, assets: ["RommClient-Setup-0.4.0.exe"])), "0.3.0", false));
+        Assert.Null(UpdateService.Newest(Feed(Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe"])), "0.3.0", linux: true));   // only a Windows file
+        Assert.Null(UpdateService.Newest("[]", "0.3.0", false));
+        Assert.Null(UpdateService.Newest("{}", "0.3.0", false));
+    }
+
+    [Fact]
+    public async Task Asking_the_releases_repository_uses_its_public_feed()
+    {
+        var handler = new FakeHandler(Feed(Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe"])));
+        using var http = new HttpClient(handler);
+        var update = await UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None);
+        Assert.Equal("0.4.0", update!.Version);
+        Assert.Equal($"https://api.github.com/repos/{UpdateService.ReleasesRepo}/releases?per_page=20", handler.Requested.Single());
+        Assert.Equal("RomM-Client-Releases", UpdateService.ReleasesRepo.Split('/')[1]);
+    }
+
+    private sealed class FakeHandler(string body) : HttpMessageHandler
+    {
+        public List<string> Requested { get; } = [];
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requested.Add(request.RequestUri!.ToString());
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body) });
+        }
+    }
+
+    // ------------------------------------------------------------------ when it is offered
+
+    private static UpdateInfo Update(string version) => new(version, "n", "", default, true, "a", "u", 0, null);
+
+    [Fact]
+    public void At_start_up_an_ignored_version_is_not_offered_again_but_a_newer_one_is()
+    {
+        var settings = new AppSettings();
+        var now = new DateTimeOffset(2026, 11, 13, 12, 0, 0, TimeSpan.Zero);
+        Assert.True(UpdatePolicy.ShouldOffer(settings, Update("0.4.0"), now, askedByUser: false));
+
+        UpdatePolicy.Ignore(settings, Update("0.4.0"));
+        Assert.False(UpdatePolicy.ShouldOffer(settings, Update("0.4.0"), now, askedByUser: false));
+        Assert.True(UpdatePolicy.ShouldOffer(settings, Update("0.5.0"), now, askedByUser: false));
+    }
+
+    [Fact]
+    public void Asking_from_the_menu_shows_the_update_even_if_it_was_ignored_or_postponed()
+    {
+        var settings = new AppSettings();
+        var now = DateTimeOffset.Now;
+        UpdatePolicy.Ignore(settings, Update("0.4.0"));
+        UpdatePolicy.RemindLater(settings, now);
+        Assert.True(UpdatePolicy.ShouldOffer(settings, Update("0.4.0"), now, askedByUser: true));
+    }
+
+    [Fact]
+    public void Remind_me_later_stays_quiet_for_six_hours()
+    {
+        var settings = new AppSettings();
+        var now = new DateTimeOffset(2026, 11, 13, 12, 0, 0, TimeSpan.Zero);
+        UpdatePolicy.RemindLater(settings, now);
+
+        Assert.False(UpdatePolicy.ShouldOffer(settings, Update("0.4.0"), now.AddMinutes(1), false));
+        Assert.False(UpdatePolicy.ShouldOffer(settings, Update("0.4.0"), now.AddHours(5.9), false));
+        Assert.True(UpdatePolicy.ShouldOffer(settings, Update("0.4.0"), now.AddHours(6), false));
+        Assert.Equal(TimeSpan.FromHours(6), UpdatePolicy.RemindDelay);
+    }
+
+    [Fact]
+    public void The_choices_survive_a_restart()
+    {
+        var file = Path.Combine(_dir, "settings.json");
+        var store = new SettingsStore(file);
+        var settings = new AppSettings();
+        UpdatePolicy.Ignore(settings, Update("0.4.0"));
+        UpdatePolicy.RemindLater(settings, new DateTimeOffset(2026, 11, 13, 12, 0, 0, TimeSpan.Zero));
+        store.Save(settings);
+
+        var loaded = new SettingsStore(file).Load();
+        Assert.Equal("0.4.0", loaded.IgnoredUpdateVersion);
+        Assert.Equal(new DateTimeOffset(2026, 11, 13, 18, 0, 0, TimeSpan.Zero), loaded.UpdateRemindAfter);
+        Assert.True(new AppSettings().CheckForUpdates);   // on unless the player turns it off
+    }
+
+    // ------------------------------------------------------------------ installing
+
+    [Fact]
+    public void A_download_is_checked_against_the_releases_checksums()
+    {
+        var sums = "abc123  RomM-Client-0.4.0-x86_64.AppImage\nDEF456 *RommClient-Setup-0.4.0.exe\n";
+        Assert.Equal("abc123", UpdateInstaller.ChecksumFor(sums, "RomM-Client-0.4.0-x86_64.AppImage"));
+        Assert.Equal("def456", UpdateInstaller.ChecksumFor(sums, "RommClient-Setup-0.4.0.exe"));   // also the "binary" form with a star
+        Assert.Null(UpdateInstaller.ChecksumFor(sums, "other.exe"));
+    }
+
+    [Fact]
+    public async Task A_download_that_does_not_match_its_checksum_is_deleted_and_refused()
+    {
+        var bytes = Encoding.UTF8.GetBytes("the update");
+        var good = System.Security.Cryptography.SHA256.HashData(bytes);
+        var update = new UpdateInfo("0.4.0", "n", "", default, true, "RommClient-Setup-0.4.0.exe", "https://example.test/f.exe", bytes.Length, "https://example.test/SHA256SUMS.txt");
+
+        var handler = new Routes(bytes, $"{Convert.ToHexString(good).ToLowerInvariant()}  RommClient-Setup-0.4.0.exe\n");
+        using var http = new HttpClient(handler);
+        var path = await UpdateInstaller.DownloadAsync(http, update, Path.Combine(_dir, "ok"), null, CancellationToken.None);
+        Assert.Equal("the update", File.ReadAllText(path));
+
+        var bad = new Routes(bytes, "0000000000000000000000000000000000000000000000000000000000000000  RommClient-Setup-0.4.0.exe\n");
+        using var http2 = new HttpClient(bad);
+        await Assert.ThrowsAsync<InvalidDataException>(() => UpdateInstaller.DownloadAsync(http2, update, Path.Combine(_dir, "bad"), null, CancellationToken.None));
+        Assert.False(File.Exists(Path.Combine(_dir, "bad", "RommClient-Setup-0.4.0.exe")));
+    }
+
+    private sealed class Routes(byte[] file, string sums) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = request.RequestUri!.AbsolutePath.EndsWith("SHA256SUMS.txt") ? new StringContent(sums) : new ByteArrayContent(file),
+            });
+    }
+
+    [Fact]
+    public void The_windows_installer_upgrades_this_copy_in_place_and_starts_it_again()
+    {
+        var normal = UpdateInstaller.WindowsArguments(@"C:\Users\me\AppData\Local\Programs\RomM-Client\", installedByInstaller: true);
+        Assert.Contains("/SILENT", normal);
+        Assert.Contains("/RELAUNCH=1", normal);
+        Assert.Contains("\"/DIR=C:\\Users\\me\\AppData\\Local\\Programs\\RomM-Client\"", normal);
+        Assert.DoesNotContain("/PORTABLE=1", normal);
+
+        var portable = UpdateInstaller.WindowsArguments(@"D:\Games\RomM-Client", installedByInstaller: false);
+        Assert.Contains("/PORTABLE=1", portable);   // no marker: it was a portable copy, and stays one
+    }
+
+    [Fact]
+    public void A_running_appimage_is_replaced_by_the_new_one()
+    {
+        var current = Path.Combine(_dir, "RomM-Client.AppImage");
+        var downloaded = Path.Combine(_dir, "dl", "RomM-Client-0.4.0-x86_64.AppImage");
+        Directory.CreateDirectory(Path.GetDirectoryName(downloaded)!);
+        File.WriteAllText(current, "old");
+        File.WriteAllText(downloaded, "new");
+
+        UpdateInstaller.ReplaceAppImage(downloaded, current);
+
+        Assert.Equal("new", File.ReadAllText(current));
+        Assert.False(File.Exists(downloaded));
+        Assert.False(File.Exists(current + ".update"));
+        if (!OperatingSystem.IsWindows()) Assert.True(File.GetUnixFileMode(current).HasFlag(UnixFileMode.UserExecute));
+    }
+
+    [Fact]
+    public void A_copy_that_cannot_replace_itself_keeps_the_download_for_the_player()
+    {
+        var file = Path.Combine(_dir, "x.AppImage");
+        File.WriteAllText(file, "x");
+        Assert.Equal(UpdateInstaller.Outcome.SavedForManualInstall, UpdateInstaller.Apply(file, linux: true, _dir, runningAppImage: null));
+        Assert.True(File.Exists(file));
+    }
+
+    // ------------------------------------------------------------------ the notes shown
+
+    [Fact]
+    public void Release_notes_are_shortened_to_plain_text()
+    {
+        var notes = "## What's new in v0.3.0\n\n### Wii games\n- **Wii Remote** on your [controller](https://x.test)\n\n| Wii | Pad |\n|---|---|\n| A | A |\n\nSome `code` here.";
+        var text = UpdateNotes.Summarize(notes);
+        Assert.Contains("What's new in v0.3.0", text);
+        Assert.Contains("\u2022 Wii Remote on your controller", text);
+        Assert.DoesNotContain("|", text);
+        Assert.DoesNotContain("**", text);
+        Assert.DoesNotContain("##", text);
+        Assert.DoesNotContain("https://", text);
+        Assert.Contains("Some code here.", text);
+    }
+
+    [Fact]
+    public void Long_notes_are_cut_with_an_ellipsis()
+    {
+        var notes = string.Join("\n", Enumerable.Range(1, 50).Select(i => "- item " + i));
+        var text = UpdateNotes.Summarize(notes, maxLines: 5);
+        Assert.Equal(5 + 1, text.Split('\n').Length);
+        Assert.EndsWith("\u2026", text);
+        Assert.Equal("", UpdateNotes.Summarize(null));
+    }
+}

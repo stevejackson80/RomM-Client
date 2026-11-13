@@ -37,6 +37,7 @@ public partial class MainWindow : Window
 
     /// <summary>Starts games in their emulators.</summary>
     internal PlayService Play { get; }
+    internal UpdateFlow Updates { get; set; }
     private IReadOnlyList<Hint> _hints = [];
 
     private const int SearchTab = 3;
@@ -59,6 +60,7 @@ public partial class MainWindow : Window
         _svc = svc;
         Soundtrack = soundtrack;
         Play = new PlayService(svc, this);
+        Updates = new UpdateFlow(svc, this);
         Soundtrack.Changed += UpdateNowPlaying;
         NowPlaying.PointerReleased += (_, _) => Soundtrack.TogglePause();
         Tabs.PageClicked += i => { if (_dialogs.Count == 0 && _stack.Count <= 1) ShowTab(i); };
@@ -171,6 +173,13 @@ public partial class MainWindow : Window
     // ---------- startup & navigation ----------
 
     private async Task StartAsync()
+    {
+        await StartCoreAsync();
+        // In the background, once the library is up: a newer version is offered only if the player hasn't ignored it or asked to wait.
+        if (_svc.Settings.CheckForUpdates) _ = Updates.CheckAsync(askedByUser: false);
+    }
+
+    private async Task StartCoreAsync()
     {
         if (!_svc.Settings.IsConfigured) { Navigate(new SetupView(_svc, this)); return; }
 
@@ -493,6 +502,7 @@ public partial class MainWindow : Window
                 new("server", "Server settings", server),
                 new("fullscreen", "Fullscreen", WindowState == WindowState.FullScreen ? "On" : "Off"),
                 new("music", "Autoplay soundtracks", _svc.Settings.AutoplaySoundtrack ? "On" : "Off"),
+                new("download", "Check for updates", "Version " + Core.Updates.UpdateService.CurrentVersion),
                 new("power", "Quit", null, Danger: true),
             };
             var pick = await ShowMenuAsync("Menu", items, null);
@@ -506,7 +516,8 @@ public partial class MainWindow : Window
                     _svc.Settings.AutoplaySoundtrack = !_svc.Settings.AutoplaySoundtrack;
                     _svc.SaveSettings();
                     break;
-                case 4: await ConfirmQuitAsync(); break;
+                case 4: await Updates.CheckAsync(askedByUser: true); break;
+                case 5: await ConfirmQuitAsync(); break;
             }
         }
         finally { _menuOpen = false; }
