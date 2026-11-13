@@ -87,6 +87,7 @@ If any of these fail, stop and report before going further.
 - [ ] 1.4 Search (X / F3) finds a game by typing; the on-screen keyboard works with a controller.
 - [ ] 1.5 Start a RetroArch game (an already-installed one): the Playing dialog appears (section 2), the game runs, closing it returns to the app.
 - [ ] 1.6 Quit from the menu asks "Quit or Stay" and quits.
+- [ ] 1.7 **Pointer and controller:** rest the mouse pointer on a button or menu row, then use only the controller. The pointer disappears as soon as you press a controller button; the highlight still moves between buttons/rows (menus, dialogs, the on-screen keyboard), including the one under the resting pointer. Moving the mouse brings the pointer back and the highlight follows it; a tiny nudge does not.
 
 ---
 

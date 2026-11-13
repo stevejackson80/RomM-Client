@@ -24,6 +24,22 @@ internal static class DialogUi
         Foreground = muted ? Palette.Muted : Palette.Fg,
     };
 
+    /// <summary>
+    /// Colours a button. The theme draws a hovered or pressed button in colours of its own, over the ones set on it, so a
+    /// button under a resting pointer would never show the controller's highlight; the same colours are given for those states.
+    /// </summary>
+    public static void Paint(Button b, IBrush background, IBrush foreground)
+    {
+        b.Background = background;
+        b.Foreground = foreground;
+        foreach (var state in new[] { "PointerOver", "Pressed" })
+        {
+            b.Resources["ButtonBackground" + state] = background;
+            b.Resources["ButtonForeground" + state] = foreground;
+            b.Resources["ButtonBorderBrush" + state] = Brushes.Transparent;
+        }
+    }
+
     public static Button PlainButton(string text, Action click)
     {
         var b = new Button
@@ -55,7 +71,7 @@ public sealed class ChoiceDialog : ContentControl, IInputHandler
         _buttons = options.Select((o, i) =>
         {
             var b = DialogUi.PlainButton(o, () => _tcs.TrySetResult(i));
-            b.PointerEntered += (_, _) => { _index = i; Highlight(); };
+            b.PointerMoved += (_, _) => { if (_index != i) { _index = i; Highlight(); } };   // see MenuPanel: real movement only
             row.Children.Add(b);
             return b;
         }).ToArray();
@@ -72,10 +88,7 @@ public sealed class ChoiceDialog : ContentControl, IInputHandler
     private void Highlight()
     {
         for (var i = 0; i < _buttons.Length; i++)
-        {
-            _buttons[i].Background = i == _index ? Palette.Accent : Palette.PanelHi;
-            _buttons[i].Foreground = i == _index ? Brushes.Black : Palette.Fg;
-        }
+            DialogUi.Paint(_buttons[i], i == _index ? Palette.Accent : Palette.PanelHi, i == _index ? Brushes.Black : Palette.Fg);
     }
 
     public bool Handle(InputAction action)
@@ -436,9 +449,11 @@ public sealed class MenuPanel : ContentControl, IInputHandler
         var row = new Border
         {
             CornerRadius = new CornerRadius(10), Padding = new Thickness(18, 14), Margin = new Thickness(0, gap ? 22 : 3, 0, 3),
-            Background = Brushes.Transparent, Child = line, Cursor = new Cursor(StandardCursorType.Hand),
-        };
-        row.PointerEntered += (_, _) => { _index = index; Highlight(); };
+            Background = Brushes.Transparent, Child = line,
+        }.Hand();
+        // The highlight follows the mouse only when the mouse really moves. "Pointer entered" also fires when the list changes
+        // under a pointer that is just resting there, and that kept overriding the controller.
+        row.PointerMoved += (_, _) => { if (_index != index) { _index = index; Highlight(); } };
         row.PointerReleased += (_, _) => _tcs.TrySetResult(index);
         return row;
     }
