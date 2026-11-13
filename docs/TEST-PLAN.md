@@ -122,11 +122,11 @@ If any of these fail, stop and report before going further.
 ## 3. Choosing the emulator
 
 **What is offered** (Y / F4 / Triangle on a platform → *Emulator*, and on a game → *Emulator*)
-- [ ] 3.1 Mega Drive: *Genesis Plus GX* (marked default), *PicoDrive*, *BlastEm*, all as `RetroArch · <core>`.
-- [ ] 3.2 Master System, Game Gear, Sega CD: Genesis Plus GX and PicoDrive only. Sega 32X: PicoDrive only.
-- [ ] 3.3 Wii and GameCube: only Dolphin. PlayStation: only DuckStation. PlayStation 2: only PCSX2. DS: only melonDS.
-- [ ] 3.4 No emulator (for example a system the app doesn't support) shows "No emulator available", not an empty list.
-- [ ] 3.5 The list never contains an emulator that can't play that system.
+- [x] 3.1 Mega Drive: *Genesis Plus GX* (marked default), *PicoDrive*, *BlastEm*, all as `RetroArch · <core>`.
+- [x] 3.2 Master System, Game Gear, Sega CD: Genesis Plus GX and PicoDrive only. Sega 32X: PicoDrive only.
+- [x] 3.3 Wii and GameCube: only Dolphin. PlayStation: only DuckStation. PlayStation 2: only PCSX2. DS: only melonDS.
+- [x] 3.4 No emulator (for example a system the app doesn't support) shows "No emulator available", not an empty list.
+- [x] 3.5 The list never contains an emulator that can't play that system.
 
 **Platform and game levels**
 - [ ] 3.6 On a platform: choose PicoDrive. The Platforms page row shows `RetroArch · PicoDrive`. A game on it shows `RetroArch · PicoDrive · from the platform`.
