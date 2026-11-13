@@ -129,21 +129,23 @@ If any of these fail, stop and report before going further.
 - [x] 3.5 The list never contains an emulator that can't play that system.
 
 **Platform and game levels**
-- [ ] 3.6 On a platform: choose PicoDrive. The Platforms page row shows `RetroArch · PicoDrive`. A game on it shows `RetroArch · PicoDrive · from the platform`.
-- [ ] 3.7 On one game: choose BlastEm. Its row shows `… · this game`; another game on the platform still follows the platform.
-- [ ] 3.8 In the game's list the first entry is `Same as the platform (<name>)`; choosing it removes the game's own choice.
-- [ ] 3.9 Play each of the three cores on one Mega Drive game. Each really starts (core downloads the first time, after asking). The core's name appears in the Playing dialog's emulator line.
+- [x] 3.6 On a platform: choose PicoDrive. The Platforms page row shows `RetroArch · PicoDrive`. A game on it shows `RetroArch · PicoDrive · from the platform`.
+- [x] 3.7 On one game: choose BlastEm. Its row shows `… · this game`; another game on the platform still follows the platform.
+- [x] 3.8 In the game's list the first entry is `Same as the platform (<name>)`; choosing it removes the game's own choice.
+- [x] 3.9 Play each of the three cores on one Mega Drive game. Each really starts (core downloads the first time, after asking). The core's name appears in the Playing dialog's emulator line.
 
 **Saves and the warning** (use a game that already has progress)
-- [ ] 3.10 Make progress with the default core (a save in-game, or just play a minute so a resume point exists), quit, let it sync.
-- [ ] 3.11 Change that game to PicoDrive: a **Change emulator?** box says the game has saved progress, that PicoDrive starts without it, and that nothing is deleted. It starts on **Cancel**.
-- [ ] 3.12 **Cancel**: nothing changes. **Switch**: the row changes.
-- [ ] 3.13 Play it under PicoDrive: it starts fresh (no save, no resume point). Make a different save there, quit.
-- [ ] 3.14 Server: the game now has saves/states filed under `retroarch-picodrive` as well as the earlier `retroarch` ones. Nothing was overwritten or deleted.
-- [ ] 3.15 Switch back to Genesis Plus GX: the first progress is back (resume point and save).
-- [ ] 3.16 Choosing the core the game already uses (explicitly) or "Same as the platform" never shows the warning.
-- [ ] 3.17 A game with no progress changes with no warning.
-- [ ] 3.18 On a platform: if any game on it has been played, changing the platform's emulator warns ("N games here have been played…"); a game with its own choice is not counted.
+- [x] 3.10 Make progress with the default core (a save in-game, or just play a minute so a resume point exists), quit, let it sync.
+- [x] 3.11 Change that game to PicoDrive: a **Change emulator?** box says the game has saved progress, that PicoDrive starts without it, and that nothing is deleted. It starts on **Cancel**.
+- [x] 3.12 **Cancel**: nothing changes. **Switch**: the row changes.
+- [x] 3.13 Play it under PicoDrive: it starts fresh (no save, no resume point). Make a different save there, quit.
+- [x] 3.13a After switching a game to another core, the **Saved progress** question does not appear for the other core's server save: it starts fresh. Server saves and resume points of the earlier core are left alone.
+- [x] 3.13b A downloaded game's **Options** menu has **Delete local save** (only when this computer has progress for it) and **Remove downloaded game**. Delete local save asks first, keeps a backup (`save-backups`), and the game then starts fresh (or offers the server's save). Remove downloaded game asks first, frees the space and the game shows as not downloaded; its saves stay.
+- [x] 3.14 Server: the game now has saves/states filed under `retroarch-picodrive` as well as the earlier `retroarch` ones. Nothing was overwritten or deleted.
+- [x] 3.15 Switch back to Genesis Plus GX: the first progress is back (resume point and save).
+- [x] 3.16 Choosing the core the game already uses (explicitly) or "Same as the platform" never shows the warning.
+- [x] 3.17 A game with no progress changes with no warning.
+- [x] 3.18 On a platform: if any game on it has been played, changing the platform's emulator warns ("N games here have been played…"); a game with its own choice is not counted.
 - [ ] 3.19 Local files: `saves\retroarch\<gameId>\` is used by the default core; another core uses `saves\retroarch\<core>\<gameId>\` (same for `states\`).
 - [ ] 3.20 Conflict dialog ("Saved progress"): with two cores' saves present, the dialog only talks about the core you are about to play.
 - [ ] 3.21 An old setting still works: in `settings.json` set `"EmulatorOverrides": { "<platform slug>": "retroarch" }` — the default core is used. Set one to an emulator that can't play it (for example `dolphin` on Genesis): it is ignored and the default is used.
