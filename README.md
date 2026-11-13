@@ -174,6 +174,29 @@ file of its own, and a Wii game's save folder is found from the game ID on its d
 image can't be read cheaply, so its saves aren't synced). Resume points aren't available for Dolphin yet (see Resume points).
 Nintendo Switch is intentionally not included.
 
+## Known issues
+
+### Laggy or stuck analogue sticks and triggers while Steam is running (PlayStation controllers on Windows)
+
+**What you see.** In a game, the analogue sticks and triggers respond late, or a stick sticks at full left or right. Steering in a racing game is the obvious case, but any game that uses the sticks or triggers can be affected, in any emulator that reads the controller directly (seen with Xenia and Project Gotham Racing 3). The buttons and the RomM Client's own menus usually feel fine.
+
+**Why.** Steam Input takes over a PlayStation controller as soon as it connects while Steam is running (the Steam client, even in the background, with its default settings) and passes it on as a virtual Xbox controller. The emulator is then reading the real controller and Steam's copy of it, or only Steam's slower copy, and the input lags or doubles. Changing the emulator's own **Controller input** option (SDL, XInput, Automatic) does not get around it, because the problem is that Steam has the controller. Steam does not wrap Xbox controllers unless that is turned on in the same settings page.
+
+**How to confirm it.** Quit Steam completely (right-click its icon in the system tray, then **Exit**; closing the window only hides it), unplug the controller and plug it in again, then play. If the sticks are fine now, it was Steam. Starting Steam again with the controller already plugged in often does not take the controller back, which can make the problem seem to come and go: it returns whenever the controller reconnects while Steam is running.
+
+**How to fix it (do the first, or the second).**
+
+1. **Turn off Steam Input for PlayStation controllers** (permanent):
+   1. Open Steam and go to **Steam → Settings → Controller**.
+   2. Turn **off** *Enable Steam Input for PlayStation Controllers* (in older versions of Steam, open *General Controller Settings* and untick *PlayStation Configuration Support*).
+   3. Unplug the controller and plug it back in (or turn it off and on if it is wireless), so it is released.
+   4. Play a game: the sticks should now respond normally, with Steam still running.
+
+   This only changes how Steam treats the controller. Steam games that support PlayStation controllers natively keep working; a few that rely on Steam Input to remap the controller may need it turned back on for that game in its own *Controller* properties.
+2. **Quit Steam before you play** (nothing to change permanently): exit Steam from the system tray, then unplug and replug the controller. Steam Input does not touch the controller while Steam is not running.
+
+**Other tools do the same.** DS4Windows, reWASD, Xbox Accessories, Parsec and Sunshine/Moonlight also capture controllers or add virtual ones. If the problem persists with Steam closed, quit those too, or turn off their controller features, then replug the controller.
+
 ## Known limits
 
 - On Linux the emulators need a working graphics driver (OpenGL or Vulkan); Xenia Canary needs Vulkan. Its Linux build is newer than the Windows one and has had less testing here.
