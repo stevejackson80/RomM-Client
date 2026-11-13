@@ -81,52 +81,52 @@ Details, right-click the emulator's process → *Properties* does not show it; u
 
 If any of these fail, stop and report before going further.
 
-- [ ] 1.1 The app starts, shows the library, no error dialog.
-- [ ] 1.2 Menu (Start / F10) → *Sync library* works and the "last synced" time updates.
-- [ ] 1.3 Open a platform, open a game, the page shows cover, details and the soundtrack button if it has one.
-- [ ] 1.4 Search (X / F3) finds a game by typing; the on-screen keyboard works with a controller.
-- [ ] 1.5 Start a RetroArch game (an already-installed one): the Playing dialog appears (section 2), the game runs, closing it returns to the app.
-- [ ] 1.6 Quit from the menu asks "Quit or Stay" and quits.
-- [ ] 1.7 **Pointer and controller:** rest the mouse pointer on a button or menu row, then use only the controller. The pointer disappears as soon as you press a controller button; the highlight still moves between buttons/rows (menus, dialogs, the on-screen keyboard), including the one under the resting pointer. Moving the mouse brings the pointer back and the highlight follows it; a tiny nudge does not.
+- [x] 1.1 The app starts, shows the library, no error dialog.
+- [x] 1.2 Menu (Start / F10) → *Sync library* works and the "last synced" time updates.
+- [x] 1.3 Open a platform, open a game, the page shows cover, details and the soundtrack button if it has one.
+- [x] 1.4 Search (X / F3) finds a game by typing; the on-screen keyboard works with a controller.
+- [x] 1.5 Start a RetroArch game (an already-installed one): the Playing dialog appears (section 2), the game runs, closing it returns to the app.
+- [x] 1.6 Quit from the menu asks "Quit or Stay" and quits.
+- [x] 1.7 **Pointer and controller:** rest the mouse pointer on a button or menu row, then use only the controller. The pointer disappears as soon as you press a controller button; the highlight still moves between buttons/rows (menus, dialogs, the on-screen keyboard), including the one under the resting pointer. Moving the mouse brings the pointer back and the highlight follows it; a tiny nudge does not.
 
 ---
 
 ## 2. The Now playing screen
 
 **Start and stages**
-- [ ] 2.1 Press play on an installed game. The window does **not** minimise; a full-window screen appears at once showing the game's name, a letter tile (the cover replaces it when it has loaded), *Starting <emulator>…*, a moving bar, and the stage line with the first stage active.
-- [ ] 2.2 When the emulator window appears, the heading changes to *Now playing in <emulator>*, the first stage shows a tick (*<emulator> started*), *Playing* is active, the cover ring gently breathes, the bar is replaced by moving bars, and the *This session* clock counts up.
-- [ ] 2.3 The emulator window opens **in front** of the app (not behind it) and has keyboard/controller focus without clicking. Repeat with RetroArch, Dolphin, PCSX2 and one more.
-- [ ] 2.4 The soundtrack (if one was playing) stopped when the game started.
-- [ ] 2.5 The chips are right: platform, emulator and core (for RetroArch, e.g. `RetroArch · PicoDrive`), *Resuming where you left off* when a resume point exists (or *Resume point on* / *off*; nothing for emulators without resume), and *Saves sync to your server* when connected.
-- [ ] 2.6 The tiles show this session's clock, the game's total played time and when it was last played (compare with the server's play stats).
-- [ ] 2.7 The quit hint names the right buttons for your controller (Back + Start, or Share + Options on a PlayStation pad).
+- [x] 2.1 Press play on an installed game. The window does **not** minimise; a full-window screen appears at once showing the game's name, a letter tile (the cover replaces it when it has loaded), *Starting <emulator>…*, a moving bar, and the stage line with the first stage active.
+- [x] 2.2 When the emulator window appears, the heading changes to *Now playing in <emulator>*, the first stage shows a tick (*<emulator> started*), *Playing* is active, the cover ring gently breathes, the bar is replaced by moving bars, and the *This session* clock counts up.
+- [x] 2.3 The emulator window opens **in front** of the app (not behind it) and has keyboard/controller focus without clicking. Repeat with RetroArch, Dolphin, PCSX2 and one more.
+- [x] 2.4 The soundtrack (if one was playing) stopped when the game started.
+- [x] 2.5 The chips are right: platform, emulator and core (for RetroArch, e.g. `RetroArch · PicoDrive`), *Resuming where you left off* when a resume point exists (or *Resume point on* / *off*; nothing for emulators without resume), and *Saves sync to your server* when connected.
+- [x] 2.6 The tiles show this session's clock, the game's total played time and when it was last played (compare with the server's play stats).
+- [x] 2.7 The quit hint names the right buttons for your controller (Back + Start, or Share + Options on a PlayStation pad).
 
 **Closing**
-- [ ] 2.8 Quit the game from inside the emulator. The heading becomes *Game closed*, the stages show ticks for *closed* and *Played <time>*, the third stage is active (*Saving progress…*, then *Sending your progress to the server…*), the session clock stops, **Stop game** disappears, and the screen goes away by itself when done.
-- [ ] 2.9 The play counts / "Continue playing" row updated and the game's saves were pushed (check the server).
-- [ ] 2.10 **Stop game** button (mouse): the game closes, and the same closing sequence follows.
-- [ ] 2.11 Controller quit: hold **Back + Start** (Share + Options on a PlayStation pad) together: the game closes.
+- [x] 2.8 Quit the game from inside the emulator. The heading becomes *Game closed*, the stages show ticks for *closed* and *Played <time>*, the third stage is active (*Saving progress…*, then *Sending your progress to the server…*), the session clock stops, **Stop game** disappears, and the screen goes away by itself when done.
+- [x] 2.9 The play counts / "Continue playing" row updated and the game's saves were pushed (check the server).
+- [x] 2.10 **Stop game** button (mouse): the game closes, and the same closing sequence follows.
+- [x] 2.11 Controller quit: hold **Back + Start** (Share + Options on a PlayStation pad) together: the game closes.
 
 **While it runs**
-- [ ] 2.12 With the screen up, controller buttons and keys do nothing in the app, and the game still gets every button.
-- [ ] 2.13 Alt-Tab to the app while a game runs: the screen is still there and nothing can be changed.
-- [ ] 2.14 App fullscreen and app windowed: the emulator still opens above it.
+- [x] 2.12 With the screen up, controller buttons and keys do nothing in the app, and the game still gets every button.
+- [x] 2.13 Alt-Tab to the app while a game runs: the screen is still there and nothing can be changed.
+- [x] 2.14 App fullscreen and app windowed: the emulator still opens above it.
 
 **Failure cases**
-- [ ] 2.15 Make a game fail to start (for example rename the emulator's exe in `emulators\<id>\` temporarily). The screen goes away and *Could not start game* is shown; nothing is left stuck on screen.
-- [ ] 2.16 A game that crashes immediately closes the screen by itself.
+- [x] 2.15 Make a game fail to start by renaming the emulator's exe in `emulators\<id>\` temporarily (for example `retroarch.exe` to `retroarch.exe.dead_test`). The app sees the emulator is missing and shows the *Emulator required* dialog (Install / Cancel) instead of starting; no Now playing screen appears and nothing is left stuck on screen. Cancel returns to the game. Restore the name afterwards.
+- [x] 2.16 A game whose emulator closes at once (for example set the game's text arguments to `--version` for RetroArch) closes the Now playing screen by itself and shows *<emulator> closed unexpectedly* with the exit code, anything the emulator printed and the common causes. Pressing *Stop game* never shows this. Clear the argument afterwards.
 
 ---
 
 ## 3. Choosing the emulator
 
 **What is offered** (Y / F4 / Triangle on a platform → *Emulator*, and on a game → *Emulator*)
-- [ ] 3.1 Mega Drive: *Genesis Plus GX* (marked default), *PicoDrive*, *BlastEm*, all as `RetroArch · <core>`.
-- [ ] 3.2 Master System, Game Gear, Sega CD: Genesis Plus GX and PicoDrive only. Sega 32X: PicoDrive only.
-- [ ] 3.3 Wii and GameCube: only Dolphin. PlayStation: only DuckStation. PlayStation 2: only PCSX2. DS: only melonDS.
-- [ ] 3.4 No emulator (for example a system the app doesn't support) shows "No emulator available", not an empty list.
-- [ ] 3.5 The list never contains an emulator that can't play that system.
+- [x] 3.1 Mega Drive: *Genesis Plus GX* (marked default), *PicoDrive*, *BlastEm*, all as `RetroArch · <core>`.
+- [x] 3.2 Master System, Game Gear, Sega CD: Genesis Plus GX and PicoDrive only. Sega 32X: PicoDrive only.
+- [x] 3.3 Wii and GameCube: only Dolphin. PlayStation: only DuckStation. PlayStation 2: only PCSX2. DS: only melonDS.
+- [x] 3.4 No emulator (for example a system the app doesn't support) shows "No emulator available", not an empty list.
+- [x] 3.5 The list never contains an emulator that can't play that system.
 
 **Platform and game levels**
 - [ ] 3.6 On a platform: choose PicoDrive. The Platforms page row shows `RetroArch · PicoDrive`. A game on it shows `RetroArch · PicoDrive · from the platform`.
