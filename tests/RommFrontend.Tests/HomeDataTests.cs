@@ -53,6 +53,23 @@ public sealed class HomeDataTests : IDisposable
     }
 
     [Fact]
+    public async Task The_counts_can_be_refreshed_alone_after_a_game_uploaded_progress()
+    {
+        _server.Saves.Add(new FakeRommServer.StoredAsset { Id = 1, RomId = 1, FileName = "a.srm", Slot = "autosave", Emulator = "retroarch-x", Bytes = [1], Updated = DateTime.UtcNow });
+        var lib = new LibraryService(_paths);
+        await lib.SyncAsync(_client, null, default);
+        Assert.Equal(1, lib.Current!.Stats!.Saves);
+
+        _server.Saves.Add(new FakeRommServer.StoredAsset { Id = 2, RomId = 2, FileName = "b.srm", Slot = "autosave", Emulator = "retroarch-x", Bytes = [2], Updated = DateTime.UtcNow });
+        _server.States.Add(new FakeRommServer.StoredAsset { Id = 3, RomId = 2, FileName = "b.state.auto", Emulator = "retroarch-x", Bytes = [3], Updated = DateTime.UtcNow });
+        await lib.RefreshSaveCountsAsync(_client, default);
+
+        Assert.Equal(2, lib.Current.Stats!.Saves);
+        Assert.Equal(1, lib.Current.Stats.States);
+        Assert.Equal(2, new LibraryService(_paths).LoadCached()!.Stats!.Saves);   // and kept for next time
+    }
+
+    [Fact]
     public async Task When_the_users_own_lists_cannot_be_read_no_count_is_shown_rather_than_the_servers()
     {
         _server.StatsUnavailable = true;   // saves and states answer 403 as well

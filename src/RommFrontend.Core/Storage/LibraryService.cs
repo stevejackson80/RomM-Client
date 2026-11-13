@@ -83,17 +83,7 @@ public sealed class LibraryService(AppPaths paths)
         var any = false;
 
         try { Current.Stats = await client.GetStatsAsync(ct); any = true; } catch (RommApiException) { }
-        // The server's totals count every user's saves and states. The Home page shows the signed-in user's own, so those two
-        // come from the user's own lists; when they can't be read the counts are left out rather than showing someone else's.
-        if (Current.Stats is { } stats)
-        {
-            try
-            {
-                stats.Saves = (await client.GetAllSavesAsync(ct)).Count;
-                stats.States = (await client.GetAllStatesAsync(ct)).Count;
-            }
-            catch (RommApiException) { stats.Saves = 0; stats.States = 0; }
-        }
+        await ReadSaveCountsAsync(client, ct);
         try { Current.Recommendations = await client.GetRecommendationsAsync(24, ct); any = true; } catch (RommApiException) { }
 
         var collections = new List<RommCollection>();
@@ -115,6 +105,29 @@ public sealed class LibraryService(AppPaths paths)
 
         if (any && save) await SaveAsync(ct);
         return any;
+    }
+
+    /// <summary>
+    /// The server's totals count every user's saves and states. The Home page shows the signed-in user's own, so those two come
+    /// from the user's own lists; when they can't be read the counts are left out rather than showing someone else's.
+    /// </summary>
+    private async Task ReadSaveCountsAsync(RommApiClient client, CancellationToken ct)
+    {
+        if (Current?.Stats is not { } stats) return;
+        try
+        {
+            stats.Saves = (await client.GetAllSavesAsync(ct)).Count;
+            stats.States = (await client.GetAllStatesAsync(ct)).Count;
+        }
+        catch (RommApiException) { stats.Saves = 0; stats.States = 0; }
+    }
+
+    /// <summary>Re-reads just the user's save and state counts (after a game uploaded progress), so the Home page is up to date.</summary>
+    public async Task RefreshSaveCountsAsync(RommApiClient client, CancellationToken ct)
+    {
+        if (Current?.Stats is null) return;
+        await ReadSaveCountsAsync(client, ct);
+        await SaveAsync(ct);
     }
 
     /// <summary>Stores the server's answer after you change a game's status, rating etc. so every screen shows it straight away.</summary>

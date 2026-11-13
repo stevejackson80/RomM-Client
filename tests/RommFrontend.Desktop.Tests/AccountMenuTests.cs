@@ -16,7 +16,7 @@ public sealed class AccountMenuTests : IDisposable
     public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
 
     /// <summary>A window for an install with two accounts, alice (signed in) and bob.</summary>
-    private (MainWindow Window, AppServices Services, string BobId) Open()
+    private (MainWindow Window, AppServices Services, string BobId) Open(bool ask = false, bool second = true)
     {
         Directory.CreateDirectory(_root);
         var file = Path.Combine(_root, "settings.json");
@@ -25,13 +25,13 @@ public sealed class AccountMenuTests : IDisposable
         new SettingsStore(file).Save(s);
 
         var svc = AppServices.CreateAt(_root, file, null);
-        var bob = svc.AddAccount("http://127.0.0.1:9", "bob", "pw2", isToken: false);
+        var bob = second ? svc.AddAccount("http://127.0.0.1:9", "bob", "pw2", isToken: false) : null;
         svc = AppServices.CreateAt(_root, file, svc.Accounts.Original!.Id);   // alice again (adding made bob the active one)
 
-        var window = new MainWindow(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
+        var window = new MainWindow(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1440, Height = 900, AskWhoIsPlaying = ask };
         window.Show();
         Settle();
-        return (window, svc, bob.Id);
+        return (window, svc, bob?.Id ?? "");
     }
 
     private static void Settle()
@@ -61,6 +61,73 @@ public sealed class AccountMenuTests : IDisposable
     {
         foreach (var a in actions) { w.OnAction(a); Settle(); }
     }
+
+    // ------------------------------------------------------------------ "Who's playing?"
+
+    [Fact]
+    public void With_two_accounts_start_up_asks_who_is_playing() => Headless.Run(() =>
+    {
+        var (w, _, _) = Open(ask: true);
+        var texts = Texts(w);
+        Assert.Contains("Who's playing?", texts);
+        Assert.Contains("alice", texts);
+        Assert.Contains("bob", texts);
+        Assert.Contains("Add account", texts);
+        Assert.False(w.FindControl<Avalonia.Controls.Control>("Tabs")!.IsVisible);   // the library has not opened yet
+        Shot(w, "profile-picker");
+    });
+
+    [Fact]
+    public void Choosing_the_account_used_last_opens_the_library() => Headless.Run(() =>
+    {
+        var (w, _, _) = Open(ask: true);
+        string? switched = null;
+        w.AccountSwitchRequested += id => switched = id;
+
+        Press(w, InputAction.Accept);   // alice is highlighted: she played last
+
+        Assert.Null(switched);
+        var texts = Texts(w);
+        Assert.DoesNotContain("Who's playing?", texts);
+        Assert.True(w.FindControl<Avalonia.Controls.Control>("Tabs")!.IsVisible);
+    });
+
+    [Fact]
+    public void Choosing_another_account_reopens_the_app_as_them() => Headless.Run(() =>
+    {
+        var (w, _, bobId) = Open(ask: true);
+        string? switched = null;
+        w.AccountSwitchRequested += id => switched = id;
+
+        Press(w, InputAction.Right, InputAction.Accept);
+
+        Assert.Equal(bobId, switched);
+    });
+
+    [Fact]
+    public void The_start_up_screen_can_add_an_account() => Headless.Run(() =>
+    {
+        var (w, _, _) = Open(ask: true);
+        Press(w, InputAction.Right, InputAction.Right, InputAction.Accept);   // the last tile
+        Assert.Contains("Add an account", Texts(w));
+    });
+
+    [Fact]
+    public void Back_on_the_start_up_screen_asks_about_quitting() => Headless.Run(() =>
+    {
+        var (w, _, _) = Open(ask: true);
+        Press(w, InputAction.Back);
+        Assert.Contains("Quit RomM Frontend?", Texts(w));
+    });
+
+    [Fact]
+    public void A_single_account_is_not_asked() => Headless.Run(() =>
+    {
+        var (w, _, _) = Open(ask: true, second: false);
+        var texts = Texts(w);
+        Assert.DoesNotContain("Who's playing?", texts);
+        Assert.True(w.FindControl<Avalonia.Controls.Control>("Tabs")!.IsVisible);
+    });
 
     [Fact]
     public void The_top_bar_shows_who_is_signed_in() => Headless.Run(() =>

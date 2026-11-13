@@ -273,7 +273,11 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                     ui.SetGameRunning(false);
                     await services.NoteSessionAsync(rom.Id, started, DateTime.UtcNow); // playtime for the server's stats
                     services.Emulators.CaptureSaves(req, romPath, rom.Id, started);
-                    if (saveItems.Count > 0) await PushSavesAsync(rom, saveItems, playing);   // the "Playing" screen says so itself
+                    if (saveItems.Count > 0)
+                    {
+                        await PushSavesAsync(rom, saveItems, playing);   // the "Playing" screen says so itself
+                        await services.RefreshSaveCountsAsync();         // the Home page's save and state counts
+                    }
                 }
                 finally
                 {

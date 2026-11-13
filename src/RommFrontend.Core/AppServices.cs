@@ -224,6 +224,19 @@ public sealed class AppServices
         }
     }
 
+    /// <summary>After a game: reads the user's save and state counts again (progress may just have been uploaded) and tells the screens.</summary>
+    public async Task RefreshSaveCountsAsync()
+    {
+        if (Client is not { } client) return;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await Library.RefreshSaveCountsAsync(client, cts.Token);
+            StatsChanged?.Invoke();
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or IOException) { /* the counts are corrected at the next sync */ }
+    }
+
     public void NotifyStatsChanged() => StatsChanged?.Invoke();
 
     public void SaveSettings() => _store.Save(Settings);
