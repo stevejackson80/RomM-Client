@@ -201,10 +201,26 @@ public partial class MainWindow : Window
 
     // ---------- startup & navigation ----------
 
+    /// <summary>Ask "Who's playing?" before opening the library when two or more accounts are saved (set for a normal start-up).</summary>
+    internal bool AskWhoIsPlaying { get; init; }
+
     private async Task StartAsync()
     {
+        if (_svc.Settings.IsConfigured && AskWhoIsPlaying && _svc.Accounts.Accounts.Count >= 2)
+        {
+            Navigate(new ProfilePickerView(_svc, this, account => _ = ProfilePickedAsync(account), () => Navigate(new SetupView(_svc, this, addAccount: true))));
+            return;   // the library starts once someone is chosen
+        }
         await StartCoreAsync();
         // In the background, once the library is up: a newer version is offered only if the player hasn't ignored it or asked to wait.
+        if (_svc.Settings.CheckForUpdates) _ = Updates.CheckAsync(askedByUser: false);
+    }
+
+    /// <summary>Someone was chosen on the start-up screen: carry on as them (reopening as another account if it is not the last one used).</summary>
+    private async Task ProfilePickedAsync(Core.Storage.AccountEntry account)
+    {
+        if (account.Id != _svc.ActiveAccount?.Id) { SwitchAccount(account.Id); return; }
+        await StartCoreAsync();
         if (_svc.Settings.CheckForUpdates) _ = Updates.CheckAsync(askedByUser: false);
     }
 

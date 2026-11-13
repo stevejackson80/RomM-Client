@@ -100,7 +100,9 @@ row of platforms to reach it, then Accept to play.
 ## Accounts
 
 Menu → **Accounts** lists the users on RomM servers saved on this computer: switch to one, **Add account** (another user, or
-another server) or remove one. The signed-in account's picture (the one set in RomM, or its first letter) and name are shown at the
+another server) or remove one. When two or more accounts are saved, starting the app shows **Who's playing?** first, with one big picture per account (the one used
+last is highlighted; left/right and select, or click) and an **Add account** tile. The library opens once someone is chosen.
+The signed-in account's picture (the one set in RomM, or its first letter) and name are shown at the
 right of the top bar; click it to open the list.
 
 Each account has its own settings, library, play history, play stats, saved progress and local saves, kept in `accounts\<id>\`

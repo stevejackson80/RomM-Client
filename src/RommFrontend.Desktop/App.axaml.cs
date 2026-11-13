@@ -10,11 +10,11 @@ public partial class App : Application
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     /// <summary>Opens the window for an account. Switching accounts opens a new window with that account's own services.</summary>
-    private void Open(IClassicDesktopStyleApplicationLifetime desktop, AppServices services)
+    private void Open(IClassicDesktopStyleApplicationLifetime desktop, AppServices services, bool askWhoIsPlaying = false)
     {
         var previous = desktop.MainWindow as MainWindow;
-        var window = new MainWindow(services);
-        window.AccountSwitchRequested += id => Open(desktop, AppServices.Create(id));
+        var window = new MainWindow(services) { AskWhoIsPlaying = askWhoIsPlaying };
+        window.AccountSwitchRequested += id => Open(desktop, AppServices.Create(id));   // someone was just chosen: no need to ask again
         desktop.MainWindow = window;
         window.Show();
         previous?.Close();           // its controllers, soundtrack and connection are released
@@ -25,7 +25,7 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            Open(desktop, AppServices.Create());
+            Open(desktop, AppServices.Create(), askWhoIsPlaying: true);
         }
         base.OnFrameworkInitializationCompleted();
     }
