@@ -115,7 +115,7 @@ If any of these fail, stop and report before going further.
 
 **Failure cases**
 - [x] 2.15 Make a game fail to start by renaming the emulator's exe in `emulators\<id>\` temporarily (for example `retroarch.exe` to `retroarch.exe.dead_test`). The app sees the emulator is missing and shows the *Emulator required* dialog (Install / Cancel) instead of starting; no Now playing screen appears and nothing is left stuck on screen. Cancel returns to the game. Restore the name afterwards.
-- [ ] 2.16 A game whose emulator closes at once (for example set the game's text arguments to `--version` for RetroArch) closes the Now playing screen by itself and shows *<emulator> closed unexpectedly* with the exit code, anything the emulator printed and the common causes. Pressing *Stop game* never shows this. Clear the argument afterwards.
+- [x] 2.16 A game whose emulator closes at once (for example set the game's text arguments to `--version` for RetroArch) closes the Now playing screen by itself and shows *<emulator> closed unexpectedly* with the exit code, anything the emulator printed and the common causes. Pressing *Stop game* never shows this. Clear the argument afterwards.
 
 ---
 
