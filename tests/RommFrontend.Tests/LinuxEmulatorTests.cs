@@ -46,32 +46,37 @@ public sealed class LinuxEmulatorTests : IDisposable
     [InlineData("ps3", "rpcs3")]
     [InlineData("ngc", "dolphin")]
     [InlineData("wii", "dolphin")]
+    [InlineData("xbox360", "xenia")]
     public void On_linux_the_consoles_with_a_standalone_appimage_use_it(string platform, string emulator)
     {
         Assert.Equal(emulator, EmulatorCatalog.ForPlatform(platform, null, EmulatorHost.Linux)?.Id);
     }
 
-    [Theory]
-    [InlineData("xbox360")]
-    public void Platforms_whose_emulator_has_no_linux_build_have_none_on_linux_yet(string platform)
+    [Fact]
+    public void Every_emulator_in_the_catalog_has_a_linux_build_now()
     {
-        Assert.NotNull(EmulatorCatalog.ForPlatform(platform, null, EmulatorHost.Windows));
-        Assert.Null(EmulatorCatalog.ForPlatform(platform, null, EmulatorHost.Linux));
+        Assert.All(EmulatorCatalog.Standalone, e => Assert.True(e.IsAvailableOn(EmulatorHost.Linux), e.Id));
     }
 
     [Fact]
-    public void An_override_to_an_emulator_that_has_no_linux_build_is_ignored_on_linux()
+    public void Xenia_on_linux_is_the_plain_canary_binary_that_keeps_its_data_beside_itself()
     {
-        var overrides = new Dictionary<string, string> { ["xbox360"] = "xenia", ["nes"] = "retroarch" };
-        Assert.Null(EmulatorCatalog.ForPlatform("xbox360", overrides, EmulatorHost.Linux));
-        Assert.Equal("xenia", EmulatorCatalog.ForPlatform("xbox360", overrides, EmulatorHost.Windows)?.Id);
-        Assert.Equal("retroarch", EmulatorCatalog.ForPlatform("nes", overrides, EmulatorHost.Linux)?.Id);
+        var xenia = EmulatorCatalog.ById("xenia")!;
+        Assert.Equal("xenia_canary", xenia.ExeNameFor(EmulatorHost.Linux));
+        Assert.Null(xenia.Linux!.AppImage);        // a bare binary in a tar.xz, not an AppImage
+        Assert.Null(xenia.Linux.DataLinks);        // portable.txt keeps config and content in its own folder
+        var pattern = new System.Text.RegularExpressions.Regex(((GitHubAsset)xenia.Linux.Source).AssetPattern);
+        Assert.Matches(pattern, "xenia_canary_linux.tar_.xz");      // the names the releases really use
+        Assert.Matches(pattern, "xenia_canary_linux.tar.xz");
+        Assert.Matches(pattern, "xenia_canary_linux.tar.gz");
+        Assert.DoesNotMatch(pattern, "xenia_canary_windows_.zip");
+        Assert.Matches(((GitHubAsset)xenia.Source).AssetPattern, "xenia_canary_windows_.zip");
     }
 
     [Fact]
     public void Every_standalone_linux_build_is_an_unpacked_appimage_that_keeps_its_data_in_the_install()
     {
-        foreach (var e in EmulatorCatalog.Standalone.Where(e => e.Linux is not null))
+        foreach (var e in EmulatorCatalog.Standalone.Where(e => e.Linux is not null && e.Id != "xenia"))
         {
             Assert.Equal("AppRun", e.ExeNameFor(EmulatorHost.Linux));
             Assert.NotNull(e.Linux!.AppImage);
@@ -331,5 +336,23 @@ public sealed class LinuxEmulatorTests : IDisposable
             OperatingSystem.IsWindows() ? "cmd.exe" : "true", OperatingSystem.IsWindows() ? "/c exit" : "") { UseShellExecute = false })!;
         p.WaitForExit();
         ProcessControl.RequestClose(p);
+    }
+
+    [Fact]
+    public void The_xenia_linux_package_format_unpacks_and_the_binary_is_found_inside_its_build_folder()
+    {
+        // a tar.xz laid out like the real package: build/bin/Linux/Release/xenia_canary plus a LICENSE at the top
+        var bytes = Convert.FromBase64String("/Td6WFoAAATm1rRGBMDOAYBQIQEWAAAAAAAAAMfueH3gJ/8Axl0AMR1JVmJ9t69PHZuwGHFsoFi2LAdwAC2u4ESh19hLuhkTc8Soc/4/SRj/CFuT729qBS/ZCzEaWP83UvDo18IlZmNSpu/stO89FJQNP2G8oiM1HbAI5Qx/XoMePDx0lvUQ39tBzjJe0pepfV2KIdOvRxf4RUnGfopa9nTgNkVHBkLyOrAekzMQWueW3jXU1MmEky3N2ZbA1a+Vs4/wMax+acyKfvFhxghUuYGujlZMd2aydhy4/YkcvPMxcUsT0eTRI6hCzckAAAAAdikbvcCVR3IAAeoBgFAAAAJdD8ixxGf7AgAAAAAEWVo=");
+        var dir = Path.Combine(Path.GetTempPath(), "romm-xenia-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var archive = Path.Combine(dir, "xenia_canary_linux.tar_.xz");
+            File.WriteAllBytes(archive, bytes);
+            RommFrontend.Core.Storage.CacheService.ExtractArchive(archive, Path.Combine(dir, "x"));
+            Assert.True(File.Exists(Path.Combine(dir, "x", "build", "bin", "Linux", "Release", "xenia_canary")));
+            Assert.True(File.Exists(Path.Combine(dir, "x", "LICENSE")));
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
     }
 }
