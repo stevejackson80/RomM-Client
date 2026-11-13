@@ -199,7 +199,7 @@ public sealed class NotesChoiceDialog : ContentControl, IInputHandler
         _buttons = options.Select((o, i) =>
         {
             var b = DialogUi.PlainButton(o, () => _tcs.TrySetResult(i));
-            b.PointerEntered += (_, _) => { _index = i; Highlight(); };
+            b.PointerMoved += (_, _) => { if (_index != i) { _index = i; Highlight(); } };   // real movement only (see MenuPanel)
             row.Children.Add(b);
             return b;
         }).ToArray();
@@ -268,8 +268,7 @@ public sealed class NotesChoiceDialog : ContentControl, IInputHandler
     {
         for (var i = 0; i < _buttons.Length; i++)
         {
-            _buttons[i].Background = i == _index ? Palette.Accent : Palette.PanelHi;
-            _buttons[i].Foreground = i == _index ? Brushes.Black : Palette.Fg;
+            DialogUi.Paint(_buttons[i], i == _index ? Palette.Accent : Palette.PanelHi, i == _index ? Brushes.Black : Palette.Fg);
         }
     }
 

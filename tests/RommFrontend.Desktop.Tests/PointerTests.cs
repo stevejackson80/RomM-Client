@@ -131,4 +131,31 @@ public sealed class PointerTests
         Assert.NotSame(Palette.Accent, three.Background);                     // and the controller moves it on again
         w.OnAction(InputAction.Back); Settle();
     });
+
+    [Fact]
+    public void The_update_notes_dialog_buttons_keep_the_controllers_highlight_under_a_resting_pointer() => Headless.Run(() =>
+    {
+        var w = Open();
+        var task = w.ShowNotesChoiceAsync("Update available", "Version 9.9.9 is available.", [new(RommFrontend.Core.Updates.NoteKind.Paragraph, "Some notes.")], ["One", "Two", "Three"]);
+        Settle();
+        var buttons = w.GetVisualDescendants().OfType<Button>().Where(b => b.Content is "One" or "Two" or "Three").ToList();
+        Assert.Equal(3, buttons.Count);
+
+        void AssertHighlighted(int index)
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                var expected = i == index ? Palette.Accent : Palette.PanelHi;
+                Assert.Same(expected, buttons[i].Background);
+                Assert.Same(expected, buttons[i].Resources["ButtonBackgroundPointerOver"]);   // a pointer on it changes nothing
+            }
+        }
+        AssertHighlighted(0);
+        w.OnAction(InputAction.Right); Settle();
+        AssertHighlighted(1);
+        w.OnAction(InputAction.Left); Settle();
+        AssertHighlighted(0);
+        w.OnAction(InputAction.Back); Settle();
+        Assert.Equal(-1, task.Result);
+    });
 }
