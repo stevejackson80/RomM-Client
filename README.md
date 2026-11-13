@@ -11,7 +11,7 @@ and games, then downloads, caches and plays ROMs locally, installing and configu
 
 ## Installing
 
-Download the installer for your system from the [Releases](https://github.com/stevejackson80/RomM-Client/releases) page.
+Download the installer for your system from the [Releases](https://github.com/stevejackson80/RomM-Client-Releases/releases) page.
 
 **Windows (x64)**: run `RommClient-Setup-<version>.exe` and choose a type:
 
@@ -24,18 +24,33 @@ Download the installer for your system from the [Releases](https://github.com/st
 For a silent install add `/VERYSILENT`; add `/PORTABLE=1` for a portable one, `/DIR="path"` to choose the folder and `/TASKS="portablestartmenu,portabledesktop"` for
 its optional shortcuts.
 
-**Linux (x64, including Steam Deck / SteamOS)**: extract `RomM-Client-<version>-linux-x64.tar.gz` and run `./install.sh`. It
-needs no root, so it also works on SteamOS, where the system folders are read-only.
+**Linux (x64, including Steam Deck / SteamOS)**: download `RomM-Client-<version>-x86_64.AppImage`, make it executable
+(`chmod +x`, or tick "Allow executing as program" in the file's properties) and run it. It is a single file that needs no
+install and no root, so it also works on SteamOS, where the system folders are read-only. Your data (settings, library, games,
+saves, emulators) is kept in `~/.local/share/RomM-Client`; to keep it somewhere else, set `ROMM_DATA_DIR` before starting it.
+Use a tool such as AppImageLauncher, or the file manager, to add it to your menu.
 
-- `./install.sh` installs to `~/.local/opt/RomM-Client`, adds a menu entry (Games) and keeps data in `~/.local/share/RomM-Client`.
-- `./install.sh --portable [folder]` puts the program and a `data` folder in one folder (default `~/Games/RomM-Client`).
-- `~/.local/opt/RomM-Client/install.sh --uninstall` removes a normal install, asking before it deletes your data.
+On a Steam Deck, in desktop mode, right-click the AppImage (or its menu entry) and choose **Add to Steam** to start it from
+Game Mode.
 
-On a Steam Deck, install in desktop mode, then right-click RomM Client in the menu and choose **Add to Steam** to start it
-from Game Mode.
+Where the data lives, in order: the `ROMM_DATA_DIR` environment variable; the per-user folder above when the installer (or the
+AppImage) left `installed.marker` beside the program; otherwise a `data` folder beside the program.
 
-Where the data lives, in order: the `ROMM_DATA_DIR` environment variable; the per-user folder above when the installer left
-`installed.marker` beside the program; otherwise a `data` folder beside the program.
+### Updates
+
+The app looks for a newer version in the [releases repository](https://github.com/stevejackson80/RomM-Client-Releases) when it
+starts (in the background) and whenever you choose **Menu → Check for updates**. When one is available you see what it brings
+and can choose:
+
+- **Download and install**: the file is downloaded, checked against the release's `SHA256SUMS.txt`, and installed. On Windows
+  the installer upgrades your copy in place (a portable copy stays portable) and the app starts again; on Linux the AppImage
+  file is replaced and started again. Your data is not touched.
+- **Remind me later**: nothing is shown again until a start-up at least 6 hours later.
+- **Ignore this version**: that version is not offered again by the start-up check (the menu still shows it, and a newer
+  version is offered as usual).
+
+The check only asks GitHub for the list of releases; nothing about you or your library is sent. To switch the start-up check
+off, set `"CheckForUpdates": false` in `settings.json`.
 
 ## Using it
 

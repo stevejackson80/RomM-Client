@@ -93,7 +93,7 @@ jobs:
           if-no-files-found: error
 
   linux:
-    name: Linux installer
+    name: Linux AppImage
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 30
     steps:
@@ -103,29 +103,24 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Publish the app (native)
+      - name: Publish the app (native) and build the AppImage
         run: |
           NUMBER="${VERSION#v}"
           dotnet publish src/RommFrontend.Desktop --configuration Release --runtime linux-x64 --output app-native -warnaserror -p:Version="$NUMBER"
           bash installer/linux/package.sh app-native "$NUMBER" installer-out
 
-      # A normal install in a throwaway home must put the program, the menu entry and the marker where the app expects them.
-      - name: Check the installer
+      # The AppImage must start and keep its data in the home folder (it is read-only while it runs).
+      - name: Check the AppImage
         run: |
           export HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"
-          tar -xzf installer-out/*.tar.gz -C "$RUNNER_TEMP"
-          "$RUNNER_TEMP"/RomM-Client-*/install.sh
-          test -x "$HOME/.local/opt/RomM-Client/RommFrontend"
-          test -f "$HOME/.local/opt/RomM-Client/installed.marker"
-          test -f "$HOME/.local/share/applications/romm-client.desktop"
-          "$HOME/.local/opt/RomM-Client/RommFrontend" --controllers
-          "$HOME/.local/opt/RomM-Client/install.sh" --uninstall </dev/null
-          test ! -e "$HOME/.local/opt/RomM-Client"
+          APPIMAGE_FILE="$(ls installer-out/*.AppImage)"
+          test -x "$APPIMAGE_FILE"
+          "$APPIMAGE_FILE" --appimage-extract-and-run --controllers
 
       - uses: actions/upload-artifact@v7
         with:
-          name: linux-installer
-          path: installer-out/*.tar.gz
+          name: linux-appimage
+          path: installer-out/*.AppImage
           if-no-files-found: error
 
   release:
@@ -146,16 +141,40 @@ jobs:
         run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
 
       # Adds the files to the release for this tag: to the one you already wrote (keeping your notes) or, if there is none, a new one.
+      # The release goes to this repository and to the public releases repository, which is where the app looks for updates.
+      # Writing to another repository needs a token of its own: the repository secret RELEASES_TOKEN (a fine-grained token with
+      # "Contents: read and write" on RomM-Client-Releases only).
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          RELEASES_REPO: stevejackson80/RomM-Client-Releases
         run: |
           if ! command -v gh >/dev/null 2>&1; then
             echo "::error::The GitHub CLI (gh) is not installed on this runner. Install it (https://cli.github.com) and re-run this job."
             exit 1
           fi
-          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$VERSION" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          publish() {   # publish <repo> <token>
+            local repo="$1"
+            if GH_TOKEN="$2" gh release view "$VERSION" --repo "$repo" >/dev/null 2>&1; then
+              GH_TOKEN="$2" gh release upload "$VERSION" dist/* --clobber --repo "$repo"
+            else
+              GH_TOKEN="$2" gh release create "$VERSION" dist/* --repo "$repo" --title "RomM Client $VERSION" --generate-notes
+            fi
+          }
+          publish "$GITHUB_REPOSITORY" "$GH_TOKEN"
+          if [ -z "$RELEASES_TOKEN" ]; then
+            echo "::error::The secret RELEASES_TOKEN is not set, so the release was not copied to $RELEASES_REPO. Add it and re-run this job."
+            exit 1
+          fi
+          # The copy is made to look the same as the release here: its title, notes and pre-release flag.
+          gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
+          TITLE="$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json name --jq .name)"
+          TITLE="${TITLE:-RomM Client $VERSION}"
+          PRE=()
+          [ "$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)" = "true" ] && PRE=(--prerelease)
+          if GH_TOKEN="$RELEASES_TOKEN" gh release view "$VERSION" --repo "$RELEASES_REPO" >/dev/null 2>&1; then
+            GH_TOKEN="$RELEASES_TOKEN" gh release upload "$VERSION" dist/* --clobber --repo "$RELEASES_REPO"
           else
-            gh release create "$VERSION" dist/* --repo "$GITHUB_REPOSITORY" --title "RomM Client $VERSION" --generate-notes
+            GH_TOKEN="$RELEASES_TOKEN" gh release create "$VERSION" dist/* --repo "$RELEASES_REPO" --title "$TITLE" --notes-file notes.md "${PRE[@]}"
           fi

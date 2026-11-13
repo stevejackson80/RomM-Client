@@ -1,0 +1,106 @@
+using RommFrontend.Core;
+using RommFrontend.Core.Updates;
+
+namespace RommFrontend.Desktop.Services;
+
+/// <summary>
+/// The update check: asks the public releases repository whether a newer version exists, and when one does, shows what it
+/// brings and lets the player install it now, be reminded later (at a start-up at least 6 hours on), or ignore that version.
+/// It runs at start-up in the background and from the menu ("Check for updates"), which always shows the newest version.
+/// </summary>
+internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<CancellationToken, Task<UpdateInfo?>>? check = null, Func<UpdateInfo, Task>? install = null)
+{
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(10) };
+    private bool _busy;
+
+    internal static bool IsLinux => OperatingSystem.IsLinux();
+
+    /// <param name="askedByUser">True from the menu: say so when there is nothing new or the check fails, and show even an ignored version.</param>
+    public async Task CheckAsync(bool askedByUser)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            UpdateInfo? update;
+            try
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                update = check is null ? await UpdateService.CheckAsync(Http, UpdateService.CurrentVersion, IsLinux, cts.Token) : await check(cts.Token);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+            {
+                if (askedByUser) await ui.ChoiceAsync("Couldn't check for updates", "The releases page could not be reached. Check your internet connection and try again.", "OK");
+                return;
+            }
+
+            if (update is null)
+            {
+                if (askedByUser) await ui.ChoiceAsync("You're up to date", $"RomM Client {UpdateService.CurrentVersion} is the newest version.", "OK");
+                return;
+            }
+            if (!UpdatePolicy.ShouldOffer(services.Settings, update, DateTimeOffset.Now, askedByUser)) return;
+
+            await OfferAsync(update);
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task OfferAsync(UpdateInfo update)
+    {
+        var notes = UpdateNotes.Summarize(update.Notes);
+        var message = $"Version {update.Version} is available (you have {UpdateService.CurrentVersion})." +
+                      (update.Published == default ? "" : $"\nReleased {update.Published.LocalDateTime:d MMM yyyy}" + (update.Prerelease ? " (pre-release)" : "") + ".") +
+                      (update.Size > 0 ? $"\nDownload: {update.Size / 1024.0 / 1024.0:0.#} MB." : "") +
+                      (notes.Length > 0 ? "\n\nWhat's new:\n" + notes : "");
+
+        const int Install = 0, Later = 1, Ignore = 2;
+        var pick = await ui.ChoiceAsync("Update available", message, 0, ["Download and install", "Remind me later", "Ignore this version"]);
+        switch (pick)
+        {
+            case Install: await (install is null ? InstallAsync(update) : install(update)); break;
+            case Ignore:
+                UpdatePolicy.Ignore(services.Settings, update);
+                services.SaveSettings();
+                break;
+            case Later:
+            default:   // closing the question counts as "later"
+                UpdatePolicy.RemindLater(services.Settings, DateTimeOffset.Now);
+                services.SaveSettings();
+                break;
+        }
+    }
+
+    private async Task InstallAsync(UpdateInfo update)
+    {
+        string file;
+        try
+        {
+            using var progress = ui.BeginProgress($"Downloading version {update.Version}");
+            var report = new Progress<(long done, long? total)>(x =>
+                progress.Report(("Downloading " + update.AssetName, x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
+            file = await UpdateInstaller.DownloadAsync(Http, update, Path.Combine(services.Paths.Downloads, "update-" + update.Version), report, progress.Token);
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException)
+        {
+            await ui.ChoiceAsync("Update failed", ex.Message, "OK");
+            return;
+        }
+
+        try
+        {
+            var outcome = UpdateInstaller.Apply(file, IsLinux, AppContext.BaseDirectory, Environment.GetEnvironmentVariable("APPIMAGE"));
+            if (outcome == UpdateInstaller.Outcome.SavedForManualInstall)
+            {
+                await ui.ChoiceAsync("Update downloaded", $"This copy can't update itself. The new version was saved as:\n{file}", "OK");
+                return;
+            }
+            ui.Close();   // the installer / the new AppImage takes over from here
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            await ui.ChoiceAsync("Update failed", ex.Message + $"\n\nThe download is kept at:\n{file}", "OK");
+        }
+    }
+}
