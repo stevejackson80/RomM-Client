@@ -124,7 +124,6 @@ public sealed class EmulatorConfigTests : IDisposable
         EmulatorConfigApplier.Apply(s, Emu("azahar"), Context("3ds", 8));
         var back = new IniFile(Path.Combine(_root, "user", "config", "qt-config.ini"));
         Assert.Equal("1", back.Get("Renderer", "graphics_api"));
-        var back = new IniFile(Path.Combine(_root, "user", "config", "qt-config.ini"));
         Assert.Equal("0", back.Get("Audio", "audio_emulation"));
         Assert.Equal("0", back.Get("Audio", "output_type"));
         Assert.Equal("false", back.Get("Audio", "enable_realtime_audio"));
