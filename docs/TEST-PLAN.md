@@ -1,0 +1,298 @@
+# RomM Client — Windows test plan
+
+Covers everything added since v0.4.0 (the Playing dialog, choosing the emulator and core, emulator options and text
+arguments, Azahar graphics/sound options, the in-app update check, the Linux AppImage release) plus a regression pass over
+what shipped earlier (resume points, save sync, controller setup). Linux items are at the end for when that machine is ready.
+
+Tick the boxes as you go (`- [x]`). Anything that fails: note the step number, what you expected, what happened, and attach the
+log (see **Reporting**).
+
+---
+
+## 0. Before you start
+
+**Build.** Test the build you intend to release: either the v0.5.0 installer, or a local Release build
+(`dotnet publish src/RommFrontend.Desktop -c Release -r win-x64`). A plain `dotnet build` is fine for the dev checks, but the
+update check (section 8) needs a real installed release.
+
+**Where your data lives** (call it `DATA` below):
+
+| How it was installed | `DATA` |
+|---|---|
+| Installer, "Normal" | `%LOCALAPPDATA%\RomM-Client` |
+| Installer, "Portable" | `data` next to `RommFrontend.exe` |
+| Run from `bin\Release\net10.0` | `data` next to the exe |
+| Any, if `ROMM_DATA_DIR` is set | that folder |
+
+Useful files inside `DATA`:
+
+| File / folder | What it is |
+|---|---|
+| `settings.json` | Everything you choose: options, text arguments, emulator choices, resume choices |
+| `logs\` | The app's log |
+| `emulators\<id>\` | Each installed emulator (`retroarch`, `duckstation`, `pcsx2`, `dolphin`, `azahar`, `melonds`, `ppsspp`, `cemu`, `xemu`, `rpcs3`, `xenia`) |
+| `saves\`, `states\` | Saves and resume states the app keeps per game |
+| `saves-sync.json` | The app's record of what it has synced |
+
+The emulator settings files the app writes into (to check an option really changed):
+
+| Emulator | File under `DATA\emulators\<id>\` |
+|---|---|
+| RetroArch | `retroarch.cfg` |
+| DuckStation | `settings.ini` |
+| PCSX2 | `inis\PCSX2.ini` |
+| PPSSPP | `memstick\PSP\SYSTEM\ppsspp.ini` |
+| melonDS | `melonDS.toml` |
+| Azahar | `user\config\qt-config.ini` |
+| Cemu | `portable\settings.xml` |
+| xemu | `xemu.toml` |
+| RPCS3 | `config\config.yml` |
+| Dolphin, Xenia | none: their options are command-line switches (see "Seeing the command line" below) |
+
+**Protect your data first.**
+- [ ] Copy `DATA\settings.json`, `DATA\saves-sync.json` and `DATA\saves` and `DATA\states` somewhere safe.
+- [ ] Note which games already have saves on the server (RomM → the game → Saves / States), so you can tell new from old.
+
+**Seeing the command line.** To confirm a command-line option reached an emulator, start the game, then in Task Manager →
+Details, right-click the emulator's process → *Properties* does not show it; use PowerShell instead:
+`Get-CimInstance Win32_Process -Filter "Name like '%dolphin%'" | Select-Object CommandLine`
+(replace the name for other emulators). The options appear before the game path.
+
+**Games to have ready** (one per row is enough; ideally ones that have a save you can recognise):
+
+| Platform | Emulator | Suggested use |
+|---|---|---|
+| Mega Drive / Genesis (or Master System, Sega CD) | RetroArch | Core choice, per-core saves, resume |
+| SNES or NES | RetroArch | Resume, RetroArch options |
+| PlayStation | DuckStation | Resume, options |
+| PlayStation 2 | PCSX2 | Resume, options |
+| Nintendo DS | melonDS | Controller, user name, options |
+| Nintendo 3DS | Azahar | Performance options, save row |
+| GameCube | Dolphin | Save sync, options |
+| Wii | Dolphin | Wii Remote, pointer, options |
+| PSP | PPSSPP | Options, saves |
+| Wii U | Cemu | Options, saves |
+| Xbox / Xbox 360 | xemu / Xenia | Options |
+| PlayStation 3 | RPCS3 | Options, controller |
+
+---
+
+## 1. Smoke test (5 minutes)
+
+If any of these fail, stop and report before going further.
+
+- [ ] 1.1 The app starts, shows the library, no error dialog.
+- [ ] 1.2 Menu (Start / F10) → *Sync library* works and the "last synced" time updates.
+- [ ] 1.3 Open a platform, open a game, the page shows cover, details and the soundtrack button if it has one.
+- [ ] 1.4 Search (X / F3) finds a game by typing; the on-screen keyboard works with a controller.
+- [ ] 1.5 Start a RetroArch game (an already-installed one): the Playing dialog appears (section 2), the game runs, closing it returns to the app.
+- [ ] 1.6 Quit from the menu asks "Quit or Stay" and quits.
+
+---
+
+## 2. The Playing dialog
+
+**Start and stages**
+- [ ] 2.1 Press play on an installed game. The window does **not** minimise; a dialog appears at once showing *Playing*, the game's name, and *Starting <emulator>…* with a moving bar.
+- [ ] 2.2 When the emulator window appears, the text changes to *Playing in <emulator>. Close the emulator to come back here.* and the bar disappears.
+- [ ] 2.3 The emulator window opens **in front** of the app (not behind it) and has keyboard/controller focus without clicking. Repeat with RetroArch, Dolphin, PCSX2 and one more.
+- [ ] 2.4 The soundtrack (if one was playing) stopped when the game started.
+
+**Closing**
+- [ ] 2.5 Quit the game from inside the emulator. The dialog changes to *Game closed — putting things away…*, then the "Saving your progress to the server" box, then the app is back with no dialog left over.
+- [ ] 2.6 The play counts / "Continue playing" row updated and the game's saves were pushed (check the server).
+- [ ] 2.7 **Stop game** button (mouse): the game closes, and the same shutdown sequence follows.
+- [ ] 2.8 Controller quit: hold **Back + Start** (Share + Options on a PlayStation pad) together: the game closes. The dialog text names the right buttons for your pad (switch between an Xbox and a PlayStation pad if you have both).
+
+**While it runs**
+- [ ] 2.9 With the dialog up, controller buttons and keys do nothing in the app (nothing moves behind it) — and the game still gets every button.
+- [ ] 2.10 Alt-Tab to the app while a game runs: the dialog is still there and nothing can be changed.
+- [ ] 2.11 App was fullscreen: the emulator still opens above it. App was windowed: same.
+
+**Failure cases**
+- [ ] 2.12 Make a game fail to start (for example rename the emulator's exe in `emulators\<id>\` temporarily). The dialog goes away and *Could not start game* is shown; nothing is left stuck on screen.
+- [ ] 2.13 A game that crashes immediately closes the dialog by itself.
+
+---
+
+## 3. Choosing the emulator
+
+**What is offered** (Y / F4 / Triangle on a platform → *Emulator*, and on a game → *Emulator*)
+- [ ] 3.1 Mega Drive: *Genesis Plus GX* (marked default), *PicoDrive*, *BlastEm*, all as `RetroArch · <core>`.
+- [ ] 3.2 Master System, Game Gear, Sega CD: Genesis Plus GX and PicoDrive only. Sega 32X: PicoDrive only.
+- [ ] 3.3 Wii and GameCube: only Dolphin. PlayStation: only DuckStation. PlayStation 2: only PCSX2. DS: only melonDS.
+- [ ] 3.4 No emulator (for example a system the app doesn't support) shows "No emulator available", not an empty list.
+- [ ] 3.5 The list never contains an emulator that can't play that system.
+
+**Platform and game levels**
+- [ ] 3.6 On a platform: choose PicoDrive. The Platforms page row shows `RetroArch · PicoDrive`. A game on it shows `RetroArch · PicoDrive · from the platform`.
+- [ ] 3.7 On one game: choose BlastEm. Its row shows `… · this game`; another game on the platform still follows the platform.
+- [ ] 3.8 In the game's list the first entry is `Same as the platform (<name>)`; choosing it removes the game's own choice.
+- [ ] 3.9 Play each of the three cores on one Mega Drive game. Each really starts (core downloads the first time, after asking). The core's name appears in the Playing dialog's emulator line.
+
+**Saves and the warning** (use a game that already has progress)
+- [ ] 3.10 Make progress with the default core (a save in-game, or just play a minute so a resume point exists), quit, let it sync.
+- [ ] 3.11 Change that game to PicoDrive: a **Change emulator?** box says the game has saved progress, that PicoDrive starts without it, and that nothing is deleted. It starts on **Cancel**.
+- [ ] 3.12 **Cancel**: nothing changes. **Switch**: the row changes.
+- [ ] 3.13 Play it under PicoDrive: it starts fresh (no save, no resume point). Make a different save there, quit.
+- [ ] 3.14 Server: the game now has saves/states filed under `retroarch-picodrive` as well as the earlier `retroarch` ones. Nothing was overwritten or deleted.
+- [ ] 3.15 Switch back to Genesis Plus GX: the first progress is back (resume point and save).
+- [ ] 3.16 Choosing the core the game already uses (explicitly) or "Same as the platform" never shows the warning.
+- [ ] 3.17 A game with no progress changes with no warning.
+- [ ] 3.18 On a platform: if any game on it has been played, changing the platform's emulator warns ("N games here have been played…"); a game with its own choice is not counted.
+- [ ] 3.19 Local files: `saves\retroarch\<gameId>\` is used by the default core; another core uses `saves\retroarch\<core>\<gameId>\` (same for `states\`).
+- [ ] 3.20 Conflict dialog ("Saved progress"): with two cores' saves present, the dialog only talks about the core you are about to play.
+- [ ] 3.21 An old setting still works: in `settings.json` set `"EmulatorOverrides": { "<platform slug>": "retroarch" }` — the default core is used. Set one to an emulator that can't play it (for example `dolphin` on Genesis): it is ignored and the default is used.
+
+---
+
+## 4. Emulator options and text arguments
+
+**Where:** Y / F4 / Triangle on a platform (applies to every game there) or on a game (that game only) → **Emulator options** and **Extra arguments**.
+
+**The screens**
+- [ ] 4.1 *Emulator options* lists the emulator's options, each with a value. An untouched option reads `Default: <value>` (for example `Default: 1x (native)`), or plain `Default` when the default isn't known (Dolphin's graphics backend and anisotropic filtering, PCSX2 and DuckStation fast boot).
+- [ ] 4.2 Opening an option lists its choices; the default is marked `· default`; the current one is ticked; the note underneath explains it and names the default.
+- [ ] 4.3 On a game, the first entry is `Same as the platform (…)`.
+- [ ] 4.4 **Inheritance:** set an option on a platform to value A. A game on it shows `A · from the platform`. Set the game to value B: `B · this game (platform: A)`. Set the game to A: `A · this game (same as the platform)`. Set the platform back to default and the game to the emulator's default value: `… (same as the default)`.
+- [ ] 4.5 The options row summary says "N set" (platform) or "N for this game, N from the platform" (game).
+- [ ] 4.6 Menus are wide enough: no value or label is cut off (check the longest: `Hybrid ubershaders (no stutter)`, `Accurate, on its own processor core (LLE multithreaded)`, a long value like `4x · this game (platform: 2x)`).
+- [ ] 4.7 The highlighted row's value stays readable (dark text on the blue bar).
+
+**Text arguments**
+- [ ] 4.8 *Extra arguments* opens the on-screen keyboard titled with the emulator and platform/game. It starts with what is saved.
+- [ ] 4.9 The keyboard has `=`, `-`, `"` and `\` keys. Shift turns the quote and backslash keys into `(` and `)`.
+- [ ] 4.10 A long argument string wraps onto more lines instead of running off the screen.
+- [ ] 4.11 Type `--verbose` for a RetroArch platform, play a game, and confirm in PowerShell (see section 0) that it is on the command line **before** the game path. Clearing the text removes it.
+- [ ] 4.12 Quotes: enter `--some-option="C:\My Games\x.ini"` for any emulator: the command line shows it unchanged (including the spaces inside the quotes) and the game path is still last.
+- [ ] 4.13 Order: set text at platform and game level (`--a`, then `--b`): the command line shows `--a` then `--b`.
+
+**Do the options really take effect?** For each emulator below, set the option on **one game**, start it, and check the effect. Then start a **different** game on the same emulator that has nothing set and check it went back to the default (the app puts the emulator's default back).
+
+| Emulator | Try | How to confirm |
+|---|---|---|
+| Dolphin (GC/Wii) | *Show frame rate* = On; *Internal resolution* = 2x/4x; *Widescreen hack*; *Graphics backend* | FPS counter appears; picture sharper; command line contains `-C Graphics.Settings.…` |
+| Xenia | *Wait for vertical sync*, *Render resolution* 2x, *Frame rate limit* 30 | Command line has `--vsync=false`, `--draw_resolution_scale_x=2`, `--framerate_limit=30` |
+| PCSX2 | *Internal resolution* 2x, *Aspect ratio* 16:9, *Fast boot* | `PCSX2.ini` `[EmuCore/GS]` `upscale_multiplier`, `AspectRatio`; command line `-fastboot` |
+| DuckStation | *Internal resolution* 3x, *Geometry correction (PGXP)* | `settings.ini` `[GPU]` `ResolutionScale`, `PGXPEnable`; visible in the game |
+| RetroArch | *Smooth the picture*, *Whole-number scaling*, *Rewind*, *Detailed log* | `retroarch.cfg` `video_smooth`, `video_scale_integer`, `rewind_enable`; command line `--verbose` |
+| Azahar | *Internal resolution* 2x; *Swap the screens* | `qt-config.ini` `[Renderer] resolution_factor`, `[Layout] swap_screen` (and `…\default=false`) |
+| melonDS | *Screen layout* Side by side; *JIT* On; *3D renderer* OpenGL | `melonDS.toml` `[Instance0.Window0] ScreenLayout`, `[JIT] Enable`, `[3D] Renderer` + `[Screen] UseGL` |
+| PPSSPP | *Rendering resolution* 4x; *Sound* Off | `ppsspp.ini` `[Graphics] InternalResolution`, `[Sound] Enable`; no audio |
+| Cemu | *Graphics API* OpenGL/Vulkan; *Upscaling filter* | `portable\settings.xml` `<Graphic><api>`, `<UpscaleFilter>`; other elements in the file untouched |
+| xemu | *Aspect ratio* 16:9; *Render resolution* 2x | `xemu.toml` `[display.ui] aspect_ratio = '16x9'`, `[display.quality] surface_scale = 2` |
+| RPCS3 | *Resolution scale* 200%; *Anisotropic filtering* 16x | `config\config.yml` `Video:` `Resolution Scale`, `Anisotropic Filter Override` |
+
+- [ ] 4.14 Every emulator in the table: the option was applied.
+- [ ] 4.15 **Reset:** after a game with 2x, a game with nothing set gets the emulator's default value back in the file (for example `ResolutionScale = 1`).
+- [ ] 4.16 **Left alone:** change a setting *inside the emulator's own window* that the app has never set (and that no game has chosen), then start any game: your change is still there.
+- [ ] 4.17 `settings.json` contains `OptionsByPlatform`, `OptionsByGame`, `ExtraArgsByPlatform`, `ExtraArgsByGame` and `AppliedConfigOptions` entries matching what you set; clearing an option removes its entry.
+
+---
+
+## 5. Azahar performance (the reason for the new options)
+
+Use the game that ran badly.
+
+- [ ] 5.1 *Emulator options* shows *Graphics API* (OpenGL default), *Sound emulation*, *Sound output*, *Stretch sound when the game runs slowly*, *Keep sound at full speed*, *Draw to the screen on a separate thread*, *Accurate shader maths* before the resolution options.
+- [ ] 5.2 Set *Graphics API* to Vulkan: the game starts; `qt-config.ini` has `graphics_api=2` and `graphics_api\default=false`. Compare speed with OpenGL (`graphics_api=1`). Note which is faster.
+- [ ] 5.3 *Sound output* = No sound: is the slowdown gone? (That tells you whether sound is the cause.) Try Cubeb, SDL, OpenAL: each either plays or Azahar falls back without crashing.
+- [ ] 5.4 *Sound emulation* Fast / Accurate / Accurate multithreaded: the game starts under each; note performance.
+- [ ] 5.5 Toggle *Stretch sound…* and *Keep sound at full speed*: audio behaves differently when the game dips below full speed.
+- [ ] 5.6 Settings choice per game: a fast game on the default, the slow one on the best combination — each keeps its own.
+- [ ] 5.7 Confirm the defaults shown match what Azahar has (`Default: OpenGL`, `Default: Fast (HLE)`, `Default: Automatic`) and tell me if *audio stretching* really starts On or Off in a fresh Azahar (the source and the installed config disagreed).
+
+---
+
+## 6. Regression: earlier features
+
+**Resume points** (Y / F4 on a platform → *Resume points*; on a game → *Resume point*)
+- [ ] 6.1 RetroArch, DuckStation, PCSX2: resume is available (default On). Play, quit mid-game, start again: you are back where you left off.
+- [ ] 6.2 Turn resume **Off** for a game: it starts from the beginning, in-game saves still sync.
+- [ ] 6.3 Platform Off, game On: the game wins. Game "Same as the platform": follows the platform.
+- [ ] 6.4 Azahar, Dolphin, PPSSPP, melonDS, RPCS3, xemu, Cemu, Xenia: the row says *Not available* and choosing it explains why (and that in-game saves always sync).
+
+**Save sync**
+- [ ] 6.5 Play, save in-game, quit: the save reaches the server. Delete the local copy (`DATA\saves\…`) and start again: the "Saved progress" box offers **Server / Local / New / Cancel** with sensible dates.
+- [ ] 6.6 **Azahar:** a 3DS game with a cartridge save and extra data shows **one** "In-game save" line in that box (not two). Choosing Server restores both. No Azahar save *states* are synced.
+- [ ] 6.7 **Dolphin GameCube:** after playing, the card file is `DATA\emulators\dolphin\User\GC\romm-<id>.<REGION>.raw` (region added by Dolphin) and the save appears on the server.
+- [ ] 6.8 **Dolphin Wii:** the save folder syncs.
+- [ ] 6.9 **Cemu:** Wii U saves sync (a zip on the server), and Cemu's "Getting started" window does not appear.
+- [ ] 6.10 PSP, PS2, PS1 memory cards, RPCS3, Xenia, xemu: save and sync as before.
+
+**Controllers and users**
+- [ ] 6.11 **melonDS:** controller buttons work from the first start (PS4 pad: Cross = B, Circle = A, D-pad works, Options = Start, Share = Select). Xbox pad if you have one.
+- [ ] 6.12 **melonDS:** the DS user name is your player name (up to 10 letters/digits) unless you set another.
+- [ ] 6.13 **Dolphin Wii:** Wii Remote + Nunchuk on the pad; *Wii pointer* row per game (right stick / motion / reversed) still works.
+- [ ] 6.14 RPCS3 and Azahar: controller works; Xenia: profile created and games save.
+
+**Library, music, misc**
+- [ ] 6.15 Soundtracks: select a game with one, it plays; moving away stops it; R2/RT/F6 pauses.
+- [ ] 6.16 Fullscreen toggle (F11 / menu) and *Autoplay soundtracks* toggle persist after a restart.
+- [ ] 6.17 Server settings: change URL/user and reconnect; a wrong password shows "Connection failed" and keeps the old settings.
+
+---
+
+## 7. Edge cases
+
+- [ ] 7.1 Offline: disconnect the network, start the app: library opens from cache, no error loop; a cached game plays; saves sync when the network is back.
+- [ ] 7.2 Start with an emulator that isn't installed: "Emulator required" box → Install → progress → game starts.
+- [ ] 7.3 Choosing a RetroArch core that isn't installed yet asks before downloading it, then plays.
+- [ ] 7.4 A Sega CD game with each core: BIOS requirement is explained clearly if missing (no crash).
+- [ ] 7.5 Corrupt `settings.json` (add a stray character): the app still starts, but with default settings, so it asks for your server login again (expected). Restore your backup afterwards.
+- [ ] 7.6 Closing the app (menu → Quit) while no game is running leaves no emulator processes behind (Task Manager).
+- [ ] 7.7 Press play twice quickly: only one game starts (tell me if two emulators appear).
+
+---
+
+## 8. Updates (needs a published release)
+
+You can only test the update flow once there is a release newer than the one installed. Plan:
+
+1. Install **v0.4.0** (the installer from the [releases page](https://github.com/stevejackson80/RomM-Client-Releases/releases)). Normal install.
+2. Publish **v0.5.0** (tag it from `main`; check the release workflow in GitHub Actions turns green).
+
+**The release itself**
+- [ ] 8.1 The workflow's three jobs pass (Windows installer, Linux AppImage, Publish release).
+- [ ] 8.2 The release appears in **both** repos with `RommClient-Setup-0.5.0.exe`, `RomM-Client-0.5.0-x86_64.AppImage`, `SHA256SUMS.txt`, with the same notes and pre-release flag. (The `RELEASES_TOKEN` secret must still be valid.)
+- [ ] 8.3 `SHA256SUMS.txt` matches the downloaded files (`Get-FileHash`).
+
+**Update check in v0.4.0**
+- [ ] 8.4 Start v0.4.0: a moment after the library loads, an **Update available** box appears with *Version 0.5.0 is available (you have 0.4.0)*, the date, size and a readable summary of the notes (no markdown symbols, no table rows), and three buttons.
+- [ ] 8.5 **Remind me later** (and closing the box with Esc): nothing is shown again at the next start within 6 hours. Edit `settings.json` → `UpdateRemindAfter` to a time in the past: it is shown again.
+- [ ] 8.6 **Ignore this version**: not offered again at start-up. Menu → *Check for updates* still shows it. (Clear `IgnoredUpdateVersion` afterwards.)
+- [ ] 8.7 Menu → *Check for updates* when up to date (run it in v0.5.0 later): "You're up to date".
+- [ ] 8.8 Menu → *Check for updates* offline: "Couldn't check for updates" with a clear message; start-up offline shows nothing.
+- [ ] 8.9 `"CheckForUpdates": false` in `settings.json` stops the start-up check.
+
+**Installing**
+- [ ] 8.10 **Download and install** (Normal install): progress shows the download, the app closes, the installer upgrades in place silently, and the **new version starts by itself**. Menu shows *Version 0.5.0*. Your settings, library and games are intact.
+- [ ] 8.11 Repeat from a **Portable** install of v0.4.0: it upgrades in the same folder, stays portable (no `installed.marker`), keeps its `data` folder.
+- [ ] 8.12 Tamper test (optional): edit the downloaded file's expected checksum is not possible from the UI, so instead block `github.com` mid-download and confirm "Update failed" appears and the app keeps working.
+
+---
+
+## 9. Linux (when the machine is ready)
+
+- [ ] 9.1 Download the AppImage, `chmod +x`, run it: starts, data lands in `~/.local/share/RomM-Client`, nothing is written inside the AppImage.
+- [ ] 9.2 In-app update from AppImage v0.5.0 to a later one replaces the file and restarts.
+- [ ] 9.3 Playing dialog: the emulator opens in front of the app (the window manager does this on Linux; confirm on your desktop environment, X11 and Wayland).
+- [ ] 9.4 **Xenia Canary on Linux**: installs from the `.tar.xz`, runs from its own folder (needs Vulkan), saves sync.
+- [ ] 9.5 **melonDS on a PlayStation pad** (Linux button numbers are a guess): note which buttons are wrong.
+- [ ] 9.6 **Cemu** saves sync and the "Getting started" window is skipped.
+- [ ] 9.7 Emulator choice and options: same checks as sections 3 and 4 (settings files live under `~/.local/share/RomM-Client/emulators/<id>/…`).
+- [ ] 9.8 Azahar graphics API / sound output on Linux (defaults may differ from Windows).
+
+---
+
+## Reporting
+
+For each problem give me: the step number, what you did, what you expected, what happened.
+Attach, when relevant:
+- `DATA\logs\` (the newest file),
+- `DATA\settings.json` (remove nothing; credentials are stored encrypted),
+- the emulator's settings file from the table in section 0,
+- a screenshot (the Playing dialog and menus are easy to misread without one),
+- for command-line questions, the PowerShell output from section 0.
+
+Things worth checking first when "an option did nothing": the settings file shows the value (so the app wrote it), the right emulator was used for that game (the Emulator row), and the option wasn't overridden by the game's own choice.
