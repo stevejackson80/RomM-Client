@@ -129,7 +129,9 @@ public sealed class SoundtrackTests
         var window = new MainWindow(Fixture.Services, new SoundtrackPlayer(Fixture.Services, () => fake)) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(1);
-        window.OnAction(InputAction.Accept);   // open the first platform; Altered Beast (with the soundtrack) is first in the list
+        window.OnAction(InputAction.Right);    // Sega Genesis comes after Nintendo's two platforms
+        window.OnAction(InputAction.Right);
+        window.OnAction(InputAction.Accept);   // open it; Altered Beast (with the soundtrack) is first in the list
         Dispatcher.UIThread.RunJobs();
         return window;
     }
@@ -178,6 +180,68 @@ public sealed class SoundtrackTests
             Assert.False(w.Soundtrack.IsActive);
         }
         finally { Fixture.Services.Settings.AutoplaySoundtrack = true; }
+    });
+
+    // ---------------------------------------------------------------- on the Home page
+
+    /// <summary>The Home page with the highlight on Altered Beast (the one with a soundtrack): the last of the "Recently added" row.</summary>
+    private static MainWindow OpenHome(out FakeAudioOutput output)
+    {
+        var fake = output = new FakeAudioOutput();
+        var window = new MainWindow(Fixture.Services, new SoundtrackPlayer(Fixture.Services, () => fake)) { Width = 1440, Height = 900 };
+        window.Show();
+        window.ShowMainPages(0);
+        Dispatcher.UIThread.RunJobs();
+        return window;
+    }
+
+    private static void MoveToAlteredBeastOnHome(MainWindow w)
+    {
+        w.OnAction(InputAction.Down);
+        w.OnAction(InputAction.Down);                            // the "Recently added" row
+        for (var i = 0; i < 12; i++) w.OnAction(InputAction.Right);   // along to its last game
+    }
+
+    [Fact]
+    public void On_the_home_page_the_music_follows_the_selected_game() => Headless.Run(() =>
+    {
+        Fixture.Services.Settings.AutoplaySoundtrack = true;
+        var w = OpenHome(out var output);
+        Assert.False(w.Soundtrack.IsActive);                     // the first card has no soundtrack
+
+        MoveToAlteredBeastOnHome(w);
+        Assert.True(WaitFor(() => w.Soundtrack.State is SoundtrackState.Playing or SoundtrackState.Loading, 4000));
+        Assert.True(w.Soundtrack.IsFor(Rom101));
+        Assert.True(output.Opened || WaitFor(() => output.Opened));
+
+        w.OnAction(InputAction.Left);                            // on to a game without one
+        Assert.False(w.Soundtrack.IsActive);
+    });
+
+    [Fact]
+    public void On_the_home_page_scrolling_past_a_game_stays_silent_and_autoplay_off_never_plays() => Headless.Run(() =>
+    {
+        Fixture.Services.Settings.AutoplaySoundtrack = false;
+        try
+        {
+            var w = OpenHome(out _);
+            MoveToAlteredBeastOnHome(w);
+            WaitFor(() => false, 1200);                          // longer than the settling time
+            Assert.False(w.Soundtrack.IsActive);
+        }
+        finally { Fixture.Services.Settings.AutoplaySoundtrack = true; }
+    });
+
+    [Fact]
+    public void Leaving_the_home_page_stops_the_music_it_started() => Headless.Run(() =>
+    {
+        Fixture.Services.Settings.AutoplaySoundtrack = true;
+        var w = OpenHome(out _);
+        MoveToAlteredBeastOnHome(w);
+        Assert.True(WaitFor(() => w.Soundtrack.IsFor(Rom101), 4000));
+
+        w.OnAction(InputAction.PageRight);                       // another page
+        Assert.True(WaitFor(() => !w.Soundtrack.IsActive, 2000));
     });
 
     [Fact]

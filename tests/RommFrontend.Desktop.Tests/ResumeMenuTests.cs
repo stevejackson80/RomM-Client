@@ -90,7 +90,8 @@ public sealed class ResumeMenuTests
     {
         try
         {
-            var w = Open(1);                                   // the platforms page, Sega Genesis selected
+            var w = Open(1);                                   // the platforms page
+            Press(w, InputAction.Right, InputAction.Right);    // Sega Genesis (after Nintendo's two)
             Press(w, InputAction.Options);
             var menu = Texts(w);
             Assert.Contains("Options", menu);
@@ -118,7 +119,7 @@ public sealed class ResumeMenuTests
         try
         {
             var w = Open(1);
-            Press(w, InputAction.Right, InputAction.Right);      // Nintendo Wii, played with Dolphin, which cannot save a state when it closes
+            // Nintendo Wii (the first platform), played with Dolphin, which cannot save a state when it closes
             Press(w, InputAction.Options);
             Assert.Contains("Not available", Texts(w));
 
@@ -143,7 +144,8 @@ public sealed class ResumeMenuTests
         {
             Settings.SetResumeForPlatform("genesis", ResumeChoice.Off);
             var w = Open(1);
-            Press(w, InputAction.Accept);                        // Sega Genesis: Altered Beast is selected
+            Press(w, InputAction.Right, InputAction.Right);      // Sega Genesis (after Nintendo's two)
+            Press(w, InputAction.Accept);                        // its games: Altered Beast is selected
             Press(w, InputAction.Options);
             var menu = Texts(w);
             Assert.Contains("Resume point", menu);
@@ -171,8 +173,7 @@ public sealed class ResumeMenuTests
         try
         {
             var w = Open(1);
-            Press(w, InputAction.Right, InputAction.Right);      // Nintendo Wii
-            Press(w, InputAction.Accept);                        // Wii Sports
+            Press(w, InputAction.Accept);                        // Nintendo Wii (the first platform): Wii Sports
             Press(w, InputAction.Options);
             Assert.Contains("Not available", Texts(w));
 

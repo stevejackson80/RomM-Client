@@ -86,7 +86,14 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
     private readonly MainWindow _host;
     private readonly List<FanSlot> _fan = new();
     private readonly Canvas _fanCanvas = new() { Margin = new Thickness(0, 16, 0, 0) };
-    private readonly ListBox _tiles = new() { Classes = { "plain" }, SelectionMode = SelectionMode.Single };
+    // The platforms, under a heading per manufacturer. The tiles are plain controls; _items and _tileControls run in the same
+    // (display) order, and the arrow keys move between tiles by where they are on screen.
+    private readonly ScrollViewer _scroller = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+    private readonly StackPanel _groups = new();
+    private readonly List<PlatformItem> _items = new();
+    private readonly List<Control> _tileControls = new();
+    private readonly Dictionary<int, Control> _headerAbove = new();   // item index -> the heading above it, for the first tile of a group
+    private int _selectedPlatformId = -1;
     private readonly Border _backdrop = new() { IsHitTestVisible = false };
     private readonly Border _hero = new() { CornerRadius = new CornerRadius(24), Margin = new Thickness(0, 0, 0, 8), ClipToBounds = true };
     private readonly TextBlock _heroInitial = new() { FontSize = 56, FontWeight = FontWeight.Bold, Opacity = 0.3, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Fg };
@@ -122,20 +129,14 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
         _svc = svc;
         _host = host;
 
-        _tiles.ItemTemplate = new FuncDataTemplate<PlatformItem>((p, _) => p is null ? new Border() : BuildTile(p), supportsRecycling: false);
-        _tiles.ItemsPanel = new FuncTemplate<Panel?>(() => new WrapPanel());
-        _tiles.AddHandler(PointerReleasedEvent, OnTileClick, RoutingStrategies.Tunnel);
-        _tiles.SelectionChanged += (_, _) =>
-        {
-            if (_tiles.SelectedItem is PlatformItem p) ShowHero(p);
-        };
+        _scroller.Content = _groups;
 
         _backdrop.Background = Palette.Glow(Palette.AccentColor, 0x40);
         _hero.Background = Palette.HeroFill(Palette.AccentColor, 0x80);
         _hero.Child = BuildHero();
 
         var columns = new Grid { ColumnDefinitions = new ColumnDefinitions("*,24,560"), Margin = new Thickness(48, 16, 48, 12) };
-        columns.Children.Add(_tiles);
+        columns.Children.Add(_scroller);
         Grid.SetColumn(_hero, 2);
         columns.Children.Add(_hero);
         Content = new Grid { Children = { _backdrop, columns, _emptyText } };
@@ -251,19 +252,62 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
         var counts = roms.GroupBy(r => r.PlatformId).ToDictionary(g => g.Key, g => g.Count());
         var downloaded = roms.Where(r => _svc.Cache.IsRomCached(r)).GroupBy(r => r.PlatformId).ToDictionary(g => g.Key, g => g.Count());
 
-        var items = platforms.Select(p =>
-            new PlatformItem(p, counts.GetValueOrDefault(p.Id), downloaded.GetValueOrDefault(p.Id), EmulatorText(p))).ToList();
-        foreach (var item in items) item.PropertyChanged += OnItemChanged;
+        _items.Clear();
+        _tileControls.Clear();
+        _headerAbove.Clear();
+        _groups.Children.Clear();
+        foreach (var group in PlatformGrouping.Group(platforms))
+        {
+            var header = BuildGroupHeader(group, first: _groups.Children.Count == 0);
+            var wrap = new WrapPanel();
+            for (var i = 0; i < group.Platforms.Count; i++)
+            {
+                var p = group.Platforms[i];
+                var item = new PlatformItem(p, counts.GetValueOrDefault(p.Id), downloaded.GetValueOrDefault(p.Id), EmulatorText(p));
+                item.PropertyChanged += OnItemChanged;
+                var tile = BuildTile(item).Hand();
+                tile.PointerReleased += (_, e) =>
+                {
+                    if (e.InitialPressMouseButton != MouseButton.Left) return;
+                    e.Handled = true;
+                    SelectTile(_items.IndexOf(item));
+                    Open();
+                };
+                if (i == 0) _headerAbove[_items.Count] = header;
+                _items.Add(item);
+                _tileControls.Add(tile);
+                wrap.Children.Add(tile);
+            }
+            _groups.Children.Add(header);
+            _groups.Children.Add(wrap);
+        }
 
         _heroItem = null;   // force the hero panel to refresh for the new items
-        _tiles.ItemsSource = items;
-        SelectTile(items.Count == 0 ? -1 : Math.Clamp(_tileIndex, 0, items.Count - 1));
+        var keep = _items.FindIndex(i => i.Platform.Id == _selectedPlatformId);   // stay on the same platform if it is still there
+        SelectTile(_items.Count == 0 ? -1 : keep >= 0 ? keep : Math.Clamp(_tileIndex, 0, _items.Count - 1));
 
-        var any = items.Count > 0;
+        var any = _items.Count > 0;
         _emptyText.IsVisible = !any;
         _hero.IsVisible = any;
-        _tiles.IsVisible = any;
-        _ = LoadIconsAsync(items);
+        _scroller.IsVisible = any;
+        _ = LoadIconsAsync(_items.ToList());
+    }
+
+    /// <summary>The manufacturer's name above its platforms, with a bar in its colour.</summary>
+    private static Control BuildGroupHeader(PlatformGroup group, bool first)
+    {
+        var colour = Palette.Brush(Palette.ParseAccent(PlatformStyle.AccentHex(group.Manufacturer, group.Manufacturer)));
+        var count = group.Platforms.Count;
+        return new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Margin = new Thickness(10, first ? 0 : 22, 0, 2),
+            Children =
+            {
+                new Border { Width = 5, Height = 26, CornerRadius = new CornerRadius(3), Background = colour, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center },
+                new TextBlock { Text = group.Manufacturer, FontSize = 26, FontWeight = FontWeight.SemiBold, Foreground = Palette.Fg, VerticalAlignment = VerticalAlignment.Center },
+                new TextBlock { Text = count == 1 ? "1 platform" : $"{count} platforms", FontSize = 15, Foreground = Palette.Muted, Margin = new Thickness(14, 4, 0, 0), VerticalAlignment = VerticalAlignment.Center },
+            },
+        };
     }
 
     /// <summary>Which emulator plays a platform. Starting games is only built for Windows so far.</summary>
@@ -272,7 +316,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
         var req = _svc.Emulators.GetRequirement(p.Slug);
         return req is null ? "No emulator available"
              : req.Installed ? $"Plays with {req.Emulator.Name}"
-             : $"Needs {req.Emulator.Name} (installs on first play)";
+             : $"Needs {req.Emulator.Name} (download it from Options, or it installs on first play)";
     }
 
     private async Task LoadIconsAsync(List<PlatformItem> items)
@@ -416,49 +460,57 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
 
     // ------------------------------------------------------------------ navigation
 
-    /// <summary>Number of tiles per row, measured from real layout: count containers sharing the first one's top edge.</summary>
-    private int Columns()
-    {
-        if (_tiles.ItemCount == 0) return 1;
-        var width = _tiles.Bounds.Width;
-        // Each tile is 366 wide plus a 16 px margin.
-        return Math.Max(1, (int)(width / (366 + 16)));
-    }
+    /// <summary>The name of the highlighted platform (the tests read it).</summary>
+    internal string? SelectedTitle => SelectedItem?.Title;
+
+    private PlatformItem? SelectedItem => _tileIndex >= 0 && _tileIndex < _items.Count && _items[_tileIndex].Selected ? _items[_tileIndex] : null;
 
     private void SelectTile(int index)
     {
-        if (_tiles.ItemsSource is not List<PlatformItem> items) return;
-        foreach (var item in items) item.Selected = false;
-        _tiles.SelectedIndex = index;
-        if (index < 0) return;
+        foreach (var item in _items) item.Selected = false;
+        if (index < 0 || index >= _items.Count) return;
         _tileIndex = index;
-        items[index].Selected = true;
-        _tiles.ScrollIntoView(items[index]);
+        _selectedPlatformId = _items[index].Platform.Id;
+        _items[index].Selected = true;
+        ShowHero(_items[index]);
+
+        var tile = _tileControls[index];
+        // The first tile of a group scrolls its heading into view too.
+        if (_headerAbove.TryGetValue(index, out var header) && header.Bounds.Height > 0)
+            tile.BringIntoView(new Rect(0, -(header.Bounds.Height + 22), tile.Bounds.Width, tile.Bounds.Height + header.Bounds.Height + 22));
+        else
+            tile.BringIntoView();
     }
 
-    private void MoveTilesHorizontal(int dir)
+    private Rect TileRect(int index)
     {
-        var i = _tiles.SelectedIndex;
-        if (i < 0) { if (_tiles.ItemCount > 0) SelectTile(0); return; }
-        var next = i + dir;
-        if (next >= 0 && next < _tiles.ItemCount) SelectTile(next);
+        var control = _tileControls[index];
+        var at = control.TranslatePoint(default, _groups) ?? default;
+        return new Rect(at, control.Bounds.Size);
     }
 
-    private void MoveTilesVertical(int dir)
+    /// <summary>The tile above or below the selected one, by where the tiles are on screen: the nearest row, and in it the closest column.</summary>
+    private int Neighbour(int direction)
     {
-        var count = _tiles.ItemCount;
-        var i = _tiles.SelectedIndex;
-        if (count == 0) return;
-        if (i < 0) { SelectTile(0); return; }
+        var from = _tileIndex;
+        if (from < 0 || from >= _items.Count) return -1;
+        var here = TileRect(from);
+        const double sameRow = 12;
 
-        var cols = Columns();
-        var next = i + dir * cols;
-        if (next >= 0 && next < count) SelectTile(next);
-        else if (dir > 0 && i / cols < (count - 1) / cols) SelectTile(count - 1);   // short last row: land on its final tile
-        // otherwise at the top/bottom edge: stay put (no wrapping)
+        var candidates = Enumerable.Range(0, _items.Count)
+            .Where(i => i != from)
+            .Select(i => (Index: i, Rect: TileRect(i)))
+            .Where(c => direction > 0 ? c.Rect.Top > here.Top + sameRow : c.Rect.Top < here.Top - sameRow)
+            .ToList();
+        if (candidates.Count == 0) return -1;
+
+        var rowTop = candidates.OrderBy(c => Math.Abs(c.Rect.Top - here.Top)).First().Rect.Top;
+        var centre = here.Center.X;
+        return candidates.Where(c => Math.Abs(c.Rect.Top - rowTop) <= sameRow)
+                         .OrderBy(c => Math.Abs(c.Rect.Center.X - centre)).First().Index;
     }
 
-    private bool OnTopRow => _tiles.SelectedIndex >= 0 && _tiles.SelectedIndex < Columns();
+    private bool OnTopRow => Neighbour(-1) < 0;
 
     /// <summary>A platform's settings: which emulator plays it, and whether its games keep resume points.</summary>
     /// <summary>The value beside a platform's "Emulator" row: what plays it, or why nothing does.</summary>
@@ -497,9 +549,22 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
                 textRow = entries.Count;
                 entries.Add(new("menu", "Extra arguments", settings.TextRowValue(emulator, slug, 0)));
             }
+            // An emulator that is not on this computer yet can be downloaded now, so the first game does not have to wait for it.
+            var needs = _svc.Emulators.GetRequirement(slug);
+            var downloadRow = -1;
+            if (needs is { Installed: false })
+            {
+                downloadRow = entries.Count;
+                entries.Add(new("download", $"Download {EmulatorName(needs)}", needs.Emulator.ApproxSizeFor(_svc.Emulators.Host)));
+            }
             var pick = await _host.ShowMenuAsync("Options", entries,
                 item.Title + " · these apply to every game here unless a game has its own choice");
             if (pick < 0) return;
+            if (pick == downloadRow && needs is not null)
+            {
+                await DownloadEmulatorAsync(item, needs);
+                continue;
+            }
             if (pick == optionsRow && emulator is not null)
             {
                 await settings.ShowOptionsAsync(emulator, slug, 0, item.Title);
@@ -529,40 +594,54 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
         }
     }
 
-    private void Open()
+    /// <summary>"RetroArch · Genesis Plus GX": the emulator and, for RetroArch, the core this platform uses.</summary>
+    private static string EmulatorName(EmulatorRequirement req) =>
+        req.Core is { } core ? $"{req.Emulator.Name} · {PlatformCatalog.CoreLabel(core)}" : req.Emulator.Name;
+
+    /// <summary>Downloads and sets up the platform's emulator now (the same install a first game would do), after asking.</summary>
+    private async Task DownloadEmulatorAsync(PlatformItem item, EmulatorRequirement req)
     {
-        if (_tiles.SelectedItem is PlatformItem p) _host.Navigate(new GamesView(_svc, _host, p.Platform));
+        var what = EmulatorName(req);
+        var go = await _host.ChoiceAsync("Download emulator?",
+            $"{what} ({req.Emulator.ApproxSizeFor(_svc.Emulators.Host)}) will be downloaded from its official source and set up, ready for {item.Title}.",
+            0, ["Download", "Cancel"]);
+        if (go != 0) return;
+
+        using var install = _host.BeginProgress($"Installing {req.Emulator.Name}");
+        try { await _svc.Emulators.InstallAsync(req, install, install.Token); }
+        catch (OperationCanceledException) { return; }
+        catch (Exception ex)
+        {
+            install.Dispose();
+            await _host.ChoiceAsync("Couldn't install the emulator", ex.Message, "OK");
+            return;
+        }
+        install.Dispose();
+        Reload();   // "Plays with ..." instead of "Needs ..."
+        await _host.ChoiceAsync("Emulator ready", $"{what} is installed. Games on {item.Title} can start straight away.", "OK");
     }
 
-    private void OnTileClick(object? sender, PointerReleasedEventArgs e)
+    private void Open()
     {
-        if (e.InitialPressMouseButton != MouseButton.Left) return;
-        for (var v = e.Source as Visual; v != null; v = v.GetVisualParent())
-        {
-            if (v is ListBoxItem { DataContext: PlatformItem item })
-            {
-                e.Handled = true;
-                SelectTile(_tiles.ItemsSource is List<PlatformItem> list ? list.IndexOf(item) : -1);
-                Open();
-                return;
-            }
-        }
+        if (SelectedItem is { } p) _host.Navigate(new GamesView(_svc, _host, p.Platform));
     }
 
     public bool Handle(InputAction action)
     {
+        if (_items.Count == 0) return false;
         switch (action)
         {
-            case InputAction.Left: MoveTilesHorizontal(-1); return true;
-            case InputAction.Right: MoveTilesHorizontal(1); return true;
+            case InputAction.Left: if (_tileIndex > 0) SelectTile(_tileIndex - 1); return true;
+            case InputAction.Right: if (_tileIndex < _items.Count - 1) SelectTile(_tileIndex + 1); return true;
             case InputAction.Up:
-                if (OnTopRow || _tiles.SelectedIndex < 0) return false;   // up from the first row reaches the tab bar
-                MoveTilesVertical(-1);
+                if (Neighbour(-1) is var up and >= 0) { SelectTile(up); return true; }
+                return false;   // up from the first row reaches the tab bar
+            case InputAction.Down:
+                if (Neighbour(1) is var down and >= 0) SelectTile(down);
                 return true;
-            case InputAction.Down: MoveTilesVertical(1); return true;
             case InputAction.Accept: Open(); return true;
             case InputAction.Options:
-                if (_tiles.SelectedItem is PlatformItem selected) _ = ShowOptionsAsync(selected);
+                if (SelectedItem is { } selected) _ = ShowOptionsAsync(selected);
                 return true;
         }
         return false;   // the shoulder buttons, Back and Menu belong to the main window

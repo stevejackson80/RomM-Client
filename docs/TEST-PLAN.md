@@ -327,6 +327,15 @@ at your own profile card.
 - [ ] 11.8 Quit Discord and restart it while a game runs: the status comes back within about 15 seconds.
 - [ ] 11.9 Quit the app while a game is not running: nothing is left on your profile.
 
+## 12. Home music, platforms by manufacturer, downloading ahead of time
+
+- [ ] 12.1 Home: move the highlight onto a game that has a soundtrack (♪ in its list): after about half a second its music plays and the footer shows it. Scrolling past quickly stays silent. Moving to a game without one stops it. Switching to another page, or opening a game list, stops it. With **Autoplay soundtracks** off nothing plays by itself.
+- [ ] 12.2 Platforms: the platforms are under headings by manufacturer (Nintendo, Sega, Sony...), alphabetical, with **Other** last if any platform has none; inside a heading the oldest console comes first (NES, SNES, N64...). Each heading says how many platforms it holds.
+- [ ] 12.3 Arrow keys / stick: left and right step through the platforms (over the next heading too); up and down go to the tile above or below, including the first tile of the next heading; up from the first row reaches the top bar. The page scrolls so the heading of a group is visible when its first platform is highlighted. A mouse click opens the platform's games.
+- [ ] 12.4 A platform with no emulator installed says in the right-hand panel that it can be downloaded from Options. Options → **Download <emulator>** (with its size) asks first; **Download** shows progress and can be cancelled; when done the panel says *Plays with ...* and a first game starts without installing anything. For RetroArch platforms it installs RetroArch and that platform's core (try a second platform: only its core is downloaded).
+- [ ] 12.5 If the download fails (unplug the network), the message says why and nothing is left half-installed (a later retry works). The row disappears once the emulator is installed.
+- [ ] 12.6 Game list: a game that is not downloaded has **Options → Download game** (with its size). It shows progress, can be cancelled, and on completion the game shows the ✓ and starts at once when played. A failure says why. A downloaded game shows **Remove downloaded game** instead.
+
 ---
 
 ## Reporting

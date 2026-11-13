@@ -92,6 +92,18 @@ logo, how many games you have, how many are downloaded, its BIOS files, which em
 art. A **Continue playing** row above the platforms lists the games you launched most recently; press Up from the top
 row of platforms to reach it, then Accept to play.
 
+The Platforms page is grouped by manufacturer (the family the server gives each platform, such as Nintendo, Sega or Sony; a
+platform with none is placed by what it is, else under **Other**). Manufacturers are alphabetical, and inside each the oldest
+generation comes first. The arrow keys move to the tile that is next to or above/below the highlighted one, crossing headings.
+
+**Downloading ahead of time.** Press **Options** on a platform and choose **Download <emulator>** to install its emulator now
+(for RetroArch, the platform's core too), so the first game does not wait for it. In a game list, a game's **Options** has
+**Download game** to fetch the game now; a ✓ then marks it as downloaded and it starts at once when played. The platform's BIOS
+files are still fetched when a game of that platform is first played.
+
+On the **Home** page, a game with a soundtrack plays it when you stay on the game for a moment (the same *Autoplay soundtracks*
+setting as the game list); moving on, or leaving the page, stops it.
+
 ## Data layout (`data` folder next to the executable)
 
 `settings.json`, `library.json`, `history.json` (recently played), `covers\`, `cache\roms\<platform>\<id>\`, `cache\bios\<platform>\`,
