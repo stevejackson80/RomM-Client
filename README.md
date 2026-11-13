@@ -97,6 +97,19 @@ row of platforms to reach it, then Accept to play.
 `settings.json`, `library.json`, `history.json` (recently played), `covers\`, `cache\roms\<platform>\<id>\`, `cache\bios\<platform>\`,
 `emulators\<id>\` (portable installs, config lives inside), `saves\`, `states\`.
 
+## Accounts
+
+Menu → **Accounts** lists the users on RomM servers saved on this computer: switch to one, **Add account** (another user, or
+another server) or remove one. The signed-in account's picture (the one set in RomM, or its first letter) and name are shown at the
+right of the top bar; click it to open the list.
+
+Each account has its own settings, library, play history, play stats, saved progress and local saves, kept in `accounts\<id>\`
+(the account that was signed in before accounts existed keeps its files exactly where they were). Shared: the emulators, and the
+downloaded games, firmware, soundtracks and covers of a server, so two users of the same server download a game once. Some
+emulators keep a game's save inside their own folder; when another account plays the game, the first account's save is set aside in
+its own folder (`accounts\<id>\parked\`) and comes back when that account plays, so one account's progress is never uploaded to
+another's server. Window mode and update choices are the same for every account.
+
 ## Emulators
 
 On Linux, RetroArch (with its cores) is used for the retro consoles, and these standalone emulators are installed as their

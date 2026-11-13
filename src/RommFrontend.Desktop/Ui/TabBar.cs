@@ -31,6 +31,20 @@ public sealed class TabBar : Border
     /// <summary>The player clicked the menu button.</summary>
     public event Action? MenuClicked;
 
+    /// <summary>The player clicked the signed-in account at the right of the bar.</summary>
+    public event Action? AccountClicked;
+
+    private string _accountLabel = "";
+    private string? _accountPicture;
+
+    /// <summary>Shows who is signed in (name and picture file, if there is one) beside the menu button.</summary>
+    public void SetAccount(string label, string? pictureFile)
+    {
+        _accountLabel = label;
+        _accountPicture = pictureFile;
+        Render();
+    }
+
     public TabBar()
     {
         Padding = new Thickness(48, 16, 48, 4);
@@ -59,6 +73,27 @@ public sealed class TabBar : Border
         menu.PointerReleased += (_, _) => MenuClicked?.Invoke();
         DockPanel.SetDock(menu, Dock.Right);
         row.Children.Add(menu);
+
+        if (_accountLabel.Length > 0)
+        {
+            var who = new Border
+            {
+                Margin = new Thickness(0, 0, 14, 0), Padding = new Thickness(10, 4, 16, 4), CornerRadius = new CornerRadius(22),
+                Background = Palette.PanelHi, VerticalAlignment = VerticalAlignment.Center,
+                Child = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Children =
+                    {
+                        new AvatarView(_accountLabel, _accountPicture, 32),
+                        new TextBlock { Text = _accountLabel, FontSize = 17, Foreground = Palette.Fg, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, MaxWidth = 220, TextTrimming = TextTrimming.CharacterEllipsis },
+                    },
+                },
+            }.Hand();
+            who.PointerReleased += (_, _) => AccountClicked?.Invoke();
+            DockPanel.SetDock(who, Dock.Right);
+            row.Children.Add(who);
+        }
 
         var tabs = new StackPanel { Orientation = Orientation.Horizontal };
         if (_device != InputSource.KeyboardMouse) tabs.Children.Add(Shoulder(Glyph.PageLeft, new Thickness(0, 0, 14, 0)));

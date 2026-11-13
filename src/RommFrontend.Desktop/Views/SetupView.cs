@@ -24,6 +24,7 @@ public sealed class SetupView : UserControl, IView
     private readonly CheckBox _tokenCheck = new() { Content = "Use a RomM client API token instead of a password", Margin = new Thickness(0, 0, 0, 28), FontSize = 18, Foreground = Palette.Fg };
     private readonly Button _connectButton = new() { Content = "Connect", HorizontalAlignment = HorizontalAlignment.Left, Foreground = Palette.Fg };
     private readonly Control[] _order;
+    private readonly bool _addAccount;
 
     public IReadOnlyList<Hint> Hints { get; } =
     [
@@ -35,15 +36,17 @@ public sealed class SetupView : UserControl, IView
     private static TextBlock Label(string text, Thickness? margin = null) =>
         new() { Text = text, FontSize = 16, Foreground = Palette.Muted, Margin = margin ?? new Thickness(0, 0, 0, 4) };
 
-    public SetupView(AppServices svc, MainWindow host)
+    /// <param name="addAccount">Adds another account (user or server) and switches to it, instead of changing the current sign-in.</param>
+    public SetupView(AppServices svc, MainWindow host, bool addAccount = false)
     {
         _svc = svc;
         _host = host;
+        _addAccount = addAccount;
         _order = [_urlBox, _userBox, _secretBox, _tokenCheck, _connectButton];
 
         _urlBox.Text = svc.Settings.ServerUrl;
-        _userBox.Text = svc.Settings.Username;
-        _tokenCheck.IsChecked = svc.Settings.SecretIsToken;
+        _userBox.Text = addAccount ? "" : svc.Settings.Username;   // another user, usually on the same server
+        _tokenCheck.IsChecked = !addAccount && svc.Settings.SecretIsToken;
         _tokenCheck.IsCheckedChanged += (_, _) => OnTokenToggled();
         _connectButton.Click += async (_, _) => await ConnectAsync();
         OnTokenToggled();
@@ -53,7 +56,7 @@ public sealed class SetupView : UserControl, IView
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Width = 760,
             Children =
             {
-                new TextBlock { Text = "Connect to RomM", FontSize = 48, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 8), Foreground = Palette.Fg },
+                new TextBlock { Text = addAccount ? "Add an account" : "Connect to RomM", FontSize = 48, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 8), Foreground = Palette.Fg },
                 _intro,
                 Label("Server URL"), _urlBox,
                 _userLabel, _userBox,
@@ -85,7 +88,8 @@ public sealed class SetupView : UserControl, IView
             await _host.ChoiceAsync("Missing details", "Please fill in every field.", "OK");
             return;
         }
-        await _host.ConnectAsync(_urlBox.Text!, (_userBox.Text ?? "").Trim(), _secretBox.Text!, token);
+        if (_addAccount) await _host.AddAccountAsync(_urlBox.Text!, (_userBox.Text ?? "").Trim(), _secretBox.Text!, token);
+        else await _host.ConnectAsync(_urlBox.Text!, (_userBox.Text ?? "").Trim(), _secretBox.Text!, token);
     }
 
     private int CurrentIndex()

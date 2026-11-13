@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     private readonly AppServices _svc;
     private readonly Stack<Control> _stack = new();
     private readonly Stack<ContentControl> _dialogs = new();
+    private readonly Action _profileChanged;
 
     // The main pages, in the order of the tab bar: Home, Platforms, Collections, Search. The one being shown sits at the
     // bottom of _stack; anything opened from it (a game list) is pushed on top.
@@ -66,6 +67,9 @@ public partial class MainWindow : Window
         NowPlaying.PointerReleased += (_, _) => Soundtrack.TogglePause();
         Tabs.PageClicked += i => { if (_dialogs.Count == 0 && _stack.Count <= 1) ShowTab(i); };
         Tabs.MenuClicked += () => { if (_dialogs.Count == 0) _ = ShowMainMenuAsync(); };
+        Tabs.AccountClicked += () => { if (_dialogs.Count == 0 && _stack.Count <= 1) _ = new AccountsMenu(_svc, this).ShowAsync(); };
+        _profileChanged = () => Avalonia.Threading.Dispatcher.UIThread.Post(UpdateAccountChip);
+        svc.ProfileChanged += _profileChanged;
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Tunnel);
         AddHandler(TextInputEvent, OnTextInput, RoutingStrategies.Tunnel);
@@ -89,6 +93,19 @@ public partial class MainWindow : Window
     }
 
     public AppServices Services => _svc;
+
+    /// <summary>Asks the app to reopen as another account (null: whichever is left, or the first-run screen).</summary>
+    internal event Action<string?>? AccountSwitchRequested;
+
+    internal void SwitchAccount(string? accountId) => AccountSwitchRequested?.Invoke(accountId);
+
+    /// <summary>Shows the signed-in account (picture and name) in the top bar.</summary>
+    internal void UpdateAccountChip()
+    {
+        if (_svc.ActiveAccount is not { } a) { Tabs.SetAccount("", null); return; }
+        var picture = a.HasAvatar ? AccountsMenu.PictureFor(_svc, a) : null;
+        Tabs.SetAccount(a.Label, picture);
+    }
 
     /// <summary>The device the player last used; changes the button names and pictures shown.</summary>
     public InputSource ActiveDevice => _device;
@@ -197,7 +214,16 @@ public partial class MainWindow : Window
 
         CreatePages();
         ShowTab(0);
+        UpdateAccountChip();
+        _ = RefreshProfileAsync();
         if (_svc.Settings.AutoSyncOnStart) await SyncAsync(silentOnFailure: true);
+    }
+
+    /// <summary>Reads the account's name and picture from the server in the background (the library does not wait for it).</summary>
+    private async Task RefreshProfileAsync()
+    {
+        try { if (_svc.Client is { } client) await _svc.RefreshProfileAsync(client); }
+        catch (Exception) { /* the account shows its letter until the server answers */ }
     }
 
     private void CreatePages()
@@ -449,12 +475,38 @@ public partial class MainWindow : Window
         }
         catch (OperationCanceledException) { return; }
 
+        _svc.RegisterSignIn();   // the first sign-in becomes the first account
         _svc.SaveSettings();
         progress.Dispose();
 
         CreatePages();
         ShowTab(0);
+        UpdateAccountChip();
+        _ = RefreshProfileAsync();
         await SyncAsync(silentOnFailure: false);
+    }
+
+    /// <summary>Checks the details work, saves them as another account and reopens the app as it.</summary>
+    public async Task AddAccountAsync(string url, string user, string secret, bool isToken)
+    {
+        using var progress = BeginProgress("Connecting");
+        try
+        {
+            progress.Report(("Contacting " + RommApiClient.NormalizeUrl(url), double.NaN));
+            using var probe = new RommApiClient(url, user, secret, isToken);
+            await probe.TestConnectionAsync(progress.Token);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            progress.Dispose();
+            await ChoiceAsync("Connection failed", ex.Message, "OK");
+            return;
+        }
+        catch (OperationCanceledException) { return; }
+
+        var entry = _svc.AddAccount(url, user, secret, isToken);
+        progress.Dispose();
+        SwitchAccount(entry.Id);
     }
 
     public async Task SyncAsync(bool silentOnFailure)
@@ -465,6 +517,7 @@ public partial class MainWindow : Window
         {
             var status = new Progress<string>(s => progress.Report((s, double.NaN)));
             await _svc.RefreshUserNameAsync(_svc.Client);
+            await _svc.RefreshProfileAsync(_svc.Client, progress.Token);
             await _svc.EnsureDeviceAsync(_svc.Client);
             await _svc.Stats.FlushAsync(_svc.Client, progress.Token);   // send any play sessions saved while offline first
             await _svc.Library.SyncAsync(_svc.Client, status, progress.Token);
@@ -518,6 +571,7 @@ public partial class MainWindow : Window
             var items = new List<MenuEntry>
             {
                 new("sync", "Sync library", snap is null ? "Not synced yet" : $"Last: {snap.SyncedAt.LocalDateTime:d MMM HH:mm}"),
+                new("user", "Accounts", _svc.ActiveAccount is { } who ? $"{who.Label} · {who.Host}" : server),
                 new("server", "Server settings", server),
                 new("fullscreen", "Fullscreen", WindowState == WindowState.FullScreen ? "On" : "Off"),
                 new("music", "Autoplay soundtracks", _svc.Settings.AutoplaySoundtrack ? "On" : "Off"),
@@ -529,14 +583,15 @@ public partial class MainWindow : Window
             switch (pick)
             {
                 case 0: await SyncAsync(silentOnFailure: false); break;
-                case 1: Navigate(new SetupView(_svc, this)); break;
-                case 2: ToggleFullscreen(); break;
-                case 3:
+                case 1: await new AccountsMenu(_svc, this).ShowAsync(); break;
+                case 2: Navigate(new SetupView(_svc, this)); break;
+                case 3: ToggleFullscreen(); break;
+                case 4:
                     _svc.Settings.AutoplaySoundtrack = !_svc.Settings.AutoplaySoundtrack;
                     _svc.SaveSettings();
                     break;
-                case 4: await Updates.CheckAsync(askedByUser: true); break;
-                case 5: await ConfirmQuitAsync(); break;
+                case 5: await Updates.CheckAsync(askedByUser: true); break;
+                case 6: await ConfirmQuitAsync(); break;
             }
         }
         finally { _menuOpen = false; }
@@ -551,6 +606,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _svc.ProfileChanged -= _profileChanged;
         _pads?.Dispose();
         Soundtrack.Dispose();
         _svc.Client?.Dispose();

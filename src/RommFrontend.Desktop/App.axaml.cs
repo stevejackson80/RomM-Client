@@ -9,13 +9,23 @@ public partial class App : Application
 {
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
+    /// <summary>Opens the window for an account. Switching accounts opens a new window with that account's own services.</summary>
+    private void Open(IClassicDesktopStyleApplicationLifetime desktop, AppServices services)
+    {
+        var previous = desktop.MainWindow as MainWindow;
+        var window = new MainWindow(services);
+        window.AccountSwitchRequested += id => Open(desktop, AppServices.Create(id));
+        desktop.MainWindow = window;
+        window.Show();
+        previous?.Close();           // its controllers, soundtrack and connection are released
+        window.StartControllers();   // after the old window let go of them
+    }
+
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var window = new MainWindow(AppServices.Create());
-            window.StartControllers();
-            desktop.MainWindow = window;
+            Open(desktop, AppServices.Create());
         }
         base.OnFrameworkInitializationCompleted();
     }
