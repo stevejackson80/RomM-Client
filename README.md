@@ -246,7 +246,7 @@ wrote. Some are command-line switches; others are values the app writes into the
 | Xenia Canary | Render resolution, display resolution, anti-aliasing, scaling and sharpening (FSR / CAS), vertical sync, frame rate limit, a fix for missing Team Ninja characters, game language |
 | PCSX2 | Fast boot; file: internal resolution, aspect ratio, widescreen patches, progressive-scan patches |
 | DuckStation | Fast boot; file: internal resolution, PGXP geometry correction, widescreen hack, vertical sync |
-| Azahar (3DS) | File: internal resolution, vertical sync, whole-number scaling, background shader building, speed limit, swap the screens |
+| Azahar (3DS) | File: graphics API (OpenGL / Vulkan), sound emulation, sound output, sound stretching, keep sound at full speed, separate-thread drawing, accurate shader maths, internal resolution, vertical sync, whole-number scaling, background shader building, speed limit, swap the screens |
 | RPCS3 (PS3) | File: resolution scale, anisotropic filtering, multithreaded graphics |
 | RetroArch | Detailed log; file: vertical sync, smoothing, whole-number scaling, rewind, run-ahead |
 

@@ -184,6 +184,34 @@ public static class EmulatorOptionCatalog
     /// <summary>Azahar: values in user/config/qt-config.ini (a Qt settings file).</summary>
     public static readonly IReadOnlyList<EmulatorOption> Azahar =
     [
+        // Poor speed is most often down to these four: the graphics API and the way sound is made (checked against Azahar's source).
+        new("api", "Graphics API", "Which graphics system Azahar draws with. If the game runs slowly or looks wrong, try the other one: which is faster depends on your graphics card and its driver.",
+        [
+            F("opengl", "OpenGL", "Renderer", "graphics_api", "1"),
+            F("vulkan", "Vulkan", "Renderer", "graphics_api", "2"),
+        ], DefaultValue: "opengl"),
+        new("audio-emulation", "Sound emulation", "How the 3DS's sound chip is emulated. The default is fast; the others are more accurate but slower, and only a few games need them.",
+        [
+            F("hle", "Fast (HLE)", "Audio", "audio_emulation", "0"),
+            F("lle", "Accurate (LLE)", "Audio", "audio_emulation", "1"),
+            F("lle-threaded", "Accurate, on its own processor core (LLE multithreaded)", "Audio", "audio_emulation", "2"),
+        ], DefaultValue: "hle"),
+        new("audio-output", "Sound output", "Which sound system Azahar plays through. If the game stutters or crackles, try another; \"No sound\" shows whether the sound is what is slowing it down.",
+        [
+            F("auto", "Automatic", "Audio", "output_type", "0"),
+            F("cubeb", "Cubeb", "Audio", "output_type", "2"),
+            F("sdl", "SDL", "Audio", "output_type", "4"),
+            F("openal", "OpenAL", "Audio", "output_type", "3"),
+            F("none", "No sound", "Audio", "output_type", "1"),
+        ], DefaultValue: "auto"),
+        EmulatorOption.ConfigSwitch("stretching", "Stretch sound when the game runs slowly", "Slows the sound down to match a game that can't keep up, which avoids crackling.",
+            "Audio", "enable_audio_stretching", "true", "false", defaultValue: "on"),
+        EmulatorOption.ConfigSwitch("realtime-audio", "Keep sound at full speed", "Plays sound at normal speed even while the game runs slowly, instead of slowing it down with the game.",
+            "Audio", "enable_realtime_audio", "true", "false", defaultValue: "off"),
+        EmulatorOption.ConfigSwitch("async-present", "Draw to the screen on a separate thread", "Usually makes the game smoother. Turn it off if the picture flickers or tears.",
+            "Renderer", "async_presentation", "true", "false", defaultValue: "on"),
+        EmulatorOption.ConfigSwitch("accurate-mul", "Accurate shader maths", "More exact graphics. Turning it off can be faster on a weak graphics card, but a few games look wrong.",
+            "Renderer", "shaders_accurate_mul", "true", "false", defaultValue: "on"),
         new("resolution", "Internal resolution", "How sharp the game is drawn: higher is sharper but needs a faster graphics card.",
         [
             F("auto", "Auto (to fit the window)", "Renderer", "resolution_factor", "0"),

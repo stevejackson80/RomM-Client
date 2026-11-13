@@ -100,6 +100,49 @@ public sealed class EmulatorConfigTests : IDisposable
     }
 
     [Fact]
+    public void Azahars_graphics_api_and_sound_settings_use_the_values_its_source_defines()
+    {
+        Write("user/config/qt-config.ini", "[Renderer]\ngraphics_api\\default=true\ngraphics_api=1\n[Audio]\naudio_emulation\\default=true\naudio_emulation=0\noutput_type\\default=true\noutput_type=0\n");
+        var s = new AppSettings();
+        s.SetOptionForGame(7, "azahar", "api", "vulkan");
+        s.SetOptionForGame(7, "azahar", "audio-emulation", "lle-threaded");
+        s.SetOptionForGame(7, "azahar", "audio-output", "sdl");
+        s.SetOptionForGame(7, "azahar", "realtime-audio", "on");
+        s.SetOptionForGame(7, "azahar", "stretching", "off");
+
+        EmulatorConfigApplier.Apply(s, Emu("azahar"), Context("3ds", 7));
+
+        var ini = new IniFile(Path.Combine(_root, "user", "config", "qt-config.ini"));
+        Assert.Equal("2", ini.Get("Renderer", "graphics_api"));          // Software 0, OpenGL 1, Vulkan 2
+        Assert.Equal("false", ini.Get("Renderer", "graphics_api\\default"));
+        Assert.Equal("2", ini.Get("Audio", "audio_emulation"));          // HLE 0, LLE 1, LLE multithreaded 2
+        Assert.Equal("4", ini.Get("Audio", "output_type"));              // Auto 0, none 1, Cubeb 2, OpenAL 3, SDL 4
+        Assert.Equal("true", ini.Get("Audio", "enable_realtime_audio"));
+        Assert.Equal("false", ini.Get("Audio", "enable_audio_stretching"));
+
+        // a later game that asks for nothing gets Azahar's own defaults back
+        EmulatorConfigApplier.Apply(s, Emu("azahar"), Context("3ds", 8));
+        var back = new IniFile(Path.Combine(_root, "user", "config", "qt-config.ini"));
+        Assert.Equal("1", back.Get("Renderer", "graphics_api"));
+        Assert.Equal("0", back.Get("Audio", "audio_emulation"));
+        Assert.Equal("0", back.Get("Audio", "output_type"));
+        Assert.Equal("false", back.Get("Audio", "enable_realtime_audio"));
+    }
+
+    [Fact]
+    public void Azahar_offers_the_graphics_api_and_the_sound_options_with_their_defaults()
+    {
+        var options = Emu("azahar").Options.ToDictionary(o => o.Id);
+        foreach (var id in new[] { "api", "audio-emulation", "audio-output", "stretching", "realtime-audio" })
+            Assert.True(options.ContainsKey(id), id);
+        Assert.Equal("opengl", options["api"].DefaultValue);
+        Assert.Equal("hle", options["audio-emulation"].DefaultValue);
+        Assert.Equal("auto", options["audio-output"].DefaultValue);
+        Assert.Equal(["opengl", "vulkan"], options["api"].Choices.Select(c => c.Value));
+        Assert.Equal("none", options["audio-output"].Choices.Last().Value);       // to tell whether the sound is the slow part
+    }
+
+    [Fact]
     public void Pcsx2_values_go_into_its_own_sections()
     {
         Write("inis/PCSX2.ini", "[UI]\nSettingsVersion = 1\n[EmuCore/GS]\nupscale_multiplier = 1\nAspectRatio = Auto 4:3/3:2\n");
