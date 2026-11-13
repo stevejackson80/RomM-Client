@@ -91,28 +91,31 @@ If any of these fail, stop and report before going further.
 
 ---
 
-## 2. The Playing dialog
+## 2. The Now playing screen
 
 **Start and stages**
-- [ ] 2.1 Press play on an installed game. The window does **not** minimise; a dialog appears at once showing *Playing*, the game's name, and *Starting <emulator>…* with a moving bar.
-- [ ] 2.2 When the emulator window appears, the text changes to *Playing in <emulator>. Close the emulator to come back here.* and the bar disappears.
+- [ ] 2.1 Press play on an installed game. The window does **not** minimise; a full-window screen appears at once showing the game's name, a letter tile (the cover replaces it when it has loaded), *Starting <emulator>…*, a moving bar, and the stage line with the first stage active.
+- [ ] 2.2 When the emulator window appears, the heading changes to *Now playing in <emulator>*, the first stage shows a tick (*<emulator> started*), *Playing* is active, the cover ring gently breathes, the bar is replaced by moving bars, and the *This session* clock counts up.
 - [ ] 2.3 The emulator window opens **in front** of the app (not behind it) and has keyboard/controller focus without clicking. Repeat with RetroArch, Dolphin, PCSX2 and one more.
 - [ ] 2.4 The soundtrack (if one was playing) stopped when the game started.
+- [ ] 2.5 The chips are right: platform, emulator and core (for RetroArch, e.g. `RetroArch · PicoDrive`), *Resuming where you left off* when a resume point exists (or *Resume point on* / *off*; nothing for emulators without resume), and *Saves sync to your server* when connected.
+- [ ] 2.6 The tiles show this session's clock, the game's total played time and when it was last played (compare with the server's play stats).
+- [ ] 2.7 The quit hint names the right buttons for your controller (Back + Start, or Share + Options on a PlayStation pad).
 
 **Closing**
-- [ ] 2.5 Quit the game from inside the emulator. The dialog changes to *Game closed — putting things away…*, then the "Saving your progress to the server" box, then the app is back with no dialog left over.
-- [ ] 2.6 The play counts / "Continue playing" row updated and the game's saves were pushed (check the server).
-- [ ] 2.7 **Stop game** button (mouse): the game closes, and the same shutdown sequence follows.
-- [ ] 2.8 Controller quit: hold **Back + Start** (Share + Options on a PlayStation pad) together: the game closes. The dialog text names the right buttons for your pad (switch between an Xbox and a PlayStation pad if you have both).
+- [ ] 2.8 Quit the game from inside the emulator. The heading becomes *Game closed*, the stages show ticks for *closed* and *Played <time>*, the third stage is active (*Saving progress…*, then *Sending your progress to the server…*), the session clock stops, **Stop game** disappears, and the screen goes away by itself when done.
+- [ ] 2.9 The play counts / "Continue playing" row updated and the game's saves were pushed (check the server).
+- [ ] 2.10 **Stop game** button (mouse): the game closes, and the same closing sequence follows.
+- [ ] 2.11 Controller quit: hold **Back + Start** (Share + Options on a PlayStation pad) together: the game closes.
 
 **While it runs**
-- [ ] 2.9 With the dialog up, controller buttons and keys do nothing in the app (nothing moves behind it) — and the game still gets every button.
-- [ ] 2.10 Alt-Tab to the app while a game runs: the dialog is still there and nothing can be changed.
-- [ ] 2.11 App was fullscreen: the emulator still opens above it. App was windowed: same.
+- [ ] 2.12 With the screen up, controller buttons and keys do nothing in the app, and the game still gets every button.
+- [ ] 2.13 Alt-Tab to the app while a game runs: the screen is still there and nothing can be changed.
+- [ ] 2.14 App fullscreen and app windowed: the emulator still opens above it.
 
 **Failure cases**
-- [ ] 2.12 Make a game fail to start (for example rename the emulator's exe in `emulators\<id>\` temporarily). The dialog goes away and *Could not start game* is shown; nothing is left stuck on screen.
-- [ ] 2.13 A game that crashes immediately closes the dialog by itself.
+- [ ] 2.15 Make a game fail to start (for example rename the emulator's exe in `emulators\<id>\` temporarily). The screen goes away and *Could not start game* is shown; nothing is left stuck on screen.
+- [ ] 2.16 A game that crashes immediately closes the screen by itself.
 
 ---
 
