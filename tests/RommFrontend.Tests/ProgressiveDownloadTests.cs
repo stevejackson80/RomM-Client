@@ -157,7 +157,7 @@ public sealed class ProgressiveDownloadTests : IDisposable
     {
         var bytes = await File.ReadAllBytesAsync(Fixture("tone.mp3"));
         var dest = Path.Combine(_dir, "tone.mp3");
-        using var download = ProgressiveDownload.Start(Source(bytes, chunk: 1500, delayMs: 40), dest, default);
+        using var download = ProgressiveDownload.Start(Source(bytes, chunk: 1000, delayMs: 150), dest, default);   // slow enough that setting up the decoder (slow on a busy CI machine) is done before the last byte arrives
         Assert.True(download.WaitForBytes(2000, TimeSpan.FromSeconds(5)));
 
         var duration = Mp3Info.EstimateDuration(download.PeekHead(8192), download.Total);
