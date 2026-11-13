@@ -103,15 +103,15 @@ If any of these fail, stop and report before going further.
 - [x] 2.7 The quit hint names the right buttons for your controller (Back + Start, or Share + Options on a PlayStation pad).
 
 **Closing**
-- [ ] 2.8 Quit the game from inside the emulator. The heading becomes *Game closed*, the stages show ticks for *closed* and *Played <time>*, the third stage is active (*Saving progress…*, then *Sending your progress to the server…*), the session clock stops, **Stop game** disappears, and the screen goes away by itself when done.
-- [ ] 2.9 The play counts / "Continue playing" row updated and the game's saves were pushed (check the server).
-- [ ] 2.10 **Stop game** button (mouse): the game closes, and the same closing sequence follows.
-- [ ] 2.11 Controller quit: hold **Back + Start** (Share + Options on a PlayStation pad) together: the game closes.
+- [x] 2.8 Quit the game from inside the emulator. The heading becomes *Game closed*, the stages show ticks for *closed* and *Played <time>*, the third stage is active (*Saving progress…*, then *Sending your progress to the server…*), the session clock stops, **Stop game** disappears, and the screen goes away by itself when done.
+- [x] 2.9 The play counts / "Continue playing" row updated and the game's saves were pushed (check the server).
+- [x] 2.10 **Stop game** button (mouse): the game closes, and the same closing sequence follows.
+- [x] 2.11 Controller quit: hold **Back + Start** (Share + Options on a PlayStation pad) together: the game closes.
 
 **While it runs**
-- [ ] 2.12 With the screen up, controller buttons and keys do nothing in the app, and the game still gets every button.
-- [ ] 2.13 Alt-Tab to the app while a game runs: the screen is still there and nothing can be changed.
-- [ ] 2.14 App fullscreen and app windowed: the emulator still opens above it.
+- [x] 2.12 With the screen up, controller buttons and keys do nothing in the app, and the game still gets every button.
+- [x] 2.13 Alt-Tab to the app while a game runs: the screen is still there and nothing can be changed.
+- [x] 2.14 App fullscreen and app windowed: the emulator still opens above it.
 
 **Failure cases**
 - [ ] 2.15 Make a game fail to start (for example rename the emulator's exe in `emulators\<id>\` temporarily). The screen goes away and *Could not start game* is shown; nothing is left stuck on screen.
