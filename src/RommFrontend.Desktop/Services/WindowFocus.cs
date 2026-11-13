@@ -5,8 +5,8 @@ namespace RommFrontend.Desktop.Services;
 
 /// <summary>
 /// Puts a newly started emulator's window in front and gives it keyboard/controller focus. Windows refuses to let a
-/// process take the foreground when it was not started by the active window, and this app minimises itself just
-/// before launching, so without this the emulator opens behind and has to be clicked.
+/// process take the foreground when it was not started by the active window, and this window (full screen, under the
+/// "Playing" dialog) is still up while the emulator opens, so without this the emulator could open behind it.
 /// </summary>
 internal static class WindowFocus
 {
