@@ -148,7 +148,7 @@ If any of these fail, stop and report before going further.
 - [x] 3.18 On a platform: if any game on it has been played, changing the platform's emulator warns ("N games here have been played…"); a game with its own choice is not counted.
 - [x] 3.19 Local files: `saves\retroarch\<gameId>\` is used by the default core; another core uses `saves\retroarch\<core>\<gameId>\` (same for `states\`).
 - [x] 3.20 Conflict dialog ("Saved progress"): with two cores' saves present, the dialog only talks about the core you are about to play.
-- [ ] 3.21 An old setting still works: in `settings.json` set `"EmulatorOverrides": { "<platform slug>": "retroarch" }` — the default core is used. Set one to an emulator that can't play it (for example `dolphin` on Genesis): it is ignored and the default is used.
+- [x] 3.21 An old setting still works: in `settings.json` set `"EmulatorOverrides": { "<platform slug>": "retroarch" }` — the default core is used. Set one to an emulator that can't play it (for example `dolphin` on Genesis): it is ignored and the default is used.
 
 ---
 
