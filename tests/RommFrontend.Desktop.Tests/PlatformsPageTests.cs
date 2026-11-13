@@ -103,7 +103,7 @@ public sealed class PlatformsPageTests
         Press(w, InputAction.Options);
         var menu = Texts(w);
         Assert.Contains("Download RetroArch · Genesis Plus GX", menu);
-        Assert.Contains("~200 MB", menu);
+        Assert.Contains(RommFrontend.Core.Emulators.EmulatorCatalog.RetroArch.ApproxSizeFor(Fixture.Services.Emulators.Host), menu);   // the size differs between Windows and Linux
 
         Press(w, InputAction.Down, InputAction.Down, InputAction.Down, InputAction.Down, InputAction.Accept);   // the download row
         var question = Texts(w);
