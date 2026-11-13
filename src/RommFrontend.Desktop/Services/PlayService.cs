@@ -154,7 +154,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
             return;
         }
 
-        var req = services.Emulators.GetRequirement(platform.Slug);
+        var req = services.Emulators.GetRequirement(platform.Slug, rom.Id);   // the game's own choice, else its platform's
         if (req is null)
         {
             var host = services.Emulators.Host;

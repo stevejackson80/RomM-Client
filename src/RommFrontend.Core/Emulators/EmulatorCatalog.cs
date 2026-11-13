@@ -31,17 +31,36 @@ public static class EmulatorCatalog
 
     // RetroArch keeps each game's saves in its own folder (by RomM id), so two games with the same file name can't clash
     // and the files are always where the sync expects them.
-    private static string RetroArchSaveDir(LaunchContext ctx) => Path.Combine(ctx.Paths.Root, "saves", "retroarch", ctx.RomId.ToString());
-    private static string RetroArchStateDir(LaunchContext ctx) => Path.Combine(ctx.Paths.Root, "states", "retroarch", ctx.RomId.ToString());
+    /// <summary>The libretro core a launch uses, without its extension ("picodrive_libretro"), or null.</summary>
+    private static string? CoreName(LaunchContext ctx) => ctx.CorePath is null ? null : Path.GetFileNameWithoutExtension(ctx.CorePath);
+
+    /// <summary>
+    /// Saves and resume states belong to the core that made them (two cores keep them in different formats), so a core other
+    /// than the platform's usual one has folders of its own. The usual core keeps the folders it always had, so nothing already
+    /// saved moves.
+    /// </summary>
+    private static string CoreFolder(LaunchContext ctx) =>
+        CoreName(ctx) is { } core && core != PlatformCatalog.DefaultCore(ctx.PlatformSlug) ? core : "";
+
+    private static string RetroArchSaveDir(LaunchContext ctx) => Path.Combine(ctx.Paths.Root, "saves", "retroarch", CoreFolder(ctx), ctx.RomId.ToString());
+    private static string RetroArchStateDir(LaunchContext ctx) => Path.Combine(ctx.Paths.Root, "states", "retroarch", CoreFolder(ctx), ctx.RomId.ToString());
+
+    /// <summary>
+    /// What the server files RetroArch's saves under: "retroarch" for the usual core (as before), and the core's name added for
+    /// any other ("retroarch-picodrive"), so each core's progress stays apart on the server too.
+    /// </summary>
+    internal static string RetroArchIdentity(LaunchContext ctx) =>
+        CoreFolder(ctx).Length == 0 ? "retroarch" : "retroarch-" + CoreFolder(ctx).Replace("_libretro", "");
 
     internal static IReadOnlyList<SaveItem> RetroArchSaves(LaunchContext ctx)
     {
         var name = Path.GetFileNameWithoutExtension(ctx.RomPath);
-        var core = ctx.CorePath is null ? null : Path.GetFileNameWithoutExtension(ctx.CorePath);
+        var core = CoreName(ctx);
+        var identity = RetroArchIdentity(ctx);
         return
         [
-            new SaveItem("autosave", SaveKind.Save, Path.Combine(RetroArchSaveDir(ctx), name + ".srm"), "retroarch", core),
-            new SaveItem("autostate", SaveKind.State, Path.Combine(RetroArchStateDir(ctx), name + ".state.auto"), "retroarch", core),
+            new SaveItem("autosave", SaveKind.Save, Path.Combine(RetroArchSaveDir(ctx), name + ".srm"), identity, core),
+            new SaveItem("autostate", SaveKind.State, Path.Combine(RetroArchStateDir(ctx), name + ".state.auto"), identity, core),
         ];
     }
 
@@ -424,13 +443,43 @@ public static class EmulatorCatalog
 
     public static EmulatorDefinition? ById(string id) => All.FirstOrDefault(e => e.Id == id);
 
-    /// <summary>Picks the emulator for a platform: user override first, else a standalone, else RetroArch.</summary>
-    public static EmulatorDefinition? ForPlatform(string platformSlug, IReadOnlyDictionary<string, string>? overrides = null, EmulatorHost? host = null)
+    /// <summary>
+    /// Every emulator (and for RetroArch every core) that can play a platform on this system, the default first: a standalone
+    /// emulator comes before RetroArch. These are the only things a player can choose from.
+    /// </summary>
+    public static IReadOnlyList<EmulatorChoiceInfo> ChoicesFor(string platformSlug, EmulatorHost? host = null)
     {
         host ??= EmulatorHost.Current;
-        if (overrides != null && overrides.TryGetValue(platformSlug, out var id) && ById(id) is { } o && o.IsAvailableOn(host)) return o;
         var key = PlatformCatalog.Canonical(platformSlug);
-        return Standalone.FirstOrDefault(e => e.Platforms.Contains(key) && e.IsAvailableOn(host))
-               ?? (RetroArch.Platforms.Contains(key) && RetroArch.IsAvailableOn(host) ? RetroArch : null);
+        var list = new List<EmulatorChoiceInfo>();
+        foreach (var e in Standalone.Where(e => e.Platforms.Contains(key) && e.IsAvailableOn(host)))
+            list.Add(new(new EmulatorChoice(e.Id), e, e.Name, list.Count == 0));
+        if (RetroArch.IsAvailableOn(host) && PlatformCatalog.RetroArchCoreOptions.TryGetValue(key, out var cores))
+            foreach (var core in cores)
+                list.Add(new(new EmulatorChoice(RetroArch.Id, core), RetroArch, "RetroArch \u00b7 " + PlatformCatalog.CoreLabel(core), list.Count == 0));
+        return list;
     }
+
+    /// <summary>The valid choice a stored setting stands for, or null (nothing stored, or no longer valid).</summary>
+    public static EmulatorChoiceInfo? Match(IReadOnlyList<EmulatorChoiceInfo> valid, string? key)
+    {
+        if (EmulatorChoice.Parse(key) is not { } wanted) return null;
+        // a choice stored as just "retroarch" (how it was written before cores could be chosen) means RetroArch's usual core
+        return valid.FirstOrDefault(c => c.Choice == wanted)
+               ?? (wanted.Core is null ? valid.FirstOrDefault(c => c.Choice.EmulatorId == wanted.EmulatorId) : null);
+    }
+
+    /// <summary>
+    /// The emulator that will play a game: its own choice, else its platform's, else the default. A choice that is not valid
+    /// for the platform on this system (an old setting, or a file edited by hand) is ignored.
+    /// </summary>
+    public static EmulatorChoiceInfo? Resolve(string platformSlug, string? gameChoice, string? platformChoice, EmulatorHost? host = null)
+    {
+        var valid = ChoicesFor(platformSlug, host);
+        return Match(valid, gameChoice) ?? Match(valid, platformChoice) ?? valid.FirstOrDefault();
+    }
+
+    /// <summary>Picks the emulator for a platform: the platform's choice if it is valid, else the default.</summary>
+    public static EmulatorDefinition? ForPlatform(string platformSlug, IReadOnlyDictionary<string, string>? overrides = null, EmulatorHost? host = null) =>
+        Resolve(platformSlug, null, overrides is not null && overrides.TryGetValue(platformSlug, out var c) ? c : null, host)?.Emulator;
 }

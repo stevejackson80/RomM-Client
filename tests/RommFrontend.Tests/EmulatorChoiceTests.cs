@@ -1,0 +1,184 @@
+using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Storage;
+
+namespace RommFrontend.Tests;
+
+public sealed class EmulatorChoiceTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-choice-" + Guid.NewGuid().ToString("N"));
+    public EmulatorChoiceTests() => Directory.CreateDirectory(_root);
+    public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
+
+    private static string Keys(string platform, EmulatorHost? host = null) =>
+        string.Join(",", EmulatorCatalog.ChoicesFor(platform, host ?? EmulatorHost.Windows).Select(c => c.Choice.Key));
+
+    // ------------------------------------------------------------------ which emulators are valid
+
+    [Fact]
+    public void A_platform_offers_every_emulator_and_core_that_can_play_it_with_the_default_first()
+    {
+        Assert.Equal("retroarch/genesis_plus_gx_libretro,retroarch/picodrive_libretro,retroarch/blastem_libretro", Keys("genesis"));
+        Assert.Equal("retroarch/genesis_plus_gx_libretro,retroarch/picodrive_libretro", Keys("segacd"));
+        Assert.Equal("retroarch/picodrive_libretro", Keys("sega32"));
+        Assert.Equal("duckstation", Keys("psx"));            // a standalone emulator with no RetroArch core listed for it
+        Assert.Equal("dolphin", Keys("wii"));
+        Assert.Equal("dolphin", Keys("ngc"));
+        Assert.Equal("", Keys("zx-spectrum-next-xyz"));       // nothing plays it
+        Assert.True(EmulatorCatalog.ChoicesFor("genesis").First().IsDefault);
+        Assert.Single(EmulatorCatalog.ChoicesFor("genesis"), c => c.IsDefault);
+    }
+
+    [Fact]
+    public void Platform_aliases_are_understood_and_the_same_choices_exist_on_linux()
+    {
+        Assert.Equal(Keys("genesis"), Keys("genesis-slash-megadrive"));
+        Assert.Equal(Keys("genesis"), Keys("genesis", EmulatorHost.Linux));
+        Assert.Equal("pcsx2", Keys("ps2", EmulatorHost.Linux));
+    }
+
+    [Fact]
+    public void Every_core_offered_is_labelled_and_the_first_is_the_one_used_by_default()
+    {
+        foreach (var (platform, cores) in PlatformCatalog.RetroArchCoreOptions)
+        {
+            Assert.Equal(cores.Length, cores.Distinct().Count());
+            Assert.All(cores, c =>
+            {
+                Assert.EndsWith("_libretro", c);
+                Assert.DoesNotContain("_libretro", PlatformCatalog.CoreLabel(c));      // a real name, not the file name
+            });
+            Assert.Equal(cores[0], PlatformCatalog.RetroArchCores[platform]);
+            Assert.Equal(cores[0], PlatformCatalog.DefaultCore(platform));
+        }
+        Assert.Equal("Genesis Plus GX", PlatformCatalog.CoreLabel("genesis_plus_gx_libretro"));
+        Assert.Equal("RetroArch · PicoDrive", EmulatorCatalog.ChoicesFor("genesis").Single(c => c.Choice.Core == "picodrive_libretro").Label);
+    }
+
+    // ------------------------------------------------------------------ which one is used
+
+    [Fact]
+    public void A_games_own_choice_beats_its_platforms_which_beats_the_default()
+    {
+        Assert.Equal("genesis_plus_gx_libretro", EmulatorCatalog.Resolve("genesis", null, null)!.Choice.Core);
+        Assert.Equal("picodrive_libretro", EmulatorCatalog.Resolve("genesis", null, "retroarch/picodrive_libretro")!.Choice.Core);
+        Assert.Equal("blastem_libretro", EmulatorCatalog.Resolve("genesis", "retroarch/blastem_libretro", "retroarch/picodrive_libretro")!.Choice.Core);
+    }
+
+    [Fact]
+    public void A_choice_that_is_not_valid_is_ignored_wherever_it_came_from()
+    {
+        // Dolphin cannot play Genesis, and blastem is not a Sega CD core: both fall back
+        Assert.Equal("genesis_plus_gx_libretro", EmulatorCatalog.Resolve("genesis", "dolphin", null)!.Choice.Core);
+        Assert.Equal("genesis_plus_gx_libretro", EmulatorCatalog.Resolve("segacd", "retroarch/blastem_libretro", null)!.Choice.Core);
+        Assert.Equal("picodrive_libretro", EmulatorCatalog.Resolve("genesis", "dolphin", "retroarch/picodrive_libretro")!.Choice.Core);   // the next level still counts
+        Assert.Null(EmulatorCatalog.Resolve("zx-spectrum-next-xyz", "dolphin", null));
+        Assert.Null(EmulatorCatalog.Match(EmulatorCatalog.ChoicesFor("wii"), "retroarch/mesen_libretro"));
+    }
+
+    [Fact]
+    public void A_choice_stored_as_just_retroarch_means_its_usual_core()
+    {
+        // how the setting was written before cores could be chosen
+        Assert.Equal("genesis_plus_gx_libretro", EmulatorCatalog.Resolve("genesis", null, "retroarch")!.Choice.Core);
+        Assert.Equal("retroarch", EmulatorCatalog.ForPlatform("genesis", new Dictionary<string, string> { ["genesis"] = "retroarch" })!.Id);
+        Assert.Equal("retroarch/picodrive_libretro", EmulatorChoice.Parse("retroarch/picodrive_libretro")!.Key);
+        Assert.Equal("dolphin", EmulatorChoice.Parse("dolphin")!.Key);
+        Assert.Null(EmulatorChoice.Parse(""));
+        Assert.Null(EmulatorChoice.Parse(null));
+    }
+
+    [Fact]
+    public void The_requirement_for_a_game_uses_its_own_core_and_other_games_are_not_affected()
+    {
+        var settings = new AppSettings();
+        settings.SetEmulatorForPlatform("genesis", "retroarch/picodrive_libretro");
+        settings.SetEmulatorForGame(7, "retroarch/blastem_libretro");
+        var manager = new EmulatorManager(new AppPaths(_root), settings, EmulatorHost.Windows);
+
+        Assert.Equal("blastem_libretro", manager.GetRequirement("genesis", 7)!.Core);       // its own
+        Assert.Equal("picodrive_libretro", manager.GetRequirement("genesis", 8)!.Core);     // the platform's
+        Assert.Equal("picodrive_libretro", manager.GetRequirement("genesis")!.Core);
+        Assert.False(manager.GetRequirement("genesis", 7)!.Installed);                      // nothing is installed in a fresh folder
+        Assert.Equal("retroarch", manager.GetRequirement("genesis", 7)!.Emulator.Id);
+    }
+
+    [Fact]
+    public void The_chosen_core_is_the_one_that_is_launched()
+    {
+        var settings = new AppSettings();
+        settings.SetEmulatorForGame(7, "retroarch/picodrive_libretro");
+        var manager = new EmulatorManager(new AppPaths(_root), settings, EmulatorHost.Windows);
+        var req = manager.GetRequirement("genesis", 7)!;
+        var ctx = manager.BuildContext(req, Path.Combine(_root, "emulators", "retroarch", "retroarch.exe"), Path.Combine(_root, "Game.md"), [], 7);
+
+        Assert.EndsWith("picodrive_libretro.dll", ctx.CorePath);
+        Assert.Contains("picodrive_libretro", EmulatorCatalog.RetroArch.BuildArguments(ctx));
+    }
+
+    // ------------------------------------------------------------------ saves belong to the emulator and core
+
+    private LaunchContext Context(string core, int romId = 7) => new()
+    {
+        RomPath = Path.Combine(_root, "Sonic.md"), InstallDir = _root, ExePath = Path.Combine(_root, "retroarch.exe"), PlatformSlug = "genesis",
+        RomId = romId, BiosFiles = [], Paths = new AppPaths(_root), Host = EmulatorHost.Windows,
+        CorePath = Path.Combine(_root, "cores", core + ".dll"),
+    };
+
+    [Fact]
+    public void The_usual_core_keeps_the_folders_and_the_server_name_it_always_had()
+    {
+        var items = EmulatorCatalog.RetroArchSaves(Context("genesis_plus_gx_libretro"));
+        Assert.All(items, i => Assert.Equal("retroarch", i.Emulator));                      // as already filed on the server
+        Assert.Equal(Path.Combine(_root, "saves", "retroarch", "7", "Sonic.srm"), items[0].LocalPath);
+        Assert.Equal(Path.Combine(_root, "states", "retroarch", "7", "Sonic.state.auto"), items[1].LocalPath);
+    }
+
+    [Fact]
+    public void Another_core_gets_folders_and_a_server_name_of_its_own_so_two_cores_never_share_a_save()
+    {
+        var usual = EmulatorCatalog.RetroArchSaves(Context("genesis_plus_gx_libretro"));
+        var pico = EmulatorCatalog.RetroArchSaves(Context("picodrive_libretro"));
+
+        Assert.All(pico, i => Assert.Equal("retroarch-picodrive", i.Emulator));
+        Assert.Equal(Path.Combine(_root, "saves", "retroarch", "picodrive_libretro", "7", "Sonic.srm"), pico[0].LocalPath);
+        Assert.Equal(Path.Combine(_root, "states", "retroarch", "picodrive_libretro", "7", "Sonic.state.auto"), pico[1].LocalPath);
+        Assert.NotEqual(usual[0].LocalPath, pico[0].LocalPath);
+        Assert.NotEqual(usual[1].LocalPath, pico[1].LocalPath);
+        Assert.Equal("picodrive_libretro", pico[0].Core);
+    }
+
+    [Fact]
+    public void The_identity_used_to_find_a_games_progress_matches_what_its_saves_are_filed_under()
+    {
+        var settings = new AppSettings();
+        settings.SetEmulatorForGame(8, "retroarch/picodrive_libretro");
+        var manager = new EmulatorManager(new AppPaths(_root), settings, EmulatorHost.Windows);
+
+        Assert.Equal("retroarch", EmulatorManager.SaveIdentity(manager.GetRequirement("genesis", 7)!));
+        Assert.Equal("retroarch-picodrive", EmulatorManager.SaveIdentity(manager.GetRequirement("genesis", 8)!));
+        Assert.Equal("dolphin", EmulatorManager.SaveIdentity(manager.GetRequirement("wii", 9)!));
+        Assert.Equal(EmulatorCatalog.RetroArchSaves(Context("picodrive_libretro"))[0].Emulator, EmulatorManager.SaveIdentity(manager.GetRequirement("genesis", 8)!));
+    }
+
+    // ------------------------------------------------------------------ stored settings
+
+    [Fact]
+    public void The_choices_are_stored_and_removed_and_survive_a_restart()
+    {
+        var file = Path.Combine(_root, "settings.json");
+        var s = new AppSettings();
+        s.SetEmulatorForPlatform("genesis", "retroarch/picodrive_libretro");
+        s.SetEmulatorForGame(7, "retroarch/blastem_libretro");
+        new SettingsStore(file).Save(s);
+
+        var back = new SettingsStore(file).Load();
+        Assert.Equal("retroarch/picodrive_libretro", back.EmulatorForPlatform("genesis"));
+        Assert.Equal("retroarch/blastem_libretro", back.EmulatorForGame(7));
+        Assert.Null(back.EmulatorForGame(8));
+
+        back.SetEmulatorForGame(7, null);
+        back.SetEmulatorForPlatform("genesis", null);
+        Assert.Empty(back.EmulatorByGame);
+        Assert.Empty(back.EmulatorOverrides);
+    }
+}

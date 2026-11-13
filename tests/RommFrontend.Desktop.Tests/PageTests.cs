@@ -141,8 +141,8 @@ public sealed class PageTests
     {
         var w = Open(3);
         var page = Assert.IsType<GamesView>(CurrentPage(w));
-        var list = page.GetVisualDescendants().OfType<ListBox>().First(l => l.ItemCount == 9);
-        Assert.Equal(9, list.ItemCount);
+        var list = page.GetVisualDescendants().OfType<ListBox>().First(l => l.ItemCount == 10);
+        Assert.Equal(10, list.ItemCount);
 
         var box = page.GetVisualDescendants().OfType<TextBox>().First();
         box.Text = "mario";
@@ -151,7 +151,7 @@ public sealed class PageTests
 
         box.Text = "";
         Settle();
-        Assert.Equal(9, list.ItemCount);
+        Assert.Equal(10, list.ItemCount);
     });
 
     [Fact]

@@ -57,7 +57,6 @@ public sealed class EmulatorSettingsMenuTests
 
     private static void Clean()
     {
-        Settings.EmulatorOverrides.Remove("genesis");
         Settings.OptionsByPlatform.Clear();
         Settings.OptionsByGame.Clear();
         Settings.ExtraArgsByPlatform.Clear();
@@ -65,7 +64,7 @@ public sealed class EmulatorSettingsMenuTests
     }
 
     private static ResolvedOption Resolved(string option, int romId) =>
-        EmulatorOptionPolicy.Resolve(Settings, Dolphin, EmulatorHost.Windows, "genesis", romId).Single(r => r.Option.Id == option);
+        EmulatorOptionPolicy.Resolve(Settings, Dolphin, EmulatorHost.Windows, "wii", romId).Single(r => r.Option.Id == option);
 
     // ------------------------------------------------------------------ the wording
 
@@ -75,26 +74,26 @@ public sealed class EmulatorSettingsMenuTests
         try
         {
             Clean();
-            Assert.Equal("Default: 1x (native)", EmulatorSettingsMenu.Value(Resolved("resolution", 101), forGame: true));   // the emulator's default is named
+            Assert.Equal("Default: 1x (native)", EmulatorSettingsMenu.Value(Resolved("resolution", 301), forGame: true));   // the emulator's default is named
 
-            Settings.SetOptionForPlatform("genesis", "dolphin", "resolution", "2x");
-            Assert.Equal("2x · from the platform", EmulatorSettingsMenu.Value(Resolved("resolution", 101), forGame: true));
+            Settings.SetOptionForPlatform("wii", "dolphin", "resolution", "2x");
+            Assert.Equal("2x · from the platform", EmulatorSettingsMenu.Value(Resolved("resolution", 301), forGame: true));
             Assert.Equal("2x", EmulatorSettingsMenu.Value(Resolved("resolution", 0), forGame: false));     // the platform's own view
 
-            Settings.SetOptionForGame(101, "dolphin", "resolution", "4x");
-            Assert.Equal("4x · this game (platform: 2x)", EmulatorSettingsMenu.Value(Resolved("resolution", 101), forGame: true));
+            Settings.SetOptionForGame(301, "dolphin", "resolution", "4x");
+            Assert.Equal("4x · this game (platform: 2x)", EmulatorSettingsMenu.Value(Resolved("resolution", 301), forGame: true));
 
-            Settings.SetOptionForGame(101, "dolphin", "resolution", "2x");
-            Assert.Equal("2x · this game (same as the platform)", EmulatorSettingsMenu.Value(Resolved("resolution", 101), forGame: true));
+            Settings.SetOptionForGame(301, "dolphin", "resolution", "2x");
+            Assert.Equal("2x · this game (same as the platform)", EmulatorSettingsMenu.Value(Resolved("resolution", 301), forGame: true));
 
-            Settings.SetOptionForPlatform("genesis", "dolphin", "resolution", null);
-            Assert.Equal("2x · this game (default: 1x (native))", EmulatorSettingsMenu.Value(Resolved("resolution", 101), forGame: true));
+            Settings.SetOptionForPlatform("wii", "dolphin", "resolution", null);
+            Assert.Equal("2x · this game (default: 1x (native))", EmulatorSettingsMenu.Value(Resolved("resolution", 301), forGame: true));
 
-            Settings.SetOptionForGame(101, "dolphin", "resolution", "1x");
-            Assert.Equal("1x (native) · this game (same as the default)", EmulatorSettingsMenu.Value(Resolved("resolution", 101), forGame: true));
+            Settings.SetOptionForGame(301, "dolphin", "resolution", "1x");
+            Assert.Equal("1x (native) · this game (same as the default)", EmulatorSettingsMenu.Value(Resolved("resolution", 301), forGame: true));
 
             // an option whose default isn't known says only "Default"
-            Assert.Equal("Default", EmulatorSettingsMenu.Value(Resolved("backend", 101), forGame: true));
+            Assert.Equal("Default", EmulatorSettingsMenu.Value(Resolved("backend", 301), forGame: true));
         }
         finally { Clean(); }
     }
@@ -105,15 +104,15 @@ public sealed class EmulatorSettingsMenuTests
         try
         {
             Clean();
-            var all = () => EmulatorOptionPolicy.Resolve(Settings, Dolphin, EmulatorHost.Windows, "genesis", 101);
+            var all = () => EmulatorOptionPolicy.Resolve(Settings, Dolphin, EmulatorHost.Windows, "wii", 301);
             Assert.Equal("All default", EmulatorSettingsMenu.Summary(all(), forGame: true));
 
-            Settings.SetOptionForPlatform("genesis", "dolphin", "vsync", "on");
-            Settings.SetOptionForPlatform("genesis", "dolphin", "dualcore", "on");
+            Settings.SetOptionForPlatform("wii", "dolphin", "vsync", "on");
+            Settings.SetOptionForPlatform("wii", "dolphin", "dualcore", "on");
             Assert.Equal("2 set", EmulatorSettingsMenu.Summary(all(), forGame: false));
             Assert.Equal("2 from the platform", EmulatorSettingsMenu.Summary(all(), forGame: true));
 
-            Settings.SetOptionForGame(101, "dolphin", "vsync", "off");
+            Settings.SetOptionForGame(301, "dolphin", "vsync", "off");
             Assert.Equal("1 for this game, 1 from the platform", EmulatorSettingsMenu.Summary(all(), forGame: true));
         }
         finally { Clean(); }
@@ -125,14 +124,14 @@ public sealed class EmulatorSettingsMenuTests
         try
         {
             Clean();
-            Settings.SetOptionForPlatform("genesis", "dolphin", "vsync", "on");
-            var follow = EmulatorSettingsMenu.Choices(Resolved("vsync", 101), EmulatorHost.Windows, forGame: true);
+            Settings.SetOptionForPlatform("wii", "dolphin", "vsync", "on");
+            var follow = EmulatorSettingsMenu.Choices(Resolved("vsync", 301), EmulatorHost.Windows, forGame: true);
             Assert.Equal("Same as the platform (On)", follow[0].Label);
             Assert.Equal("check", follow[0].Icon);                      // not chosen for this game: it follows
             Assert.Equal(["On", "Off · default"], follow.Skip(1).Select(e => e.Label));   // the emulator's own default is marked
 
-            Settings.SetOptionForGame(101, "dolphin", "vsync", "off");
-            var own = EmulatorSettingsMenu.Choices(Resolved("vsync", 101), EmulatorHost.Windows, forGame: true);
+            Settings.SetOptionForGame(301, "dolphin", "vsync", "off");
+            var own = EmulatorSettingsMenu.Choices(Resolved("vsync", 301), EmulatorHost.Windows, forGame: true);
             Assert.Equal("play", own[0].Icon);
             Assert.Equal("check", own[2].Icon);                         // Off is ticked
 
@@ -162,8 +161,8 @@ public sealed class EmulatorSettingsMenuTests
         try
         {
             Clean();
-            Settings.EmulatorOverrides["genesis"] = "dolphin";
-            var w = Open(1);                                          // the platforms page, Sega Genesis selected
+            var w = Open(1);                                          // the platforms page
+            Press(w, InputAction.Right, InputAction.Right);           // Nintendo Wii, played with Dolphin
             Press(w, InputAction.Options);
             var menu = Texts(w);
             Assert.Contains("Emulator options", menu);
@@ -182,7 +181,7 @@ public sealed class EmulatorSettingsMenuTests
             Down(w, 3);                                               // Default, Auto, 1x, then 2x
             Press(w, InputAction.Accept);
 
-            Assert.Equal("2x", Settings.OptionForPlatform("genesis", "dolphin", "resolution"));
+            Assert.Equal("2x", Settings.OptionForPlatform("wii", "dolphin", "resolution"));
             Assert.Contains("2x", Texts(w));                          // back on the list, which now shows it
         }
         finally { Clean(); }
@@ -194,17 +193,17 @@ public sealed class EmulatorSettingsMenuTests
         try
         {
             Clean();
-            Settings.EmulatorOverrides["genesis"] = "dolphin";
-            Settings.SetOptionForPlatform("genesis", "dolphin", "resolution", "2x");
+            Settings.SetOptionForPlatform("wii", "dolphin", "resolution", "2x");
             var w = Open(1);
-            Press(w, InputAction.Accept);                             // Sega Genesis: Altered Beast is selected
+            Press(w, InputAction.Right, InputAction.Right);           // Nintendo Wii
+            Press(w, InputAction.Accept);                             // Wii Sports is selected
             Press(w, InputAction.Options);
             var menu = Texts(w);
             Assert.Contains("Emulator options", menu);
             Assert.Contains("1 from the platform", menu);             // it inherits the platform's choice
             Shot(w, "emulator-settings-game-options");
 
-            Down(w, 7);                                               // six progress rows, Resume point, then Emulator options
+            Down(w, 9);                                               // six progress rows, Emulator, Resume point, Wii pointer, then Emulator options
             Press(w, InputAction.Accept);
             var options = Texts(w);
             Assert.Contains("2x · from the platform", options);   // the inherited value is shown as inherited
@@ -216,8 +215,8 @@ public sealed class EmulatorSettingsMenuTests
             Down(w, 5);                                               // Same as the platform, Auto, 1x, 2x, 3x, then 4x
             Press(w, InputAction.Accept);
 
-            Assert.Equal("4x", Settings.OptionForGame(101, "dolphin", "resolution"));
-            Assert.Equal("2x", Settings.OptionForPlatform("genesis", "dolphin", "resolution"));   // the platform is untouched
+            Assert.Equal("4x", Settings.OptionForGame(301, "dolphin", "resolution"));
+            Assert.Equal("2x", Settings.OptionForPlatform("wii", "dolphin", "resolution"));   // the platform is untouched
             Assert.Contains("4x · this game (platform: 2x)", Texts(w));                      // and the difference is shown
             Shot(w, "emulator-settings-game-differs");
         }
@@ -230,37 +229,21 @@ public sealed class EmulatorSettingsMenuTests
         try
         {
             Clean();
-            Settings.EmulatorOverrides["genesis"] = "dolphin";
-            Settings.SetExtraArgsForPlatform("genesis", "dolphin", "--platform-wide");
-            Settings.SetExtraArgsForGame(101, "dolphin", "--just-this -C Graphics.Settings.InternalResolution=3 -C Dolphin.Core.OverclockEnable=True -C Dolphin.Core.Overclock=1.5 --video_backend=Vulkan");
+            Settings.SetExtraArgsForPlatform("wii", "dolphin", "--platform-wide");
+            Settings.SetExtraArgsForGame(301, "dolphin", "--just-this -C Graphics.Settings.InternalResolution=3 -C Dolphin.Core.OverclockEnable=True -C Dolphin.Core.Overclock=1.5 --video_backend=Vulkan");
             var w = Open(1);
+            Press(w, InputAction.Right, InputAction.Right);
             Press(w, InputAction.Accept);
             Press(w, InputAction.Options);
             Assert.Contains(Texts(w), t => t.StartsWith("--just-this") && t.Contains("this game (platform: --platform-wide)"));
 
-            Down(w, 8);                                               // ... Emulator options, then Extra arguments
+            Down(w, 10);                                              // ... Emulator options, then Extra arguments
             Press(w, InputAction.Accept);
             var keyboard = Texts(w);
             Assert.Contains(keyboard, t => t.StartsWith("Extra arguments for Dolphin"));
             Assert.Contains(keyboard, t => t.Contains("--just-this"));        // the game's own text, not the platform's
             Shot(w, "emulator-settings-keyboard-long");
             Assert.DoesNotContain(keyboard, t => t.Contains("--platform-wide"));
-        }
-        finally { Clean(); }
-    });
-
-    [Fact]
-    public void An_emulator_with_no_switches_still_offers_text_arguments_and_no_empty_options_list() => Headless.Run(() =>
-    {
-        try
-        {
-            Clean();
-            Settings.EmulatorOverrides["genesis"] = "melonds";
-            var w = Open(1);
-            Press(w, InputAction.Options);
-            var menu = Texts(w);
-            Assert.DoesNotContain("Emulator options", menu);
-            Assert.Contains("Extra arguments", menu);
         }
         finally { Clean(); }
     });

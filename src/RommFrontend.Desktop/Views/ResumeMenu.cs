@@ -46,7 +46,7 @@ internal static class ResumeMenu
     public static string Explain(ResumeStatus status) =>
         status.Note + " A game's own saves always sync, whatever you choose here.";
 
-    /// <summary>The emulator that plays a platform on this computer, or null.</summary>
-    public static EmulatorDefinition? EmulatorFor(AppServices svc, string? platformSlug) =>
-        string.IsNullOrEmpty(platformSlug) ? null : svc.Emulators.GetRequirement(platformSlug)?.Emulator;
+    /// <summary>The emulator that plays a platform on this computer (or, with a game, that game: its own choice wins), or null.</summary>
+    public static EmulatorDefinition? EmulatorFor(AppServices svc, string? platformSlug, int romId = 0) =>
+        string.IsNullOrEmpty(platformSlug) ? null : svc.Emulators.GetRequirement(platformSlug, romId)?.Emulator;
 }

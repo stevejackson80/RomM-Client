@@ -34,18 +34,28 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         return Directory.EnumerateFiles(dir, name, options).FirstOrDefault();
     }
 
-    private static string? CoreFor(EmulatorDefinition e, string platformSlug) =>
-        e.IsRetroArch && PlatformCatalog.RetroArchCores.TryGetValue(PlatformCatalog.Canonical(platformSlug), out var c) ? c : null;
+    private string? CorePath(EmulatorDefinition e, string? core) =>
+        core is null ? null : Path.Combine(InstallDir(e), "cores", core + "." + Host.LibraryExtension);
 
-    private string? CorePath(EmulatorDefinition e, string platformSlug) =>
-        CoreFor(e, platformSlug) is { } c ? Path.Combine(InstallDir(e), "cores", c + "." + Host.LibraryExtension) : null;
-
-    public EmulatorRequirement? GetRequirement(string platformSlug)
+    /// <summary>
+    /// What a game's saves and resume points are filed under on the server for an emulator: its id ("dolphin"), and for RetroArch
+    /// "retroarch" for the platform's usual core or "retroarch-picodrive" and so on for any other. Progress made with one is
+    /// not seen by another, which is why changing the emulator warns first.
+    /// </summary>
+    public static string SaveIdentity(EmulatorRequirement req)
     {
-        var e = EmulatorCatalog.ForPlatform(platformSlug, settings.EmulatorOverrides, Host);
-        if (e is null) return null;
-        var core = CoreFor(e, platformSlug);
-        var installed = FindExe(e) != null && (core is null || File.Exists(CorePath(e, platformSlug)));
+        if (!req.Emulator.IsRetroArch) return req.Emulator.Id;
+        return req.Core is { } core && core != PlatformCatalog.DefaultCore(req.PlatformSlug) ? "retroarch-" + core.Replace("_libretro", "") : "retroarch";
+    }
+
+    /// <summary>What plays a game: its own choice, else its platform's, else the default (pass romId 0 for the platform alone).</summary>
+    public EmulatorRequirement? GetRequirement(string platformSlug, int romId = 0)
+    {
+        var chosen = EmulatorCatalog.Resolve(platformSlug, romId > 0 ? settings.EmulatorForGame(romId) : null, settings.EmulatorForPlatform(platformSlug), Host);
+        if (chosen is null) return null;
+        var e = chosen.Emulator;
+        var core = chosen.Choice.Core;
+        var installed = FindExe(e) != null && (core is null || File.Exists(CorePath(e, core)));
         return new EmulatorRequirement(e, platformSlug, core, installed);
     }
 
@@ -70,7 +80,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
                     Path.Combine(dir, "info"), "Downloading core info", progress, ct, flatten: false);
         }
 
-        if (req.Core is { } core && !File.Exists(CorePath(e, req.PlatformSlug)))
+        if (req.Core is { } core && !File.Exists(CorePath(e, core)))
         {
             var file = core + "." + Host.LibraryExtension + ".zip";
             await DownloadAndExtractAsync(CoreDownloadUrl(Host, core), file, Path.Combine(dir, "cores"), $"Downloading core {core}", progress, ct, flatten: false);
@@ -187,7 +197,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
             InstallDir = Path.GetDirectoryName(exe)!,
             ExePath = exe,
             PlatformSlug = req.PlatformSlug,
-            CorePath = e.IsRetroArch && CorePath(e, req.PlatformSlug) is { } core ? AsciiLaunchPath.Resolve(core) : CorePath(e, req.PlatformSlug),
+            CorePath = e.IsRetroArch && CorePath(e, req.Core) is { } core ? AsciiLaunchPath.Resolve(core) : CorePath(e, req.Core),
             Host = Host,
             Gamepad = gamepad,
             WiiPointer = settings.WiiPointerFor(romId),

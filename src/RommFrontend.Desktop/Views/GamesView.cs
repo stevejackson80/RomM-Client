@@ -604,8 +604,19 @@ public sealed partial class GamesView : UserControl, IView
                 new("play", "Now playing", u.NowPlaying ? "On" : "Off"),
             };
             // Settings that stay on this computer, below the progress that is saved to the server.
-            var emulator = ResumeMenu.EmulatorFor(_svc, rom.PlatformSlug);
+            var emulator = ResumeMenu.EmulatorFor(_svc, rom.PlatformSlug, rom.Id);   // this game's own choice, else its platform's
             var resume = ResumePolicy.Resolve(_svc.Settings, emulator, _svc.Emulators.Host, rom.PlatformSlug ?? "", rom.Id);
+            var emulatorRow = -1;
+            var emulatorChoices = EmulatorCatalog.ChoicesFor(rom.PlatformSlug ?? "", _svc.Emulators.Host);
+            if (emulatorChoices.Count > 0)
+            {
+                var slugNow = rom.PlatformSlug ?? "";
+                var current = EmulatorCatalog.Resolve(slugNow, _svc.Settings.EmulatorForGame(rom.Id), _svc.Settings.EmulatorForPlatform(slugNow), _svc.Emulators.Host)!;
+                emulatorRow = entries.Count;
+                entries.Add(new("play", "Emulator", EmulatorChoiceMenu.Value(current,
+                    EmulatorCatalog.Match(emulatorChoices, _svc.Settings.EmulatorForGame(rom.Id)) is not null,
+                    EmulatorCatalog.Match(emulatorChoices, _svc.Settings.EmulatorForPlatform(slugNow)) is not null, forGame: true)));
+            }
             var resumeRow = -1;
             if (emulator is not null)
             {
@@ -636,6 +647,12 @@ public sealed partial class GamesView : UserControl, IView
             var pick = await _host.ShowMenuAsync("Options", entries,
                 g.Title + (entries.Count > 6 ? " · progress is saved to your RomM server, the other settings on this computer" : " · progress is saved to your RomM server"));
             if (pick < 0) return;
+
+            if (pick == emulatorRow)
+            {
+                await new EmulatorChoiceMenu(_svc, _host).ChooseForGameAsync(rom);
+                continue;   // nothing to send to the server
+            }
 
             if (pick == optionsRow && emulator is not null)
             {
