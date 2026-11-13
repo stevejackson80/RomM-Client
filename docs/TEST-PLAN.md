@@ -179,6 +179,7 @@ If any of these fail, stop and report before going further.
 |---|---|---|
 | Dolphin (GC/Wii) | *Show frame rate* = On; *Internal resolution* = 2x/4x; *Widescreen hack*; *Graphics backend* | FPS counter appears; picture sharper; command line contains `-C Graphics.Settings.…` |
 | Xenia | *Wait for vertical sync*, *Render resolution* 2x, *Frame rate limit* 30 | Command line has `--vsync=false`, `--draw_resolution_scale_x=2`, `--framerate_limit=30` |
+| Xenia | *Controller input* SDL, *Stick dead zone* Medium, *Controller vibration* Off | Command line has `--hid=sdl`, `--left_stick_deadzone_percentage=0.1 --right_stick_deadzone_percentage=0.1`, `--vibration=false`. With Steam running and a PlayStation pad, SDL or XInput (not Automatic) stops the doubled steering input. |
 | PCSX2 | *Internal resolution* 2x, *Aspect ratio* 16:9, *Fast boot* | `PCSX2.ini` `[EmuCore/GS]` `upscale_multiplier`, `AspectRatio`; command line `-fastboot` |
 | DuckStation | *Internal resolution* 3x, *Geometry correction (PGXP)* | `settings.ini` `[GPU]` `ResolutionScale`, `PGXPEnable`; visible in the game |
 | RetroArch | *Smooth the picture*, *Whole-number scaling*, *Rewind*, *Detailed log* | `retroarch.cfg` `video_smooth`, `video_scale_integer`, `rewind_enable`; command line `--verbose` |
