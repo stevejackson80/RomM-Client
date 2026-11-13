@@ -49,12 +49,10 @@ public sealed class EmulatorOptionTests : IDisposable
     }
 
     [Fact]
-    public void The_emulators_with_real_command_line_switches_offer_them_and_the_rest_keep_text_arguments_only()
+    public void Every_emulator_offers_options_and_the_text_arguments_are_for_anything_else()
     {
-        foreach (var id in new[] { "dolphin", "xenia", "pcsx2", "duckstation", "retroarch", "azahar", "rpcs3" })
-            Assert.NotEmpty(EmulatorCatalog.ById(id)!.Options);
-        foreach (var id in new[] { "melonds", "cemu", "xemu", "ppsspp" })
-            Assert.Empty(EmulatorCatalog.ById(id)!.Options);
+        foreach (var e in EmulatorCatalog.All)
+            Assert.NotEmpty(e.Options);
     }
 
     [Fact]

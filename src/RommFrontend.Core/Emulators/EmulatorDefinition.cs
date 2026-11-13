@@ -170,4 +170,6 @@ public enum ConfigFormat
     Flat,
     /// <summary>Two-level YAML (RPCS3's config.yml).</summary>
     Yaml,
+    /// <summary>XML under a root element (Cemu's settings.xml): the section is the path of parent elements ("Graphic"), the key an element in it.</summary>
+    Xml,
 }

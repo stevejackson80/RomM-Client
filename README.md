@@ -249,8 +249,12 @@ wrote. Some are command-line switches; others are values the app writes into the
 | Azahar (3DS) | File: graphics API (OpenGL / Vulkan), sound emulation, sound output, sound stretching, keep sound at full speed, separate-thread drawing, accurate shader maths, internal resolution, vertical sync, whole-number scaling, background shader building, speed limit, swap the screens |
 | RPCS3 (PS3) | File: resolution scale, anisotropic filtering, multithreaded graphics |
 | RetroArch | Detailed log; file: vertical sync, smoothing, whole-number scaling, rewind, run-ahead |
+| PPSSPP (PSP) | File: rendering resolution, texture filtering, anisotropic filtering, vertical sync, frame skipping, sound |
+| melonDS (DS) | File: 3D renderer (software / OpenGL / OpenGL compute), OpenGL resolution, threaded software renderer, JIT, screen layout, screen sizes, rotation, whole-number scaling, swap the screens |
+| Cemu (Wii U) | File (XML): graphics API, vertical sync, background shader building, upscaling filter, full-screen picture |
+| xemu (Xbox) | File: render resolution, aspect ratio, fit to the window, vertical sync |
 
-PPSSPP, melonDS, Cemu and xemu don't have options yet, so only text arguments are offered for them.
+Every emulator has options; the text arguments are for anything the lists don't cover.
 
 **Settings-file options and the shared file.** An emulator has one settings file for all its games, so the app puts back what
 it changed: when a game (or its platform) chooses a value, the app remembers that it wrote it; when the next game chooses

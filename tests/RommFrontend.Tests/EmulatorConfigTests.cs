@@ -143,6 +143,123 @@ public sealed class EmulatorConfigTests : IDisposable
     }
 
     [Fact]
+    public void Cemus_xml_settings_file_gets_the_elements_it_needs_and_keeps_everything_else()
+    {
+        var portable = Path.Combine(_root, "portable");
+        Directory.CreateDirectory(portable);
+        File.WriteAllText(Path.Combine(portable, "settings.xml"),
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<content>\n\t<check_update>false</check_update>\n\t<Graphic>\n\t\t<api>1</api>\n\t\t<VSync>0</VSync>\n\t</Graphic>\n</content>\n");
+        var s = new AppSettings();
+        s.SetOptionForGame(4, "cemu", "api", "opengl");
+        s.SetOptionForGame(4, "cemu", "vsync", "on");
+        s.SetOptionForGame(4, "cemu", "upscale", "nearest");     // not in the file yet: created
+
+        EmulatorConfigApplier.Apply(s, Emu("cemu"), Context("wiiu", 4));
+
+        var xml = System.Xml.Linq.XDocument.Load(Path.Combine(portable, "settings.xml"));
+        var graphic = xml.Root!.Element("Graphic")!;
+        Assert.Equal("0", graphic.Element("api")!.Value);                 // OpenGL
+        Assert.Equal("1", graphic.Element("VSync")!.Value);
+        Assert.Equal("3", graphic.Element("UpscaleFilter")!.Value);       // nearest neighbour
+        Assert.Equal("false", xml.Root.Element("check_update")!.Value);   // untouched
+        Assert.Equal("content", xml.Root.Name.LocalName);
+
+        // a later game that asks for nothing gets Cemu's own defaults back
+        EmulatorConfigApplier.Apply(s, Emu("cemu"), Context("wiiu", 5));
+        var back = System.Xml.Linq.XDocument.Load(Path.Combine(portable, "settings.xml")).Root!.Element("Graphic")!;
+        Assert.Equal("1", back.Element("api")!.Value);                    // Vulkan
+        Assert.Equal("0", back.Element("VSync")!.Value);
+        Assert.Equal("2", back.Element("UpscaleFilter")!.Value);          // Hermite
+    }
+
+    [Fact]
+    public void Cemus_file_is_created_with_a_root_when_it_does_not_exist_yet()
+    {
+        var path = Path.Combine(_root, "new", "settings.xml");
+        EmulatorConfigApplier.Write(ConfigFormat.Xml, path, [new ConfigWrite("Graphic", "api", "0"), new ConfigWrite("Audio", "delay", "3")]);
+        var xml = System.Xml.Linq.XDocument.Load(path);
+        Assert.Equal("0", xml.Root!.Element("Graphic")!.Element("api")!.Value);
+        Assert.Equal("3", xml.Root.Element("Audio")!.Element("delay")!.Value);
+    }
+
+    [Fact]
+    public void Melonds_3d_renderer_choice_writes_the_renderer_and_whether_opengl_is_used_and_nested_sections_are_found()
+    {
+        Write("melonDS.toml", "[3D]\nRenderer = 0\n[3D.GL]\nScaleFactor = 1\n[Instance0.Window0]\nScreenLayout = 0\nScreenSizing = 0\n[JIT]\nEnable = false\n[Screen]\nUseGL = false\n");
+        var s = new AppSettings();
+        s.SetOptionForPlatform("nds", "melonds", "renderer", "opengl-compute");
+        s.SetOptionForPlatform("nds", "melonds", "scale", "3x");
+        s.SetOptionForPlatform("nds", "melonds", "layout", "horizontal");
+        s.SetOptionForPlatform("nds", "melonds", "jit", "on");
+
+        EmulatorConfigApplier.Apply(s, Emu("melonds"), Context("nds", 1));
+
+        var ini = new IniFile(Path.Combine(_root, "melonDS.toml"));
+        Assert.Equal("2", ini.Get("3D", "Renderer"));                    // software 0, OpenGL 1, OpenGL compute 2
+        Assert.Equal("true", ini.Get("Screen", "UseGL"));
+        Assert.Equal("3", ini.Get("3D.GL", "ScaleFactor"));
+        Assert.Equal("2", ini.Get("Instance0.Window0", "ScreenLayout")); // natural 0, vertical 1, horizontal 2, hybrid 3
+        Assert.Equal("0", ini.Get("Instance0.Window0", "ScreenSizing")); // untouched
+        Assert.Equal("true", ini.Get("JIT", "Enable"));
+
+        EmulatorConfigApplier.Apply(s, Emu("melonds"), Context("nds", 2));   // clear nothing: platform choices still apply
+        s.SetOptionForPlatform("nds", "melonds", "renderer", null);
+        EmulatorConfigApplier.Apply(s, Emu("melonds"), Context("nds", 2));
+        var after = new IniFile(Path.Combine(_root, "melonDS.toml"));
+        Assert.Equal("0", after.Get("3D", "Renderer"));                  // back to software
+        Assert.Equal("false", after.Get("Screen", "UseGL"));
+    }
+
+    [Fact]
+    public void Ppsspp_values_go_into_graphics_and_sound()
+    {
+        Write("memstick/PSP/SYSTEM/ppsspp.ini", "[General]\nFirstRun = False\n[Graphics]\nInternalResolution = 0\nFullScreen = True\n");
+        var s = new AppSettings();
+        s.SetOptionForGame(6, "ppsspp", "resolution", "4x");
+        s.SetOptionForGame(6, "ppsspp", "vsync", "off");
+        s.SetOptionForGame(6, "ppsspp", "sound", "off");
+        s.SetOptionForGame(6, "ppsspp", "frameskip", "2");
+
+        EmulatorConfigApplier.Apply(s, Emu("ppsspp"), Context("psp", 6));
+
+        var ini = new IniFile(Path.Combine(_root, "memstick", "PSP", "SYSTEM", "ppsspp.ini"));
+        Assert.Equal("4", ini.Get("Graphics", "InternalResolution"));
+        Assert.Equal("False", ini.Get("Graphics", "VerticalSync"));
+        Assert.Equal("2", ini.Get("Graphics", "FrameSkip"));
+        Assert.Equal("False", ini.Get("Sound", "Enable"));
+        Assert.Equal("True", ini.Get("Graphics", "FullScreen"));        // untouched
+    }
+
+    [Fact]
+    public void Xemu_strings_are_written_as_toml_strings()
+    {
+        Write("xemu.toml", "[display.ui]\naspect_ratio = 'auto'\n[display.quality]\nsurface_scale = 1\n");
+        var s = new AppSettings();
+        s.SetOptionForPlatform("xbox", "xemu", "aspect", "16-9");
+        s.SetOptionForPlatform("xbox", "xemu", "scale", "2x");
+
+        EmulatorConfigApplier.Apply(s, Emu("xemu"), Context("xbox", 3));
+
+        var ini = new IniFile(Path.Combine(_root, "xemu.toml"));
+        Assert.Equal("'16x9'", ini.Get("display.ui", "aspect_ratio"));  // quoted: xemu would reject a bare word
+        Assert.Equal("2", ini.Get("display.quality", "surface_scale"));
+    }
+
+    [Fact]
+    public void The_values_for_the_newer_emulators_use_the_numbers_their_sources_define()
+    {
+        var melon = Emu("melonds").Options.ToDictionary(o => o.Id);
+        Assert.Equal(["0", "1", "2"], melon["renderer"].Choices.Select(c => c.Config!.Single(w => w.Key == "Renderer").Value));
+        Assert.Equal(["0", "1", "2", "3"], melon["layout"].Choices.Select(c => c.Config!.Single().Value));
+        Assert.Equal(["0", "1", "2", "4", "5"], melon["sizing"].Choices.Select(c => c.Config!.Single().Value));   // 3 is "auto", which the layout code ignores
+        Assert.Equal("software", melon["renderer"].DefaultValue);
+        Assert.Equal(["1", "0"], Emu("cemu").Options.Single(o => o.Id == "api").Choices.Select(c => c.Config!.Single().Value));   // Vulkan 1, OpenGL 0
+        Assert.Equal("vulkan", Emu("cemu").Options.Single(o => o.Id == "api").DefaultValue);
+        Assert.Equal("auto", Emu("ppsspp").Options.Single(o => o.Id == "resolution").DefaultValue);
+        Assert.Equal("on", Emu("xemu").Options.Single(o => o.Id == "vsync").DefaultValue);
+    }
+
+    [Fact]
     public void Pcsx2_values_go_into_its_own_sections()
     {
         Write("inis/PCSX2.ini", "[UI]\nSettingsVersion = 1\n[EmuCore/GS]\nupscale_multiplier = 1\nAspectRatio = Auto 4:3/3:2\n");

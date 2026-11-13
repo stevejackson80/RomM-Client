@@ -248,20 +248,4 @@ public sealed class EmulatorSettingsMenuTests
         }
         finally { Clean(); }
     });
-
-    [Fact]
-    public void An_emulator_with_no_switches_still_offers_text_arguments_and_no_empty_options_list() => Headless.Run(() =>
-    {
-        try
-        {
-            Clean();
-            Settings.EmulatorOverrides["genesis"] = "melonds";
-            var w = Open(1);
-            Press(w, InputAction.Options);
-            var menu = Texts(w);
-            Assert.DoesNotContain("Emulator options", menu);
-            Assert.Contains("Extra arguments", menu);
-        }
-        finally { Clean(); }
-    });
 }
