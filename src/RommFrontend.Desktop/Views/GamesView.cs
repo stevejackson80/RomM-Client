@@ -268,11 +268,14 @@ public sealed partial class GamesView : UserControl, IView
         // The selected card grows a little to the right; the right margin leaves room so the ring isn't cut off by the list's edge.
         var row = new Grid { Height = 88, Margin = new Thickness(0, 3, 26, 3), Children = { card }, Tag = g };
 
+        void ApplyGrowth() => card.RenderTransform = g.Selected ? new ScaleTransform(SelectedGrowth(card.Bounds.Width), 1.03) : null;
+        card.SizeChanged += (_, _) => ApplyGrowth();   // the growth is a fixed number of pixels, so it follows the window width
+
         void Sync()
         {
             ring.Opacity = g.Selected ? 1 : 0;
             wash.Opacity = g.Selected ? 0.2 : 0;
-            card.RenderTransform = g.Selected ? new ScaleTransform(1.015, 1.03) : null;
+            ApplyGrowth();
             thumb.Source = g.Thumb;
             meta.Text = g.Meta;
             downloaded.IsVisible = g.Cached;
@@ -352,6 +355,12 @@ public sealed partial class GamesView : UserControl, IView
         _searchBox.PlaceholderText = "Search games…";
         UpdateSoundCard();
     }
+
+    /// <summary>
+    /// How much wider the selected game's card is drawn. A fixed 14 pixels to the right however wide the window is (a percentage
+    /// grew past the room left for it on wide screens and the highlight was cut off by the list's edge).
+    /// </summary>
+    internal static double SelectedGrowth(double cardWidth) => 1 + 14.0 / Math.Max(cardWidth, 200);
 
     public void OnShown()
     {
