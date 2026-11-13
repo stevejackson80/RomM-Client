@@ -68,9 +68,11 @@ internal sealed class EmulatorChoiceMenu(AppServices services, MainWindow ui, Fu
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(6));
             var saves = await services.Client.GetSavesAsync(rom.Id, cts.Token);
-            if (saves.Any(s => string.Equals(s.Emulator, identity, StringComparison.OrdinalIgnoreCase))) return true;
+            var legacy = EmulatorManager.LegacySaveIdentity(req);
+            bool Mine(string? e) => string.Equals(e, identity, StringComparison.OrdinalIgnoreCase) || (legacy is not null && string.Equals(e, legacy, StringComparison.OrdinalIgnoreCase));
+            if (saves.Any(s => Mine(s.Emulator))) return true;
             var states = await services.Client.GetStatesAsync(rom.Id, cts.Token);
-            return states.Any(s => string.Equals(s.Emulator, identity, StringComparison.OrdinalIgnoreCase));
+            return states.Any(s => Mine(s.Emulator));
         }
         catch (Exception ex) when (ex is OperationCanceledException or RommApiException or HttpRequestException) { return false; }
     }

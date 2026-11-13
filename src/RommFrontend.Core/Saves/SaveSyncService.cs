@@ -78,14 +78,16 @@ public sealed class SaveSyncService
         if (item.Kind == SaveKind.Save)
         {
             var s = saves?.Where(x => string.Equals(x.Slot, item.Slot, StringComparison.OrdinalIgnoreCase)
-                                       && (x.Emulator is null || string.Equals(x.Emulator, item.Emulator, StringComparison.OrdinalIgnoreCase)))
+                                       && (x.Emulator is null || string.Equals(x.Emulator, item.Emulator, StringComparison.OrdinalIgnoreCase)
+                                           || (item.LegacyEmulator is not null && string.Equals(x.Emulator, item.LegacyEmulator, StringComparison.OrdinalIgnoreCase))))
                            .OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
             return s is null ? null : new ServerCopy(s.Id, s.Stamp, s.ContentHash, s.UpdatedAt, s.FileSizeBytes, s.OriginDeviceId);
         }
         // A resume point belongs to the emulator (and RetroArch core) that made it: another one cannot load it, so a state
         // with the same file name from a different emulator is not this item's copy.
         var st = states?.Where(x => string.Equals(x.FileName, item.ServerFileName, StringComparison.OrdinalIgnoreCase)
-                                    && (x.Emulator is null || string.Equals(x.Emulator, item.Emulator, StringComparison.OrdinalIgnoreCase)))
+                                    && (x.Emulator is null || string.Equals(x.Emulator, item.Emulator, StringComparison.OrdinalIgnoreCase)
+                                        || (item.LegacyEmulator is not null && string.Equals(x.Emulator, item.LegacyEmulator, StringComparison.OrdinalIgnoreCase))))
                         .OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
         return st is null ? null : new ServerCopy(st.Id, st.Stamp, null, st.UpdatedAt, st.FileSizeBytes, null);
     }
@@ -357,7 +359,7 @@ public sealed class SaveSyncService
 
     // ------------------------------------------------------------------ what was last in step
 
-    private static string Key(int romId, SaveItem item) => $"{romId}|{item.Kind}|{item.Slot}|{item.Emulator}";
+    private static string Key(int romId, SaveItem item) => $"{romId}|{item.Kind}|{item.Slot}|{item.LegacyEmulator ?? item.Emulator}";   // the old name keeps existing sync records valid
 
     public SyncRecord? GetRecord(int romId, SaveItem item)
     {

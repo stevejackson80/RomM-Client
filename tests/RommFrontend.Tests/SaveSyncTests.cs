@@ -261,6 +261,19 @@ public sealed class SaveSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task Progress_filed_under_the_old_retroarch_name_is_still_found_for_the_usual_core()
+    {
+        WriteLocal(StateFile, "filed by an older version");
+        await Service().PushChangesAsync(Rom, [StateItem], default);          // StateItem is filed as plain "retroarch"
+        var named = new SaveItem("autostate", SaveKind.State, StateFile, "retroarch-genesis_plus_gx", "genesis_plus_gx_libretro", LegacyEmulator: "retroarch");
+
+        var check = await Service().InspectAsync(Rom, [named], default);
+
+        Assert.NotNull(check.Items[0].Server);
+        Assert.Equal(SaveAction.None, check.Items[0].Action);                  // the same file: nothing to ask
+    }
+
+    [Fact]
     public async Task A_resume_point_from_another_emulator_is_not_offered_as_this_ones()
     {
         // The same file name under a different RetroArch core: it cannot be loaded, so it must not be offered or downloaded.
@@ -404,7 +417,7 @@ public sealed class SaveSyncTests : IDisposable
         Assert.Equal(Path.Combine(_root, "saves", "retroarch", "121", "Pokemon Emerald Version.srm"), save.LocalPath);
         Assert.Equal(Path.Combine(_root, "states", "retroarch", "121", "Pokemon Emerald Version.state.auto"), state.LocalPath);
         Assert.Equal("autosave", save.Slot);
-        Assert.Equal("retroarch", save.Emulator);
+        Assert.Equal("retroarch-mgba", save.Emulator);
         Assert.Equal("mgba_libretro", save.Core);
 
         var cfg = File.ReadAllText(Path.Combine(install, "retroarch.cfg"));
