@@ -316,7 +316,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
         var req = _svc.Emulators.GetRequirement(p.Slug);
         return req is null ? "No emulator available"
              : req.Installed ? $"Plays with {req.Emulator.Name}"
-             : $"Needs {req.Emulator.Name} (installs on first play)";
+             : $"Needs {req.Emulator.Name} (download it from Options, or it installs on first play)";
     }
 
     private async Task LoadIconsAsync(List<PlatformItem> items)
@@ -549,9 +549,22 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
                 textRow = entries.Count;
                 entries.Add(new("menu", "Extra arguments", settings.TextRowValue(emulator, slug, 0)));
             }
+            // An emulator that is not on this computer yet can be downloaded now, so the first game does not have to wait for it.
+            var needs = _svc.Emulators.GetRequirement(slug);
+            var downloadRow = -1;
+            if (needs is { Installed: false })
+            {
+                downloadRow = entries.Count;
+                entries.Add(new("download", $"Download {EmulatorName(needs)}", needs.Emulator.ApproxSizeFor(_svc.Emulators.Host)));
+            }
             var pick = await _host.ShowMenuAsync("Options", entries,
                 item.Title + " · these apply to every game here unless a game has its own choice");
             if (pick < 0) return;
+            if (pick == downloadRow && needs is not null)
+            {
+                await DownloadEmulatorAsync(item, needs);
+                continue;
+            }
             if (pick == optionsRow && emulator is not null)
             {
                 await settings.ShowOptionsAsync(emulator, slug, 0, item.Title);
@@ -579,6 +592,33 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
             _svc.Settings.SetResumeForPlatform(slug, ResumeMenu.Choices[chosen]);
             _svc.SaveSettings();
         }
+    }
+
+    /// <summary>"RetroArch · Genesis Plus GX": the emulator and, for RetroArch, the core this platform uses.</summary>
+    private static string EmulatorName(EmulatorRequirement req) =>
+        req.Core is { } core ? $"{req.Emulator.Name} · {PlatformCatalog.CoreLabel(core)}" : req.Emulator.Name;
+
+    /// <summary>Downloads and sets up the platform's emulator now (the same install a first game would do), after asking.</summary>
+    private async Task DownloadEmulatorAsync(PlatformItem item, EmulatorRequirement req)
+    {
+        var what = EmulatorName(req);
+        var go = await _host.ChoiceAsync("Download emulator?",
+            $"{what} ({req.Emulator.ApproxSizeFor(_svc.Emulators.Host)}) will be downloaded from its official source and set up, ready for {item.Title}.",
+            0, ["Download", "Cancel"]);
+        if (go != 0) return;
+
+        using var install = _host.BeginProgress($"Installing {req.Emulator.Name}");
+        try { await _svc.Emulators.InstallAsync(req, install, install.Token); }
+        catch (OperationCanceledException) { return; }
+        catch (Exception ex)
+        {
+            install.Dispose();
+            await _host.ChoiceAsync("Couldn't install the emulator", ex.Message, "OK");
+            return;
+        }
+        install.Dispose();
+        Reload();   // "Plays with ..." instead of "Needs ..."
+        await _host.ChoiceAsync("Emulator ready", $"{what} is installed. Games on {item.Title} can start straight away.", "OK");
     }
 
     private void Open()

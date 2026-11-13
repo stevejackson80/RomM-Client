@@ -596,6 +596,22 @@ public sealed partial class GamesView : UserControl, IView
         _statsCard.IsVisible = true;
     }
 
+    /// <summary>Downloads the game to this computer now (what pressing play would do first), with progress and a way to cancel.</summary>
+    private async Task DownloadGameAsync(GameItem g)
+    {
+        using var progress = _host.BeginProgress($"Downloading {g.Title}");
+        try { await _svc.Cache.EnsureRomAsync(g.Rom, progress, progress.Token); }
+        catch (OperationCanceledException) { return; }
+        catch (Exception ex)
+        {
+            progress.Dispose();
+            await _host.ChoiceAsync("Couldn't download the game", ex.Message, "OK");
+            return;
+        }
+        g.Cached = true;   // the tick beside it in the list
+        UpdateChips();
+    }
+
     /// <summary>Edit status, completion, rating, difficulty and flags; each change is saved to the server straight away.</summary>
     private async Task EditProgressAsync(GameItem g)
     {
@@ -663,15 +679,23 @@ public sealed partial class GamesView : UserControl, IView
                 saveRow = entries.Count;
                 entries.Add(new("back", "Delete local save", "Start this game over on this computer; a backup is kept", Danger: true));
             }
+            var downloadRow = -1;
             if (_svc.Cache.IsRomCached(rom))
             {
                 removeRow = entries.Count;
                 entries.Add(new("back", "Remove downloaded game", "Frees disk space; it downloads again when played", Danger: true));
             }
+            else
+            {
+                downloadRow = entries.Count;   // fetch it now, so it starts at once when played
+                var size = Format.Bytes(rom.FsSizeBytes);
+                entries.Add(new("download", "Download game", size.Length > 0 ? $"{size} · starts at once when played" : "Starts at once when played"));
+            }
             var pick = await _host.ShowMenuAsync("Options", entries,
                 g.Title + (entries.Count > 6 ? " · progress is saved to your RomM server, the other settings on this computer" : " · progress is saved to your RomM server"));
             if (pick < 0) return;
 
+            if (pick == downloadRow) { await DownloadGameAsync(g); continue; }
             if (pick == saveRow) { await gameData.RemoveLocalSaveAsync(rom); continue; }
             if (pick == removeRow)
             {

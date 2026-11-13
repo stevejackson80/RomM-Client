@@ -90,4 +90,29 @@ public sealed class PlatformsPageTests
         Press(w, InputAction.Up);                            // the bar takes the highlight; the platform stays
         Assert.Equal("Nintendo Wii", Page(w).SelectedTitle);
     });
+
+    // ------------------------------------------------------------------ downloading ahead of time
+
+    [Fact]
+    public void An_emulator_that_is_not_installed_can_be_downloaded_from_the_platforms_options() => Headless.Run(() =>
+    {
+        var w = Open();
+        Assert.Contains(Texts(w), t => t.Contains("download it from Options"));          // the panel says so
+
+        Press(w, InputAction.Right, InputAction.Right);                                // Sega Genesis (RetroArch, not installed here)
+        Press(w, InputAction.Options);
+        var menu = Texts(w);
+        Assert.Contains("Download RetroArch · Genesis Plus GX", menu);
+        Assert.Contains("~200 MB", menu);
+
+        Press(w, InputAction.Down, InputAction.Down, InputAction.Down, InputAction.Down, InputAction.Accept);   // the download row
+        var question = Texts(w);
+        Assert.Contains("Download emulator?", question);
+        Assert.Contains(question, t => t.Contains("will be downloaded from its official source"));
+
+        Press(w, InputAction.Back);                                                    // not now
+        Assert.DoesNotContain("Download emulator?", Texts(w));
+        Assert.Contains("Options", Texts(w));                                          // back in the platform's options
+        Press(w, InputAction.Back);
+    });
 }
