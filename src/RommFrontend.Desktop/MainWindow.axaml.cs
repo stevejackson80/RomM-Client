@@ -38,6 +38,7 @@ public partial class MainWindow : Window
     /// <summary>Starts games in their emulators.</summary>
     internal PlayService Play { get; }
     internal UpdateFlow Updates { get; set; }
+    private Point? _lastPointer;
     private IReadOnlyList<Hint> _hints = [];
 
     private const int SearchTab = 3;
@@ -69,6 +70,16 @@ public partial class MainWindow : Window
         AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Tunnel);
         AddHandler(TextInputEvent, OnTextInput, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, (_, _) => SetDevice(InputSource.KeyboardMouse), RoutingStrategies.Tunnel);
+        UiCursor.SetPadInUse(false);   // a new window starts with the mouse
+        UiCursor.Follow(this);
+        // Moving the mouse brings the pointer back; a nudge of a pixel or two (a hand resting on it) does not.
+        AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            var at = e.GetPosition(this);
+            if (_lastPointer is { } last && Math.Abs(at.X - last.X) + Math.Abs(at.Y - last.Y) < 3) return;
+            _lastPointer = at;
+            SetDevice(InputSource.KeyboardMouse);
+        }, RoutingStrategies.Tunnel);
         DialogLayer.PointerPressed += (_, e) =>
         {
             if (e.Source == DialogLayer && _dialogs.Count > 0 && _dialogs.Peek() is MenuPanel m) m.Handle(InputAction.Back);
@@ -145,6 +156,7 @@ public partial class MainWindow : Window
     {
         if (_device == device) return;
         _device = device;
+        UiCursor.SetPadInUse(device != InputSource.KeyboardMouse);   // no pointer while a controller is in use
         ShowHints();
         UpdateTabs();
         (ViewHost.Content as IView)?.OnDeviceChanged(device);

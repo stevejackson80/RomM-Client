@@ -145,8 +145,8 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
                 key.Visual = new Border
                 {
                     Height = 52, Margin = new Thickness(3, 0, 3, 0), CornerRadius = new CornerRadius(8),
-                    BorderThickness = new Thickness(2), Child = key.Text, Cursor = new Cursor(StandardCursorType.Hand),
-                };
+                    BorderThickness = new Thickness(2), Child = key.Text,
+                }.Hand();
                 var captured = key;
                 var (r, col) = (_rows.IndexOf(row), c);
                 key.Visual.PointerReleased += (_, _) => { _zone = Zone.Keys; _row = r; _col = col; Press(captured); Refresh(); };
@@ -273,9 +273,9 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
             dock.Children.Add(new TextBlock { Text = s.Title, FontSize = 19, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = selected ? Brushes.Black : Palette.Fg });
             var row = new Border
             {
-                Child = dock, Padding = new Thickness(12, 7), CornerRadius = new CornerRadius(6), Cursor = new Cursor(StandardCursorType.Hand),
+                Child = dock, Padding = new Thickness(12, 7), CornerRadius = new CornerRadius(6),
                 Background = selected ? Palette.Accent : _suggestionIndex == i ? Palette.PanelHi : Brushes.Transparent,
-            };
+            }.Hand();
             var picked = s;
             row.PointerReleased += (_, _) => Complete(picked);
             _suggestionPanel.Children.Add(row);

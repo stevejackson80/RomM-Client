@@ -53,9 +53,9 @@ public sealed class TabBar : Border
         var menu = new Border
         {
             Background = Palette.PanelHi, CornerRadius = new CornerRadius(20), Padding = new Thickness(18, 8, 18, 8),
-            Cursor = new Cursor(StandardCursorType.Hand), VerticalAlignment = VerticalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
             Child = HintBar.Caption("Menu", Glyph.Menu, _device, icon: "☰", fontSize: 18),
-        };
+        }.Hand();
         menu.PointerReleased += (_, _) => MenuClicked?.Invoke();
         DockPanel.SetDock(menu, Dock.Right);
         row.Children.Add(menu);
@@ -79,11 +79,10 @@ public sealed class TabBar : Border
             var pill = new Border
             {
                 CornerRadius = new CornerRadius(20), Padding = new Thickness(20, 8, 20, 8), Margin = new Thickness(0, 0, 8, 0),
-                Cursor = new Cursor(StandardCursorType.Hand),
                 Background = on ? Palette.PanelHi : Brushes.Transparent,
                 BorderThickness = new Thickness(2.5), BorderBrush = ring ? Palette.Accent : Brushes.Transparent,
                 Child = content,
-            };
+            }.Hand();
             pill.PointerReleased += (_, _) => PageClicked?.Invoke(index);
             tabs.Children.Add(pill);
         }
