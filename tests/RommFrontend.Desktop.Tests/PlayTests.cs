@@ -58,30 +58,64 @@ public sealed class PlayTests
         Assert.Equal(before, w.WindowState);
     });
 
+    private static PlayingInfo Info() =>
+        new("Road Rash II", "RetroArch \u00b7 Genesis Plus GX", ["Sega Genesis", "RetroArch \u00b7 Genesis Plus GX", "Resuming where you left off", "Saves sync to your server"], "4h 20m", "Yesterday");
+
     [Fact]
-    public void The_playing_dialog_names_the_game_and_the_emulator_and_follows_the_game_through_its_stages() => Headless.Run(() =>
+    public void The_playing_screen_shows_the_game_what_plays_it_and_its_history() => Headless.Run(() =>
     {
         var w = Open();
-        var playing = w.BeginPlaying("Altered Beast", "RetroArch", () => { });
+        var playing = w.BeginPlaying(Info(), () => { });
         Settle();
         Assert.True(w.HasDialogOpen);
+        var texts = Texts(w);
+        Assert.Contains("Road Rash II", texts);
+        Assert.Contains("Sega Genesis", texts);                                     // the chips
+        Assert.Contains("RetroArch \u00b7 Genesis Plus GX", texts);
+        Assert.Contains("Resuming where you left off", texts);
+        Assert.Contains("Saves sync to your server", texts);
+        Assert.Contains("4h 20m", texts);                                           // total played
+        Assert.Contains("Yesterday", texts);                                        // last played
+        Assert.Contains("This session", texts);
+        Assert.Contains("Total played", texts);
+        Assert.Contains("Last played", texts);
+        Assert.Contains("R", texts);                                                // the letter tile, until a cover arrives
+        playing.Dispose();
+    });
+
+    [Fact]
+    public void The_stage_line_follows_the_game_from_starting_to_playing_to_saving() => Headless.Run(() =>
+    {
+        var w = Open();
+        var playing = w.BeginPlaying(Info(), () => { });
+        Settle();
         var starting = Texts(w);
-        Assert.Contains("Altered Beast", starting);
-        Assert.Contains("Starting RetroArch\u2026", starting);
+        Assert.Contains("Starting RetroArch \u00b7 Genesis Plus GX\u2026", starting);   // the heading and the first stage
+        Assert.Contains("Saving progress", starting);
+        Assert.Contains("\u2014", starting);                                        // no session time yet
+        Shot(w, "playing-starting");
 
         playing.Set(PlayingStage.Playing);
         Settle();
         var running = Texts(w);
-        Assert.Contains("Playing in RetroArch. Close the emulator to come back here.", running);
-        Shot(w, "playing-dialog");
-        Assert.Contains(running, t => t.Contains("hold Back and Start"));
+        Assert.Contains("Now playing in RetroArch \u00b7 Genesis Plus GX", running);
+        Assert.Contains("RetroArch \u00b7 Genesis Plus GX started", running);
+        Assert.Contains("Playing", running);
+        Assert.Contains("0:00", running);                                           // the session clock has started
+        Assert.Contains(running, t => t == "Back" || t == "Start");
         Assert.Contains("Stop game", running);
+        Shot(w, "playing-playing");
 
         playing.Set(PlayingStage.Closing);
+        playing.SetDetail("Sending your progress to the server\u2026");
         Settle();
         var closing = Texts(w);
-        Assert.Contains(closing, t => t.StartsWith("Game closed"));
+        Assert.Contains("Game closed", closing);
+        Assert.Contains("RetroArch \u00b7 Genesis Plus GX closed", closing);
+        Assert.Contains(closing, t => t.StartsWith("Played "));
+        Assert.Contains("Sending your progress to the server\u2026", closing);
         Assert.False(w.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Stop game")).IsVisible);   // nothing left to stop
+        Shot(w, "playing-saving");
 
         playing.Dispose();
         Settle();
@@ -89,12 +123,32 @@ public sealed class PlayTests
     });
 
     [Fact]
-    public void The_playing_dialog_swallows_every_input_and_its_button_stops_the_game() => Headless.Run(() =>
+    public void The_wording_and_the_clock_are_what_the_stages_say() => Headless.Run(() =>
+    {
+        Assert.Equal("0:00", PlayingDialog.Clock(TimeSpan.Zero));
+        Assert.Equal("12:34", PlayingDialog.Clock(new TimeSpan(0, 12, 34)));
+        Assert.Equal("1:02:03", PlayingDialog.Clock(new TimeSpan(1, 2, 3)));
+
+        var line = PlayingDialog.StageLine(PlayingStage.Playing, "Dolphin", "", "");
+        Assert.Equal([PlayingDialog.StageState.Done, PlayingDialog.StageState.Active, PlayingDialog.StageState.Pending], line.Select(l => l.State));
+        Assert.Equal(["Dolphin started", "Playing", "Saving progress"], line.Select(l => l.Text));
+        var saving = PlayingDialog.StageLine(PlayingStage.Closing, "Dolphin", "", "12 min");
+        Assert.Equal([PlayingDialog.StageState.Done, PlayingDialog.StageState.Done, PlayingDialog.StageState.Active], saving.Select(l => l.State));
+        Assert.Equal("Played 12 min", saving[1].Text);
+        Assert.Equal("Saving progress\u2026", saving[2].Text);                       // until something more specific is said
+        Assert.Equal("Game closed", PlayingDialog.Heading(PlayingStage.Closing, "Dolphin"));
+        Assert.Equal(("Share", "Options"), PlayingDialog.KeyNames(InputSource.PlayStation));
+        Assert.Equal(("Back", "Start"), PlayingDialog.KeyNames(InputSource.Xbox));
+    });
+
+    [Fact]
+    public void The_playing_screen_fills_the_window_and_swallows_every_input_and_its_button_stops_the_game() => Headless.Run(() =>
     {
         var w = Open();
         var stopped = 0;
-        var playing = w.BeginPlaying("Altered Beast", "RetroArch", () => stopped++);
+        var playing = w.BeginPlaying(Info(), () => stopped++);
         Settle();
+        Assert.True(playing.Bounds.Width >= w.Bounds.Width - 2 && playing.Bounds.Height >= w.Bounds.Height - 2, "the screen covers the whole window");
 
         foreach (var action in new[] { InputAction.Accept, InputAction.Back, InputAction.Down, InputAction.Menu })
         {
@@ -115,9 +169,30 @@ public sealed class PlayTests
     {
         var w = Open();
         w.SetDevice(InputSource.PlayStation);
-        var playing = w.BeginPlaying("Altered Beast", "RetroArch", () => { });
+        var playing = w.BeginPlaying(Info(), () => { });
         Settle();
-        Assert.Contains(Texts(w), t => t.Contains("hold Share and Options"));
+        var texts = Texts(w);
+        Assert.Contains("Share", texts);
+        Assert.Contains("Options", texts);
+        Assert.DoesNotContain("Start", texts);
+        playing.Dispose();
+    });
+
+    [Fact]
+    public void A_cover_replaces_the_letter_tile_when_it_arrives() => Headless.Run(() =>
+    {
+        var w = Open();
+        var playing = w.BeginPlaying(Info(), () => { });
+        Settle();
+        var image = w.GetVisualDescendants().OfType<PlayingDialog>().Single().GetVisualDescendants().OfType<Avalonia.Controls.Image>().Single();
+        Assert.False(image.IsVisible);
+
+        playing.SetCover(new Avalonia.Media.Imaging.WriteableBitmap(new PixelSize(4, 4), new Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul));
+        Settle();
+        Assert.True(image.IsVisible);
+        playing.SetCover(null);
+        Settle();
+        Assert.False(image.IsVisible);                                              // no cover: back to the tile
         playing.Dispose();
     });
 

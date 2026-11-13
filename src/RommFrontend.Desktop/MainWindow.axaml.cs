@@ -333,8 +333,9 @@ public partial class MainWindow : Window
 
         var menu = top is MenuPanel;   // the menu is a full-height panel docked to the right edge
         var keyboard = top is OnScreenKeyboard;   // the keyboard sits at the bottom with a lighter scrim so the list behind stays visible
-        DialogHost.HorizontalAlignment = menu ? HorizontalAlignment.Right : HorizontalAlignment.Center;
-        DialogHost.VerticalAlignment = menu ? VerticalAlignment.Stretch : keyboard ? VerticalAlignment.Bottom : VerticalAlignment.Center;
+        var playing = top is PlayingDialog;       // the "Playing" screen fills the window
+        DialogHost.HorizontalAlignment = menu ? HorizontalAlignment.Right : playing ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
+        DialogHost.VerticalAlignment = menu || playing ? VerticalAlignment.Stretch : keyboard ? VerticalAlignment.Bottom : VerticalAlignment.Center;
         DialogHost.Margin = keyboard ? new Thickness(0, 0, 0, 24) : new Thickness(0);
         DialogLayer.Background = new SolidColorBrush(Color.FromArgb(keyboard ? (byte)0x66 : menu ? (byte)0x99 : (byte)0xCC, 0, 0, 0));
     }
@@ -353,9 +354,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Shows the "Playing" dialog for a game that is starting; dispose it when the game has closed.</summary>
-    public PlayingDialog BeginPlaying(string game, string emulator, Action stop)
+    public PlayingDialog BeginPlaying(PlayingInfo info, Action stop)
     {
-        var dlg = new PlayingDialog(game, emulator, stop, PopDialog, _device);
+        var dlg = new PlayingDialog(info, stop, PopDialog, _device);
         PushDialog(dlg);
         return dlg;
     }

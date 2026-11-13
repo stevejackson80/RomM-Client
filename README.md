@@ -62,10 +62,12 @@ off, set `"CheckForUpdates": false` in `settings.json`.
    before anything is downloaded; it is then installed and configured automatically.
 4. BIOS/firmware the server holds for the platform is downloaded as needed, and the ROM is cached.
    Cached games launch with no network.
-5. While a game runs this window stays where it is, under a "Playing" dialog that names the game and the emulator and says when
-   it is starting, running and closing (so there is always an answer on screen). Close the game in the emulator as usual, press
-   **Stop game** with the mouse, or hold **Back + Start** (**Share + Options** on a PlayStation pad) on a controller. The dialog
-   goes away by itself once the game has closed and its saves have been put away.
+5. While a game runs this window stays where it is, under a full-window **Now playing** screen: the game's cover (a letter tile until
+   it loads), its name and what plays it (RetroArch · Genesis Plus GX), chips for the platform, the emulator and whether it is resuming,
+   this session's clock, the game's total and last play time, and a line of stages (emulator started, playing, saving progress) that
+   follows what is really happening, through to sending your saves to the server. Close the game in the emulator as usual, press
+   **Stop game** with the mouse, or hold **Back + Start** (**Share + Options** on a PlayStation pad) on a controller. The screen goes
+   away by itself once the game has closed and its saves have been put away.
 
 | Input | Action |
 |---|---|

@@ -4,6 +4,7 @@ using System.IO;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Emulators;
 using RommFrontend.Core.Saves;
+using RommFrontend.Core.Stats;
 
 namespace RommFrontend.Desktop.Services;
 
@@ -100,13 +101,14 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
     }
 
     /// <summary>After the game closes: sends changed saves to the server, or remembers them for the next sync when it can't.</summary>
-    private async Task PushSavesAsync(RommRom rom, IReadOnlyList<SaveItem> items)
+    private async Task PushSavesAsync(RommRom rom, IReadOnlyList<SaveItem> items, PlayingDialog? playing = null)
     {
         if (services.Client is null) return;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            using var progress = ui.BeginProgress("Saving your progress to the server");
+            playing?.SetDetail("Sending your progress to the server\u2026");
+            using var progress = playing is null ? ui.BeginProgress("Saving your progress to the server") : null;
             await services.EnsureDeviceAsync(services.Client);
             await services.Saves.PushChangesAsync(rom.Id, items, cts.Token);
         }
@@ -114,6 +116,34 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
         {
             // kept on this computer and retried at the next sync
         }
+    }
+
+    /// <summary>What the "Playing" screen shows: the platform, what plays the game, whether it resumes, and how long it has been played.</summary>
+    private PlayingInfo PlayingInfoFor(RommRom rom, RommPlatform platform, EmulatorRequirement req, IReadOnlyList<SaveItem> saveItems)
+    {
+        var emulator = req.Core is { } core ? $"{req.Emulator.Name} \u00b7 {PlatformCatalog.CoreLabel(core)}" : req.Emulator.Name;
+        var chips = new List<string> { platform.Title, emulator };
+        var resume = ResumePolicy.Resolve(services.Settings, req.Emulator, services.Emulators.Host, platform.Slug, rom.Id);
+        if (resume.Available)
+            chips.Add(!resume.Enabled ? "Resume point off"
+                : saveItems.Any(i => i.Kind == SaveKind.State && i.Exists) ? "Resuming where you left off" : "Resume point on");
+        if (services.Client is not null && saveItems.Count > 0) chips.Add("Saves sync to your server");
+
+        var played = services.Library.Current is { } lib && lib.Playtime.TryGetValue(rom.Id, out var s) ? s : null;
+        DateTimeOffset? last = played?.LastEnd is { } end ? new DateTimeOffset(DateTime.SpecifyKind(end, DateTimeKind.Utc))
+            : services.History.Recent(int.MaxValue).FirstOrDefault(h => h.RomId == rom.Id)?.LastPlayed;
+        return new PlayingInfo(rom.Title, emulator, chips, StatsFormat.Duration(played?.TotalMs ?? 0), StatsFormat.Ago(last, DateTimeOffset.Now));
+    }
+
+    /// <summary>Fetches the game's cover (it may need downloading) and puts it on the "Playing" screen; the letter tile shows until then.</summary>
+    private async Task ShowCoverAsync(RommRom rom, PlayingDialog playing)
+    {
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            if (await services.Cache.GetCoverAsync(rom, cts.Token) is { } file && Ui.Images.Load(file, 400) is { } bitmap) playing.SetCover(bitmap);
+        }
+        catch (Exception) { /* no cover: the letter tile stays */ }
     }
 
     /// <summary>Closes the game that is running, if any: politely first, then by force if it ignores that.</summary>
@@ -204,7 +234,8 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
             services.History.Record(rom.Id); // feeds the "Continue playing" row
             // This window stays where it is, under a dialog that says what is happening, so there is an answer on screen the
             // moment the emulator is asked to start and again the moment it closes.
-            var playing = ui.BeginPlaying(rom.Title, req.Emulator.Name, StopRunningGame);
+            var playing = ui.BeginPlaying(PlayingInfoFor(rom, platform, req, saveItems), StopRunningGame);
+            _ = ShowCoverAsync(rom, playing);
             ui.SetGameRunning(true);
             var started = DateTime.UtcNow;
             try
@@ -223,11 +254,14 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
             finally
             {
                 playing.Set(PlayingStage.Closing);
-                ui.SetGameRunning(false);
-                await services.NoteSessionAsync(rom.Id, started, DateTime.UtcNow); // playtime for the server's stats
-                services.Emulators.CaptureSaves(req, romPath, rom.Id, started);
-                playing.Dispose();   // before the saving dialog below, so the dialogs close in the order they opened
-                if (saveItems.Count > 0) await PushSavesAsync(rom, saveItems);
+                try
+                {
+                    ui.SetGameRunning(false);
+                    await services.NoteSessionAsync(rom.Id, started, DateTime.UtcNow); // playtime for the server's stats
+                    services.Emulators.CaptureSaves(req, romPath, rom.Id, started);
+                    if (saveItems.Count > 0) await PushSavesAsync(rom, saveItems, playing);   // the "Playing" screen says so itself
+                }
+                finally { playing.Dispose(); }
             }
         }
         catch (OperationCanceledException) { /* user cancelled */ }
