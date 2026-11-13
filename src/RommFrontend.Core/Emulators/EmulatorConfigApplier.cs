@@ -40,6 +40,30 @@ public static class EmulatorConfigApplier
         return recordChanged;
     }
 
+    /// <summary>Sets elements in an XML settings file, creating any that are missing and leaving everything else (including its layout) as it was.</summary>
+    private static void WriteXml(string path, IReadOnlyList<ConfigWrite> writes)
+    {
+        var doc = File.Exists(path)
+            ? System.Xml.Linq.XDocument.Load(path, System.Xml.Linq.LoadOptions.PreserveWhitespace)
+            : new System.Xml.Linq.XDocument(new System.Xml.Linq.XDeclaration("1.0", "UTF-8", null), new System.Xml.Linq.XElement("content"));
+        var root = doc.Root ?? throw new InvalidDataException($"{path} has no root element.");
+        foreach (var w in writes)
+        {
+            var parent = root;
+            foreach (var part in w.Section.Split('/', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var child = parent.Element(part);
+                if (child is null) { child = new System.Xml.Linq.XElement(part); parent.Add(child); }
+                parent = child;
+            }
+            var element = parent.Element(w.Key);
+            if (element is null) { element = new System.Xml.Linq.XElement(w.Key); parent.Add(element); }
+            element.Value = w.Value;
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        doc.Save(path);
+    }
+
     public static void Write(ConfigFormat format, string path, IReadOnlyList<ConfigWrite> writes)
     {
         switch (format)
@@ -58,6 +82,9 @@ public static class EmulatorConfigApplier
                 yaml.Save();
                 break;
             }
+            case ConfigFormat.Xml:
+                WriteXml(path, writes);
+                break;
             default:
             {
                 var ini = new IniFile(path);

@@ -272,4 +272,152 @@ public static class EmulatorOptionCatalog
         EmulatorOption.ConfigSwitch("rewind", "Rewind", "Lets you step back in time in games that support it. Uses more memory.", "", "rewind_enable", "true", "false", defaultValue: "off"),
         EmulatorOption.ConfigSwitch("runahead", "Run-ahead (less input lag)", "Removes some of the delay between pressing a button and seeing it, in games that support it. Needs a faster computer.", "", "run_ahead_enabled", "true", "false", defaultValue: "off"),
     ];
+
+    // ------------------------------------------------------------------ more emulators with settings-file options
+
+    /// <summary>PPSSPP: values in memstick/PSP/SYSTEM/ppsspp.ini ([Graphics] and [Sound]).</summary>
+    public static readonly IReadOnlyList<EmulatorOption> Ppsspp =
+    [
+        new("resolution", "Rendering resolution", "How sharp the game is drawn, as a multiple of the PSP's own screen: higher is sharper but needs a faster graphics card.",
+        [
+            F("auto", "Auto (to fit the window)", "Graphics", "InternalResolution", "0"),
+            F("1x", "1x (480 x 272)", "Graphics", "InternalResolution", "1"),
+            F("2x", "2x", "Graphics", "InternalResolution", "2"),
+            F("3x", "3x", "Graphics", "InternalResolution", "3"),
+            F("4x", "4x", "Graphics", "InternalResolution", "4"),
+            F("5x", "5x", "Graphics", "InternalResolution", "5"),
+            F("6x", "6x", "Graphics", "InternalResolution", "6"),
+        ], DefaultValue: "auto"),
+        new("filtering", "Texture filtering", "How textures are smoothed.",
+        [
+            F("auto", "Auto", "Graphics", "TextureFiltering", "1"),
+            F("nearest", "Nearest (sharp pixels)", "Graphics", "TextureFiltering", "2"),
+            F("linear", "Linear (smooth)", "Graphics", "TextureFiltering", "3"),
+            F("best", "Auto, best quality", "Graphics", "TextureFiltering", "4"),
+        ], DefaultValue: "auto"),
+        new("anisotropic", "Anisotropic filtering", "Keeps textures sharp at steep angles.",
+        [
+            F("off", "Off", "Graphics", "AnisotropyLevel", "0"),
+            F("2x", "2x", "Graphics", "AnisotropyLevel", "1"),
+            F("4x", "4x", "Graphics", "AnisotropyLevel", "2"),
+            F("8x", "8x", "Graphics", "AnisotropyLevel", "3"),
+            F("16x", "16x", "Graphics", "AnisotropyLevel", "4"),
+        ], DefaultValue: "16x"),
+        EmulatorOption.ConfigSwitch("vsync", "Wait for vertical sync", "Stops the picture tearing, at a small cost in smoothness.",
+            "Graphics", "VerticalSync", "True", "False", defaultValue: "on"),
+        new("frameskip", "Frame skipping", "Draws only some of the frames to keep up on a slow computer.",
+        [
+            F("off", "Off", "Graphics", "FrameSkip", "0"),
+            F("1", "Skip 1 frame in 2", "Graphics", "FrameSkip", "1"),
+            F("2", "Skip 2 frames in 3", "Graphics", "FrameSkip", "2"),
+            F("3", "Skip 3 frames in 4", "Graphics", "FrameSkip", "3"),
+        ], DefaultValue: "off"),
+        EmulatorOption.ConfigSwitch("sound", "Sound", "Turns the game's sound on or off.",
+            "Sound", "Enable", "True", "False", defaultValue: "on"),
+    ];
+
+    private static OptionChoice MelonRenderer(string value, string label, string renderer, string useGl) =>
+        new(value, label, "", Config: [new("3D", "Renderer", renderer), new("Screen", "UseGL", useGl)]);
+
+    /// <summary>melonDS: values in melonDS.toml.</summary>
+    public static readonly IReadOnlyList<EmulatorOption> MelonDs =
+    [
+        new("renderer", "3D renderer", "How the game's 3D graphics are drawn. Software works everywhere; the OpenGL ones are faster and can draw at a higher resolution.",
+        [
+            MelonRenderer("software", "Software", "0", "false"),
+            MelonRenderer("opengl", "OpenGL", "1", "true"),
+            MelonRenderer("opengl-compute", "OpenGL (compute shaders)", "2", "true"),
+        ], DefaultValue: "software"),
+        new("scale", "Resolution (OpenGL renderers)", "How sharp the 3D graphics are, as a multiple of the DS's own screen. Only used by the OpenGL renderers.",
+        [
+            F("1x", "1x (native)", "3D.GL", "ScaleFactor", "1"),
+            F("2x", "2x", "3D.GL", "ScaleFactor", "2"),
+            F("3x", "3x", "3D.GL", "ScaleFactor", "3"),
+            F("4x", "4x", "3D.GL", "ScaleFactor", "4"),
+            F("5x", "5x", "3D.GL", "ScaleFactor", "5"),
+        ], DefaultValue: "1x"),
+        EmulatorOption.ConfigSwitch("threaded", "Software renderer on a second core", "Lets the software renderer use another processor core, which makes it faster.",
+            "3D.Soft", "Threaded", "true", "false", defaultValue: "on"),
+        EmulatorOption.ConfigSwitch("jit", "Faster processor emulation (JIT)", "Makes most games run much faster. A few games can crash with it; turn it off if one does.",
+            "JIT", "Enable", "true", "false", defaultValue: "off"),
+        new("layout", "Screen layout", "How the two screens are arranged.",
+        [
+            F("natural", "Natural (top above bottom)", "Instance0.Window0", "ScreenLayout", "0"),
+            F("vertical", "Vertical", "Instance0.Window0", "ScreenLayout", "1"),
+            F("horizontal", "Side by side", "Instance0.Window0", "ScreenLayout", "2"),
+            F("hybrid", "Hybrid (one large, two small)", "Instance0.Window0", "ScreenLayout", "3"),
+        ], DefaultValue: "natural"),
+        new("sizing", "Screen sizes", "How the window's space is shared between the two screens.",
+        [
+            F("even", "Both the same size", "Instance0.Window0", "ScreenSizing", "0"),
+            F("top", "Emphasise the top screen", "Instance0.Window0", "ScreenSizing", "1"),
+            F("bottom", "Emphasise the bottom screen", "Instance0.Window0", "ScreenSizing", "2"),
+            F("top-only", "Top screen only", "Instance0.Window0", "ScreenSizing", "4"),
+            F("bottom-only", "Bottom screen only", "Instance0.Window0", "ScreenSizing", "5"),
+        ], DefaultValue: "even"),
+        new("rotation", "Screen rotation", "Turns the screens, for games played on their side.",
+        [
+            F("0", "None", "Instance0.Window0", "ScreenRotation", "0"),
+            F("90", "90\u00b0", "Instance0.Window0", "ScreenRotation", "1"),
+            F("180", "180\u00b0", "Instance0.Window0", "ScreenRotation", "2"),
+            F("270", "270\u00b0", "Instance0.Window0", "ScreenRotation", "3"),
+        ], DefaultValue: "0"),
+        EmulatorOption.ConfigSwitch("integer", "Whole-number scaling", "Keeps pixels sharp and square by only scaling the picture by whole numbers (it may leave borders).",
+            "Instance0.Window0", "IntegerScaling", "true", "false", defaultValue: "off"),
+        EmulatorOption.ConfigSwitch("swap", "Swap the screens", "Puts the touch screen on top and the upper screen below.",
+            "Instance0.Window0", "ScreenSwap", "true", "false", defaultValue: "off"),
+    ];
+
+    /// <summary>Cemu: elements in portable/settings.xml (an XML file; see ConfigFormat.Xml).</summary>
+    public static readonly IReadOnlyList<EmulatorOption> Cemu =
+    [
+        new("api", "Graphics API", "Which graphics system Cemu draws with. If a game runs slowly or looks wrong, try the other one.",
+        [
+            F("vulkan", "Vulkan", "Graphic", "api", "1"),
+            F("opengl", "OpenGL", "Graphic", "api", "0"),
+        ], DefaultValue: "vulkan"),
+        EmulatorOption.ConfigSwitch("vsync", "Wait for vertical sync", "Stops the picture tearing, at a small cost in smoothness.",
+            "Graphic", "VSync", "1", "0", defaultValue: "off"),
+        EmulatorOption.ConfigSwitch("async", "Build shaders in the background", "Avoids the stutter when something new appears on screen, but things can flicker for a moment.",
+            "Graphic", "AsyncCompile", "true", "false", defaultValue: "on"),
+        new("upscale", "Upscaling filter", "How the picture is enlarged to the window.",
+        [
+            F("linear", "Bilinear", "Graphic", "UpscaleFilter", "0"),
+            F("bicubic", "Bicubic", "Graphic", "UpscaleFilter", "1"),
+            F("hermite", "Bicubic (Hermite)", "Graphic", "UpscaleFilter", "2"),
+            F("nearest", "Nearest (sharp pixels)", "Graphic", "UpscaleFilter", "3"),
+        ], DefaultValue: "hermite"),
+        new("fullscreen", "Picture in full screen", "Whether the picture keeps its shape or fills the screen.",
+        [
+            F("keep", "Keep the aspect ratio", "Graphic", "FullscreenScaling", "0"),
+            F("stretch", "Stretch to fill the screen", "Graphic", "FullscreenScaling", "1"),
+        ], DefaultValue: "keep"),
+    ];
+
+    /// <summary>xemu: values in xemu.toml (strings are single-quoted, as TOML wants).</summary>
+    public static readonly IReadOnlyList<EmulatorOption> Xemu =
+    [
+        new("scale", "Render resolution", "How sharp the game is drawn, as a multiple of the Xbox's own resolution: higher is sharper but needs a faster graphics card.",
+        [
+            F("1x", "1x (native)", "display.quality", "surface_scale", "1"),
+            F("2x", "2x (720p)", "display.quality", "surface_scale", "2"),
+            F("3x", "3x (1080p)", "display.quality", "surface_scale", "3"),
+            F("4x", "4x", "display.quality", "surface_scale", "4"),
+        ], DefaultValue: "1x"),
+        new("aspect", "Aspect ratio", "The shape of the picture.",
+        [
+            F("auto", "Automatic", "display.ui", "aspect_ratio", "'auto'"),
+            F("native", "Native (as the game draws it)", "display.ui", "aspect_ratio", "'native'"),
+            F("4-3", "4:3", "display.ui", "aspect_ratio", "'4x3'"),
+            F("16-9", "16:9", "display.ui", "aspect_ratio", "'16x9'"),
+        ], DefaultValue: "auto"),
+        new("fit", "Fit to the window", "How the picture is placed in the window.",
+        [
+            F("scale", "Scale to fit", "display.ui", "fit", "'scale'"),
+            F("center", "Centre at its own size", "display.ui", "fit", "'center'"),
+            F("stretch", "Stretch to fill", "display.ui", "fit", "'stretch'"),
+        ], DefaultValue: "scale"),
+        EmulatorOption.ConfigSwitch("vsync", "Wait for vertical sync", "Stops the picture tearing, at a small cost in smoothness.",
+            "display.window", "vsync", "true", "false", defaultValue: "on"),
+    ];
 }

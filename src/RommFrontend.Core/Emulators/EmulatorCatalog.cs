@@ -227,6 +227,8 @@ public static class EmulatorCatalog
         new()
         {
             Id = "ppsspp", Name = "PPSSPP", ApproxSize = "~40 MB",
+            Options = EmulatorOptionCatalog.Ppsspp,
+            ConfigFile = ctx => Path.Combine(ctx.InstallDir, "memstick", "PSP", "SYSTEM", "ppsspp.ini"),
             Source = new GitHubAsset("hrydgard/ppsspp", @"Windows-x64\.zip$"),
             ExeName = "PPSSPPWindows64.exe",
             Linux = new LinuxBuild(new GitHubAsset("hrydgard/ppsspp", @"anylinux-x86_64\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~50 MB",
@@ -250,6 +252,8 @@ public static class EmulatorCatalog
         new()
         {
             Id = "melonds", Name = "melonDS", ApproxSize = "~15 MB",
+            Options = EmulatorOptionCatalog.MelonDs,
+            ConfigFile = ctx => Path.Combine(ctx.InstallDir, "melonDS.toml"),
             Source = new GitHubAsset("melonDS-emu/melonDS", @"windows-x86_64\.zip$"),
             ExeName = "melonDS.exe",
             Linux = new LinuxBuild(new GitHubAsset("melonDS-emu/melonDS", @"appimage-x86_64\.zip$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~35 MB",
@@ -317,6 +321,9 @@ public static class EmulatorCatalog
         new()
         {
             Id = "cemu", Name = "Cemu (Wii U)", ApproxSize = "~25 MB",
+            Options = EmulatorOptionCatalog.Cemu,
+            ConfigFile = ctx => CemuSetup.SettingsFile(Path.Combine(ctx.InstallDir, "portable")),
+            ConfigFormat = ConfigFormat.Xml,
             Source = new GitHubAsset("Cemu-Project/Cemu", @"windows-x64\.zip$"),
             ExeName = "Cemu.exe",
             Linux = new LinuxBuild(new GitHubAsset("Cemu-Project/Cemu", @"x86_64\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~60 MB",
@@ -338,6 +345,8 @@ public static class EmulatorCatalog
             // the MCPX boot ROM, a modified BIOS and a hard disk image. The disk is copied in once and then left alone,
             // because the Xbox keeps its game saves on it.
             Id = "xemu", Name = "xemu (Xbox)", ApproxSize = "~12 MB",
+            Options = EmulatorOptionCatalog.Xemu,
+            ConfigFile = ctx => Path.Combine(ctx.InstallDir, "xemu.toml"),
             Source = new GitHubAsset("xemu-project/xemu", @"^xemu-win-x86_64-release\.zip$"),
             ExeName = "xemu.exe",
             Linux = new LinuxBuild(new GitHubAsset("xemu-project/xemu", @"^xemu-[\d.]+-x86_64\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~20 MB",
