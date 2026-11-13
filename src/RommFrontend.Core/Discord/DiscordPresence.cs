@@ -183,6 +183,7 @@ public sealed class DiscordPresence : IDisposable
     private string? _connectedAs;
     private CancellationTokenSource? _retry;
     private bool _disposed;
+    private int _generation;
 
     private readonly string _defaultId;
 
@@ -204,15 +205,31 @@ public sealed class DiscordPresence : IDisposable
     /// <summary>A game started (or is running): show it. Does nothing unless the player turned this on.</summary>
     public void Playing(PresenceInfo info)
     {
-        lock (_gate) _current = info;
+        lock (_gate) { _current = info; _generation++; }   // a pending removal from the game before no longer applies
         Pending = PushAsync();
     }
 
     /// <summary>The game closed: remove the status.</summary>
     public void Clear()
     {
-        lock (_gate) _current = null;
+        lock (_gate) { _current = null; _generation++; }
         Pending = PushAsync();
+    }
+
+    /// <summary>
+    /// The game closed: remove the status after a short wait, unless another game starts first. Discord also notices the emulator
+    /// by itself ("Playing RetroArch") and takes a few seconds to see it has gone, so removing the status at once let that show.
+    /// </summary>
+    public void ClearAfter(TimeSpan delay)
+    {
+        int generation;
+        lock (_gate) generation = ++_generation;
+        Pending = Task.Run(async () =>
+        {
+            try { await Task.Delay(delay); } catch (OperationCanceledException) { return; }
+            lock (_gate) { if (_generation != generation || _disposed) return; _current = null; }
+            await PushAsync();
+        });
     }
 
     /// <summary>The player turned the setting on or off: show or remove the status of a game that is already running.</summary>

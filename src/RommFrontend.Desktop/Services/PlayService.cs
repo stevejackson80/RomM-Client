@@ -17,6 +17,9 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
     private string _runningRomPath = "";
     private int _runningRomId;
 
+    /// <summary>How long the Discord status stays after the emulator has closed and the progress has been saved.</summary>
+    internal static readonly TimeSpan DiscordGrace = TimeSpan.FromSeconds(8);
+
     private static string When(DateTimeOffset t) => t.ToLocalTime().ToString("d MMM yyyy HH:mm");
 
     /// <summary>One line per kind of progress: a game's save and its extra data are one save to the player, so they are listed once, by the newest date.</summary>
@@ -265,7 +268,6 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
             finally
             {
                 playing.Set(PlayingStage.Closing);
-                services.Presence.Clear();
                 try
                 {
                     ui.SetGameRunning(false);
@@ -273,7 +275,11 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                     services.Emulators.CaptureSaves(req, romPath, rom.Id, started);
                     if (saveItems.Count > 0) await PushSavesAsync(rom, saveItems, playing);   // the "Playing" screen says so itself
                 }
-                finally { playing.Dispose(); }
+                finally
+                {
+                    playing.Dispose();
+                    services.Presence.ClearAfter(DiscordGrace);   // after the saving, and a few seconds more for Discord's own detection to catch up
+                }
             }
             if (failure is not null) await ui.ChoiceAsync($"{req.Emulator.Name} closed unexpectedly", failure, "OK");
         }

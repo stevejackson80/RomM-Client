@@ -40,6 +40,32 @@ public sealed class HomeDataTests : IDisposable
     }
 
     [Fact]
+    public async Task The_save_and_state_counts_are_the_signed_in_users_not_the_whole_servers()
+    {
+        // The server's totals (SAVES = 2, STATES = 1 in the fake) cover everyone; this user has one save and no states.
+        _server.Saves.Add(new FakeRommServer.StoredAsset { Id = 1, RomId = 1, FileName = "a.srm", Slot = "autosave", Emulator = "retroarch-x", Bytes = [1], Updated = DateTime.UtcNow });
+
+        var snap = await SyncAsync();
+
+        Assert.Equal(1, snap.Stats!.Saves);
+        Assert.Equal(0, snap.Stats.States);
+        Assert.Equal(6, snap.Stats.Roms);   // the rest of the totals are still the server's
+    }
+
+    [Fact]
+    public async Task When_the_users_own_lists_cannot_be_read_no_count_is_shown_rather_than_the_servers()
+    {
+        _server.StatsUnavailable = true;   // saves and states answer 403 as well
+        var lib = new LibraryService(_paths);
+        await lib.SyncAsync(_client, null, default);
+        lib.Current!.Stats = new RommStats { Saves = 99, States = 99 };
+
+        await lib.RefreshHomeDataAsync(_client, default);
+
+        Assert.Equal(0, lib.Current.Stats!.Saves);
+    }
+
+    [Fact]
     public async Task Collections_keep_their_kind_even_though_the_server_does_not_say_which_list_they_came_from()
     {
         var snap = await SyncAsync();

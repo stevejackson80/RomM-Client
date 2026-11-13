@@ -83,6 +83,17 @@ public sealed class LibraryService(AppPaths paths)
         var any = false;
 
         try { Current.Stats = await client.GetStatsAsync(ct); any = true; } catch (RommApiException) { }
+        // The server's totals count every user's saves and states. The Home page shows the signed-in user's own, so those two
+        // come from the user's own lists; when they can't be read the counts are left out rather than showing someone else's.
+        if (Current.Stats is { } stats)
+        {
+            try
+            {
+                stats.Saves = (await client.GetAllSavesAsync(ct)).Count;
+                stats.States = (await client.GetAllStatesAsync(ct)).Count;
+            }
+            catch (RommApiException) { stats.Saves = 0; stats.States = 0; }
+        }
         try { Current.Recommendations = await client.GetRecommendationsAsync(24, ct); any = true; } catch (RommApiException) { }
 
         var collections = new List<RommCollection>();

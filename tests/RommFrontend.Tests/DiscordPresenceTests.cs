@@ -100,6 +100,42 @@ public sealed class DiscordPresenceTests
     }
 
     [Fact]
+    public async Task The_status_can_be_removed_after_a_short_wait_so_discords_own_detection_can_catch_up()
+    {
+        var discord = new FakeDiscord();
+        using var presence = new DiscordPresence(On, _ => Task.FromResult<IDiscordConnection?>(discord));
+        presence.Playing(Playing);
+        await presence.Pending;
+        var shown = discord.Written.Count;
+
+        presence.ClearAfter(TimeSpan.FromMilliseconds(300));
+        await Task.Delay(100);
+        Assert.Equal(shown, discord.Written.Count);   // still showing the game
+        Assert.Equal("Battle Squadron", Activity(discord.Written[^1].Json).GetProperty("details").GetString());
+
+        await presence.Pending;                       // after the wait
+        Assert.Equal(JsonValueKind.Null, JsonDocument.Parse(discord.Written[^1].Json).RootElement.GetProperty("args").GetProperty("activity").ValueKind);
+    }
+
+    [Fact]
+    public async Task A_new_game_cancels_the_pending_removal_of_the_last_one()
+    {
+        var discord = new FakeDiscord();
+        using var presence = new DiscordPresence(On, _ => Task.FromResult<IDiscordConnection?>(discord));
+        presence.Playing(Playing);
+        await presence.Pending;
+        presence.ClearAfter(TimeSpan.FromMilliseconds(300));
+        var removal = presence.Pending;
+
+        presence.Playing(Playing with { Game = "Second Game" });   // started before the wait is over
+        await presence.Pending;
+        await removal;
+        await Task.Delay(100);
+
+        Assert.Equal("Second Game", Activity(discord.Written[^1].Json).GetProperty("details").GetString());
+    }
+
+    [Fact]
     public async Task Turning_it_off_while_playing_removes_the_status()
     {
         var discord = new FakeDiscord();

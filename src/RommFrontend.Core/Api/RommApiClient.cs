@@ -214,6 +214,14 @@ public sealed class RommApiClient : IDisposable
         catch (RommApiException) { /* informational only */ }
     }
 
+    /// <summary>Every save of the signed-in user (the server only lists a user's own).</summary>
+    public Task<List<RommSave>> GetAllSavesAsync(CancellationToken ct = default) =>
+        GetJsonAsync<List<RommSave>>("/api/saves", ct);
+
+    /// <summary>Every save state of the signed-in user.</summary>
+    public Task<List<RommState>> GetAllStatesAsync(CancellationToken ct = default) =>
+        GetJsonAsync<List<RommState>>("/api/states", ct);
+
     public Task<List<RommState>> GetStatesAsync(int romId, CancellationToken ct = default) =>
         GetJsonAsync<List<RommState>>($"/api/states?rom_id={romId}", ct);
 
