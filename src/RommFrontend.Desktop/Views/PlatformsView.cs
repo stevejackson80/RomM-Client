@@ -475,9 +475,15 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
                 new("play", "Emulator", emulator?.Name ?? "None for this system"),
                 new("play", "Resume points", ResumeMenu.PlatformValue(resume, choice)),
             };
+            if (emulator is not null) entries.Add(new("menu", "Extra arguments", ExtraArgsMenu.Value(_svc.Settings.ExtraArgsFor(emulator.Id))));
             var pick = await _host.ShowMenuAsync("Options", entries,
-                item.Title + " · these apply to every game here unless a game has its own choice");
+                item.Title + " · resume points apply to every game here unless a game has its own choice; extra arguments apply to everything played with the emulator");
             if (pick < 0) return;
+            if (pick == 2 && emulator is not null)
+            {
+                await EditExtraArgsAsync(emulator);
+                continue;
+            }
             if (pick != 1) continue;   // the emulator row only shows what is used
 
             if (!resume.Available)
@@ -490,6 +496,18 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
             _svc.Settings.SetResumeForPlatform(slug, ResumeMenu.Choices[chosen]);
             _svc.SaveSettings();
         }
+    }
+
+    /// <summary>The on-screen keyboard for the emulator's extra command-line arguments (saved when it is closed; empty removes them).</summary>
+    private async Task EditExtraArgsAsync(Core.Emulators.EmulatorDefinition emulator)
+    {
+        var result = await _host.ShowKeyboardAsync(new KeyboardOptions
+        {
+            Title = ExtraArgsMenu.Title(emulator.Name),
+            Initial = _svc.Settings.ExtraArgsFor(emulator.Id),
+        });
+        _svc.Settings.SetExtraArgs(emulator.Id, result.Text);
+        _svc.SaveSettings();
     }
 
     private void Open()

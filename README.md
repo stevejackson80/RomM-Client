@@ -219,6 +219,19 @@ scrolling past games stays quiet), switches when you move to another game with a
 to one without, or leave the games list. If you stop it yourself from the options menu it stays off for that game
 until you move on. Turn autoplay off with **Menu → Autoplay soundtracks**.
 
+## Extra emulator arguments
+
+If an emulator needs a command-line option the app doesn't set for you, add it yourself: on the Platforms page press
+Y / F4 / Triangle on a platform and choose *Extra arguments*. The on-screen keyboard opens with the current text; type the
+options (for example `--verbose` or `-nogui`) and press Done. Clear the text to remove them.
+
+- They belong to the **emulator**, not the platform: every system played with that emulator gets them (RetroArch's apply to all
+  its cores).
+- They are added **before** the game on the command line, because several emulators (Azahar, RPCS3, melonDS, Cemu) only
+  take the game as the last argument.
+- Separate options with spaces. There are no quotes on the keyboard, so an option value can't contain a space.
+- They are stored in `settings.json` (`ExtraArgs`, emulator id to text), so they can also be edited there.
+
 ## Resume points
 
 A resume point lets you stop in the middle of a game and carry on from the same spot next time (it is the emulator's save state,

@@ -88,7 +88,7 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
             Chars("qwertyuiop"),
             Chars("asdfghjkl'"),
             Chars("zxcvbnm-.:"),
-            Chars("/_@&!?,;()"),
+            Chars("/_@&!?,=()"),
             [
                 new Key { Label = "⇧ Shift", Kind = Kind.Shift, Weight = 1.5 },
                 new Key { Label = "Space", Kind = Kind.Space, Weight = 3.5 },

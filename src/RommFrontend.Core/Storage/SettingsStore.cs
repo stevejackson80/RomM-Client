@@ -35,6 +35,17 @@ public sealed class AppSettings
     public string? DataRoot { get; set; }
     /// <summary>Extra args per emulator id, e.g. "retroarch" -> "--verbose".</summary>
     public Dictionary<string, string> ExtraArgs { get; set; } = new();
+    /// <summary>The extra command-line arguments the player added for an emulator (empty = none).</summary>
+    public string ExtraArgsFor(string emulatorId) => ExtraArgs.TryGetValue(emulatorId, out var v) ? v.Trim() : "";
+
+    /// <summary>Sets an emulator's extra arguments; empty text removes them.</summary>
+    public void SetExtraArgs(string emulatorId, string? text)
+    {
+        var clean = string.Join(' ', (text ?? "").Split((char[])[' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
+        if (clean.Length == 0) ExtraArgs.Remove(emulatorId);
+        else ExtraArgs[emulatorId] = clean;
+    }
+
     /// <summary>Platform slug -> emulator id override.</summary>
     public Dictionary<string, string> EmulatorOverrides { get; set; } = new();
     /// <summary>RomM game id -> how that Wii game's pointer is driven (a <see cref="Emulators.WiiPointerMode"/> name). Missing = the right stick.</summary>
