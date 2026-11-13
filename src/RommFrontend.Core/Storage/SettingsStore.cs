@@ -17,6 +17,10 @@ public sealed class AppSettings
     public bool AutoSyncOnStart { get; set; } = true;
     /// <summary>Play a game's soundtrack automatically when it is selected (and stop when you move to another game).</summary>
     public bool AutoplaySoundtrack { get; set; } = true;
+    /// <summary>Show the game being played (and the emulator) on the Discord profile. Off unless turned on, per account.</summary>
+    public bool DiscordPresence { get; set; }
+    /// <summary>Optional: a Discord application id to show the game under, instead of the one built in.</summary>
+    public string DiscordApplicationId { get; set; } = "";
     /// <summary>Optional: the name to use as your gamer tag in emulators that need one. Empty = your RomM username.</summary>
     public string Gamertag { get; set; } = "";
     /// <summary>The RomM username the server reports for the logged-in account (an API key has none of its own to type in).</summary>
