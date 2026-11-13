@@ -141,12 +141,12 @@ If any of these fail, stop and report before going further.
 - [x] 3.13 Play it under PicoDrive: it starts fresh (no save, no resume point). Make a different save there, quit.
 - [x] 3.13a After switching a game to another core, the **Saved progress** question does not appear for the other core's server save: it starts fresh. Server saves and resume points of the earlier core are left alone.
 - [x] 3.13b A downloaded game's **Options** menu has **Delete local save** (only when this computer has progress for it) and **Remove downloaded game**. Delete local save asks first, keeps a backup (`save-backups`), and the game then starts fresh (or offers the server's save). Remove downloaded game asks first, frees the space and the game shows as not downloaded; its saves stay.
-- [x] 3.14 Server: the game now has saves/states filed under `retroarch-picodrive` as well as the earlier `retroarch` ones. Nothing was overwritten or deleted.
+- [x] 3.14 Server: every core files its progress under its own name: `retroarch-genesis_plus_gx`, `retroarch-picodrive` and so on (older versions used plain `retroarch` for the usual core; those are still recognised). The server keeps one resume point per game file name, so after you play a second core its resume point replaces the first core's on the server (the first core's stays on this computer).
 - [x] 3.15 Switch back to Genesis Plus GX: the first progress is back (resume point and save).
 - [x] 3.16 Choosing the core the game already uses (explicitly) or "Same as the platform" never shows the warning.
 - [x] 3.17 A game with no progress changes with no warning.
 - [x] 3.18 On a platform: if any game on it has been played, changing the platform's emulator warns ("N games here have been played…"); a game with its own choice is not counted.
-- [ ] 3.19 Local files: `saves\retroarch\<gameId>\` is used by the default core; another core uses `saves\retroarch\<core>\<gameId>\` (same for `states\`).
+- [x] 3.19 Local files: `saves\retroarch\<gameId>\` is used by the default core; another core uses `saves\retroarch\<core>\<gameId>\` (same for `states\`).
 - [ ] 3.20 Conflict dialog ("Saved progress"): with two cores' saves present, the dialog only talks about the core you are about to play.
 - [ ] 3.21 An old setting still works: in `settings.json` set `"EmulatorOverrides": { "<platform slug>": "retroarch" }` — the default core is used. Set one to an emulator that can't play it (for example `dolphin` on Genesis): it is ignored and the default is used.
 

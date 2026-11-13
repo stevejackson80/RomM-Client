@@ -9,8 +9,9 @@ public enum SaveKind { Save, State }
 /// One piece of save data for one game: where it lives on this computer and how it is filed on the server.
 /// For a folder (e.g. a PSP SAVEDATA folder) <see cref="IsFolder"/> is set and it travels as a single zip.
 /// </summary>
-public sealed record SaveItem(string Slot, SaveKind Kind, string LocalPath, string Emulator, string? Core = null, bool IsFolder = false)
+public sealed record SaveItem(string Slot, SaveKind Kind, string LocalPath, string Emulator, string? Core = null, bool IsFolder = false, string? LegacyEmulator = null)
 {
+    // LegacyEmulator: an older name this item was filed under on the server (RetroArch's usual core used to be just "retroarch"), still recognised when looking for the server's copy.
     /// <summary>Name the file has on the server.</summary>
     public string ServerFileName => IsFolder ? Path.GetFileName(LocalPath.TrimEnd('\\', '/')) + ".zip" : Path.GetFileName(LocalPath);
 

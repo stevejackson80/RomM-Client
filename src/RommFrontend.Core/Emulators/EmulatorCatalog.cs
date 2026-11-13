@@ -46,21 +46,24 @@ public static class EmulatorCatalog
     private static string RetroArchStateDir(LaunchContext ctx) => Path.Combine(ctx.Paths.Root, "states", "retroarch", CoreFolder(ctx), ctx.RomId.ToString());
 
     /// <summary>
-    /// What the server files RetroArch's saves under: "retroarch" for the usual core (as before), and the core's name added for
-    /// any other ("retroarch-picodrive"), so each core's progress stays apart on the server too.
+    /// What the server files RetroArch's saves under: "retroarch-" and the core's name ("retroarch-genesis_plus_gx",
+    /// "retroarch-picodrive"), the same way for every core, so each core's progress stays apart on the server too.
     /// </summary>
-    internal static string RetroArchIdentity(LaunchContext ctx) =>
-        CoreFolder(ctx).Length == 0 ? "retroarch" : "retroarch-" + CoreFolder(ctx).Replace("_libretro", "");
+    internal static string RetroArchIdentity(LaunchContext ctx) => EmulatorManager.RetroArchIdentityFor(CoreName(ctx));
+
+    /// <summary>What the usual core was filed under before every core was named: still recognised on the server.</summary>
+    internal static string? RetroArchLegacyIdentity(LaunchContext ctx) => CoreFolder(ctx).Length == 0 ? "retroarch" : null;
 
     internal static IReadOnlyList<SaveItem> RetroArchSaves(LaunchContext ctx)
     {
         var name = Path.GetFileNameWithoutExtension(ctx.RomPath);
         var core = CoreName(ctx);
         var identity = RetroArchIdentity(ctx);
+        var legacy = RetroArchLegacyIdentity(ctx);
         return
         [
-            new SaveItem("autosave", SaveKind.Save, Path.Combine(RetroArchSaveDir(ctx), name + ".srm"), identity, core),
-            new SaveItem("autostate", SaveKind.State, Path.Combine(RetroArchStateDir(ctx), name + ".state.auto"), identity, core),
+            new SaveItem("autosave", SaveKind.Save, Path.Combine(RetroArchSaveDir(ctx), name + ".srm"), identity, core, LegacyEmulator: legacy),
+            new SaveItem("autostate", SaveKind.State, Path.Combine(RetroArchStateDir(ctx), name + ".state.auto"), identity, core, LegacyEmulator: legacy),
         ];
     }
 

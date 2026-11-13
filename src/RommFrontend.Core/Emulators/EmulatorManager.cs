@@ -39,14 +39,18 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
 
     /// <summary>
     /// What a game's saves and resume points are filed under on the server for an emulator: its id ("dolphin"), and for RetroArch
-    /// "retroarch" for the platform's usual core or "retroarch-picodrive" and so on for any other. Progress made with one is
+    /// "retroarch-genesis_plus_gx", "retroarch-picodrive" and so on for RetroArch (one per core). Progress made with one is
     /// not seen by another, which is why changing the emulator warns first.
     /// </summary>
-    public static string SaveIdentity(EmulatorRequirement req)
-    {
-        if (!req.Emulator.IsRetroArch) return req.Emulator.Id;
-        return req.Core is { } core && core != PlatformCatalog.DefaultCore(req.PlatformSlug) ? "retroarch-" + core.Replace("_libretro", "") : "retroarch";
-    }
+    public static string SaveIdentity(EmulatorRequirement req) =>
+        req.Emulator.IsRetroArch ? RetroArchIdentityFor(req.Core ?? PlatformCatalog.DefaultCore(req.PlatformSlug)) : req.Emulator.Id;
+
+    /// <summary>The name older versions filed RetroArch's usual core under ("retroarch"); null for any other emulator or core.</summary>
+    public static string? LegacySaveIdentity(EmulatorRequirement req) =>
+        req.Emulator.IsRetroArch && (req.Core is null || req.Core == PlatformCatalog.DefaultCore(req.PlatformSlug)) ? "retroarch" : null;
+
+    internal static string RetroArchIdentityFor(string? core) =>
+        string.IsNullOrEmpty(core) ? "retroarch" : "retroarch-" + core.Replace("_libretro", "");
 
     /// <summary>What plays a game: its own choice, else its platform's, else the default (pass romId 0 for the platform alone).</summary>
     public EmulatorRequirement? GetRequirement(string platformSlug, int romId = 0)
