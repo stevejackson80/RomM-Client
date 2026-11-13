@@ -66,9 +66,27 @@ public sealed class AppSettings
         if (clean.Length == 0) into.Remove(key); else into[key] = clean;
     }
 
-    /// <summary>Single spaces between arguments, nothing at either end.</summary>
-    public static string TidyArguments(string? text) =>
-        string.Join(' ', (text ?? "").Split((char[])[' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
+    /// <summary>
+    /// Single spaces between arguments, nothing at either end. Text inside double quotes (an argument that contains spaces, such as
+    /// a path) is kept exactly as typed.
+    /// </summary>
+    public static string TidyArguments(string? text)
+    {
+        var tokens = new List<string>();
+        var current = new StringBuilder();
+        var quoted = false;
+        foreach (var c in text ?? "")
+        {
+            if (c == '"') { quoted = !quoted; current.Append(c); }
+            else if (char.IsWhiteSpace(c) && !quoted)
+            {
+                if (current.Length > 0) { tokens.Add(current.ToString()); current.Clear(); }
+            }
+            else current.Append(c is '\r' or '\n' or '\t' ? ' ' : c);   // a line break inside quotes is just a space
+        }
+        if (current.Length > 0) tokens.Add(current.ToString());
+        return string.Join(' ', tokens);
+    }
 
     public string? OptionForPlatform(string platformSlug, string emulatorId, string optionId) =>
         OptionsByPlatform.TryGetValue(OptionKeyPlatform(platformSlug, emulatorId, optionId), out var v) ? v : null;

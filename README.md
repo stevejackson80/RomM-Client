@@ -257,7 +257,7 @@ it changed: when a game (or its platform) chooses a value, the app remembers tha
 nothing for that setting, the emulator's default is written back instead of leaving the earlier game's value behind. A setting
 the app has never written is never touched, so changes you make inside the emulator itself are left alone.
 
-**Text arguments** use the on-screen keyboard (there is no quote key, so a value can't contain a space). The final command line
+**Text arguments** use the on-screen keyboard, which has `=`, `-`, `"` and `\` keys (Shift turns the quote and backslash keys into `(` and `)`). Put an argument that contains spaces, such as a path, in double quotes: `--config="C:\My Games\x.ini"`; text inside quotes is kept exactly as typed, everything else is tidied to single spaces. The final command line
 is: the chosen options, then the text for the whole emulator (`ExtraArgs` in `settings.json`, keyed by emulator id), the
 platform and the game, then the emulator's own arguments with the game last (several emulators only accept the game as the
 last argument). Later text wins over earlier text when two set the same thing.

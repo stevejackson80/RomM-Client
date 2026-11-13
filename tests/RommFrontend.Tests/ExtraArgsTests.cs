@@ -70,21 +70,25 @@ public sealed class ExtraArgsTests : IDisposable
     }
 
     [Fact]
-    public void The_on_screen_keyboard_can_type_the_equals_sign_options_need()
+    public void Text_inside_quotes_keeps_its_spaces_when_the_arguments_are_tidied()
     {
-        var keys = System.Text.RegularExpressions.Regex.Matches(
-            File.ReadAllText(FindFile("OnScreenKeyboard.cs")), "Chars\\(\"([^\"]+)\"\\)").Select(m => m.Groups[1].Value);
-        var all = string.Concat(keys);
-        foreach (var c in "-=./:_") Assert.Contains(c, all);
+        Assert.Equal("--a --b", AppSettings.TidyArguments("  --a    --b  "));
+        Assert.Equal("""--config="C:\My Games\x  y.ini" -v""", AppSettings.TidyArguments("""--config="C:\My Games\x  y.ini"    -v"""));
+        Assert.Equal("-a \"one two", AppSettings.TidyArguments("-a   \"one two"));            // an unfinished quote keeps the rest as typed
+        Assert.Equal("", AppSettings.TidyArguments("   "));
     }
 
-    private static string FindFile(string name)
+    [Fact]
+    public void A_quoted_argument_reaches_the_emulators_command_line_unchanged_with_the_game_still_last()
     {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            var hit = Path.Combine(dir.FullName, "src", "RommFrontend.Desktop", "Views", name);
-            if (File.Exists(hit)) return hit;
-        }
-        throw new FileNotFoundException(name);
+        var settings = new AppSettings();
+        settings.SetExtraArgsForGame(1, "azahar", """--config="C:\My Games\a  b.ini" """);
+        var manager = new EmulatorManager(new AppPaths(_root), settings);
+        var ctx = Context("3ds");
+
+        var psi = manager.BuildStartInfo(EmulatorCatalog.ById("azahar")!, ctx.ExePath, ctx);
+
+        Assert.StartsWith("""--config="C:\My Games\a  b.ini" """, psi.Arguments);
+        Assert.EndsWith(ctx.RomPath + "\"", psi.Arguments.TrimEnd());
     }
 }

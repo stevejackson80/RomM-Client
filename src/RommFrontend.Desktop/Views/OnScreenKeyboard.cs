@@ -51,6 +51,8 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
         public string Label = "";
         public Kind Kind;
         public char Ch;
+        /// <summary>What Shift types instead of <see cref="Ch"/> when it isn't a letter (null = the key has no shifted character).</summary>
+        public char? ShiftCh;
         public double Weight = 1;
         public Border Visual = null!;
         public TextBlock Text = null!;
@@ -82,13 +84,21 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
         _text = options.Initial;
 
         static Key[] Chars(string s) => s.Select(c => new Key { Label = c.ToString(), Kind = Kind.Char, Ch = c }).ToArray();
+        // The last two symbol keys are the quote and the backslash (command-line arguments and Windows paths need them); the
+        // parentheses that used to be there are what Shift types on those two keys.
+        static Key[] SymbolRow() =>
+        [
+            .. Chars("/_@&!?,="),
+            new Key { Label = "\"", Kind = Kind.Char, Ch = '"', ShiftCh = '(' },
+            new Key { Label = "\\", Kind = Kind.Char, Ch = '\\', ShiftCh = ')' },
+        ];
         _rows =
         [
             Chars("1234567890"),
             Chars("qwertyuiop"),
             Chars("asdfghjkl'"),
             Chars("zxcvbnm-.:"),
-            Chars("/_@&!?,=()"),
+            SymbolRow(),
             [
                 new Key { Label = "⇧ Shift", Kind = Kind.Shift, Weight = 1.5 },
                 new Key { Label = "Space", Kind = Kind.Space, Weight = 3.5 },
@@ -213,8 +223,8 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
                 key.Visual.Background = selected ? Palette.Accent : Palette.PanelHi;
                 key.Visual.BorderBrush = shiftOn ? Palette.Accent : Brushes.Transparent;
                 key.Text.Foreground = selected ? Brushes.Black : Palette.Fg;
-                if (key.Kind == Kind.Char && char.IsLetter(key.Ch))
-                    key.Text.Text = _shift ? char.ToUpperInvariant(key.Ch).ToString() : key.Ch.ToString();
+                if (key.Kind == Kind.Char && (char.IsLetter(key.Ch) || key.ShiftCh is not null))
+                    key.Text.Text = TypedBy(key).ToString();
             }
 
         RefreshQuery();
@@ -303,12 +313,15 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
         Refresh();
     }
 
+    /// <summary>The character a key types right now: shifted or not.</summary>
+    private char TypedBy(Key key) => !_shift ? key.Ch : key.ShiftCh ?? char.ToUpperInvariant(key.Ch);
+
     private void Press(Key key)
     {
         switch (key.Kind)
         {
             case Kind.Char:
-                Append(_shift ? char.ToUpperInvariant(key.Ch).ToString() : key.Ch.ToString());
+                Append(TypedBy(key).ToString());
                 _shift = false;   // one-shot shift, like a phone keyboard
                 break;
             case Kind.Space: Append(" "); break;
