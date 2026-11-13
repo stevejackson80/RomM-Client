@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.VisualTree;
 using RommFrontend.Core.Input;
 using RommFrontend.Core.Updates;
+using RommFrontend.Desktop.Views;
 using RommFrontend.Desktop.Services;
 
 namespace RommFrontend.Desktop.Tests;
@@ -160,5 +161,113 @@ public sealed class UpdateFlowTests
         _ = flow.CheckAsync(askedByUser: true);
         Settle();
         Assert.Contains("Couldn't check for updates", Texts(w));
+    });
+
+    private static List<NoteBlock> LongNotes() =>
+    [
+        new(NoteKind.Heading, "What's new in v9.9.9"),
+        new(NoteKind.Subheading, "Choose the emulator"),
+        new(NoteKind.Paragraph, "An introduction before the list."),
+        .. Enumerable.Range(1, 40).Select(i => new NoteBlock(NoteKind.Bullet, $"Point number {i}, which is long enough to be worth reading in full and not cut off at the edge of the box.")),
+        new(NoteKind.Paragraph, "A closing line after the list."),
+        new(NoteKind.Heading, "Installing"),
+    ];
+
+    private static NotesChoiceDialog OpenNotes(MainWindow w, out Task<int> result)
+    {
+        var task = w.ShowNotesChoiceAsync("Update available", "Version 9.9.9 is available.", LongNotes(), ["Download and install", "Remind me later", "Ignore this version"]);
+        Settle();
+        result = task;
+        return w.GetVisualDescendants().OfType<NotesChoiceDialog>().Single();
+    }
+
+    [Fact]
+    public void Long_notes_sit_in_a_scrollable_area_and_every_line_of_them_can_be_reached() => Headless.Run(() =>
+    {
+        var w = Open();
+        var dialog = OpenNotes(w, out var result);
+        var scroller = dialog.Scroller;
+
+        Assert.True(scroller.Extent.Height > scroller.Viewport.Height, "the notes are longer than the area, so it scrolls");
+        Assert.True(scroller.Viewport.Height <= w.Bounds.Height, "and the dialog fits on screen");
+        Assert.Equal(0, scroller.Offset.Y);
+        Assert.Contains("Point number 1, which", string.Join("\n", Texts(w)));
+
+        w.OnAction(InputAction.Down); Settle();
+        var one = scroller.Offset.Y;
+        Assert.True(one > 0);                                                   // Down scrolls the notes
+        w.OnAction(InputAction.PageRight); Settle();
+        Assert.True(scroller.Offset.Y > one + scroller.Viewport.Height * 0.5);  // a page at a time
+        w.OnAction(InputAction.Up); Settle();
+        Assert.True(scroller.Offset.Y < one + scroller.Viewport.Height);
+
+        for (var i = 0; i < 100; i++) w.OnAction(InputAction.PageRight);
+        Settle();
+        Assert.Equal(scroller.Extent.Height - scroller.Viewport.Height, scroller.Offset.Y, 1);   // all the way to the end, and no further
+        Assert.False(result.IsCompleted);                                       // scrolling never answers the question
+
+        for (var i = 0; i < 100; i++) w.OnAction(InputAction.PageLeft);
+        Settle();
+        Assert.Equal(0, scroller.Offset.Y);
+        w.OnAction(InputAction.Back); Settle();
+    });
+
+    [Fact]
+    public void Left_and_right_choose_a_button_accept_answers_and_back_closes() => Headless.Run(() =>
+    {
+        var w = Open();
+        OpenNotes(w, out var first);
+        w.OnAction(InputAction.Accept); Settle();
+        Assert.Equal(0, first.Result);                                          // starts on "Download and install"
+
+        OpenNotes(w, out var second);
+        w.OnAction(InputAction.Right); w.OnAction(InputAction.Right); w.OnAction(InputAction.Accept); Settle();
+        Assert.Equal(2, second.Result);                                         // "Ignore this version"
+
+        OpenNotes(w, out var third);
+        w.OnAction(InputAction.Right); w.OnAction(InputAction.Left); w.OnAction(InputAction.Down); w.OnAction(InputAction.Back); Settle();
+        Assert.Equal(-1, third.Result);
+        Assert.False(w.HasDialogOpen);
+    });
+
+    [Fact]
+    public void A_list_has_space_above_and_below_it_and_headings_have_air_above_them() => Headless.Run(() =>
+    {
+        var w = Open();
+        var dialog = OpenNotes(w, out _);
+        var panel = (StackPanel)dialog.Scroller.Content!;
+        var children = panel.Children.ToList();
+        double Top(Control c) => c.Margin.Top;
+
+        Assert.Equal(0, Top(children[0]));                                      // nothing above the first line
+        Assert.True(Top(children[1]) >= 16);                                    // the subheading
+        var paragraph = Top(children[2]);
+        var firstBullet = Top(children[3]);
+        var nextBullet = Top(children[4]);
+        var afterList = Top(children[^2]);
+        var finalHeading = Top(children[^1]);
+        Assert.True(firstBullet > nextBullet, "more space above the first bullet than between bullets");
+        Assert.True(firstBullet > paragraph, "a list is set off from the line before it");
+        Assert.True(afterList > nextBullet, "and from the line after it");
+        Assert.True(finalHeading >= 20);
+        w.OnAction(InputAction.Back); Settle();
+    });
+
+    [Fact]
+    public void The_update_question_shows_every_block_of_the_notes_not_a_summary() => Headless.Run(() =>
+    {
+        Reset();
+        var w = Open();
+        var notes = string.Join("\n", Enumerable.Range(1, 30).Select(i => "- Item " + i)) + "\n\n### Last heading";
+        var info = Newer with { Notes = notes };
+        var flow = new UpdateFlow(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(info));
+        _ = flow.CheckAsync(askedByUser: false);
+        Settle();
+        var all = string.Join("\n", Texts(w));
+        Assert.Contains("Item 30", all);                                       // beyond the old 12-line cut-off
+        Assert.Contains("Last heading", all);
+        Assert.DoesNotContain("\u2026", all);                                 // no "…" where text was dropped
+        w.OnAction(InputAction.Back); Settle();
+        Reset();
     });
 }
