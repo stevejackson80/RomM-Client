@@ -34,6 +34,22 @@ public static class MelonDsControls
         };
     }
 
+    /// <summary>The DS profile name must fit 10 characters and be plain letters, digits and spaces.</summary>
+    internal static string UserName(string? player)
+    {
+        var clean = new string((player ?? "").Where(c => c < 128 && (char.IsLetterOrDigit(c) || c == ' ')).ToArray()).Trim();
+        return clean.Length > 10 ? clean[..10].Trim() : clean;
+    }
+
+    /// <summary>Gives the DS profile the player's name, unless it has been changed from melonDS's default (then it is left alone).</summary>
+    public static void ApplyUserName(LaunchContext ctx, IniFile ini)
+    {
+        var name = UserName(ctx.PlayerName);
+        if (name.Length == 0) return;
+        var current = ini.Get("Instance0.Firmware", "Username")?.Trim('"');
+        if (current is null or "" or "melonDS") ini.Set("Instance0.Firmware", "Username", "\"" + name + "\"");
+    }
+
     public static void Apply(LaunchContext ctx, IniFile ini)
     {
         if (ctx.Gamepad is not { } pad) return;

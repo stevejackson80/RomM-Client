@@ -92,4 +92,27 @@ public sealed class MelonDsDolphinFixTests : IDisposable
         var ctx = Context("ngc");   // no readable disc
         Assert.Equal(Path.Combine(gc, "romm-230.USA.raw"), DolphinSaves.Items(ctx).Single().LocalPath);
     }
+
+    [Fact]
+    public void The_ds_user_gets_the_players_name_unless_it_was_changed()
+    {
+        var ctx = Context("nds");
+        var ini = new IniFile(Path.Combine(ctx.InstallDir, "melonDS.toml"));
+        ini.Set("Instance0.Firmware", "Username", "\"melonDS\"");
+        var named = new LaunchContext { RomPath = ctx.RomPath, InstallDir = ctx.InstallDir, ExePath = ctx.ExePath, PlatformSlug = "nds", RomId = 1, BiosFiles = [], Paths = ctx.Paths, PlayerName = "Steve" };
+        MelonDsControls.ApplyUserName(named, ini);
+        Assert.Equal("\"Steve\"", ini.Get("Instance0.Firmware", "Username"));
+
+        ini.Set("Instance0.Firmware", "Username", "\"Mine\"");
+        MelonDsControls.ApplyUserName(named, ini);
+        Assert.Equal("\"Mine\"", ini.Get("Instance0.Firmware", "Username"));
+    }
+
+    [Fact]
+    public void A_long_or_unusual_name_is_made_to_fit_the_ds_profile()
+    {
+        Assert.Equal("Steve Jack", MelonDsControls.UserName("Steve Jackson"));
+        Assert.Equal("Jos", MelonDsControls.UserName("José!"));
+        Assert.Equal("", MelonDsControls.UserName(null));
+    }
 }

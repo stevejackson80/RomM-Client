@@ -234,6 +234,7 @@ public static class EmulatorCatalog
                 CopyBios(ctx.BiosFiles, ctx.InstallDir); // bios7/bios9/firmware.bin next to exe (portable)
                 var ini = new IniFile(Path.Combine(ctx.InstallDir, "melonDS.toml"));
                 MelonDsControls.Apply(ctx, ini);       // a fresh melonDS has no controller buttons assigned
+                MelonDsControls.ApplyUserName(ctx, ini);   // and calls the DS user "melonDS"
                 ini.Save();
             },
             SaveItems = EmulatorSaves.MelonDs,
