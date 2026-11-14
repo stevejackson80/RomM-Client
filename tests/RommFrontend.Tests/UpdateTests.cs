@@ -94,8 +94,88 @@ public sealed class UpdateTests : IDisposable
         using var http = new HttpClient(handler);
         var update = await UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None);
         Assert.Equal("0.4.0", update!.Version);
-        Assert.Equal($"https://api.github.com/repos/{UpdateService.ReleasesRepo}/releases?per_page=20", handler.Requested.Single());
+        Assert.Equal(UpdateService.ListUrl, handler.Requested.Single());   // the plain file: GitHub's API (and its limit) is not touched
+        Assert.Equal($"https://raw.githubusercontent.com/{UpdateService.ReleasesRepo}/main/releases.json", UpdateService.ListUrl);
         Assert.Equal("RomM-Client-Releases", UpdateService.ReleasesRepo.Split('/')[1]);
+    }
+
+    /// <summary>Answers each address as the test says; anything else is "not found".</summary>
+    private sealed class Routes2(Func<string, HttpResponseMessage?> answer) : HttpMessageHandler
+    {
+        public List<string> Requested { get; } = [];
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri!.ToString();
+            Requested.Add(url);
+            return Task.FromResult(answer(url) ?? new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+        }
+    }
+
+    private static HttpResponseMessage Ok(string body) => new(System.Net.HttpStatusCode.OK) { Content = new StringContent(body) };
+
+    private static string NewerFeed => Feed(Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe"]));
+
+    [Fact]
+    public async Task When_the_list_file_is_not_there_GitHubs_API_is_asked_instead()
+    {
+        var handler = new Routes2(url => url == UpdateService.ApiUrl ? Ok(NewerFeed) : null);   // the file answers 404
+        using var http = new HttpClient(handler);
+
+        var update = await UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None);
+
+        Assert.Equal("0.4.0", update!.Version);
+        Assert.Equal([UpdateService.ListUrl, UpdateService.ApiUrl], handler.Requested);
+    }
+
+    [Fact]
+    public async Task A_list_file_that_is_not_a_list_is_ignored_in_favour_of_the_API()
+    {
+        var handler = new Routes2(url => url == UpdateService.ListUrl ? Ok("<html>not json</html>") : Ok(NewerFeed));
+        using var http = new HttpClient(handler);
+        Assert.Equal("0.4.0", (await UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None))!.Version);
+        Assert.Equal(2, handler.Requested.Count);
+    }
+
+    [Fact]
+    public async Task The_list_file_alone_answers_when_it_is_there_even_if_it_says_nothing_is_newer()
+    {
+        var handler = new Routes2(url => url == UpdateService.ListUrl ? Ok(Feed(Release("v0.3.0", assets: ["RommClient-Setup-0.3.0.exe"]))) : null);
+        using var http = new HttpClient(handler);
+        Assert.Null(await UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None));
+        Assert.Equal([UpdateService.ListUrl], handler.Requested);
+    }
+
+    private static HttpResponseMessage Limited(System.Net.HttpStatusCode status, long? reset)
+    {
+        var r = new HttpResponseMessage(status);
+        r.Headers.TryAddWithoutValidation("X-RateLimit-Remaining", "0");
+        if (reset is { } at) r.Headers.TryAddWithoutValidation("X-RateLimit-Reset", at.ToString());
+        return r;
+    }
+
+    [Fact]
+    public async Task GitHub_refusing_for_too_many_requests_is_reported_as_that_with_the_time_it_resets()
+    {
+        var at = new DateTimeOffset(2026, 11, 14, 20, 9, 18, TimeSpan.Zero);
+        using var http = new HttpClient(new Routes2(url => url == UpdateService.ApiUrl ? Limited(System.Net.HttpStatusCode.Forbidden, at.ToUnixTimeSeconds()) : null));
+
+        var ex = await Assert.ThrowsAsync<UpdateRateLimitedException>(() => UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None));
+        Assert.Equal(at, ex.ResetsAt);
+    }
+
+    [Fact]
+    public async Task A_429_is_a_rate_limit_too_even_without_a_reset_time()
+    {
+        using var http = new HttpClient(new Routes2(url => url == UpdateService.ApiUrl ? new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests) : null));
+        var ex = await Assert.ThrowsAsync<UpdateRateLimitedException>(() => UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None));
+        Assert.Null(ex.ResetsAt);
+    }
+
+    [Fact]
+    public async Task Other_refusals_are_not_mistaken_for_a_rate_limit()
+    {
+        using var http = new HttpClient(new Routes2(url => url == UpdateService.ApiUrl ? new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden) : null));   // 403 with requests to spare
+        await Assert.ThrowsAsync<HttpRequestException>(() => UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None));
     }
 
     private sealed class FakeHandler(string body) : HttpMessageHandler

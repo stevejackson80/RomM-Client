@@ -178,3 +178,11 @@ jobs:
           else
             GH_TOKEN="$RELEASES_TOKEN" gh release create "$VERSION" dist/* --repo "$RELEASES_REPO" --title "$TITLE" --notes-file notes.md "${PRE[@]}"
           fi
+
+  # Refreshes the list the app reads to look for updates (releases.json in the releases repository); see update-list.yml.
+  update-list:
+    name: Update list
+    needs: release
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/update-list.yml
+    secrets: inherit
