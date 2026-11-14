@@ -46,8 +46,8 @@ internal sealed class GameUpdatesMenu(AppServices services, MainWindow ui)
             }
             romPath = await services.Cache.EnsureRomAsync(rom, progress, progress.Token);   // already downloaded: nothing is fetched
             await services.Emulators.PrepareRomAsync(req, romPath, bios, progress, progress.Token, rom.Id);   // the firmware, and unpacking a ZIP
-            progress.Report(("Asking Sony's update server", double.NaN));
-            status = await services.Emulators.CheckPs3UpdatesAsync(req, romPath, progress.Token);
+            progress.Report(("Looking for updates", double.NaN));
+            status = await services.Emulators.CheckPs3UpdatesAsync(req, rom, romPath, progress.Token);
         }
         catch (OperationCanceledException) { return; }
         catch (Exception ex)
@@ -58,30 +58,46 @@ internal sealed class GameUpdatesMenu(AppServices services, MainWindow ui)
 
         if (status.Latest is null)
         {
-            await ui.ChoiceAsync("No updates", $"Sony has no updates for {rom.Title} ({status.TitleId}).", "OK");
+            await ui.ChoiceAsync("No updates", $"Neither Sony nor your RomM server has updates for {rom.Title} ({status.TitleId}).", "OK");
             return;
         }
         if (!status.UpdateAvailable)
         {
-            await ui.ChoiceAsync("Up to date", $"{rom.Title} is at version {status.InstalledVersion}, the newest one Sony has.", "OK");
+            await ui.ChoiceAsync("Up to date", $"{rom.Title} is at version {status.InstalledVersion}, the newest one there is.", "OK");
             return;
         }
 
         var pending = status.Pending;
+        var onServer = pending.Count(p => p.ServerFile is not null);
+        var fromSony = pending.Count - onServer;
         var have = status.InstalledVersion is { } v ? $"version {v}" : "no version";
         var what = pending.Count == 1
             ? $"1 update ({Format.Bytes(status.PendingBytes)})"
             : $"{pending.Count} updates ({Format.Bytes(status.PendingBytes)} in all), one after the other";
-        var go = await ui.ChoiceAsync("Update available",
-            $"{rom.Title} has {have} installed; Sony has version {status.Latest.Version}.\n\n" +
-            $"{what} will be downloaded from Sony's update servers and installed in RPCS3.",
-            "Install", "Cancel");
-        if (go != 0) return;
+        var where = (onServer, fromSony) switch
+        {
+            (0, _) => "downloaded from Sony's update servers",
+            (_, 0) => "taken from your RomM server",
+            _ => $"{onServer} taken from your RomM server and {fromSony} downloaded from Sony's update servers",
+        };
 
+        // Updates that come from Sony can also be kept on the RomM server. That adds files to the library (and RomM moves a game
+        // that is a single file into a folder of its own to hold them), so it is asked each time.
+        var canSave = fromSony > 0 && services.Client is not null;
+        var message = $"{rom.Title} has {have} installed; version {status.Latest.Version} is available.\n\n{what} will be {where} and installed in RPCS3.";
+        if (canSave)
+            message += "\n\nSave a copy on your RomM server as well: the files go in the game's update folder there, so they are kept with the game " +
+                       "and installed from there next time. If the game is a single file on the server, RomM moves it into a folder of its own first.";
+        var options = canSave ? new[] { "Install and save on server", "Install only", "Cancel" } : new[] { "Install", "Cancel" };
+        var go = await ui.ChoiceAsync("Update available", message, 0, options);
+        if (go < 0 || go == options.Length - 1) return;
+        var upload = canSave && go == 0;
+
+        EmulatorManager.Ps3UpdateResult result;
         try
         {
             using var progress = ui.BeginProgress($"Updating {rom.Title}");
-            await services.Emulators.InstallPs3UpdatesAsync(req, romPath, status, progress, progress.Token);
+            result = await services.Emulators.InstallPs3UpdatesAsync(req, rom, romPath, status, services.Client, upload, progress, progress.Token);
         }
         catch (OperationCanceledException) { return; }
         catch (Exception ex)
@@ -89,6 +105,13 @@ internal sealed class GameUpdatesMenu(AppServices services, MainWindow ui)
             await ui.ChoiceAsync("The update didn't install", ex.Message, "OK");
             return;
         }
-        await ui.ChoiceAsync("Updated", $"{rom.Title} is now at version {status.Latest.Version}. It is used the next time the game starts.", "OK");
+
+        var done = $"{rom.Title} is now at version {status.Latest.Version}. It is used the next time the game starts.";
+        if (result.Uploaded > 0)
+            done += $"\n\n{(result.Uploaded == 1 ? "The update is" : $"{result.Uploaded} updates are")} now saved in the game's update folder on your RomM server. " +
+                    "Sync the library to see them there.";
+        if (result.UploadProblem is { } why)
+            done += "\n\nThey could not be saved on your RomM server: " + why;
+        await ui.ChoiceAsync("Updated", done, "OK");
     }
 }

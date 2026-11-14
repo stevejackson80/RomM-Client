@@ -201,6 +201,14 @@ and, when you say so, downloads them from Sony's update servers, checks each aga
 with no windows. Sony's updates build on each other, so every update newer than the installed version is installed, oldest first.
 Nothing is looked up or downloaded until you pick it. The game needs to be downloaded first, and RPCS3 installed.
 
+Updates can also live on your RomM server: put them in an `update` subfolder of the game's folder (keep Sony's file names, which
+carry the version, for example `...-A0251-V0100-PE.pkg`). Where the server holds an update the app installs that copy instead of
+downloading it from Sony (Sony's checksum still has to match), and if Sony can't be reached the server's copies are still offered.
+When some updates come from Sony, the question offers **Install and save on server**, which also uploads them to the game's `update`
+folder so they are there next time. That adds files to your library: RomM moves a game that is a single file into a folder of its own
+to hold them, and the upload needs a RomM account (or API key) allowed to add files. A separate sign-in is used for the upload only;
+the app's normal sign-in does not ask for that permission. Nothing is uploaded unless you choose it.
+
 ## Known issues
 
 ### Laggy or stuck analogue sticks and triggers while Steam is running (PlayStation controllers on Windows)

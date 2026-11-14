@@ -268,41 +268,79 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
     private static readonly Lazy<HttpClient> SonyHttp = new(Ps3Updates.CreateHttpClient);
 
     /// <summary>
-    /// Asks Sony which updates a PlayStation 3 game has and compares them with what RPCS3 has installed. The game must be
-    /// downloaded and ready (see <see cref="PrepareRomAsync"/>) so that its title ID can be read.
+    /// Finds the updates a PlayStation 3 game can have, from Sony and from the RomM server (see <see cref="Ps3Updates.Merge"/>),
+    /// and compares them with what RPCS3 has installed. The game must be downloaded and ready (see <see cref="PrepareRomAsync"/>)
+    /// so that its title ID can be read. If Sony can't be reached the updates the server holds are still offered.
     /// </summary>
-    public async Task<Ps3UpdateStatus> CheckPs3UpdatesAsync(EmulatorRequirement req, string romPath, CancellationToken ct)
+    public async Task<Ps3UpdateStatus> CheckPs3UpdatesAsync(EmulatorRequirement req, RommRom rom, string romPath, CancellationToken ct)
     {
         var exe = FindExe(req.Emulator) ?? throw new InvalidOperationException($"{req.Emulator.Name} is not installed.");
-        var ctx = BuildContext(req, exe, romPath, [], 0);
+        var ctx = BuildContext(req, exe, romPath, [], rom.Id);
         var titleId = Rpcs3Games.TitleId(ctx.RomPath)
             ?? throw new InvalidOperationException("This game's title ID could not be read, so its updates can't be looked up.");
-        var patches = await Ps3Updates.QueryAsync(SonyHttp.Value, titleId, ct);
+
+        var onServer = RomFiles.UpdateFiles(rom).Where(f => Ps3Updates.VersionFromFileName(f.FileName) is not null).ToList();
+        List<Ps3Patch> fromSony;
+        try { fromSony = await Ps3Updates.QueryAsync(SonyHttp.Value, titleId, ct); }
+        catch (RommApiException) when (onServer.Count > 0) { fromSony = []; }   // the server's copies will do
+
+        var patches = Ps3Updates.Merge(fromSony, onServer);
         return new Ps3UpdateStatus(titleId, Ps3Updates.InstalledVersion(ctx.InstallDir, titleId, Rpcs3Games.AppVersion(ctx.RomPath)), patches);
     }
 
-    /// <summary>Downloads every update the game is missing from Sony and has RPCS3 install them, oldest first.</summary>
-    public async Task InstallPs3UpdatesAsync(EmulatorRequirement req, string romPath, Ps3UpdateStatus status,
-        IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
+    /// <summary>What an update run did.</summary>
+    /// <param name="FromServer">Updates taken from the RomM server.</param>
+    /// <param name="FromSony">Updates taken from Sony.</param>
+    /// <param name="Uploaded">Updates from Sony that were then added to the RomM server.</param>
+    /// <param name="UploadProblem">Why adding them to the server failed (the updates themselves are installed regardless), or null.</param>
+    public sealed record Ps3UpdateResult(int FromServer, int FromSony, int Uploaded, string? UploadProblem);
+
+    /// <summary>
+    /// Installs every update the game is missing in RPCS3, oldest first: from the RomM server where it holds the update, else from
+    /// Sony. With <paramref name="uploadToServer"/> the ones that came from Sony are then added to the game's update folder on
+    /// the server, so they are there next time (and for other computers).
+    /// </summary>
+    public async Task<Ps3UpdateResult> InstallPs3UpdatesAsync(EmulatorRequirement req, RommRom rom, string romPath, Ps3UpdateStatus status,
+        RommApiClient? server, bool uploadToServer, IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
     {
         var pending = status.Pending;
         if (pending.Count == 0) throw new InvalidOperationException("There is no update to install.");
         var exe = FindExe(req.Emulator) ?? throw new InvalidOperationException($"{req.Emulator.Name} is not installed.");
-        var ctx = BuildContext(req, exe, romPath, [], 0);
+        var ctx = BuildContext(req, exe, romPath, [], rom.Id);
         var disc = Rpcs3Games.AppVersion(ctx.RomPath);
 
         var staging = Path.Combine(paths.Downloads, "ps3-update-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var files = new List<(Ps3Patch Patch, string File)>();
+            var files = new List<(Ps3Patch Patch, string File, bool FromSony)>();
             for (var i = 0; i < pending.Count; i++)
             {
                 var patch = pending[i];
-                var file = Path.Combine(staging, AppPaths.Safe(Path.GetFileName(new Uri(patch.Url).LocalPath)));
+                var file = Path.Combine(staging, AppPaths.Safe(patch.FileName));
                 var label = $"Downloading update {patch.Version} ({i + 1} of {pending.Count})";
                 var p = new Progress<(long done, long? total)>(x => progress?.Report((label, x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
-                await Ps3Updates.DownloadAsync(SonyHttp.Value, patch, file, p, ct);
-                files.Add((patch, file));
+
+                var fromSony = patch.ServerFile is null || server is null;
+                if (!fromSony)
+                {
+                    try
+                    {
+                        await server!.DownloadAsync(server.RomContentPath(rom.Id, patch.ServerFile!.FileName, [patch.ServerFile.Id]), file, p, ct);
+                        // Sony's checksum, when it is known, still has to match: a damaged or altered copy is not installed.
+                        if (patch.Sha1.Length > 0 && !await Task.Run(() => Ps3Updates.IsIntact(file, patch.Sha1), ct))
+                        {
+                            File.Delete(file);
+                            throw new RommApiException("the copy on the RomM server doesn't match Sony's checksum");
+                        }
+                    }
+                    catch (RommApiException) when (patch.Url.Length > 0) { fromSony = true; }   // fall back to Sony
+                }
+                if (fromSony)
+                {
+                    if (patch.Url.Length == 0) throw new InvalidOperationException($"Update {patch.Version} could not be fetched from the RomM server, and Sony does not list it.");
+                    await Ps3Updates.DownloadAsync(SonyHttp.Value, patch, file, p, ct);
+                }
+                files.Add((patch, file, fromSony));
             }
 
             for (var i = 0; i < files.Count; i++)
@@ -310,6 +348,20 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
                 progress?.Report(($"Installing update {files[i].Patch.Version} ({i + 1} of {files.Count}) in RPCS3", double.NaN));
                 await Ps3Updates.InstallAsync(ctx, files[i].File, status.TitleId, files[i].Patch, disc, ct);
             }
+
+            var uploaded = 0;
+            string? problem = null;
+            if (uploadToServer && server is not null)
+            {
+                foreach (var (patch, file, fromSony) in files.Where(f => f.FromSony))
+                {
+                    var label = $"Saving update {patch.Version} on your RomM server";
+                    var p = new Progress<(long done, long? total)>(x => progress?.Report((label, x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
+                    try { await server.UploadRomFileAsync(rom.PlatformId, rom.Id, "update", file, patch.FileName, p, ct); uploaded++; }
+                    catch (RommApiException ex) { problem = ex.Message; break; }   // the rest would meet the same refusal
+                }
+            }
+            return new Ps3UpdateResult(files.Count(f => !f.FromSony), files.Count(f => f.FromSony), uploaded, problem);
         }
         finally { try { Directory.Delete(staging, true); } catch { } }
     }

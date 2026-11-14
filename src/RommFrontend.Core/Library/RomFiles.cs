@@ -39,6 +39,12 @@ public static class RomFiles
         return string.Join('/', below.Append(f.FileName));
     }
 
+    /// <summary>A game update kept with the game on the server (RomM's "update" category: files in the game folder's update subfolder).</summary>
+    public static bool IsUpdate(RommRomFile f) =>
+        f.Category != null && f.Category.Equals("update", StringComparison.OrdinalIgnoreCase);
+
+    public static IReadOnlyList<RommRomFile> UpdateFiles(RommRom rom) => rom.Files.Where(IsUpdate).ToList();
+
     public static bool IsAudio(string fileName) =>
         AudioExtensions.Contains(Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase);
 

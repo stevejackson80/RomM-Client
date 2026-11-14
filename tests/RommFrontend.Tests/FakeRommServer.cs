@@ -18,6 +18,14 @@ public sealed class FakeRommServer : IDisposable
     public static readonly byte[] SoundtrackBytes = Enumerable.Range(0, 1000).Select(i => (byte)(i % 251)).ToArray();
 
     public const string Token = "tok123";
+    /// <summary>The token handed out when a sign-in also asks for permission to add files (roms.write).</summary>
+    public const string WriteToken = "wtok456";
+    public bool DenyWriteScope;   // the account may not add files: asking for roms.write is refused
+
+    /// <summary>Files added to a game's folder through the chunked upload endpoints.</summary>
+    public readonly List<(int RomId, int PlatformId, string Folder, string Name, byte[] Bytes)> Uploaded = [];
+    public int UploadChunks;
+    private readonly Dictionary<string, (int RomId, int PlatformId, string Folder, string Name, long Total, int Chunks, SortedDictionary<int, byte[]> Parts)> _uploads = new();
 
     // ---- stats ----
     /// <summary>Play sessions the server holds. Seeded with two sessions on Road Rash and one not tied to a game.</summary>
@@ -95,6 +103,49 @@ public sealed class FakeRommServer : IDisposable
         return ms.ToArray();
     }
 
+    private void HandleUpload(HttpListenerContext ctx, string path, bool mayWrite)
+    {
+        var res = ctx.Response;
+        if (!mayWrite) { res.StatusCode = 403; return; }
+        var parts = path.Trim('/').Split('/');   // api, roms, upload, [start | id], [complete | cancel]
+        if (parts.Length == 4 && parts[3] == "start")
+        {
+            using var doc = JsonDocument.Parse(new StreamReader(ctx.Request.InputStream).ReadToEnd());
+            var name = doc.RootElement.GetProperty("filename").GetString()!;
+            var folder = doc.RootElement.GetProperty("folder").GetString()!;
+            var romId = doc.RootElement.GetProperty("rom_id").GetInt32();
+            if (Uploaded.Any(u => u.RomId == romId && u.Folder == folder && u.Name == name)) { res.StatusCode = 409; return; }
+            var total = long.Parse(ctx.Request.Headers["x-upload-total-size"]!);
+            var chunks = int.Parse(ctx.Request.Headers["x-upload-total-chunks"]!);
+            var id = Guid.NewGuid().ToString("N");
+            _uploads[id] = (romId, int.Parse(ctx.Request.Headers["x-upload-platform"]!), folder, name, total, chunks, new());
+            res.StatusCode = 201;
+            res.ContentType = "application/json";
+            res.OutputStream.Write(JsonSerializer.SerializeToUtf8Bytes(new { upload_id = id }));
+        }
+        else if (parts.Length == 4 && ctx.Request.HttpMethod == "PUT" && _uploads.TryGetValue(parts[3], out var up))
+        {
+            var index = int.Parse(ctx.Request.Headers["x-chunk-index"]!);
+            using var ms = new MemoryStream();
+            ctx.Request.InputStream.CopyTo(ms);
+            var size = (up.Total + up.Chunks - 1) / up.Chunks;                      // RomM's rule: equal chunks, a shorter last one
+            var expected = index < up.Chunks - 1 ? size : up.Total - size * (up.Chunks - 1);
+            if (ms.Length != expected) { res.StatusCode = 400; return; }
+            up.Parts[index] = ms.ToArray();
+            Interlocked.Increment(ref UploadChunks);
+            res.ContentType = "application/json";
+            res.OutputStream.Write(JsonSerializer.SerializeToUtf8Bytes(new { received = up.Parts.Count, total = up.Chunks }));
+        }
+        else if (parts.Length == 5 && parts[4] == "complete" && _uploads.Remove(parts[3], out var done))
+        {
+            if (done.Parts.Count != done.Chunks) { res.StatusCode = 400; return; }
+            Uploaded.Add((done.RomId, done.PlatformId, done.Folder, done.Name, done.Parts.Values.SelectMany(b => b).ToArray()));
+            res.StatusCode = 201;
+        }
+        else if (parts.Length == 5 && parts[4] == "cancel") { _uploads.Remove(parts[3]); res.StatusCode = 204; }
+        else res.StatusCode = 404;
+    }
+
     private void Handle(HttpListenerContext ctx)
     {
         var path = ctx.Request.Url!.AbsolutePath;
@@ -106,10 +157,18 @@ public sealed class FakeRommServer : IDisposable
             {
                 var body = new StreamReader(ctx.Request.InputStream).ReadToEnd();
                 if (!body.Contains("username=u") || !body.Contains("password=p")) { res.StatusCode = 401; return; }
+                if (body.Contains("roms.write"))
+                {
+                    if (DenyWriteScope) { res.StatusCode = 400; return; }
+                    Json(new { access_token = WriteToken, token_type = "bearer" });
+                    return;
+                }
                 Json(new { access_token = Token, token_type = "bearer" });
                 return;
             }
-            if (ctx.Request.Headers["Authorization"] != "Bearer " + Token) { res.StatusCode = 401; return; }
+            var auth = ctx.Request.Headers["Authorization"];
+            if (auth != "Bearer " + Token && auth != "Bearer " + WriteToken) { res.StatusCode = 401; return; }
+            if (path.StartsWith("/api/roms/upload")) { HandleUpload(ctx, path, auth == "Bearer " + WriteToken); return; }
 
             if (path == "/api/platforms")
                 Json(new object[]

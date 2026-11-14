@@ -7,7 +7,11 @@ using RommFrontend.Core.Api;
 namespace RommFrontend.Core.Emulators;
 
 /// <summary>One update (patch) Sony offers for a PlayStation 3 game.</summary>
-public sealed record Ps3Patch(string Version, long Size, string Sha1, string Url);
+public sealed record Ps3Patch(string Version, long Size, string Sha1, string Url, RommRomFile? ServerFile = null)
+{
+    /// <summary>The update's file name: what Sony serves it as, or what it is called on the RomM server.</summary>
+    public string FileName => ServerFile?.FileName ?? Path.GetFileName(new Uri(Url).LocalPath);
+}
 
 /// <summary>What Sony's servers have for a game, set against what RPCS3 already has installed.</summary>
 public sealed record Ps3UpdateStatus(string TitleId, string? InstalledVersion, IReadOnlyList<Ps3Patch> Patches)
@@ -58,6 +62,34 @@ public static class Ps3Updates
     /// <summary>"02.51" as a number to compare ("02.50" is older than "02.51", and "01.05" is older than "02.00").</summary>
     internal static double VersionNumber(string? version) =>
         double.TryParse(version, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
+
+    /// <summary>
+    /// The version an update file brings, from its name ("...-A0251-V0100-PE.pkg" is 02.51: the A is the game's version), or null
+    /// when the name doesn't say. Sony's own file names carry it, and uploads keep those names.
+    /// </summary>
+    public static string? VersionFromFileName(string fileName)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(fileName, @"-A(\d{2})(\d{2})-", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        return m.Success ? $"{m.Groups[1].Value}.{m.Groups[2].Value}" : null;
+    }
+
+    /// <summary>
+    /// Sony's updates together with the ones kept on the RomM server, one entry per version. Where the server holds a version, its
+    /// copy is used (Sony's checksum, when known, still checks it); a version only the server has is listed too, so a game can be
+    /// updated with Sony out of reach.
+    /// </summary>
+    public static List<Ps3Patch> Merge(IEnumerable<Ps3Patch> sony, IEnumerable<RommRomFile> serverFiles)
+    {
+        var byVersion = sony.ToDictionary(p => p.Version);
+        foreach (var file in serverFiles)
+        {
+            if (VersionFromFileName(file.FileName) is not { } version) continue;
+            byVersion[version] = byVersion.TryGetValue(version, out var known)
+                ? known with { ServerFile = file }
+                : new Ps3Patch(version, file.FileSizeBytes, "", "", file);
+        }
+        return byVersion.Values.OrderBy(p => VersionNumber(p.Version)).ToList();
+    }
 
     /// <summary>The updates in Sony's list. An empty answer, "Not found" or an error document all mean there are none.</summary>
     public static List<Ps3Patch> ParsePatches(string xml)

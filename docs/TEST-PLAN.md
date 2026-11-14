@@ -348,6 +348,10 @@ Needs a PS3 game (an ISO or a folder/ZIP) that is downloaded, with RPCS3 install
 - [ ] 13.4 **Install** shows progress (each update downloaded, then installed), then *Updated*. Afterwards **Game updates** says *Up to date* at the newest version, and the game starts and runs the updated version.
 - [ ] 13.5 A game Sony has no updates for says *No updates*. With the network unplugged it says it couldn't look for updates, and nothing is changed.
 - [ ] 13.6 Cancelling during the download leaves no half-installed update (running **Game updates** again finds the same ones needed).
+- [ ] 13.7 A PS3 game whose server folder has an `update` subfolder holding Sony-named `.pkg` files (sync first): **Game updates** says those are *taken from your RomM server*, installs them without contacting Sony for the files, and ends at the newest version.
+- [ ] 13.8 With only some updates on the server, the question says how many come from the server and how many from Sony. With the network to Sony cut but the server reachable, the server's updates are still offered and installed.
+- [ ] 13.9 When any update comes from Sony the question has **Install and save on server / Install only / Cancel** and explains that RomM moves a single-file game into a folder. **Install only** uploads nothing. **Install and save on server** installs, then says the updates are saved on the server; after a library sync the game has them in its update folder on RomM (a single-file game is now a folder game that still plays), and a second **Game updates** on another copy takes them from the server.
+- [ ] 13.10 With an account or API key that may not add files, **Install and save on server** still installs the updates and then says they could not be saved and why.
 
 ## 14. Downloadable content (PSP)
 
