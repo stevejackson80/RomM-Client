@@ -52,7 +52,10 @@ public sealed partial class GamesView : UserControl, IView
     private readonly Image _cover = new() { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, MaxHeight = 400 };
     private readonly TextBlock _detailTitle = new() { FontSize = 28, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, MaxHeight = 76, Foreground = Palette.Fg };
     private readonly WrapPanel _detailChips = new() { Margin = new Thickness(0, 10, 0, 0) };
-    private readonly TextBlock _detailSummary = new() { FontSize = 15, TextWrapping = TextWrapping.Wrap, MaxHeight = 84, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Palette.Muted, Margin = new Thickness(0, 0, 0, 12) };
+    private readonly TextBlock _detailSummary = new() { FontSize = 15, TextWrapping = TextWrapping.Wrap, MaxHeight = 160, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Palette.Muted, Margin = new Thickness(0, 0, 0, 4) };
+    private readonly TextBlock _readMore = new() { Text = "Read the full description", FontSize = 14, Foreground = Palette.Accent, Margin = new Thickness(0, 0, 0, 12), IsVisible = false, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
+    /// <summary>A description longer than this (in characters) does not fit the panel, so it offers to be read in full.</summary>
+    private const int LongDescription = 300;
     private readonly StackPanel _statsRows = new();
     private readonly Border _statsCard = new() { Background = Palette.Dark, CornerRadius = new CornerRadius(14), Padding = new Thickness(14, 8), Margin = new Thickness(0, 0, 0, 14), IsVisible = false };
     private readonly Border _soundCard = new() { Background = Palette.Dark, CornerRadius = new CornerRadius(14), Padding = new Thickness(14, 12), Margin = new Thickness(0, 0, 0, 14), IsVisible = false };
@@ -210,7 +213,9 @@ public sealed partial class GamesView : UserControl, IView
         soundRow.Children.Add(_soundButton);
         _soundCard.Child = soundRow;
 
-        var info = new StackPanel { Children = { _detailTitle, _detailChips, _detailSummary, _statsCard, _soundCard, _playButton } };
+        _detailSummary.PointerReleased += (_, _) => { if (Selected is { } open && IsLong(open.Rom)) _ = ShowDescriptionAsync(open.Rom); };
+        _readMore.PointerReleased += (_, _) => { if (Selected is { } open) _ = ShowDescriptionAsync(open.Rom); };
+        var info = new StackPanel { Children = { _detailTitle, _detailChips, _detailSummary, _readMore, _statsCard, _soundCard, _playButton } };
         var grid = new Grid { Margin = new Thickness(28, 24, 28, 22), RowDefinitions = new RowDefinitions("*,Auto") };
         grid.Children.Add(coverFrame);
         Grid.SetRow(info, 1);
@@ -502,6 +507,7 @@ public sealed partial class GamesView : UserControl, IView
             _shown = null;
             _cover.Source = null;
             _detailTitle.Text = _detailSummary.Text = "";
+            _readMore.IsVisible = false;
             _detailChips.Children.Clear();
             _statsCard.IsVisible = false;
             _soundCard.IsVisible = false;
@@ -513,6 +519,7 @@ public sealed partial class GamesView : UserControl, IView
         var rom = g.Rom;
         _detailTitle.Text = rom.Title;
         _detailSummary.Text = rom.Summary ?? "";
+        _readMore.IsVisible = IsLong(rom);
         UpdateDetailChips(g);
         ApplyAutoplay();   // stop the previous game's music now; start this one's once the selection settles
         UpdateSoundCard();
@@ -537,7 +544,7 @@ public sealed partial class GamesView : UserControl, IView
         if (g.Rom.AlternateVersions.Count > 0) _detailChips.Children.Add(Palette.Chip($"{g.Rom.AlternateVersions.Count + 1} versions"));
         _detailChips.Children.Add(g.Cached
             ? Palette.Chip("✓ Downloaded", 14, Palette.Brush(_accent))
-            : Palette.Chip("Streams on play"));
+            : Palette.Chip("Not downloaded"));
         UpdateStatsPanel(g);
     }
 
@@ -594,6 +601,16 @@ public sealed partial class GamesView : UserControl, IView
         if (user is { Difficulty: > 0 }) Row("Difficulty", $"{user.Difficulty}/10");
         if (user is { Backlogged: true }) Row("Backlog", "Yes");
         _statsCard.IsVisible = true;
+    }
+
+    private static bool IsLong(RommRom rom) => (rom.Summary?.Length ?? 0) > LongDescription;
+
+    /// <summary>The whole description in a scrollable box (it does not fit in the detail panel).</summary>
+    private async Task ShowDescriptionAsync(RommRom rom)
+    {
+        var paragraphs = (rom.Summary ?? "").Replace("\r\n", "\n").Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(t => new RommFrontend.Core.Updates.NoteBlock(RommFrontend.Core.Updates.NoteKind.Paragraph, t)).ToList();
+        await _host.ShowNotesChoiceAsync(rom.Title, "About this game", paragraphs, ["Close"]);
     }
 
     /// <summary>Downloads the game to this computer now (what pressing play would do first), with progress and a way to cancel.</summary>
@@ -691,10 +708,17 @@ public sealed partial class GamesView : UserControl, IView
                 var size = Format.Bytes(rom.FsSizeBytes);
                 entries.Add(new("download", "Download game", size.Length > 0 ? $"{size} · starts at once when played" : "Starts at once when played"));
             }
+            var descriptionRow = -1;
+            if (IsLong(rom))
+            {
+                descriptionRow = entries.Count;
+                entries.Add(new("status", "Read the full description", "Opens it in a box you can scroll"));
+            }
             var pick = await _host.ShowMenuAsync("Options", entries,
                 g.Title + (entries.Count > 6 ? " · progress is saved to your RomM server, the other settings on this computer" : " · progress is saved to your RomM server"));
             if (pick < 0) return;
 
+            if (pick == descriptionRow) { await ShowDescriptionAsync(rom); continue; }
             if (pick == downloadRow) { await DownloadGameAsync(g); continue; }
             if (pick == saveRow) { await gameData.RemoveLocalSaveAsync(rom); continue; }
             if (pick == removeRow)

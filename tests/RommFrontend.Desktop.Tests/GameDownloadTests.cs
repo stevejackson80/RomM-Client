@@ -26,6 +26,17 @@ public sealed class GameDownloadTests
         }
     }
 
+    /// <summary>Saves a picture when ROMM_SCREENSHOT_DIR is set (for looking at the result; asserts nothing).</summary>
+    private static void Shot(MainWindow w, string name)
+    {
+        Settle();
+        if (Environment.GetEnvironmentVariable("ROMM_SCREENSHOT_DIR") is not { Length: > 0 } dir) return;
+        Directory.CreateDirectory(dir);
+#pragma warning disable CS0618
+        w.CaptureRenderedFrame()?.Save(Path.Combine(dir, name + ".png"));
+#pragma warning restore CS0618
+    }
+
     private static List<string> Texts(Avalonia.Visual root) =>
         root.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").Where(t => t.Length > 0).ToList();
 
@@ -63,4 +74,36 @@ public sealed class GameDownloadTests
         Assert.False(Fixture.Services.Cache.IsRomCached(Fixture.Services.Library.Current!.Roms.Single(r => r.Id == 101)));
         Assert.DoesNotContain("Couldn't download the game", Texts(w));
     });
+
+    [Fact]
+    public void A_game_that_is_not_downloaded_says_so_without_claiming_to_stream() => Headless.Run(() =>
+    {
+        var w = OpenGenesisGames();
+        var texts = Texts(w);
+        Assert.Contains("Not downloaded", texts);
+        Assert.DoesNotContain("Streams on play", texts);
+    });
+
+    [Fact]
+    public void A_long_description_can_be_read_in_full() => Headless.Run(() =>
+    {
+        var w = OpenGenesisGames();
+        Assert.False(IsShown(w, "Read the full description"));       // Altered Beast has no description
+
+        Press(w, InputAction.Down, InputAction.Down);               // Road Rash, which has a long one
+        Assert.True(IsShown(w, "Read the full description"));
+        Shot(w, "game-long-description");
+
+        Press(w, InputAction.Options);
+        for (var i = 0; i < 11; i++) Press(w, InputAction.Down);    // six progress rows, emulator, resume point, options, arguments, download, then the description
+        Press(w, InputAction.Accept);
+        var texts = Texts(w);
+        Assert.Contains("About this game", texts);
+        Assert.Contains(texts, t => t.Contains("A second paragraph with more to read."));
+        Press(w, InputAction.Accept);                               // Close
+        Assert.DoesNotContain("About this game", Texts(w));
+    });
+
+    private static bool IsShown(MainWindow w, string text) =>
+        w.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text && t.IsEffectivelyVisible);
 }
