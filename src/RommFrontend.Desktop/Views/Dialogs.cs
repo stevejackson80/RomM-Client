@@ -312,15 +312,22 @@ public sealed class MenuPanel : ContentControl, IInputHandler
     private readonly List<TextBlock> _labels = new();
     private readonly List<TextBlock?> _details = [];
     private readonly TaskCompletionSource<int> _tcs = new();
+    private readonly ScrollViewer _scroll;
     private int _index;
 
     public Task<int> Result => _tcs.Task;
+
+    /// <summary>The list of rows, which scrolls when the window is too short to show them all.</summary>
+    internal ScrollViewer Scroller => _scroll;
+
+    /// <summary>The row the highlight is on.</summary>
+    internal Border HighlightedRow => _rows[_index];
 
     public MenuPanel(string title, IReadOnlyList<MenuEntry> items, string? footer, InputSource device)
     {
         _items = items;
 
-        var list = new StackPanel { Margin = new Thickness(0, 22, 0, 0) };
+        var list = new StackPanel();
         for (var i = 0; i < items.Count; i++)
         {
             // A little air before the destructive item so it reads as a separate group.
@@ -334,8 +341,16 @@ public sealed class MenuPanel : ContentControl, IInputHandler
 
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
         layout.Children.Add(new TextBlock { Text = title, FontSize = 40, FontWeight = FontWeight.SemiBold, Foreground = Palette.Fg });
-        Grid.SetRow(list, 1);
-        layout.Children.Add(list);
+        // On a short window the rows no longer fit above the hints at the bottom: the list scrolls (with the highlight kept in view)
+        // instead of running underneath them.
+        _scroll = new ScrollViewer
+        {
+            Content = list, Margin = new Thickness(0, 22, 0, 0),
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+        };
+        Grid.SetRow(_scroll, 1);
+        layout.Children.Add(_scroll);
 
         var bottom = new StackPanel();
         if (footer != null) bottom.Children.Add(new TextBlock { Text = footer, FontSize = 15, Foreground = Palette.Muted, TextWrapping = TextWrapping.Wrap, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left });
@@ -401,6 +416,9 @@ public sealed class MenuPanel : ContentControl, IInputHandler
             // The value beside a row (muted grey) would disappear on the accent bar, so it turns dark with the label.
             if (_details[i] is { } detail) detail.Foreground = on ? Brushes.Black : Palette.Muted;
         }
+        _rows[_index].BringIntoView();
+        if (_index == 0) _scroll.ScrollToHome();                      // the ends show the list's own margins too
+        else if (_index == _rows.Count - 1) _scroll.ScrollToEnd();
     }
 
     public bool Handle(InputAction action)

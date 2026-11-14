@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
@@ -44,6 +45,43 @@ public sealed class GameDownloadTests
     {
         foreach (var a in actions) { w.OnAction(a); Settle(); }
     }
+
+    private static MenuPanel OpenOptionsInWindowOfHeight(double height, out MainWindow window)
+    {
+        window = OpenGenesisGames();
+        window.Height = height;
+        Settle();
+        Press(window, InputAction.Options);
+        return window.GetVisualDescendants().OfType<MenuPanel>().Single();
+    }
+
+    [Fact]
+    public void On_a_short_window_the_options_list_scrolls_instead_of_running_under_the_hints() => Headless.Run(() =>
+    {
+        var menu = OpenOptionsInWindowOfHeight(560, out var w);
+        var scroll = menu.Scroller;
+        Assert.True(scroll.Extent.Height > scroll.Viewport.Height, "the rows do not fit, so the list has to scroll");
+
+        for (var i = 0; i < 40; i++) Press(w, InputAction.Down);   // to the last row
+        Settle();
+        var row = menu.HighlightedRow;
+        var top = row.TranslatePoint(new Avalonia.Point(0, 0), scroll)!.Value.Y;
+        Assert.True(top >= -1 && top + row.Bounds.Height <= scroll.Viewport.Height + 1,
+            $"the highlighted row ({top:0}..{top + row.Bounds.Height:0}) is within the list's visible area (0..{scroll.Viewport.Height:0})");
+        Assert.True(scroll.Offset.Y > 0);
+        Shot(w, "options-short-window");
+
+        for (var i = 0; i < 40; i++) Press(w, InputAction.Up);     // and back to the first
+        Settle();
+        Assert.Equal(0, scroll.Offset.Y);
+    });
+
+    [Fact]
+    public void On_a_tall_window_the_options_list_needs_no_scrolling() => Headless.Run(() =>
+    {
+        var menu = OpenOptionsInWindowOfHeight(1400, out _);
+        Assert.True(menu.Scroller.Extent.Height <= menu.Scroller.Viewport.Height + 1);
+    });
 
     [Fact]
     public void Game_updates_are_only_offered_for_games_an_emulator_can_update() => Headless.Run(() =>
