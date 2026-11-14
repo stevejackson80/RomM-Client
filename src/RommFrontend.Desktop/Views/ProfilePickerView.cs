@@ -10,7 +10,7 @@ using RommFrontend.Desktop.Ui;
 
 namespace RommFrontend.Desktop.Views;
 
-/// <summary>"Who's playing?": shown at start-up when two or more accounts are saved, one big picture per account.</summary>
+/// <summary>"Who's playing?": shown at every start-up, even with only one account saved (its Add account tile is then the way to add another), one big picture per account.</summary>
 public sealed class ProfilePickerView : UserControl, IView
 {
     private const double Picture = 150;

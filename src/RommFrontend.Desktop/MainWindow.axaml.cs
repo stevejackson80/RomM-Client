@@ -201,12 +201,12 @@ public partial class MainWindow : Window
 
     // ---------- startup & navigation ----------
 
-    /// <summary>Ask "Who's playing?" before opening the library when two or more accounts are saved (set for a normal start-up).</summary>
+    /// <summary>Ask "Who's playing?" before opening the library whenever an account is saved, even if there is only one (set for a normal start-up).</summary>
     internal bool AskWhoIsPlaying { get; init; }
 
     private async Task StartAsync()
     {
-        if (_svc.Settings.IsConfigured && AskWhoIsPlaying && _svc.Accounts.Accounts.Count >= 2)
+        if (_svc.Settings.IsConfigured && AskWhoIsPlaying && _svc.Accounts.Accounts.Count >= 1)
         {
             Navigate(new ProfilePickerView(_svc, this, account => _ = ProfilePickedAsync(account), () => Navigate(new SetupView(_svc, this, addAccount: true))));
             return;   // the library starts once someone is chosen

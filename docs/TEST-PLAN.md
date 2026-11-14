@@ -307,7 +307,7 @@ Back up `DATA` first. You need a second RomM user (on the same server, or anothe
 - [ ] 10.11 **Remove** the second account (it asks first, default *Cancel*): it disappears from the list and its `accounts\<id>` folder is gone. Games already downloaded, and the emulators, are kept. Your RomM server is unchanged.
 - [ ] 10.12 Removing the account you are signed in as reopens as the other one. Removing the last account shows the first-run *Connect to RomM* screen.
 - [ ] 10.13 Menu → **Server settings** still edits the current account's server/login.
-- [ ] 10.14 With two or more accounts, starting the app shows **Who's playing?** with a large picture and name per account and an **Add account** tile. The account you used last is highlighted. Left/Right (or the stick) move, Select chooses, a mouse click works too, and Back asks about quitting. No top bar or menu on this screen.
+- [ ] 10.14 Starting the app (with one account saved, as well as with several) shows **Who's playing?** with a large picture and name per account and an **Add account** tile. The account you used last is highlighted. Left/Right (or the stick) move, Select chooses, a mouse click works too, and Back asks about quitting. No top bar or menu on this screen.
 - [ ] 10.15 Choosing the highlighted account opens the library as before; choosing another reopens the app as that account (no second question). **Add account** goes to the sign-in screen and Back returns to the picker.
 - [ ] 10.16 With only one account the app starts straight into the library, as before.
 - [ ] 10.17 Home page counts: after playing a game that uploads progress, going back to Home shows the saves / save states counts already up to date (no need to sync).
