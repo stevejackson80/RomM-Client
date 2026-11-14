@@ -111,7 +111,8 @@ internal sealed class GameUpdatesMenu(AppServices services, MainWindow ui)
             done += $"\n\n{(result.Uploaded == 1 ? "The update is" : $"{result.Uploaded} updates are")} now saved in the game's update folder on your RomM server. " +
                     "Sync the library to see them there.";
         if (result.UploadProblem is { } why)
-            done += "\n\nThey could not be saved on your RomM server: " + why;
+            done += "\n\nNothing is wrong with the update: it is installed on this computer and the game is ready to play. " +
+                    "Only the extra step of saving a copy on your RomM server didn't happen. " + why;
         await ui.ChoiceAsync("Updated", done, "OK");
     }
 }
