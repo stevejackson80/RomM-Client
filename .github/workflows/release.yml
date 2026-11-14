@@ -159,7 +159,7 @@ jobs:
             if GH_TOKEN="$2" gh release view "$VERSION" --repo "$repo" >/dev/null 2>&1; then
               GH_TOKEN="$2" gh release upload "$VERSION" dist/* --clobber --repo "$repo"
             else
-              GH_TOKEN="$2" gh release create "$VERSION" dist/* --repo "$repo" --title "RomM Client $VERSION" --generate-notes
+              GH_TOKEN="$2" gh release create "$VERSION" dist/* --repo "$repo" --title "RomM Client $VERSION" --generate-notes --prerelease
             fi
           }
           publish "$GITHUB_REPOSITORY" "$GH_TOKEN"
