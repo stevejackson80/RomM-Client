@@ -261,4 +261,23 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
         var d = RomDirectory(rom);
         if (Directory.Exists(d)) Directory.Delete(d, true);
     }
+
+    /// <summary>
+    /// Deletes the downloaded copy of every game the server no longer lists (it was deleted from RomM). Saved progress is not
+    /// touched. Does nothing for an empty list, so a server that answers badly can never wipe the whole cache.
+    /// Returns how many games were removed.
+    /// </summary>
+    public int RemoveGamesNotIn(IReadOnlyCollection<int> serverIds)
+    {
+        if (serverIds.Count == 0 || !Directory.Exists(paths.Roms)) return 0;
+        var known = serverIds.ToHashSet();
+        var removed = 0;
+        foreach (var platform in Directory.EnumerateDirectories(paths.Roms))
+            foreach (var game in Directory.EnumerateDirectories(platform))
+            {
+                if (!int.TryParse(Path.GetFileName(game), out var id) || known.Contains(id)) continue;
+                try { Directory.Delete(game, true); removed++; } catch (IOException) { /* in use: tried again on the next sync */ }
+            }
+        return removed;
+    }
 }
