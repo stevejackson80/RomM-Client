@@ -193,6 +193,47 @@ public sealed class AccountMenuTests : IDisposable
     });
 
     [Fact]
+    public void Removing_the_signed_in_account_goes_back_to_who_is_playing_when_others_remain() => Headless.Run(() =>
+    {
+        var (w, svc, bobId) = Open();
+        var asked = false;
+        string? switched = "not called";
+        w.WhoIsPlayingRequested += () => asked = true;
+        w.AccountSwitchRequested += id => switched = id;
+
+        _ = new AccountsMenu(w.Services, w).ShowAsync();
+        Settle();
+        Press(w, InputAction.Accept);                            // alice, who is signed in
+        Press(w, InputAction.Left, InputAction.Accept);          // Remove
+        Press(w, InputAction.Left, InputAction.Accept);          // confirm
+
+        Assert.True(asked);
+        Assert.Equal("not called", switched);                    // not straight into someone's library
+        Assert.NotNull(svc.Accounts.Find(bobId));
+        Assert.Single(svc.Accounts.Accounts);
+    });
+
+    [Fact]
+    public void Removing_the_only_account_goes_to_the_first_run_screen() => Headless.Run(() =>
+    {
+        var (w, svc, _) = Open(second: false);
+        var asked = false;
+        string? switched = "not called";
+        w.WhoIsPlayingRequested += () => asked = true;
+        w.AccountSwitchRequested += id => switched = id;
+
+        _ = new AccountsMenu(w.Services, w).ShowAsync();
+        Settle();
+        Press(w, InputAction.Accept);                            // alice
+        Press(w, InputAction.Left, InputAction.Accept);          // Remove
+        Press(w, InputAction.Left, InputAction.Accept);          // confirm
+
+        Assert.False(asked);                                     // nobody to choose from
+        Assert.Null(switched);                                   // a null account: the first-run screen
+        Assert.Empty(svc.Accounts.Accounts);
+    });
+
+    [Fact]
     public void Add_account_opens_the_sign_in_screen_for_another_account() => Headless.Run(() =>
     {
         var (w, _, _) = Open();

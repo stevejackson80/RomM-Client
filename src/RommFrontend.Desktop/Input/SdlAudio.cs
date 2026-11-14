@@ -28,6 +28,7 @@ internal static partial class SdlAudioNative
     [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static partial bool SDL_ClearAudioStream(nint stream);
     [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] public static partial bool SDL_SetAudioStreamGain(nint stream, float gain);
     [LibraryImport(Lib)] public static partial void SDL_DestroyAudioStream(nint stream);
+    [LibraryImport(Lib)] public static partial void SDL_QuitSubSystem(uint flags);
 }
 
 /// <summary>Somewhere decoded sound can be sent to be heard. The real one uses SDL3; tests use a stand-in.</summary>
@@ -53,12 +54,14 @@ internal interface IAudioOutput : IDisposable
 internal sealed class SdlAudioOutput : IAudioOutput
 {
     private nint _stream;
+    private bool _audioStarted;
 
     public bool Open(int sampleRate, int channels, out string? error)
     {
         try
         {
             if (!Sdl.TryInitAudio(out var problem)) { error = problem; return false; }
+            _audioStarted = true;
             var spec = new SdlAudioNative.AudioSpec { Format = SdlAudioNative.FormatF32, Channels = channels, Freq = sampleRate };
             _stream = SdlAudioNative.SDL_OpenAudioDeviceStream(SdlAudioNative.DefaultPlaybackDevice, in spec, 0, 0);
             if (_stream == 0) { error = "No sound device is available."; return false; }
@@ -94,5 +97,6 @@ internal sealed class SdlAudioOutput : IAudioOutput
         if (_stream == 0) return;
         SdlAudioNative.SDL_DestroyAudioStream(_stream);   // also closes the device it opened
         _stream = 0;
+        if (_audioStarted) { SdlAudioNative.SDL_QuitSubSystem(SdlAudioNative.InitAudio); _audioStarted = false; }   // undoes this output's init
     }
 }

@@ -311,6 +311,7 @@ Back up `DATA` first. You need a second RomM user (on the same server, or anothe
 - [ ] 10.15 Choosing the highlighted account opens the library as before; choosing another reopens the app as that account (no second question). **Add account** goes to the sign-in screen and Back returns to the picker.
 - [ ] 10.16 With only one account the app starts straight into the library, as before.
 - [ ] 10.17 Home page counts: after playing a game that uploads progress, going back to Home shows the saves / save states counts already up to date (no need to sync).
+- [ ] 10.18 Menu → Accounts → the account you are signed in as → Remove (confirm), while music is playing on Home: the app does not close. With other accounts left it returns to **Who's playing?** (when only one is left it opens that account); with none left it shows the **Connect to RomM** screen. Switching account and quitting while music plays also close cleanly.
 
 ## 11. Discord status
 

@@ -49,7 +49,8 @@ internal sealed class AccountsMenu(AppServices services, MainWindow host)
             services.RemoveAccount(account.Id);
             if (current)
             {
-                host.SwitchAccount(services.Accounts.Active?.Id);   // another account, or the first-run screen when none is left
+                // Whoever is left gets to choose (or the first-run screen when nobody is).
+                if (services.Accounts.Accounts.Count > 0) host.AskWhoIsPlayingAgain(); else host.SwitchAccount(null);
                 return;
             }
         }
