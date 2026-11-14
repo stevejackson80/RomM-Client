@@ -722,10 +722,17 @@ public sealed partial class GamesView : UserControl, IView
                 var size = Format.Bytes(rom.FsSizeBytes);
                 entries.Add(new("download", "Download game", size.Length > 0 ? $"{size} · starts at once when played" : "Starts at once when played"));
             }
+            var updatesRow = -1;
+            if (GameUpdatesMenu.Applies(emulator))
+            {
+                updatesRow = entries.Count;
+                entries.Add(new("download", "Game updates", "Check Sony's servers for patches and install them in RPCS3"));
+            }
             var pick = await _host.ShowMenuAsync("Options", entries,
                 g.Title + (entries.Count > 6 ? " · progress is saved to your RomM server, the other settings on this computer" : " · progress is saved to your RomM server"));
             if (pick < 0) return;
 
+            if (pick == updatesRow) { await new GameUpdatesMenu(_svc, _host).ShowAsync(rom); continue; }
             if (pick == downloadRow) { await DownloadGameAsync(g); continue; }
             if (pick == saveRow) { await gameData.RemoveLocalSaveAsync(rom); continue; }
             if (pick == removeRow)

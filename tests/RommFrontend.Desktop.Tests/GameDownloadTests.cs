@@ -46,6 +46,14 @@ public sealed class GameDownloadTests
     }
 
     [Fact]
+    public void Game_updates_are_only_offered_for_games_an_emulator_can_update() => Headless.Run(() =>
+    {
+        var w = OpenGenesisGames();
+        Press(w, InputAction.Options);
+        Assert.DoesNotContain("Game updates", Texts(w));   // a Mega Drive game has none; only PlayStation 3 (RPCS3) does so far
+    });
+
+    [Fact]
     public void A_game_that_is_not_downloaded_offers_to_download_it_from_its_options() => Headless.Run(() =>
     {
         var w = OpenGenesisGames();

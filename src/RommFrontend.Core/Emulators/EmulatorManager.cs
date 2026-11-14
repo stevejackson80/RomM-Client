@@ -241,6 +241,57 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         return e.SaveItems(ctx).Where(i => i.Kind != Saves.SaveKind.State || ctx.ResumeEnabled).ToList();
     }
 
+    // ---------- PlayStation 3 game updates ----------
+
+    private static readonly Lazy<HttpClient> SonyHttp = new(Ps3Updates.CreateHttpClient);
+
+    /// <summary>
+    /// Asks Sony which updates a PlayStation 3 game has and compares them with what RPCS3 has installed. The game must be
+    /// downloaded and ready (see <see cref="PrepareRomAsync"/>) so that its title ID can be read.
+    /// </summary>
+    public async Task<Ps3UpdateStatus> CheckPs3UpdatesAsync(EmulatorRequirement req, string romPath, CancellationToken ct)
+    {
+        var exe = FindExe(req.Emulator) ?? throw new InvalidOperationException($"{req.Emulator.Name} is not installed.");
+        var ctx = BuildContext(req, exe, romPath, [], 0);
+        var titleId = Rpcs3Games.TitleId(ctx.RomPath)
+            ?? throw new InvalidOperationException("This game's title ID could not be read, so its updates can't be looked up.");
+        var patches = await Ps3Updates.QueryAsync(SonyHttp.Value, titleId, ct);
+        return new Ps3UpdateStatus(titleId, Ps3Updates.InstalledVersion(ctx.InstallDir, titleId, Rpcs3Games.AppVersion(ctx.RomPath)), patches);
+    }
+
+    /// <summary>Downloads every update the game is missing from Sony and has RPCS3 install them, oldest first.</summary>
+    public async Task InstallPs3UpdatesAsync(EmulatorRequirement req, string romPath, Ps3UpdateStatus status,
+        IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
+    {
+        var pending = status.Pending;
+        if (pending.Count == 0) throw new InvalidOperationException("There is no update to install.");
+        var exe = FindExe(req.Emulator) ?? throw new InvalidOperationException($"{req.Emulator.Name} is not installed.");
+        var ctx = BuildContext(req, exe, romPath, [], 0);
+        var disc = Rpcs3Games.AppVersion(ctx.RomPath);
+
+        var staging = Path.Combine(paths.Downloads, "ps3-update-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var files = new List<(Ps3Patch Patch, string File)>();
+            for (var i = 0; i < pending.Count; i++)
+            {
+                var patch = pending[i];
+                var file = Path.Combine(staging, AppPaths.Safe(Path.GetFileName(new Uri(patch.Url).LocalPath)));
+                var label = $"Downloading update {patch.Version} ({i + 1} of {pending.Count})";
+                var p = new Progress<(long done, long? total)>(x => progress?.Report((label, x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
+                await Ps3Updates.DownloadAsync(SonyHttp.Value, patch, file, p, ct);
+                files.Add((patch, file));
+            }
+
+            for (var i = 0; i < files.Count; i++)
+            {
+                progress?.Report(($"Installing update {files[i].Patch.Version} ({i + 1} of {files.Count}) in RPCS3", double.NaN));
+                await Ps3Updates.InstallAsync(ctx, files[i].File, status.TitleId, files[i].Patch, disc, ct);
+            }
+        }
+        finally { try { Directory.Delete(staging, true); } catch { } }
+    }
+
     /// <summary>Runs the emulator's after-start step (if it has one). Never throws: it is a convenience on top of playing.</summary>
     public async Task AfterStartAsync(EmulatorRequirement req, string romPath, int romId, Process process, CancellationToken ct)
     {
