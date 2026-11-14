@@ -537,6 +537,7 @@ public partial class MainWindow : Window
             await _svc.EnsureDeviceAsync(_svc.Client);
             await _svc.Stats.FlushAsync(_svc.Client, progress.Token);   // send any play sessions saved while offline first
             await _svc.Library.SyncAsync(_svc.Client, status, progress.Token);
+            _svc.Cache.RemoveGamesNotIn(_svc.Library.Current!.AllRoms.Select(r => r.Id).ToList());   // games deleted from the server
             try { await _svc.Saves.PushPendingAsync(progress.Token); } catch (Exception ex) when (ex is not OperationCanceledException) { /* saves are retried next time */ }
             StatusText.Text = $"Synced {_svc.Library.Current!.Roms.Count} games";
         }
