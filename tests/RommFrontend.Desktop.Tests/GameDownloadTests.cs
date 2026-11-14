@@ -88,20 +88,40 @@ public sealed class GameDownloadTests
     public void A_long_description_can_be_read_in_full() => Headless.Run(() =>
     {
         var w = OpenGenesisGames();
-        Assert.False(IsShown(w, "Read the full description"));       // Altered Beast has no description
+        Assert.False(IsShown(w, "Read the full description  \u203A"));       // Altered Beast has no description
 
         Press(w, InputAction.Down, InputAction.Down);               // Road Rash, which has a long one
-        Assert.True(IsShown(w, "Read the full description"));
+        Assert.True(IsShown(w, "Read the full description  \u203A"));
         Shot(w, "game-long-description");
 
-        Press(w, InputAction.Options);
-        for (var i = 0; i < 11; i++) Press(w, InputAction.Down);    // six progress rows, emulator, resume point, options, arguments, download, then the description
-        Press(w, InputAction.Accept);
+        Press(w, InputAction.Right);                                // the controller's highlight moves onto the link
+        Shot(w, "game-description-link-focused");
+        Press(w, InputAction.Accept);                               // and Accept opens it (not Play)
         var texts = Texts(w);
         Assert.Contains("About this game", texts);
         Assert.Contains(texts, t => t.Contains("A second paragraph with more to read."));
         Press(w, InputAction.Accept);                               // Close
         Assert.DoesNotContain("About this game", Texts(w));
+
+        Press(w, InputAction.Left);                                 // back on the list: Accept plays again
+        Press(w, InputAction.Options);
+        Assert.DoesNotContain("Read the full description", Texts(w).Where(t => t != "Read the full description  \u203A"));   // not an Options row
+        Press(w, InputAction.Back);
+    });
+
+    [Fact]
+    public void The_link_is_left_by_moving_the_list_or_by_back_and_is_not_offered_for_a_short_description() => Headless.Run(() =>
+    {
+        var w = OpenGenesisGames();
+        Press(w, InputAction.Right);                                // Altered Beast has no description: nothing to move to
+        Assert.False(IsShown(w, "Read the full description  \u203A"));
+
+        Press(w, InputAction.Down, InputAction.Down);               // Road Rash
+        Press(w, InputAction.Right);
+        Press(w, InputAction.Back);                                 // Back only leaves the link; the list stays
+        Assert.NotNull(w.GetVisualDescendants().OfType<GamesView>().SingleOrDefault());
+        Press(w, InputAction.Right, InputAction.Down);              // Down returns to the list and moves it on to Sonic, which has no description
+        Assert.False(IsShown(w, "Read the full description  ›"));
     });
 
     private static bool IsShown(MainWindow w, string text) =>

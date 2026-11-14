@@ -53,7 +53,9 @@ public sealed partial class GamesView : UserControl, IView
     private readonly TextBlock _detailTitle = new() { FontSize = 28, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, MaxHeight = 76, Foreground = Palette.Fg };
     private readonly WrapPanel _detailChips = new() { Margin = new Thickness(0, 10, 0, 0) };
     private readonly TextBlock _detailSummary = new() { FontSize = 15, TextWrapping = TextWrapping.Wrap, MaxHeight = 160, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Palette.Muted, Margin = new Thickness(0, 0, 0, 4) };
-    private readonly TextBlock _readMore = new() { Text = "Read the full description", FontSize = 14, Foreground = Palette.Accent, Margin = new Thickness(0, 0, 0, 12), IsVisible = false, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
+    private readonly TextBlock _readMore = new() { Text = "Read the full description  \u203A", FontSize = 14, Foreground = Palette.Accent, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Border _readMoreBox = new() { Padding = new Thickness(10, 4), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 0, 10), HorizontalAlignment = HorizontalAlignment.Left, IsVisible = false, Background = Brushes.Transparent };
+    private bool _onReadMore;   // the controller's highlight is on the link (Right from the list; Left or Back returns)
     /// <summary>A description longer than this (in characters) does not fit the panel, so it offers to be read in full.</summary>
     private const int LongDescription = 300;
     private readonly StackPanel _statsRows = new();
@@ -214,8 +216,10 @@ public sealed partial class GamesView : UserControl, IView
         _soundCard.Child = soundRow;
 
         _detailSummary.PointerReleased += (_, _) => { if (Selected is { } open && IsLong(open.Rom)) _ = ShowDescriptionAsync(open.Rom); };
-        _readMore.PointerReleased += (_, _) => { if (Selected is { } open) _ = ShowDescriptionAsync(open.Rom); };
-        var info = new StackPanel { Children = { _detailTitle, _detailChips, _detailSummary, _readMore, _statsCard, _soundCard, _playButton } };
+        _readMoreBox.Child = _readMore;
+        _readMoreBox.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+        _readMoreBox.PointerReleased += (_, _) => { if (Selected is { } open) _ = ShowDescriptionAsync(open.Rom); };
+        var info = new StackPanel { Children = { _detailTitle, _detailChips, _detailSummary, _readMoreBox, _statsCard, _soundCard, _playButton } };
         var grid = new Grid { Margin = new Thickness(28, 24, 28, 22), RowDefinitions = new RowDefinitions("*,Auto") };
         grid.Children.Add(coverFrame);
         Grid.SetRow(info, 1);
@@ -507,7 +511,8 @@ public sealed partial class GamesView : UserControl, IView
             _shown = null;
             _cover.Source = null;
             _detailTitle.Text = _detailSummary.Text = "";
-            _readMore.IsVisible = false;
+            _readMoreBox.IsVisible = false;
+            SetReadMoreFocus(false);
             _detailChips.Children.Clear();
             _statsCard.IsVisible = false;
             _soundCard.IsVisible = false;
@@ -519,7 +524,8 @@ public sealed partial class GamesView : UserControl, IView
         var rom = g.Rom;
         _detailTitle.Text = rom.Title;
         _detailSummary.Text = rom.Summary ?? "";
-        _readMore.IsVisible = IsLong(rom);
+        _readMoreBox.IsVisible = IsLong(rom);
+        SetReadMoreFocus(false);   // a new game: the highlight is back on the list
         UpdateDetailChips(g);
         ApplyAutoplay();   // stop the previous game's music now; start this one's once the selection settles
         UpdateSoundCard();
@@ -601,6 +607,14 @@ public sealed partial class GamesView : UserControl, IView
         if (user is { Difficulty: > 0 }) Row("Difficulty", $"{user.Difficulty}/10");
         if (user is { Backlogged: true }) Row("Backlog", "Yes");
         _statsCard.IsVisible = true;
+    }
+
+    /// <summary>Lights the link up as the highlighted button (the list's highlight is on the game; Right moves it here).</summary>
+    private void SetReadMoreFocus(bool on)
+    {
+        _onReadMore = on;
+        _readMoreBox.Background = on ? Palette.Accent : Brushes.Transparent;
+        _readMore.Foreground = on ? Brushes.Black : Palette.Accent;
     }
 
     private static bool IsLong(RommRom rom) => (rom.Summary?.Length ?? 0) > LongDescription;
@@ -708,17 +722,10 @@ public sealed partial class GamesView : UserControl, IView
                 var size = Format.Bytes(rom.FsSizeBytes);
                 entries.Add(new("download", "Download game", size.Length > 0 ? $"{size} · starts at once when played" : "Starts at once when played"));
             }
-            var descriptionRow = -1;
-            if (IsLong(rom))
-            {
-                descriptionRow = entries.Count;
-                entries.Add(new("status", "Read the full description", "Opens it in a box you can scroll"));
-            }
             var pick = await _host.ShowMenuAsync("Options", entries,
                 g.Title + (entries.Count > 6 ? " · progress is saved to your RomM server, the other settings on this computer" : " · progress is saved to your RomM server"));
             if (pick < 0) return;
 
-            if (pick == descriptionRow) { await ShowDescriptionAsync(rom); continue; }
             if (pick == downloadRow) { await DownloadGameAsync(g); continue; }
             if (pick == saveRow) { await gameData.RemoveLocalSaveAsync(rom); continue; }
             if (pick == removeRow)
@@ -873,13 +880,23 @@ public sealed partial class GamesView : UserControl, IView
         var searching = IsSearching;
         switch (action)
         {
+            case InputAction.Right:
+                // On a game with a long description, Right goes to "Read the full description" (Left or Back comes back).
+                if (!searching && !_onReadMore && Selected is { } withText && IsLong(withText.Rom)) { SetReadMoreFocus(true); return true; }
+                return _onReadMore;
+            case InputAction.Left:
+                if (!_onReadMore) return false;
+                SetReadMoreFocus(false);
+                return true;
             case InputAction.Up:
+                if (_onReadMore) SetReadMoreFocus(false);
                 if (searching && _suggestPanel.IsVisible) { MoveSuggestion(-1); return true; }
                 if (IsTopLevel && _list.SelectedIndex <= 0) return false;   // up from the first game reaches the tab bar
                 if (searching) HideSearch(false);
                 Move(-1);
                 return true;
             case InputAction.Down:
+                if (_onReadMore) SetReadMoreFocus(false);
                 if (searching && _suggestPanel.IsVisible) { MoveSuggestion(1); return true; }
                 if (searching) HideSearch(false);
                 Move(1);
@@ -898,6 +915,7 @@ public sealed partial class GamesView : UserControl, IView
                 if (Selected is { } sel) _ = EditProgressAsync(sel);
                 return true;
             case InputAction.Accept:
+                if (_onReadMore && Selected is { } reading) { _ = ShowDescriptionAsync(reading.Rom); return true; }
                 if (searching)
                 {
                     if (_suggestPanel.IsVisible && _suggestList.SelectedItem is Suggestion s) PickSuggestion(s); else HideSearch(false);
@@ -905,6 +923,7 @@ public sealed partial class GamesView : UserControl, IView
                 else _ = PlaySelectedAsync();
                 return true;
             case InputAction.Back:
+                if (_onReadMore) { SetReadMoreFocus(false); return true; }
                 // Back first clears an active search, then leaves the list.
                 if (searching || (_searchBox.Text ?? "").Length > 0) { HideSearch(true); return true; }
                 if (IsTopLevel) return false;   // the main window takes Back from a main page
