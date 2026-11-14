@@ -15,6 +15,11 @@ internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<Cance
 
     internal static bool IsLinux => OperatingSystem.IsLinux();
 
+    /// <summary>What to tell the player when GitHub is limiting requests from their network, and when it will answer again if it said.</summary>
+    internal static string RateLimitMessage(DateTimeOffset? resetsAt) =>
+        "GitHub is limiting how often update checks can be made from your network right now. Your internet connection is fine; " +
+        (resetsAt is { } at ? $"try again after {at.ToLocalTime():HH:mm}." : "try again in a little while.");
+
     /// <param name="askedByUser">True from the menu: say so when there is nothing new or the check fails, and show even an ignored version.</param>
     public async Task CheckAsync(bool askedByUser)
     {
@@ -27,6 +32,12 @@ internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<Cance
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
                 update = check is null ? await UpdateService.CheckAsync(Http, UpdateService.CurrentVersion, IsLinux, cts.Token) : await check(cts.Token);
+            }
+            catch (UpdateRateLimitedException limited)
+            {
+                // Not a problem with the connection: GitHub has used up what programs on this network may ask of it for now.
+                if (askedByUser) await ui.ChoiceAsync("Couldn't check for updates", RateLimitMessage(limited.ResetsAt), "OK");
+                return;
             }
             catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
             {

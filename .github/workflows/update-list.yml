@@ -1,0 +1,52 @@
+name: Update list
+
+# Keeps releases.json in the public releases repository: a plain file listing the recent releases, in the shape GitHub's API
+# gives them. The app reads it to look for updates, which costs nothing against GitHub's API limit (60 requests an hour per
+# address for a program that isn't signed in, shared by everything on the same connection).
+#
+# It runs after every release (see release.yml) and can be run by hand from the Actions tab. It uses the repository secret
+# RELEASES_TOKEN, the same fine-grained token the release uses ("Contents: read and write" on RomM-Client-Releases only).
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      RELEASES_TOKEN:
+        required: true
+
+jobs:
+  update-list:
+    name: Write releases.json
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 5
+    steps:
+      - name: Write the list to the releases repository
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          REPO: stevejackson80/RomM-Client-Releases
+        run: |
+          set -euo pipefail
+          if ! command -v gh >/dev/null 2>&1; then
+            echo "::error::The GitHub CLI (gh) is not installed on this runner."
+            exit 1
+          fi
+
+          # Only what the app reads: no drafts, and for each release its tag, title, notes, date, pre-release flag and files.
+          gh api "repos/$REPO/releases?per_page=20" --jq '[.[] | select(.draft | not) | {tag_name, name, body, draft, prerelease, published_at, assets: [.assets[] | {name, browser_download_url, size}]}]' > releases.json
+          COUNT="$(grep -c '"tag_name"' releases.json || true)"
+          echo "releases listed: $COUNT"
+          if [ "$COUNT" = "0" ]; then
+            echo "::error::GitHub listed no releases, so the list was not written."
+            exit 1
+          fi
+
+          # Nothing to do when it is already up to date (the API would otherwise make an empty commit).
+          CURRENT="$(gh api "repos/$REPO/contents/releases.json" --jq .sha 2>/dev/null || true)"
+          if [ -n "$CURRENT" ] && [ "$(git hash-object releases.json)" = "$CURRENT" ]; then
+            echo "releases.json is already up to date."
+            exit 0
+          fi
+
+          ARGS=(-X PUT "repos/$REPO/contents/releases.json" -f message="Update the release list" -f content="$(base64 -w0 releases.json)" -f branch=main)
+          [ -n "$CURRENT" ] && ARGS+=(-f sha="$CURRENT")
+          gh api "${ARGS[@]}" --jq '.commit.html_url'

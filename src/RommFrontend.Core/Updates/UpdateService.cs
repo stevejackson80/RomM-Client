@@ -121,16 +121,70 @@ public static class UpdateService
     private static string? Str(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
     private static bool Bool(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
 
-    /// <summary>Asks the releases repository. Null = already up to date. Throws when it can't be reached.</summary>
+    /// <summary>
+    /// Where the release workflow keeps the list of recent releases (in the same shape GitHub's API gives them): a plain file in
+    /// the releases repository. Reading it costs nothing against GitHub's API limit (60 an hour per address when not signed in,
+    /// which every other program on the same connection shares, and which a "not modified" answer still counts against).
+    /// </summary>
+    public static string ListUrl => $"https://raw.githubusercontent.com/{ReleasesRepo}/main/releases.json";
+
+    /// <summary>GitHub's own list of the repository's releases: the fallback when the file isn't there.</summary>
+    public static string ApiUrl => $"https://api.github.com/repos/{ReleasesRepo}/releases?per_page=20";
+
+    /// <summary>
+    /// Asks the releases repository. Null = already up to date. Throws <see cref="UpdateRateLimitedException"/> when GitHub is
+    /// refusing requests from this address for now, and <see cref="HttpRequestException"/> when it can't be reached.
+    /// </summary>
     public static async Task<UpdateInfo?> CheckAsync(HttpClient http, string current, bool linux, CancellationToken ct)
     {
-        using var req = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{ReleasesRepo}/releases?per_page=20");
-        req.Headers.UserAgent.Add(new ProductInfoHeaderValue("RomM-Client", current));
-        req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
-        using var resp = await http.SendAsync(req, ct);
+        // The list the workflow keeps comes first. If it isn't there (or is unreadable) GitHub's API is asked instead.
+        try
+        {
+            using var file = await http.SendAsync(Request(ListUrl, current), ct);
+            if (file.IsSuccessStatusCode)
+            {
+                var body = await file.Content.ReadAsStringAsync(ct);
+                if (body.TrimStart().StartsWith('[')) return Newest(body, current, linux);
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException) { /* try the API below */ }
+
+        using var resp = await http.SendAsync(Request(ApiUrl, current), ct);
+        if (RateLimitReset(resp) is { } limited) throw new UpdateRateLimitedException(limited.ResetsAt);
         resp.EnsureSuccessStatusCode();
         return Newest(await resp.Content.ReadAsStringAsync(ct), current, linux);
     }
+
+    private static HttpRequestMessage Request(string url, string current)
+    {
+        var req = new HttpRequestMessage(HttpMethod.Get, url);
+        req.Headers.UserAgent.Add(new ProductInfoHeaderValue("RomM-Client", current));
+        req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+        return req;
+    }
+
+    /// <summary>When GitHub answered "too many requests" (HTTP 429, or 403 with none left), when it will answer again if it says.</summary>
+    internal static (DateTimeOffset? ResetsAt, bool Limited)? RateLimitReset(HttpResponseMessage resp)
+    {
+        var tooMany = resp.StatusCode == System.Net.HttpStatusCode.TooManyRequests;
+        var noneLeft = resp.StatusCode == System.Net.HttpStatusCode.Forbidden &&
+                       resp.Headers.TryGetValues("X-RateLimit-Remaining", out var left) && left.FirstOrDefault() == "0";
+        if (!tooMany && !noneLeft) return null;
+
+        DateTimeOffset? resets = null;
+        if (resp.Headers.TryGetValues("X-RateLimit-Reset", out var reset) && long.TryParse(reset.FirstOrDefault(), out var epoch))
+            resets = DateTimeOffset.FromUnixTimeSeconds(epoch);
+        else if (resp.Headers.RetryAfter?.Delta is { } wait)
+            resets = DateTimeOffset.UtcNow + wait;
+        return (resets, true);
+    }
+}
+
+/// <summary>GitHub is refusing requests from this address for now (its limit for programs that aren't signed in was used up).</summary>
+public sealed class UpdateRateLimitedException(DateTimeOffset? resetsAt) : Exception("GitHub is limiting update checks from this network for now.")
+{
+    /// <summary>When the limit starts again, if GitHub said.</summary>
+    public DateTimeOffset? ResetsAt { get; } = resetsAt;
 }
 
 /// <summary>When an update is offered on its own (at start-up); asking for one by hand always shows it.</summary>

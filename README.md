@@ -49,8 +49,12 @@ and can choose:
 - **Ignore this version**: that version is not offered again by the start-up check (the menu still shows it, and a newer
   version is offered as usual).
 
-The check only asks GitHub for the list of releases; nothing about you or your library is sent. To switch the start-up check
-off, set `"CheckForUpdates": false` in `settings.json`.
+The check only asks GitHub for the list of releases; nothing about you or your library is sent. It reads `releases.json`, a
+plain file the release workflow keeps in the releases repository, so it costs nothing against GitHub's API limit (60 requests an
+hour per address for a program that isn't signed in, shared by everything on the same connection; a "not modified" answer still
+counts, so caching would not help). Only if that file is missing does it ask GitHub's API, and if GitHub is limiting requests
+then, the menu says so and when to try again, rather than blaming your connection. To switch the start-up check off, set
+`"CheckForUpdates": false` in `settings.json`.
 
 ## Using it
 

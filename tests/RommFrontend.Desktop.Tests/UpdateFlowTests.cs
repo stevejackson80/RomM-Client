@@ -163,6 +163,33 @@ public sealed class UpdateFlowTests
         Assert.Contains("Couldn't check for updates", Texts(w));
     });
 
+    [Fact]
+    public void A_rate_limited_check_says_so_and_when_to_try_again_only_when_the_player_asked() => Headless.Run(() =>
+    {
+        Reset();
+        var w = Open();
+        var at = DateTimeOffset.UtcNow.AddMinutes(7);
+        var flow = new UpdateFlow(Fixture.Services, w, _ => throw new UpdateRateLimitedException(at));
+        _ = flow.CheckAsync(askedByUser: false);
+        Settle();
+        Assert.DoesNotContain("Couldn't check for updates", Texts(w));
+
+        _ = flow.CheckAsync(askedByUser: true);
+        Settle();
+        var texts = Texts(w);
+        Assert.Contains("Couldn't check for updates", texts);
+        Assert.Contains(texts, t => t.Contains("GitHub is limiting how often update checks can be made from your network") && t.Contains($"after {at.ToLocalTime():HH:mm}"));
+        Assert.DoesNotContain(texts, t => t.Contains("could not be reached"));   // it is not a connection problem
+    });
+
+    [Fact]
+    public void The_rate_limit_message_without_a_reset_time_still_makes_sense()
+    {
+        var text = UpdateFlow.RateLimitMessage(null);
+        Assert.Contains("GitHub is limiting", text);
+        Assert.Contains("try again in a little while", text);
+    }
+
     private static List<NoteBlock> LongNotes() =>
     [
         new(NoteKind.Heading, "What's new in v9.9.9"),
