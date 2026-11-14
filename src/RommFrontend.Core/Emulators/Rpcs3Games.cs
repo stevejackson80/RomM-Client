@@ -77,15 +77,20 @@ public static class Rpcs3Games
         }, ct);
     }
 
-    /// <summary>The game's 9-character title ID (for example "BLUS30443"), from its PARAM.SFO, or null when it can't be found.</summary>
-    public static string? TitleId(string bootPath)
+    /// <summary>The game's 9-character title ID (for example "BLUS30443"), from its PARAM.SFO (in a game folder or inside an ISO), or null when it can't be found.</summary>
+    public static string? TitleId(string bootPath) => ParamString(bootPath, "TITLE_ID");
+
+    /// <summary>The version of the game as it came on the disc (for example "02.00"), from its PARAM.SFO, or null when it can't be found.</summary>
+    public static string? AppVersion(string bootPath) => ParamString(bootPath, "APP_VER");
+
+    private static string? ParamString(string bootPath, string key)
     {
         // A disc image: read the PARAM.SFO from inside it.
         if (File.Exists(bootPath) && bootPath.EndsWith(".iso", StringComparison.OrdinalIgnoreCase))
-            return Iso9660.ReadFile(bootPath, "PS3_GAME/PARAM.SFO") is { } inside ? Sfo.ReadString(inside, "TITLE_ID") : null;
+            return Iso9660.ReadFile(bootPath, "PS3_GAME/PARAM.SFO") is { } inside ? Sfo.ReadString(inside, key) : null;
 
         var sfo = new[] { Path.Combine(bootPath, "PS3_GAME", "PARAM.SFO"), Path.Combine(bootPath, "PARAM.SFO") }.FirstOrDefault(File.Exists);
-        return sfo is null ? null : Sfo.ReadString(sfo, "TITLE_ID");
+        return sfo is null ? null : Sfo.ReadString(sfo, key);
     }
 }
 

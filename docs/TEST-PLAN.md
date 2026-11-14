@@ -338,6 +338,17 @@ at your own profile card.
 - [ ] 12.8 Game list detail panel: a game that is not downloaded shows a **Not downloaded** chip (a downloaded one **✓ Downloaded**). A long description shows up to about seven lines and **Read the full description ›** under it. With a controller or keyboard, **Right** from the list lights the link up (Left, Up, Down or Back put the highlight back on the list); **Accept** while it is lit opens the whole text in a scrollable box (Accept anywhere else still plays). A mouse click on the link or the text does the same. It is not in the Options menu.
 - [ ] 12.6 Game list: a game that is not downloaded has **Options → Download game** (with its size). It shows progress, can be cancelled, and on completion the game shows the ✓ and starts at once when played. A failure says why. A downloaded game shows **Remove downloaded game** instead.
 
+## 13. PlayStation 3 game updates
+
+Needs a PS3 game (an ISO or a folder/ZIP) that is downloaded, with RPCS3 installed. Wipeout HD Fury (BCES00664) has four updates; Skate 3 (BLUS30464) has one.
+
+- [ ] 13.1 Options on a downloaded PS3 game shows **Game updates**. Games for other consoles, and PS3 games when RPCS3 is not the chosen emulator, do not show it.
+- [ ] 13.2 A PS3 game that is not downloaded says to download it first; if RPCS3 is not installed it says so.
+- [ ] 13.3 **Game updates** shows *Looking for updates* and then *Update available*, naming the installed version, Sony's newest, how many updates and their total size. **Cancel** changes nothing. (Delete `dev_hdd0\game\<title id>` in RPCS3's folder first to see the question again after a test.)
+- [ ] 13.4 **Install** shows progress (each update downloaded, then installed), then *Updated*. Afterwards **Game updates** says *Up to date* at the newest version, and the game starts and runs the updated version.
+- [ ] 13.5 A game Sony has no updates for says *No updates*. With the network unplugged it says it couldn't look for updates, and nothing is changed.
+- [ ] 13.6 Cancelling during the download leaves no half-installed update (running **Game updates** again finds the same ones needed).
+
 ---
 
 ## Reporting

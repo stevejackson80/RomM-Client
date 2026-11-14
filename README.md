@@ -186,6 +186,13 @@ file of its own, and a Wii game's save folder is found from the game ID on its d
 image can't be read cheaply, so its saves aren't synced). Resume points aren't available for Dolphin yet (see Resume points).
 Nintendo Switch is intentionally not included.
 
+### Game updates (PlayStation 3)
+
+A PS3 game's **Options → Game updates** looks up the updates Sony has for it (by the game's title ID, read from its folder or ISO),
+and, when you say so, downloads them from Sony's update servers, checks each against Sony's checksum, and has RPCS3 install them
+with no windows. Sony's updates build on each other, so every update newer than the installed version is installed, oldest first.
+Nothing is looked up or downloaded until you pick it. The game needs to be downloaded first, and RPCS3 installed.
+
 ## Known issues
 
 ### Laggy or stuck analogue sticks and triggers while Steam is running (PlayStation controllers on Windows)
