@@ -63,6 +63,15 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         return new EmulatorRequirement(e, platformSlug, core, installed);
     }
 
+    /// <summary>
+    /// How much has to be downloaded for this requirement, in words: the emulator's size, or a few MB when RetroArch is already
+    /// installed and only the platform's core is missing.
+    /// </summary>
+    public string DownloadSize(EmulatorRequirement req) =>
+        req.Emulator.IsRetroArch && FindExe(req.Emulator) is not null && req.Core is not null
+            ? "a few MB"
+            : req.Emulator.ApproxSizeFor(Host);
+
     public async Task InstallAsync(EmulatorRequirement req, IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
     {
         var e = req.Emulator;

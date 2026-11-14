@@ -102,7 +102,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
     private readonly TextBlock _heroSub = new() { FontSize = 16, Margin = new Thickness(0, 4, 0, 0), Foreground = Palette.Muted };
     private readonly TextBlock _statGames = Stat(), _statDownloaded = Stat(), _statBios = Stat();
     private readonly TextBlock _statGamesLabel = StatLabel("games"), _statBiosLabel = StatLabel("BIOS files");
-    private readonly TextBlock _heroEmu = new() { FontSize = 14, Foreground = Palette.Fg };
+    private readonly TextBlock _heroEmu = new() { FontSize = 14, Foreground = Palette.Fg, TextWrapping = TextWrapping.Wrap };
     private readonly HintBar _heroHint = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _emptyText = new() { FontSize = 24, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsVisible = false, Foreground = Palette.Fg };
     private CancellationTokenSource? _iconCts, _heroCts;
@@ -555,7 +555,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
             if (needs is { Installed: false })
             {
                 downloadRow = entries.Count;
-                entries.Add(new("download", $"Download {EmulatorName(needs)}", needs.Emulator.ApproxSizeFor(_svc.Emulators.Host)));
+                entries.Add(new("download", $"Download {EmulatorName(needs)}", _svc.Emulators.DownloadSize(needs)));
             }
             var pick = await _host.ShowMenuAsync("Options", entries,
                 item.Title + " · these apply to every game here unless a game has its own choice");
@@ -603,7 +603,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
     {
         var what = EmulatorName(req);
         var go = await _host.ChoiceAsync("Download emulator?",
-            $"{what} ({req.Emulator.ApproxSizeFor(_svc.Emulators.Host)}) will be downloaded from its official source and set up, ready for {item.Title}.",
+            $"{what} ({_svc.Emulators.DownloadSize(req)}) will be downloaded from its official source and set up, ready for {item.Title}.",
             0, ["Download", "Cancel"]);
         if (go != 0) return;
 
@@ -618,7 +618,8 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
         }
         install.Dispose();
         Reload();   // "Plays with ..." instead of "Needs ..."
-        await _host.ChoiceAsync("Emulator ready", $"{what} is installed. Games on {item.Title} can start straight away.", "OK");
+        await _host.ChoiceAsync("Emulator ready",
+            $"{what} is installed. A game still has to be downloaded before it can start: press play on it, or use Download game in its Options to get it ready.", "OK");
     }
 
     private void Open()

@@ -211,7 +211,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
             {
                 var what = req.Core is null ? req.Emulator.Name : $"{req.Emulator.Name} with the {req.Core} core";
                 var choice = await ui.ChoiceAsync("Emulator required",
-                    $"{platform.Title} games need {what} ({req.Emulator.ApproxSizeFor(services.Emulators.Host)}).\n\n" +
+                    $"{platform.Title} games need {what} ({services.Emulators.DownloadSize(req)}).\n\n" +
                     "It will be downloaded from its official source and configured automatically.",
                     "Install", "Cancel");
                 if (choice != 0) return;

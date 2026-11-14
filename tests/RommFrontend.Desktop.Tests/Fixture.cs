@@ -82,7 +82,7 @@ internal static class Fixture
         {"id":102,"platform_id":1,"platform_slug":"genesis","name":"Desert Strike","fs_name":"Desert Strike.md","created_at":"2026-03-02T10:00:00Z"},
         {"id":103,"platform_id":1,"platform_slug":"genesis","name":"Sonic the Hedgehog 2","fs_name":"Sonic 2.md","created_at":"2026-03-03T10:00:00Z"},
         {"id":104,"platform_id":1,"platform_slug":"genesis","name":"Streets of Rage 2","fs_name":"SoR2.md","created_at":"2026-03-04T10:00:00Z"},
-        {"id":105,"platform_id":1,"platform_slug":"genesis","name":"Road Rash","fs_name":"Road Rash.md","created_at":"2026-03-05T10:00:00Z"},
+        {"id":105,"platform_id":1,"platform_slug":"genesis","name":"Road Rash","fs_name":"Road Rash.md","created_at":"2026-03-05T10:00:00Z","summary":"A long description of the game. A long description of the game. A long description of the game. A long description of the game. A long description of the game. A long description of the game. A long description of the game. A long description of the game. A long description of the game. A long description of the game. A long description of the game. A long description of the game. A long description of the game. A long description of the game. \n\nA second paragraph with more to read."},
         {"id":201,"platform_id":2,"platform_slug":"snes","name":"Super Mario World","fs_name":"SMW.sfc","created_at":"2026-03-06T10:00:00Z"},
         {"id":202,"platform_id":2,"platform_slug":"snes","name":"Donkey Kong Country","fs_name":"DKC.sfc","created_at":"2026-03-07T10:00:00Z"},
         {"id":203,"platform_id":2,"platform_slug":"snes","name":"Chrono Trigger","fs_name":"CT.sfc","created_at":"2026-03-08T10:00:00Z"},

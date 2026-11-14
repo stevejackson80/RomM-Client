@@ -182,4 +182,22 @@ public sealed class EmulatorChoiceTests : IDisposable
         Assert.Empty(back.EmulatorByGame);
         Assert.Empty(back.EmulatorOverrides);
     }
+
+    [Fact]
+    public void Only_the_core_is_a_download_when_retroarch_is_already_installed()
+    {
+        var manager = new EmulatorManager(new AppPaths(_root), new AppSettings(), EmulatorHost.Windows);
+
+        var fresh = manager.GetRequirement("genesis", 7)!;
+        Assert.False(fresh.Installed);
+        Assert.Equal("~200 MB", manager.DownloadSize(fresh));                      // RetroArch and the core
+
+        Directory.CreateDirectory(Path.Combine(_root, "emulators", "retroarch"));
+        File.WriteAllText(Path.Combine(_root, "emulators", "retroarch", "retroarch.exe"), "x");
+        var coreMissing = manager.GetRequirement("genesis", 7)!;
+        Assert.False(coreMissing.Installed);                                       // the core is not there yet
+        Assert.Equal("a few MB", manager.DownloadSize(coreMissing));               // so that is all that is fetched
+
+        Assert.Equal(EmulatorCatalog.ById("dolphin")!.ApproxSizeFor(EmulatorHost.Windows), manager.DownloadSize(manager.GetRequirement("wii", 9)!));   // others: their own size
+    }
 }
