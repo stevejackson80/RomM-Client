@@ -121,11 +121,25 @@ public sealed class AccountMenuTests : IDisposable
     });
 
     [Fact]
-    public void A_single_account_is_not_asked() => Headless.Run(() =>
+    public void A_single_account_is_asked_too_and_the_screen_can_add_another() => Headless.Run(() =>
     {
         var (w, _, _) = Open(ask: true, second: false);
         var texts = Texts(w);
-        Assert.DoesNotContain("Who's playing?", texts);
+        Assert.Contains("Who's playing?", texts);
+        Assert.Contains("alice", texts);
+        Assert.Contains("Add account", texts);
+        Assert.False(w.FindControl<Avalonia.Controls.Control>("Tabs")!.IsVisible);   // the library waits for a choice
+
+        Press(w, InputAction.Accept);   // alice, the only one, is highlighted
+        Assert.DoesNotContain("Who's playing?", Texts(w));
+        Assert.True(w.FindControl<Avalonia.Controls.Control>("Tabs")!.IsVisible);
+    });
+
+    [Fact]
+    public void A_window_not_started_normally_is_not_asked() => Headless.Run(() =>
+    {
+        var (w, _, _) = Open(ask: false);   // for example after switching account, which must not ask again
+        Assert.DoesNotContain("Who's playing?", Texts(w));
         Assert.True(w.FindControl<Avalonia.Controls.Control>("Tabs")!.IsVisible);
     });
 
