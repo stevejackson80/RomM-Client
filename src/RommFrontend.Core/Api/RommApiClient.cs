@@ -76,22 +76,43 @@ public sealed class RommApiClient : IDisposable
         finally { _authLock.Release(); }
     }
 
-    private async Task LoginWithTokenAsync(CancellationToken ct)
+    private async Task LoginWithTokenAsync(CancellationToken ct) =>
+        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await RequestTokenAsync(Scopes, ct));
+
+    private async Task<string> RequestTokenAsync(string scope, CancellationToken ct)
     {
         using var content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "password",
             ["username"] = _username ?? "",
             ["password"] = _secret ?? "",
-            ["scope"] = Scopes,
+            ["scope"] = scope,
         });
         using var resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/token") { Content = content }, ct);
         var body = await resp.Content.ReadAsStringAsync(ct);
         if (!resp.IsSuccessStatusCode)
             throw new RommApiException($"Login failed ({(int)resp.StatusCode}). Check username/password.", resp.StatusCode);
         using var doc = JsonDocument.Parse(body);
-        var token = doc.RootElement.GetProperty("access_token").GetString();
-        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return doc.RootElement.GetProperty("access_token").GetString() ?? "";
+    }
+
+    private AuthenticationHeaderValue? _writeAuth;
+
+    /// <summary>
+    /// What to send when adding files to the library. The usual sign-in asks only for what browsing and saving need, so a second,
+    /// separate token that also holds the permission to add files is used for uploads alone (an API key keeps its own permissions).
+    /// </summary>
+    private async Task<AuthenticationHeaderValue> WriteAuthAsync(CancellationToken ct)
+    {
+        await EnsureAuthenticatedAsync(ct);
+        if (_secretIsToken || _http.DefaultRequestHeaders.Authorization?.Scheme == "Basic") return _http.DefaultRequestHeaders.Authorization!;
+        if (_writeAuth is not null) return _writeAuth;
+        try { _writeAuth = new AuthenticationHeaderValue("Bearer", await RequestTokenAsync(Scopes + " roms.write", ct)); }
+        catch (RommApiException)
+        {
+            throw new RommApiException("Your RomM account isn't allowed to add files to the library, so nothing was uploaded.");
+        }
+        return _writeAuth;
     }
 
     private async Task<HttpResponseMessage> SendRawAsync(Func<HttpRequestMessage> make, CancellationToken ct,
@@ -185,6 +206,114 @@ public sealed class RommApiClient : IDisposable
         var form = new MultipartFormDataContent();
         form.Add(new StreamContent(File.OpenRead(filePath)), field, fileName);
         return form;
+    }
+
+    /// <summary>
+    /// Adds a file to a game's folder on the server (into <paramref name="folder"/>, such as "update"), in chunks, the way RomM's
+    /// own page does. A game that is a single file on the server is moved into a folder of its own by RomM first. Needs the
+    /// permission to add files; a file with that name already there is left as it is (the call then does nothing).
+    /// </summary>
+    public async Task UploadRomFileAsync(int platformId, int romId, string folder, string filePath, string fileName,
+        IProgress<(long done, long? total)>? progress, CancellationToken ct = default)
+    {
+        var auth = await WriteAuthAsync(ct);
+        var total = new FileInfo(filePath).Length;
+        var chunks = total == 0 ? 0 : (int)((total + UploadChunkBytes - 1) / UploadChunkBytes);
+        var chunkSize = chunks == 0 ? 0 : (total + chunks - 1) / chunks;   // the server expects equal chunks and a shorter last one
+
+        string startBody;
+        using (var ms = new MemoryStream())
+        {
+            using (var w = new Utf8JsonWriter(ms))
+            {
+                w.WriteStartObject();
+                w.WriteNumber("rom_id", romId);
+                w.WriteString("folder", folder);
+                w.WriteString("filename", fileName);
+                w.WriteBoolean("overwrite", false);
+                w.WriteEndObject();
+            }
+            startBody = Encoding.UTF8.GetString(ms.ToArray());
+        }
+
+        using var start = await SendRawAsync(() =>
+        {
+            var req = new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/roms/upload/start") { Content = new StringContent(startBody, Encoding.UTF8, "application/json") };
+            req.Headers.Authorization = auth;
+            req.Headers.Add("x-upload-platform", platformId.ToString());
+            req.Headers.Add("x-upload-filename", Uri.EscapeDataString(fileName));
+            req.Headers.Add("x-upload-total-size", total.ToString());
+            req.Headers.Add("x-upload-total-chunks", chunks.ToString());
+            return req;
+        }, ct);
+        if (start.StatusCode == HttpStatusCode.Conflict) return;   // already on the server
+        await ThrowIfFailedAsync(start, "start the upload");
+        string uploadId;
+        using (var doc = JsonDocument.Parse(await start.Content.ReadAsStringAsync(ct)))
+            uploadId = doc.RootElement.GetProperty("upload_id").GetString() ?? throw new RommApiException("The server did not start the upload.");
+
+        try
+        {
+            await using var file = File.OpenRead(filePath);
+            var buffer = new byte[chunkSize];
+            long sent = 0;
+            for (var i = 0; i < chunks; i++)
+            {
+                var count = (int)Math.Min(chunkSize, total - sent);
+                await file.ReadExactlyAsync(buffer.AsMemory(0, count), ct);
+                var index = i;
+                using var put = await SendRawAsync(() =>
+                {
+                    var req = new HttpRequestMessage(HttpMethod.Put, $"{_baseUrl}/api/roms/upload/{uploadId}") { Content = new ByteArrayContent(buffer, 0, count) };
+                    req.Headers.Authorization = auth;
+                    req.Headers.Add("x-chunk-index", index.ToString());
+                    return req;
+                }, ct);
+                await ThrowIfFailedAsync(put, "upload the file");
+                sent += count;
+                progress?.Report((sent, total));
+            }
+            using var done = await SendRawAsync(() =>
+            {
+                var req = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/api/roms/upload/{uploadId}/complete");
+                req.Headers.Authorization = auth;
+                return req;
+            }, ct);
+            if (done.StatusCode != HttpStatusCode.Conflict) await ThrowIfFailedAsync(done, "finish the upload");
+        }
+        catch
+        {
+            try   // free the server's partly received copy
+            {
+                using var cancel = await SendRawAsync(() =>
+                {
+                    var req = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/api/roms/upload/{uploadId}/cancel");
+                    req.Headers.Authorization = auth;
+                    return req;
+                }, CancellationToken.None);
+            }
+            catch (RommApiException) { }
+            throw;
+        }
+    }
+
+    private const int UploadChunkBytes = 4 * 1024 * 1024;
+
+    /// <summary>Turns a refusal into a message that says why, using the server's own explanation when it gives one.</summary>
+    private static async Task ThrowIfFailedAsync(HttpResponseMessage resp, string what)
+    {
+        if (resp.IsSuccessStatusCode) return;
+        string? detail = null;
+        try
+        {
+            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+            if (doc.RootElement.TryGetProperty("detail", out var d) && d.ValueKind == JsonValueKind.String) detail = d.GetString();
+        }
+        catch (JsonException) { }
+        var reason = resp.StatusCode == HttpStatusCode.Forbidden
+            ? "your RomM account or API key isn't allowed to add files"
+            : detail ?? $"{(int)resp.StatusCode} {resp.ReasonPhrase}";
+        throw new RommApiException($"The server would not {what}: {reason}.", resp.StatusCode);
     }
 
     /// <summary>The player's saves for one game.</summary>
