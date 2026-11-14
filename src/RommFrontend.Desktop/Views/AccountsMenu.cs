@@ -10,6 +10,35 @@ internal sealed class AccountsMenu(AppServices services, MainWindow host)
     internal static string PictureFor(AppServices services, AccountEntry account) =>
         services.Accounts.PathsFor(account).AvatarFile;
 
+    private const int Attempts = 3;
+
+    /// <summary>
+    /// Asks for the account's own password (or API token), so that someone else using this computer can't remove another person's
+    /// account. Empty text (closing the keyboard) cancels. Returns true when it was right, or when nothing is saved to check against.
+    /// </summary>
+    private async Task<bool> ProveOwnerAsync(AccountEntry account)
+    {
+        var (canCheck, isToken) = services.AccountSecretInfo(account);
+        if (!canCheck) return true;
+        var what = isToken ? "API token" : "password";
+
+        for (var attempt = 1; attempt <= Attempts; attempt++)
+        {
+            var typed = await host.ShowKeyboardAsync(new KeyboardOptions { Title = $"{account.Label}'s {what}, to remove the account", Masked = true });
+            if (typed.Text.Length == 0) return false;
+            if (services.OwnerProved(account, typed.Text)) return true;
+
+            if (attempt == Attempts)
+            {
+                await host.ChoiceAsync("Not removed", $"That isn't the {what} for {account.Label}, so the account was not removed. Only its owner can remove it.", "OK");
+                return false;
+            }
+            var again = await host.ChoiceAsync("Wrong " + what, $"That isn't the {what} for {account.Label}. Only the account's owner can remove it.", 0, ["Try again", "Cancel"]);
+            if (again != 0) return false;
+        }
+        return false;
+    }
+
     public async Task ShowAsync()
     {
         while (true)
@@ -41,6 +70,8 @@ internal sealed class AccountsMenu(AppServices services, MainWindow host)
                 return;
             }
 
+            if (!await ProveOwnerAsync(account)) continue;   // only the account's owner may remove it
+
             var sure = await host.ChoiceAsync("Remove this account?",
                 $"This removes {account.Label} on {account.Host} from this computer, together with the progress and settings saved here for it. " +
                 "Your RomM server is not changed, and downloaded games are kept.", 1, ["Remove", "Cancel"]);
@@ -49,7 +80,8 @@ internal sealed class AccountsMenu(AppServices services, MainWindow host)
             services.RemoveAccount(account.Id);
             if (current)
             {
-                host.SwitchAccount(services.Accounts.Active?.Id);   // another account, or the first-run screen when none is left
+                // Whoever is left gets to choose (or the first-run screen when nobody is).
+                if (services.Accounts.Accounts.Count > 0) host.AskWhoIsPlayingAgain(); else host.SwitchAccount(null);
                 return;
             }
         }

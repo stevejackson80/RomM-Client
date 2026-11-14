@@ -112,7 +112,9 @@ setting as the game list); moving on, or leaving the page, stops it.
 ## Accounts
 
 Menu → **Accounts** lists the users on RomM servers saved on this computer: switch to one, **Add account** (another user, or
-another server) or remove one. Starting the app always shows **Who's playing?** first, with one big picture per account (the one used
+another server) or remove one. Removing an account asks for that account's own password (or API token, for an account that signs in
+with one), so only its owner can remove it: three wrong tries and it stays. (This is a check in the app, for people who share a
+computer; anyone who can open the app's data folder can still delete files by hand.) Starting the app always shows **Who's playing?** first, with one big picture per account (the one used
 last is highlighted; left/right and select, or click) and an **Add account** tile, even when only one account is saved. The library opens once someone is chosen.
 The signed-in account's picture (the one set in RomM, or its first letter) and name are shown at the
 right of the top bar; click it to open the list.

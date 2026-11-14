@@ -62,6 +62,14 @@ public sealed class AccountMenuTests : IDisposable
         foreach (var a in actions) { w.OnAction(a); Settle(); }
     }
 
+    /// <summary>Types into the on-screen keyboard that is open and finishes (as a physical keyboard and Done would).</summary>
+    private static void TypeAndDone(MainWindow w, string text)
+    {
+        var keyboard = (RommFrontend.Desktop.Views.OnScreenKeyboard)w.FindControl<Avalonia.Controls.ContentControl>("DialogHost")!.Content!;
+        keyboard.TypeText(text);
+        Press(w, InputAction.Menu);
+    }
+
     // ------------------------------------------------------------------ "Who's playing?"
 
     [Fact]
@@ -194,6 +202,7 @@ public sealed class AccountMenuTests : IDisposable
 
         Press(w, InputAction.Down, InputAction.Accept);          // bob
         Press(w, InputAction.Left, InputAction.Accept);          // starts on Cancel; Remove is one to the left
+        TypeAndDone(w, "pw2");                                   // bob's own password
         Assert.Contains("Remove this account?", Texts(w));
         Press(w, InputAction.Back);                              // changed my mind: back to the list
         Assert.NotNull(svc.Accounts.Find(bobId));
@@ -202,8 +211,90 @@ public sealed class AccountMenuTests : IDisposable
         Press(w, InputAction.Back);
         Press(w, InputAction.Down, InputAction.Accept);          // bob
         Press(w, InputAction.Left, InputAction.Accept);          // Remove
+        TypeAndDone(w, "pw2");
         Press(w, InputAction.Left, InputAction.Accept);          // the question starts on Cancel; confirm
         Assert.Null(svc.Accounts.Find(bobId));
+    });
+
+    [Fact]
+    public void Only_the_owner_can_remove_an_account_a_wrong_password_removes_nothing() => Headless.Run(() =>
+    {
+        var (w, svc, bobId) = Open();
+        _ = new AccountsMenu(w.Services, w).ShowAsync();
+        Settle();
+
+        Press(w, InputAction.Down, InputAction.Accept);          // bob
+        Press(w, InputAction.Left, InputAction.Accept);          // Remove
+        Assert.Contains("bob's password, to remove the account", Texts(w));
+        TypeAndDone(w, "not-bobs");
+        Assert.Contains("Wrong password", Texts(w));
+        Assert.DoesNotContain("Remove this account?", Texts(w));
+        Assert.NotNull(svc.Accounts.Find(bobId));
+
+        Press(w, InputAction.Accept);                            // Try again (the highlighted answer)
+        TypeAndDone(w, "alices-password");                       // another account's password is no good either
+        Press(w, InputAction.Accept);
+        TypeAndDone(w, "pw");                                    // and neither is the signed-in user's: third and last try
+        Assert.Contains("Not removed", Texts(w));
+        Press(w, InputAction.Accept);                            // OK
+        Assert.NotNull(svc.Accounts.Find(bobId));
+        Assert.Equal(2, svc.Accounts.Accounts.Count);
+    });
+
+    [Fact]
+    public void Closing_the_password_box_cancels_the_removal() => Headless.Run(() =>
+    {
+        var (w, svc, bobId) = Open();
+        _ = new AccountsMenu(w.Services, w).ShowAsync();
+        Settle();
+        Press(w, InputAction.Down, InputAction.Accept);          // bob
+        Press(w, InputAction.Left, InputAction.Accept);          // Remove
+        Press(w, InputAction.Back);                              // closes the keyboard with nothing typed
+        Assert.DoesNotContain("Remove this account?", Texts(w));
+        Assert.NotNull(svc.Accounts.Find(bobId));
+    });
+
+    [Fact]
+    public void Removing_the_signed_in_account_goes_back_to_who_is_playing_when_others_remain() => Headless.Run(() =>
+    {
+        var (w, svc, bobId) = Open();
+        var asked = false;
+        string? switched = "not called";
+        w.WhoIsPlayingRequested += () => asked = true;
+        w.AccountSwitchRequested += id => switched = id;
+
+        _ = new AccountsMenu(w.Services, w).ShowAsync();
+        Settle();
+        Press(w, InputAction.Accept);                            // alice, who is signed in
+        Press(w, InputAction.Left, InputAction.Accept);          // Remove
+        TypeAndDone(w, "pw");
+        Press(w, InputAction.Left, InputAction.Accept);          // confirm
+
+        Assert.True(asked);
+        Assert.Equal("not called", switched);                    // not straight into someone's library
+        Assert.NotNull(svc.Accounts.Find(bobId));
+        Assert.Single(svc.Accounts.Accounts);
+    });
+
+    [Fact]
+    public void Removing_the_only_account_goes_to_the_first_run_screen() => Headless.Run(() =>
+    {
+        var (w, svc, _) = Open(second: false);
+        var asked = false;
+        string? switched = "not called";
+        w.WhoIsPlayingRequested += () => asked = true;
+        w.AccountSwitchRequested += id => switched = id;
+
+        _ = new AccountsMenu(w.Services, w).ShowAsync();
+        Settle();
+        Press(w, InputAction.Accept);                            // alice
+        Press(w, InputAction.Left, InputAction.Accept);          // Remove
+        TypeAndDone(w, "pw");
+        Press(w, InputAction.Left, InputAction.Accept);          // confirm
+
+        Assert.False(asked);                                     // nobody to choose from
+        Assert.Null(switched);                                   // a null account: the first-run screen
+        Assert.Empty(svc.Accounts.Accounts);
     });
 
     [Fact]

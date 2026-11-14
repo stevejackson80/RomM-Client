@@ -99,6 +99,11 @@ public partial class MainWindow : Window
 
     internal void SwitchAccount(string? accountId) => AccountSwitchRequested?.Invoke(accountId);
 
+    /// <summary>Asks the app to start over at "Who's playing?" (the account that was signed in has just been removed).</summary>
+    internal event Action? WhoIsPlayingRequested;
+
+    internal void AskWhoIsPlayingAgain() => WhoIsPlayingRequested?.Invoke();
+
     /// <summary>Shows the signed-in account (picture and name) in the top bar.</summary>
     internal void UpdateAccountChip()
     {
@@ -644,8 +649,8 @@ public partial class MainWindow : Window
     {
         _svc.ProfileChanged -= _profileChanged;
         _svc.Presence.Dispose();   // takes the status off Discord
+        Soundtrack.Dispose();      // before the controllers let go of SDL: sound streams must not outlive it
         _pads?.Dispose();
-        Soundtrack.Dispose();
         _svc.Client?.Dispose();
         base.OnClosed(e);
     }

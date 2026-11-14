@@ -15,6 +15,7 @@ public partial class App : Application
         var previous = desktop.MainWindow as MainWindow;
         var window = new MainWindow(services) { AskWhoIsPlaying = askWhoIsPlaying };
         window.AccountSwitchRequested += id => Open(desktop, AppServices.Create(id));   // someone was just chosen: no need to ask again
+        window.WhoIsPlayingRequested += () => Open(desktop, AppServices.Create(), askWhoIsPlaying: true);
         desktop.MainWindow = window;
         window.Show();
         previous?.Close();           // its controllers, soundtrack and connection are released

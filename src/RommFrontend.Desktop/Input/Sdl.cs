@@ -28,7 +28,7 @@ internal static partial class Sdl
     public static bool IsXbox(int type) => type is 2 or 3;
 
     [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] private static partial bool SDL_Init(uint flags);
-    [LibraryImport(Lib)] private static partial void SDL_Quit();
+    [LibraryImport(Lib)] private static partial void SDL_QuitSubSystem(uint flags);
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] [return: MarshalAs(UnmanagedType.U1)]
     private static partial bool SDL_SetHint(string name, string value);
     [LibraryImport(Lib)] private static partial nint SDL_GetGamepads(out int count);
@@ -99,7 +99,11 @@ internal static partial class Sdl
         }
     }
 
-    public static void Quit() => SDL_Quit();
+    /// <summary>
+    /// Lets go of the controller support only. (SDL_Quit would shut down every part of SDL, including the sound the app may still
+    /// have open: destroying a sound stream after that corrupted memory and crashed the app when a window closed while music played.)
+    /// </summary>
+    public static void Quit() => SDL_QuitSubSystem(InitGamepad);
 
     public static void Update() => SDL_UpdateGamepads();
 

@@ -120,6 +120,12 @@ public sealed class AppServices
         return entry;
     }
 
+    /// <summary>What an account is protected by (see <see cref="AccountStore.SecretInfo"/>).</summary>
+    public (bool CanCheck, bool IsToken) AccountSecretInfo(AccountEntry account) => Accounts.SecretInfo(account, _originalSettingsFile);
+
+    /// <summary>Whether what was typed is the account's own password or API token: only its owner may remove it.</summary>
+    public bool OwnerProved(AccountEntry account, string typed) => Accounts.OwnerProved(account, _originalSettingsFile, typed);
+
     /// <summary>Forgets an account and its own data (downloaded games and emulators stay).</summary>
     public void RemoveAccount(string id) => Accounts.Remove(id, _originalSettingsFile);
 
