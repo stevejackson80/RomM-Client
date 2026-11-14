@@ -250,6 +250,7 @@ public static class EmulatorCatalog
             RestoreSaves = EmulatorSaves.PpssppRestore,
             ClearSaves = EmulatorSaves.PpssppClear,
             CaptureSaves = EmulatorSaves.PpssppCapture,
+            InstallDlc = PpssppDlc.InstallAsync,
             BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen",
         },
         new()

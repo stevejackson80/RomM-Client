@@ -76,6 +76,35 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
         return ResolveLaunchFile(rom, dir);
     }
 
+    // ---------- downloadable content ----------
+
+    /// <summary>Where a game's downloadable content is kept (it goes when the game is removed from the cache).</summary>
+    public string DlcDirectory(RommRom rom) => Path.Combine(RomDirectory(rom), "dlc");
+
+    /// <summary>
+    /// Downloads the game's downloadable content that is not here yet, keeping the folders it was filed in. Nothing is fetched
+    /// when it all is. Returns the folder it is in, or null when the game has none.
+    /// </summary>
+    public async Task<string?> EnsureDlcAsync(RommRom rom, IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
+    {
+        var files = RomFiles.DlcFiles(rom);
+        if (files.Count == 0) return null;
+        var root = DlcDirectory(rom);
+        for (var i = 0; i < files.Count; i++)
+        {
+            var file = files[i];
+            var relative = RomFiles.DlcRelativePath(file);
+            var target = Path.GetFullPath(Path.Combine(root, relative));
+            if (!target.StartsWith(Path.GetFullPath(root) + Path.DirectorySeparatorChar, StringComparison.Ordinal)) continue;   // never outside the folder
+            if (File.Exists(target) && new FileInfo(target).Length == file.FileSizeBytes) continue;
+
+            var label = files.Count == 1 ? "Downloading extra content" : $"Downloading extra content ({i + 1} of {files.Count})";
+            var p = new Progress<(long done, long? total)>(x => progress?.Report((label, x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
+            await Client.DownloadAsync(Client.RomContentPath(rom.Id, file.FileName, [file.Id]), target, p, ct);
+        }
+        return root;
+    }
+
     // ---------- soundtrack / audio ----------
 
     public string AudioDirectory(RommRom rom) => Path.Combine(paths.Audio, rom.Id.ToString());

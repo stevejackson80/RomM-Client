@@ -189,6 +189,11 @@ public sealed class FakeRommServer : IDisposable
                            } });
             else if (path.StartsWith("/api/roms/170/content/"))
                 ServeFolderGame(ctx);
+            else if (path.StartsWith("/api/roms/172/content/"))   // a game's downloadable content: each file answers with its id
+            {
+                Interlocked.Increment(ref ContentRequests);
+                res.OutputStream.Write(Encoding.ASCII.GetBytes("DLC" + ctx.Request.QueryString["file_ids"]));
+            }
             else if (path.StartsWith("/api/roms/10/content/")) { Interlocked.Increment(ref ContentRequests); res.OutputStream.Write(MultiFileZip()); }
             else if (path.StartsWith("/api/roms/13/content/")) { Interlocked.Increment(ref ContentRequests); res.OutputStream.Write(MultiFileZip(evil: true)); }
             else if (path.StartsWith("/api/roms/11/content/")) { Interlocked.Increment(ref ContentRequests); res.OutputStream.Write(Encoding.ASCII.GetBytes("CHDDATA")); }

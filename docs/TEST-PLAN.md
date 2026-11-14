@@ -349,6 +349,15 @@ Needs a PS3 game (an ISO or a folder/ZIP) that is downloaded, with RPCS3 install
 - [ ] 13.5 A game Sony has no updates for says *No updates*. With the network unplugged it says it couldn't look for updates, and nothing is changed.
 - [ ] 13.6 Cancelling during the download leaves no half-installed update (running **Game updates** again finds the same ones needed).
 
+## 14. Downloadable content (PSP)
+
+Needs a PSP game folder on the RomM server with a `dlc` subfolder holding the packs (for example Wipeout Pure's, as folders or ZIPs). Sync the library first.
+
+- [ ] 14.1 **Options → Download game** on such a game downloads the game and then its extra content (the progress text changes to *Downloading extra content*). Afterwards each pack is in PPSSPP's `memstick\PSP\SAVEDATA` (packs with a PARAM.SFO) or `memstick\PSP\GAME` (packs with a PARAM.PBP).
+- [ ] 14.2 Starting a game that was downloaded before the DLC was added to the server fetches and installs the new packs; the game starts normally and the DLC shows up in the game (Wipeout: the extra tracks and ships).
+- [ ] 14.3 Starting it again does not copy anything again, and works with the network unplugged (DLC already downloaded). If the server can't be reached and some DLC was never downloaded, the game still starts.
+- [ ] 14.4 A PSP game with no `dlc` folder behaves exactly as before. Other consoles are unchanged.
+
 ---
 
 ## Reporting

@@ -234,6 +234,10 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                 romPath = await services.Cache.EnsureRomAsync(rom, prep, prep.Token);
                 // e.g. a 3DS game Azahar would refuse as "encrypted" is made acceptable here, with progress shown
                 await services.Emulators.PrepareRomAsync(req, romPath, bios, prep, prep.Token, rom.Id);
+                // Downloadable content kept with the game on the server, for emulators that can use it. A bonus: if it can't be
+                // fetched now (offline), the game still starts and it is tried again next time.
+                try { await services.Emulators.EnsureDlcAsync(req, rom, romPath, services.Cache, prep, prep.Token); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { }
             }
 
             // Bring this game's saved progress up to date from the server (asks the player when it differs from this computer's).
