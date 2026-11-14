@@ -124,6 +124,26 @@ public sealed class AccountStore
     /// Forgets an account and deletes its own data. The original account's data shares the main folder, so only its own files
     /// are deleted. Downloaded games and the emulators are never touched.
     /// </summary>
+    /// <summary>What an account is protected by: whether a password (or API token) is saved to check against, and which of the two it is.</summary>
+    public (bool CanCheck, bool IsToken) SecretInfo(AccountEntry a, string originalSettingsFile)
+    {
+        var settings = new SettingsStore(SettingsFile(a, originalSettingsFile), GlobalSettingsFile).Load();
+        return (!string.IsNullOrEmpty(settings.GetSecret()), settings.SecretIsToken);
+    }
+
+    /// <summary>
+    /// Whether what was typed is the account's own password (or API token), which only its owner knows: the check made before the
+    /// account may be removed from this computer. It is made against the copy saved here, so it works offline. An account with
+    /// nothing saved (or nothing that can be read back) has nothing to check, so it passes.
+    /// </summary>
+    public bool OwnerProved(AccountEntry a, string originalSettingsFile, string typed)
+    {
+        var secret = new SettingsStore(SettingsFile(a, originalSettingsFile), GlobalSettingsFile).Load().GetSecret();
+        if (string.IsNullOrEmpty(secret)) return true;
+        return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+            System.Text.Encoding.UTF8.GetBytes(secret), System.Text.Encoding.UTF8.GetBytes(typed ?? ""));
+    }
+
     public void Remove(string id, string originalSettingsFile)
     {
         if (Find(id) is not { } a) return;

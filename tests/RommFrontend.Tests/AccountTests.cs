@@ -106,6 +106,43 @@ public sealed class AccountTests : IDisposable
     }
 
     [Fact]
+    public void Only_the_accounts_own_password_proves_its_owner()
+    {
+        WriteLegacySettings();   // alice, password "pw" (the original account)
+        var svc = Open();
+        var alice = svc.Accounts.Original!;
+        var bob = svc.AddAccount("http://romm.local:8080", "bob", "pw2", isToken: false);
+        var carol = svc.AddAccount("http://romm.local:8080", "carol", "tok-123", isToken: true);
+
+        Assert.True(svc.OwnerProved(alice, "pw"));
+        Assert.False(svc.OwnerProved(alice, "pw2"));
+        Assert.False(svc.OwnerProved(alice, ""));
+        Assert.True(svc.OwnerProved(bob, "pw2"));
+        Assert.False(svc.OwnerProved(bob, "pw"));       // someone else's password does not do
+        Assert.False(svc.OwnerProved(bob, "PW2"));      // exact, not case-insensitive
+        Assert.False(svc.OwnerProved(bob, "pw2 "));
+        Assert.True(svc.OwnerProved(carol, "tok-123"));
+
+        Assert.Equal((true, false), svc.AccountSecretInfo(bob));
+        Assert.Equal((true, true), svc.AccountSecretInfo(carol));   // asked for as an API token
+    }
+
+    [Fact]
+    public void An_account_with_nothing_saved_to_check_can_be_removed_without_a_password()
+    {
+        WriteLegacySettings();
+        var svc = Open();
+        var bob = svc.AddAccount("http://romm.local:8080", "bob", "pw2", isToken: false);
+        var file = svc.Accounts.SettingsFile(bob, OriginalFile);
+        var s = new SettingsStore(file).Load();
+        s.ProtectedSecret = null;
+        new SettingsStore(file).Save(s);
+
+        Assert.False(svc.AccountSecretInfo(bob).CanCheck);
+        Assert.True(svc.OwnerProved(bob, "anything"));
+    }
+
+    [Fact]
     public void Removing_an_account_deletes_its_own_data_and_nothing_shared()
     {
         WriteLegacySettings();
