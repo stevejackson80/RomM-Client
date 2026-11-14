@@ -21,6 +21,24 @@ public static class RomFiles
     public static bool IsSoundtrack(RommRomFile f) =>
         f.Category != null && f.Category.Equals("soundtrack", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Downloadable content the server holds with the game (RomM's "dlc" category: files in the game folder's dlc subfolder).</summary>
+    public static bool IsDlc(RommRomFile f) =>
+        f.Category != null && f.Category.Equals("dlc", StringComparison.OrdinalIgnoreCase);
+
+    public static IReadOnlyList<RommRomFile> DlcFiles(RommRom rom) => rom.Files.Where(IsDlc).ToList();
+
+    /// <summary>
+    /// Where a downloadable-content file sits inside the game's dlc folder, so a pack's folders can be put back together:
+    /// "Pack 1/PARAM.SFO" for a file in dlc/Pack 1. A file the server doesn't describe the folder of is just its name.
+    /// </summary>
+    public static string DlcRelativePath(RommRomFile f)
+    {
+        var parts = (f.FilePath ?? "").Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var at = Array.FindLastIndex(parts, p => p.Equals("dlc", StringComparison.OrdinalIgnoreCase));
+        var below = at < 0 ? [] : parts[(at + 1)..];
+        return string.Join('/', below.Append(f.FileName));
+    }
+
     public static bool IsAudio(string fileName) =>
         AudioExtensions.Contains(Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase);
 

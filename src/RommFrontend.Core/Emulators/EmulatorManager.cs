@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using RommFrontend.Core.Api;
+using RommFrontend.Core.Library;
 using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Core.Emulators;
@@ -239,6 +241,26 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         var ctx = BuildContext(req, exe, romPath, [], romId);
         // With resume off, the saved state is neither downloaded nor sent: only the game's own saves are synced.
         return e.SaveItems(ctx).Where(i => i.Kind != Saves.SaveKind.State || ctx.ResumeEnabled).ToList();
+    }
+
+    // ---------- downloadable content ----------
+
+    /// <summary>Whether the emulator can use a game's downloadable content (so it is worth fetching it from the server).</summary>
+    public static bool SupportsDlc(EmulatorRequirement req) => req.Emulator.InstallDlc is not null;
+
+    /// <summary>
+    /// Downloads the game's downloadable content (if the server has any and the emulator can use it) and puts it where the
+    /// emulator looks. Content that is already here is not fetched again. Does nothing for a game or emulator without any.
+    /// </summary>
+    public async Task EnsureDlcAsync(EmulatorRequirement req, RommRom rom, string romPath, CacheService cache,
+        IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
+    {
+        if (!SupportsDlc(req) || RomFiles.DlcFiles(rom).Count == 0) return;
+        var exe = FindExe(req.Emulator) ?? throw new InvalidOperationException($"{req.Emulator.Name} is not installed.");
+        var dir = await cache.EnsureDlcAsync(rom, progress, ct);
+        if (dir is null) return;
+        progress?.Report(("Installing extra content", double.NaN));
+        await req.Emulator.InstallDlc!(BuildContext(req, exe, romPath, [], rom.Id), dir, ct);
     }
 
     // ---------- PlayStation 3 game updates ----------

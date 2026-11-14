@@ -186,6 +186,14 @@ file of its own, and a Wii game's save folder is found from the game ID on its d
 image can't be read cheaply, so its saves aren't synced). Resume points aren't available for Dolphin yet (see Resume points).
 Nintendo Switch is intentionally not included.
 
+### Extra content (PSP downloadable content)
+
+Put a PSP game's downloadable content on your RomM server in the game's own folder, in a subfolder called `dlc` (RomM files it
+under the *dlc* category). It can be one folder per pack, or a ZIP per pack. When the game is downloaded or started, the app
+fetches the files and copies each pack into PPSSPP: a pack with a `PARAM.PBP` goes to `PSP/GAME`, one with a `PARAM.SFO` (such as
+WipEout's) to `PSP/SAVEDATA`. A pack that is already there is left alone. A game's folder on the server must hold the game and its
+`dlc` folder together, so RomM treats it as a multi-file game. Other emulators do not use extra content from the server yet.
+
 ### Game updates (PlayStation 3)
 
 A PS3 game's **Options → Game updates** looks up the updates Sony has for it (by the game's title ID, read from its folder or ISO),

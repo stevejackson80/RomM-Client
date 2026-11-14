@@ -148,6 +148,12 @@ public sealed class EmulatorDefinition
     public Action<LaunchContext>? ClearSaves { get; init; }
     /// <summary>After the game closes (given when it started): gather the files it wrote into this game's own save store.</summary>
     public Action<LaunchContext, DateTime>? CaptureSaves { get; init; }
+
+    /// <summary>
+    /// Puts a game's downloadable content (the files the server keeps in the game's dlc folder, downloaded to the given folder)
+    /// where this emulator looks for it. Null when the emulator has nothing to install, in which case it is not downloaded.
+    /// </summary>
+    public Func<LaunchContext, string, CancellationToken, Task>? InstallDlc { get; init; }
     /// <summary>Extra environment variables for the emulator process (e.g. to switch off a driver that hangs on some machines).</summary>
     public IReadOnlyDictionary<string, string>? Environment { get; init; }
     /// <summary>The emulator's settings file, for options that are values in it (see <see cref="OptionChoice.Config"/>); null when it has none.</summary>

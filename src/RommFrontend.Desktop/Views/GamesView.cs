@@ -631,7 +631,8 @@ public sealed partial class GamesView : UserControl, IView
     private async Task DownloadGameAsync(GameItem g)
     {
         using var progress = _host.BeginProgress($"Downloading {g.Title}");
-        try { await _svc.Cache.EnsureRomAsync(g.Rom, progress, progress.Token); }
+        string romPath;
+        try { romPath = await _svc.Cache.EnsureRomAsync(g.Rom, progress, progress.Token); }
         catch (OperationCanceledException) { return; }
         catch (Exception ex)
         {
@@ -641,6 +642,16 @@ public sealed partial class GamesView : UserControl, IView
         }
         g.Cached = true;   // the tick beside it in the list
         UpdateChips();
+
+        // Extra content kept with the game (PSP downloadable content so far) comes with it, when the emulator can use it.
+        if (_svc.Emulators.GetRequirement(g.Rom.PlatformSlug ?? "", g.Rom.Id) is not { Installed: true } req) return;
+        try { await _svc.Emulators.EnsureDlcAsync(req, g.Rom, romPath, _svc.Cache, progress, progress.Token); }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            progress.Dispose();
+            await _host.ChoiceAsync("The game downloaded, but its extra content didn't", ex.Message + "\n\nIt is tried again the next time the game starts.", "OK");
+        }
     }
 
     /// <summary>Edit status, completion, rating, difficulty and flags; each change is saved to the server straight away.</summary>
