@@ -472,6 +472,9 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         if (EmulatorOptionPolicy.BuildArguments(settings, e, ctx.Host, ctx.PlatformSlug, ctx.RomId) is { Length: > 0 } extra) args = extra + " " + args;
 
         var psi = new ProcessStartInfo(exe, args) { WorkingDirectory = ctx.InstallDir, UseShellExecute = false };
+        // Emulators that read pads through SDL (RetroArch, RPCS3, Dolphin...) would, for Xbox-style pads, otherwise hear them only
+        // while their own window has the keyboard focus (Windows.Gaming.Input is foreground-only), and this app is still in front for a moment.
+        psi.Environment["SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS"] = "1";
         foreach (var (key, value) in ctx.ProcessEnvironment) psi.Environment[key] = value;
         if (e.Environment is { } vars)
             foreach (var (key, value) in vars) psi.Environment[key] = value;

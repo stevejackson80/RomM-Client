@@ -72,21 +72,25 @@ internal sealed class GamepadInput : IDisposable
             : _open.Values.Any(p => Sdl.IsPlayStation(Sdl.Type(p))) ? InputSource.PlayStation : InputSource.Xbox;
     }
 
-    /// <summary>The first connected controller, for setting an emulator up to read it (null when none is connected).</summary>
+    /// <summary>
+    /// The controller the player is using, for setting an emulator up to read it: the one that last gave a command, or the first
+    /// connected one before anything has been pressed (null when none is connected). With several controllers connected, picking
+    /// the first would set the emulator up for one the player is not holding.
+    /// </summary>
     public RommFrontend.Core.Emulators.GamepadInfo? Primary
     {
         get
         {
-            foreach (var pad in _open.Values)
-            {
-                var type = Sdl.Type(pad);
-                var family = Sdl.IsPlayStation(type) ? RommFrontend.Core.Emulators.GamepadFamily.PlayStation
-                    : Sdl.IsXbox(type) ? RommFrontend.Core.Emulators.GamepadFamily.Xbox : RommFrontend.Core.Emulators.GamepadFamily.Other;
-                return new RommFrontend.Core.Emulators.GamepadInfo(Sdl.Name(pad), family);
-            }
-            return null;
+            var pad = _lastUsed is { } id && _open.TryGetValue(id, out var used) ? used : _open.Values.FirstOrDefault();
+            if (pad == 0) return null;
+            var type = Sdl.Type(pad);
+            var family = Sdl.IsPlayStation(type) ? RommFrontend.Core.Emulators.GamepadFamily.PlayStation
+                : Sdl.IsXbox(type) ? RommFrontend.Core.Emulators.GamepadFamily.Xbox : RommFrontend.Core.Emulators.GamepadFamily.Other;
+            return new RommFrontend.Core.Emulators.GamepadInfo(Sdl.Name(pad), family, Sdl.Vendor(pad), Sdl.Product(pad));
         }
     }
+
+    private uint? _lastUsed;
 
     private static PadState Read(nint pad) => new(
         Up: Sdl.Button(pad, Sdl.ButtonDpadUp), Down: Sdl.Button(pad, Sdl.ButtonDpadDown),
@@ -117,11 +121,15 @@ internal sealed class GamepadInput : IDisposable
 
         var held = new HashSet<InputAction>();
         InputSource? used = null;
-        foreach (var pad in _open.Values)
+        foreach (var (id, pad) in _open)
         {
             var before = held.Count;
             PadMapper.Map(Read(pad), held);
-            if (held.Count > before) used = Sdl.IsPlayStation(Sdl.Type(pad)) ? InputSource.PlayStation : InputSource.Xbox;
+            if (held.Count > before)
+            {
+                used = Sdl.IsPlayStation(Sdl.Type(pad)) ? InputSource.PlayStation : InputSource.Xbox;
+                _lastUsed = id;
+            }
         }
 
         if (used is { } device) DeviceUsed?.Invoke(device);

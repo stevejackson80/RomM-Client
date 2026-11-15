@@ -292,6 +292,7 @@ public sealed class LinuxEmulatorTests : IDisposable
         Assert.Contains("--fullscreen", psi.Arguments);
         Assert.Contains("mesen_libretro.so", psi.Arguments);
         Assert.Equal(home, psi.Environment["HOME"]);                           // its own assets, and nothing written to the real home
+        Assert.Equal("1", psi.Environment["SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS"]);   // pads are heard while the app is still in front
         Assert.Equal(ctx.InstallDir, psi.WorkingDirectory);
     }
 

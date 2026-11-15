@@ -122,6 +122,7 @@ public static class EmulatorCatalog
             cfg.Set("libretro_directory", Path.Combine(ctx.InstallDir, "cores"));
             cfg.Set("libretro_info_path", Path.Combine(ctx.InstallDir, "info"));
             cfg.Save();
+            RetroArchControls.Apply(ctx);
             Directory.CreateDirectory(RetroArchSaveDir(ctx));
             Directory.CreateDirectory(RetroArchStateDir(ctx));
         },
@@ -406,6 +407,7 @@ public static class EmulatorCatalog
                 // Xenia's controller hotkeys make Y toggle fullscreen and the d-pad change titles mid-game, so keep them off.
                 toml.Set("General", "controller_hotkeys", "false");
                 toml.Set("Display", "fullscreen", "true");
+                XeniaControls.Apply(ctx, toml);
 
                 // Games only save with a signed-in profile: reuse one that exists, else make an offline one, and log it in.
                 var xuid = XeniaProfile.EnsureProfile(Path.Combine(ctx.InstallDir, "content"), XeniaProfile.SanitizeGamertag(ctx.PlayerName));
