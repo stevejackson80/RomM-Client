@@ -89,6 +89,19 @@ public sealed class EmulatorDefinition
 {
     public required string Id { get; init; }
     public required string Name { get; init; }
+
+    /// <summary>
+    /// The name without the platform some names carry in brackets ("RPCS3 (PS3)" is "RPCS3", "Xenia Canary (Xbox 360)" is "Xenia Canary"),
+    /// for places that already say which platform it is, such as the Discord status ("PlayStation 3 on RPCS3") and the Playing screen.
+    /// </summary>
+    public string ShortName
+    {
+        get
+        {
+            var bracket = Name.IndexOf(" (", StringComparison.Ordinal);
+            return bracket > 0 ? Name[..bracket] : Name;
+        }
+    }
     public required DownloadSource Source { get; init; }
     public required string ExeName { get; init; }
 

@@ -122,9 +122,12 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
         }
     }
 
-    /// <summary>What plays a game, in words ("RetroArch \u00b7 Genesis Plus GX", "Dolphin").</summary>
-    private static string EmulatorLabel(EmulatorRequirement req) =>
-        req.Core is { } core ? $"{req.Emulator.Name} \u00b7 {PlatformCatalog.CoreLabel(core)}" : req.Emulator.Name;
+    /// <summary>
+    /// What plays a game, in words ("RetroArch \u00b7 Genesis Plus GX", "Dolphin", "RPCS3"). The platform is not part of it (it is
+    /// said next to it), and only RetroArch has a core to name: the other emulators play their own platform.
+    /// </summary>
+    internal static string EmulatorLabel(EmulatorRequirement req) =>
+        req.Core is { } core ? $"{req.Emulator.ShortName} \u00b7 {PlatformCatalog.CoreLabel(core)}" : req.Emulator.ShortName;
 
     /// <summary>What the "Playing" screen shows: the platform, what plays the game, whether it resumes, and how long it has been played.</summary>
     private PlayingInfo PlayingInfoFor(RommRom rom, RommPlatform platform, EmulatorRequirement req, IReadOnlyList<SaveItem> saveItems)
