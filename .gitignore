@@ -108,6 +108,7 @@ secrets.json
 appsettings.Development.json
 .env
 .env.*
+!.env.example
 
 # ---------------------------------------------------------------------------
 # Project-specific
@@ -115,7 +116,11 @@ appsettings.Development.json
 
 # App data folder created next to the executable at runtime: settings (with encrypted
 # credentials), synced library, cached ROMs/BIOS, installed emulators, saves.
-data/
+# Only at the top of the repository: git matches case-insensitively on Windows, so an unanchored "data/"
+# also hid source folders named "Data" (the API's database model and migrations).
+/data/
 
 # Claude Code local state and scratch
 .claude/
+deploy/.env
+.env

@@ -256,6 +256,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
             _stopRequested = false;
             try
             {
+                services.Activity.Add($"Starting a {platform.Title} game in {EmulatorLabel(req)}");
                 using var proc = await services.Emulators.LaunchAsync(req, romPath, bios, CancellationToken.None, rom.Id, ui.CurrentGamepad);
                 _running = proc;
                 _runningReq = req;
@@ -289,13 +290,14 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                     services.Presence.ClearAfter(DiscordGrace);   // after the saving, and a few seconds more for Discord's own detection to catch up
                 }
             }
-            if (failure is not null) await ui.ChoiceAsync($"{req.Emulator.Name} closed unexpectedly", failure, "OK");
+            services.Activity.Add($"{req.Emulator.Name} closed after {(DateTime.UtcNow - started).TotalSeconds:0} s" + (failure is null ? "" : " (unexpectedly)"));
+            if (failure is not null) await ui.ShowProblemAsync($"{req.Emulator.Name} closed unexpectedly", failure, new ProblemInfo(platform.Title, EmulatorLabel(req)));
         }
         catch (OperationCanceledException) { /* user cancelled */ }
         catch (Exception ex)
         {
             ui.SetGameRunning(false);
-            await ui.ChoiceAsync("Could not start game", ex.Message, "OK");
+            await ui.ShowProblemAsync("Could not start game", ex.Message, ProblemInfo.For(services, rom));
         }
     }
 }

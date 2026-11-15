@@ -1,6 +1,7 @@
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Discord;
 using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Reports;
 using RommFrontend.Core.Saves;
 using RommFrontend.Core.Stats;
 using RommFrontend.Core.Storage;
@@ -30,6 +31,10 @@ public sealed class AppServices
     public StatsService Stats { get; }
     /// <summary>Shows the game being played on the player's Discord profile, when they have turned that on.</summary>
     public DiscordPresence Presence { get; }
+    /// <summary>What the app has been doing lately, in memory only: attached to a problem report if the player chooses to.</summary>
+    public ActivityLog Activity { get; } = new();
+    /// <summary>Error reports, feedback and problem reports, sent only when the player asks.</summary>
+    public ReportService Reports { get; internal set; }
     public RommApiClient? Client { get; private set; }
 
     private AppServices(SettingsStore store, AppSettings settings, AppPaths paths, AccountStore accounts, AccountEntry? active)
@@ -43,6 +48,7 @@ public sealed class AppServices
         History = new PlayHistory(paths.HistoryFile);
         Stats = new StatsService(paths.StatsOutboxFile, () => string.IsNullOrEmpty(Settings.DeviceId) ? null : Settings.DeviceId);
         Presence = new DiscordPresence(() => Settings);
+        Reports = new ReportService(settings, Activity, () => Accounts.Accounts.Select(a => a.Username));
         Cache = new CacheService(paths, () => Client);
         Emulators = new EmulatorManager(paths, settings, null, () => _store.Save(settings));
         Saves = new SaveSyncService(paths, () => Client, () => string.IsNullOrEmpty(Settings.DeviceId) ? null : Settings.DeviceId);

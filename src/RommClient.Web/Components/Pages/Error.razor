@@ -1,0 +1,24 @@
+﻿@page "/Error"
+@using System.Diagnostics
+
+<PageTitle>Something went wrong</PageTitle>
+
+<section class="wrap section narrow">
+    <h1>Something went wrong</h1>
+    <p class="lead">The page could not be shown. Please try again in a moment.</p>
+    @if (!string.IsNullOrEmpty(RequestId))
+    {
+        <p class="dim">If it keeps happening, quote this reference: <code>@RequestId</code></p>
+    }
+    <p><a class="button primary" href="/">Go to the home page</a></p>
+</section>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+
+    protected override void OnInitialized() =>
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

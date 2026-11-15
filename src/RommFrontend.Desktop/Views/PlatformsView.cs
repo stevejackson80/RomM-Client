@@ -1,3 +1,4 @@
+using RommFrontend.Desktop.Services;
 using RommFrontend.Core.Emulators;
 using System.ComponentModel;
 using Avalonia;
@@ -613,7 +614,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
         catch (Exception ex)
         {
             install.Dispose();
-            await _host.ChoiceAsync("Couldn't install the emulator", ex.Message, "OK");
+            await _host.ShowProblemAsync("Couldn't install the emulator", ex.Message, new ProblemInfo(item.Title, EmulatorName(req)));
             return;
         }
         install.Dispose();

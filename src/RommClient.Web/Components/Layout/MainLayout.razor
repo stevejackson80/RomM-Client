@@ -1,0 +1,33 @@
+﻿@inherits LayoutComponentBase
+
+<header class="site-header">
+    <div class="wrap bar">
+        <a class="brand" href="/">
+            <img src="icon.png" alt="" width="32" height="32" />
+            <span>RomM Client</span>
+        </a>
+        <nav aria-label="Main">
+            <a href="/#features">Features</a>
+            <a href="/download">Download</a>
+            <a href="/feedback">Feedback</a>
+            <a href="/privacy">Privacy</a>
+        </nav>
+    </div>
+</header>
+
+<main>
+    @Body
+</main>
+
+<footer class="site-footer">
+    <div class="wrap">
+        <p>
+            RomM Client is an independent, unofficial app for <a href="https://romm.app" rel="noopener">RomM</a>. It is not made by or
+            affiliated with the RomM project. Game and console names belong to their owners. You need your own RomM server and your own games.
+        </p>
+        <p>
+            <a href="/download">Download</a> &middot; <a href="/feedback">Send feedback</a> &middot; <a href="/privacy">Privacy</a> &middot;
+            <a href="@RommClient.Web.Services.ReleaseFeed.ReleasesPage" rel="noopener">All releases</a>
+        </p>
+    </div>
+</footer>

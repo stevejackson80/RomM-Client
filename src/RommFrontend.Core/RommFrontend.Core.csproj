@@ -15,4 +15,7 @@
     <PackageReference Include="SharpCompress" Version="0.50.8" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\RommClient.Contracts\RommClient.Contracts.csproj" />
+  </ItemGroup>
 </Project>

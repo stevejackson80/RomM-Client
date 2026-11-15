@@ -1,3 +1,4 @@
+using RommFrontend.Desktop.Services;
 using RommFrontend.Core;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Emulators;
@@ -52,7 +53,7 @@ internal sealed class GameUpdatesMenu(AppServices services, MainWindow ui)
         catch (OperationCanceledException) { return; }
         catch (Exception ex)
         {
-            await ui.ChoiceAsync("Couldn't look for updates", ex.Message, "OK");
+            await ui.ShowProblemAsync("Couldn't look for updates", ex.Message, ProblemInfo.For(services, rom));
             return;
         }
 
@@ -102,7 +103,7 @@ internal sealed class GameUpdatesMenu(AppServices services, MainWindow ui)
         catch (OperationCanceledException) { return; }
         catch (Exception ex)
         {
-            await ui.ChoiceAsync("The update didn't install", ex.Message, "OK");
+            await ui.ShowProblemAsync("The update didn't install", ex.Message, ProblemInfo.For(services, rom));
             return;
         }
 

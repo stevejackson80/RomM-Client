@@ -1,0 +1,126 @@
+@page "/feedback"
+@using System.ComponentModel.DataAnnotations
+@using RommClient.Contracts
+@inject IReportsClient Reports
+@inject SubmitThrottle Throttle
+
+<PageTitle>Send feedback: RomM Client</PageTitle>
+
+<section class="wrap section narrow">
+    <h1>Send feedback</h1>
+    <p class="lead">
+        Tell us what you think, what is missing, or what went wrong. You can also do this from inside the app.
+        Read <a href="/privacy">how reports are handled</a>.
+    </p>
+
+    @if (Done)
+    {
+        <div class="panel ok" role="status">
+            <h2>Thank you</h2>
+            <p>Your message was sent. If you ever write in about it, quote this reference:</p>
+            <p><code>@Reference</code></p>
+        </div>
+    }
+    else
+    {
+        @if (Problem is not null)
+        {
+            <div class="panel bad" role="alert"><p>@Problem</p></div>
+        }
+
+        <EditForm Model="Model" FormName="feedback" OnValidSubmit="SubmitAsync" Enhance class="form">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+
+            <label>
+                How is it going?
+                <InputSelect @bind-Value="Model!.Rating">
+                    <option value="">No rating</option>
+                    <option value="5">5, great</option>
+                    <option value="4">4, good</option>
+                    <option value="3">3, fine</option>
+                    <option value="2">2, poor</option>
+                    <option value="1">1, bad</option>
+                </InputSelect>
+            </label>
+
+            <label>
+                Your message
+                <InputTextArea @bind-Value="Model!.Message" rows="8" maxlength="@ReportLimits.Message" />
+            </label>
+
+            <label>
+                Email, only if you would like a reply (optional)
+                <InputText @bind-Value="Model!.Contact" type="email" autocomplete="email" maxlength="@ReportLimits.Contact" />
+            </label>
+
+            <div class="hp" aria-hidden="true">
+                <label>Leave this empty <InputText @bind-Value="Model!.Website" tabindex="-1" autocomplete="off" /></label>
+            </div>
+
+            <p><button type="submit" class="button primary">Send</button></p>
+        </EditForm>
+    }
+</section>
+
+@code {
+    [SupplyParameterFromForm]
+    private FeedbackForm? Model { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? Http { get; set; }
+
+    protected override void OnInitialized() => Model ??= new();
+
+    private bool Done;
+    private Guid? Reference;
+    private string? Problem;
+
+    private async Task SubmitAsync()
+    {
+        // The hidden field is for programs that fill in every box: a person never sees it. They are told it worked and nothing is sent.
+        if (!string.IsNullOrEmpty(Model!.Website)) { Done = true; Reference = Guid.NewGuid(); return; }
+
+        var visitor = Http?.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        if (!Throttle.Allow(visitor))
+        {
+            Problem = "You have sent a few messages just now. Please wait a few minutes before sending another.";
+            return;
+        }
+
+        var result = await Reports.SendFeedbackAsync(new FeedbackReport
+        {
+            Client = new ClientInfo { AppVersion = "website" },
+            Rating = int.TryParse(Model!.Rating, out var rating) ? rating : null,
+            Message = Model!.Message ?? "",
+            Contact = string.IsNullOrWhiteSpace(Model!.Contact) ? null : Model!.Contact.Trim(),
+        });
+
+        if (result.Ok) { Done = true; Reference = result.Reference; }
+        else Problem = result.Problem;
+    }
+
+    /// <summary>An email address, but only if one was given: an empty box is posted as an empty string, which is not "wrong".</summary>
+    public sealed class OptionalEmailAttribute : ValidationAttribute
+    {
+        public OptionalEmailAttribute() : base("That doesn't look like an email address.") { }
+
+        public override bool IsValid(object? value) =>
+            value is not string text || string.IsNullOrWhiteSpace(text) || new EmailAddressAttribute().IsValid(text.Trim());
+    }
+
+    public sealed class FeedbackForm
+    {
+        public string? Rating { get; set; }
+
+        [Required(ErrorMessage = "Write a message first.")]
+        [StringLength(ReportLimits.Message, ErrorMessage = "That is too long (at most {1} characters).")]
+        public string? Message { get; set; }
+
+        [OptionalEmail]
+        [StringLength(ReportLimits.Contact)]
+        public string? Contact { get; set; }
+
+        public string? Website { get; set; }
+    }
+}

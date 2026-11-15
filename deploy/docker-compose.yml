@@ -1,0 +1,41 @@
+# Production: the website and the reports API. The database is an existing PostgreSQL server (15 or newer), not a container:
+# the connection to it is REPORTS_DB_CONNECTION in .env.
+#
+#   cp .env.example .env      # then edit it: the database connection, and the GitHub token if you want issues opened
+#   docker compose up -d --build
+#
+# The website and the API are published on the local machine only (127.0.0.1); put your reverse proxy in front of them
+# (see docs/WEBSITE.md): "/" goes to the website on 5090 and "/api/" to the API on 5080, or give the API its own host name.
+
+name: romm-client-site
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: src/RommClient.Api/Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__reports: ${REPORTS_DB_CONNECTION:?Set REPORTS_DB_CONNECTION in .env}
+      GitHub__Repository: ${GITHUB_REPOSITORY:-stevejackson80/RomM-Client}
+      GitHub__Token: ${GITHUB_TOKEN:-}
+      Reports__RetentionDays: ${REPORT_RETENTION_DAYS:-90}
+      # The reverse proxy tells the API who is really sending (used for the rate limit). Only the proxy can reach the API.
+      Reports__TrustForwardedHeaders: "true"
+    ports:
+      - "127.0.0.1:5080:8080"
+
+  web:
+    build:
+      context: ..
+      dockerfile: src/RommClient.Web/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Api__BaseUrl: http://api:8080
+      Web__TrustForwardedHeaders: "true"
+    ports:
+      - "127.0.0.1:5090:8080"

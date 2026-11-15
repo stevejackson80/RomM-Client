@@ -429,6 +429,20 @@ public partial class MainWindow : Window
         finally { PopDialog(); }
     }
 
+    /// <summary>
+    /// A failure: its message, and (when reporting is set up) a "Send error report" button that shows what would be sent first.
+    /// Closing the dialog sends nothing.
+    /// </summary>
+    public async Task ShowProblemAsync(string title, string message) => await ShowProblemAsync(title, message, null);
+
+    internal async Task ShowProblemAsync(string title, string message, ProblemInfo? info)
+    {
+        _svc.Activity.Add($"{title}: {message}");
+        if (!_svc.Reports.IsAvailable) { await ChoiceAsync(title, message, "OK"); return; }
+        var pick = await ChoiceAsync(title, message, 0, ["OK", "Send error report"]);
+        if (pick == 1) await new ReportingFlow(_svc, this).ErrorAsync(title, message, info);
+    }
+
     public ProgressDialog BeginProgress(string title)
     {
         var dlg = new ProgressDialog(title, PopDialog, _device);
@@ -491,7 +505,7 @@ public partial class MainWindow : Window
         {
             (_svc.Settings.ServerUrl, _svc.Settings.Username, _svc.Settings.ProtectedSecret, _svc.Settings.SecretIsToken) = previous;
             progress.Dispose();
-            await ChoiceAsync("Connection failed", ex.Message, "OK");
+            await ShowProblemAsync("Connection failed", ex.Message);
             return;
         }
         catch (OperationCanceledException) { return; }
@@ -520,7 +534,7 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             progress.Dispose();
-            await ChoiceAsync("Connection failed", ex.Message, "OK");
+            await ShowProblemAsync("Connection failed", ex.Message);
             return;
         }
         catch (OperationCanceledException) { return; }
@@ -545,6 +559,7 @@ public partial class MainWindow : Window
             _svc.Cache.RemoveGamesNotIn(_svc.Library.Current!.AllRoms.Select(r => r.Id).ToList());   // games deleted from the server
             try { await _svc.Saves.PushPendingAsync(progress.Token); } catch (Exception ex) when (ex is not OperationCanceledException) { /* saves are retried next time */ }
             StatusText.Text = $"Synced {_svc.Library.Current!.Roms.Count} games";
+            _svc.Activity.Add($"Synced the library: {_svc.Library.Current.Roms.Count} games");
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -553,7 +568,7 @@ public partial class MainWindow : Window
             if (!silentOnFailure)
             {
                 progress.Dispose();
-                await ChoiceAsync("Sync failed", ex.Message, "OK");
+                await ShowProblemAsync("Sync failed", ex.Message);
             }
         }
         finally { ReloadPages(); }
@@ -599,8 +614,19 @@ public partial class MainWindow : Window
                 new("music", "Autoplay soundtracks", _svc.Settings.AutoplaySoundtrack ? "On" : "Off"),
                 new("user", "Discord status", !_svc.Presence.IsAvailable ? "Not set up" : _svc.Settings.DiscordPresence ? "On" : "Off"),
                 new("download", "Check for updates", "Version " + Core.Updates.UpdateService.CurrentVersion),
-                new("power", "Quit", null, Danger: true),
             };
+            // Only when the app knows where to send them: nothing is sent unless the player asks, and they review it first.
+            var feedbackRow = -1;
+            var problemRow = -1;
+            if (_svc.Reports.IsAvailable)
+            {
+                feedbackRow = items.Count;
+                items.Add(new("status", "Send feedback", "Tell us what you think"));
+                problemRow = items.Count;
+                items.Add(new("flag", "Report a problem", "You see what is sent first"));
+            }
+            var quitRow = items.Count;
+            items.Add(new("power", "Quit", null, Danger: true));
             var pick = await ShowMenuAsync("Menu", items, null);
 
             switch (pick)
@@ -615,7 +641,11 @@ public partial class MainWindow : Window
                     break;
                 case 5: await ToggleDiscordAsync(); break;
                 case 6: await Updates.CheckAsync(askedByUser: true); break;
-                case 7: await ConfirmQuitAsync(); break;
+                case >= 0:   // (-1 is Back: nothing to do; the rows that may be missing are -1 too, so they are checked for)
+                    if (feedbackRow >= 0 && pick == feedbackRow) await new ReportingFlow(_svc, this).FeedbackAsync();
+                    else if (problemRow >= 0 && pick == problemRow) await new ReportingFlow(_svc, this).ProblemAsync();
+                    else if (pick == quitRow) await ConfirmQuitAsync();
+                    break;
             }
         }
         finally { _menuOpen = false; }

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using RommFrontend.Core.Api;
+using RommFrontend.Core.Reports;
 using RommFrontend.Core.Storage;
 
 // Exercises the parts of the core library that ahead-of-time compilation can break. Exit code 0 = all good.
@@ -62,6 +63,7 @@ try
     catch (Exception ex) { Console.WriteLine(ex); Check("streams and decodes an mp3 while downloading", false); }
 
     // The API client against a tiny local server: HTTP plus reading the server's JSON.
+    string? lastReport = null;
     using var listener = new HttpListener();
     var url = "http://127.0.0.1:" + Random.Shared.Next(20000, 40000) + "/";
     listener.Prefixes.Add(url);
@@ -72,10 +74,17 @@ try
         {
             HttpListenerContext ctx;
             try { ctx = await listener.GetContextAsync(); } catch { return; }
-            var body = Encoding.UTF8.GetBytes(
-                ctx.Request.Url!.AbsolutePath == "/api/platforms"
-                    ? """[{"id":1,"slug":"nes","name":"Nintendo Entertainment System","rom_count":2}]"""
-                    : "[]");
+            string text;
+            if (ctx.Request.Url!.AbsolutePath == "/api/reports/feedback")
+            {
+                lastReport = await new StreamReader(ctx.Request.InputStream).ReadToEndAsync();
+                ctx.Response.StatusCode = 201;
+                text = """{"id":"12345678-1234-1234-1234-123456789abc"}""";
+            }
+            else text = ctx.Request.Url.AbsolutePath == "/api/platforms"
+                ? """[{"id":1,"slug":"nes","name":"Nintendo Entertainment System","rom_count":2}]"""
+                : "[]";
+            var body = Encoding.UTF8.GetBytes(text);
             ctx.Response.ContentType = "application/json";
             await ctx.Response.OutputStream.WriteAsync(body);
             ctx.Response.Close();
@@ -84,6 +93,12 @@ try
     using var client = new RommApiClient(url.TrimEnd('/'), "me", "token", true);
     var platforms = await client.GetPlatformsAsync();
     Check("api client reads platforms", platforms.Count == 1 && platforms[0].Slug == "nes");
+
+    // A report: built (with the player's details taken out), written as source-generated JSON, sent, and the reference read back.
+    var reports = new ReportService(new AppSettings { ServerUrl = "http://example", Username = "me", ReportsUrl = url.TrimEnd('/') }, new ActivityLog());
+    var sent = await reports.SendAsync(reports.NewFeedback(5, "hello from http://example", null));
+    Check("a report is sent and its reference read back", sent.Ok && sent.Reference == Guid.Parse("12345678-1234-1234-1234-123456789abc"));
+    Check("a report has the personal details taken out", lastReport is not null && lastReport.Contains("[server]") && !lastReport.Contains("http://example"));
     listener.Stop();
 }
 finally { try { Directory.Delete(dir, true); } catch { } }
