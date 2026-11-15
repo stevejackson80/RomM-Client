@@ -92,6 +92,32 @@ Reports go to `https://api-romm-client.ijacks.co.uk` (`ReportService.DefaultUrl`
 (`http` is accepted only for this computer: to try the app against the local Aspire stack set `"ReportsUrl": "http://localhost:5080"`),
 and `"ReportsUrl": "off"` turns reporting off, so the app offers no way to send anything.
 
+## Publishing the images to the local registry
+
+The API and the website each have a `LocalRegistry` publish profile (`src/RommClient.*/Properties/PublishProfiles/LocalRegistry.pubxml`)
+that builds the project as a container image, with the .NET SDK's own container support (no Dockerfile involved), and pushes it to the
+Docker registry on `192.168.2.254:5000`:
+
+| Project | Image |
+|---|---|
+| `RommClient.Api` | `192.168.2.254:5000/romm-client-api` |
+| `RommClient.Web` | `192.168.2.254:5000/romm-client-web` |
+
+Each image gets two tags: `latest`, and the date and time of the publish (for example `20261115.1601`), to roll back to.
+
+- **Visual Studio:** right-click the project, Publish, choose **LocalRegistry**.
+- **Both at once:** `./deploy/publish-images.ps1` (or `./deploy/publish-images.sh`).
+- **One project:** `dotnet publish src/RommClient.Api -p:PublishProfile=LocalRegistry` (and the same for `RommClient.Web`).
+
+The registry is plain HTTP, and the SDK only talks to a plain HTTP registry on another address if it is told to: set the environment
+variable `SDK_CONTAINER_INSECURE_REGISTRIES=192.168.2.254:5000` (the scripts do this for their own run; set it yourself, for example as a
+user variable, for Visual Studio and for `dotnet publish`). To try a profile without pushing, add
+`-p:ContainerArchiveOutputPath=image.tar.gz` and the image is written to that file instead.
+
+The images are equivalent to the ones the Dockerfiles build (a non-root user, port 8080). To run them from the registry instead of
+building from source, the Docker host that pulls them must list the registry under `insecure-registries` in its `daemon.json` (it is
+plain HTTP), and the compose services use `image: 192.168.2.254:5000/romm-client-api:latest` (and `romm-client-web`) in place of `build:`.
+
 ## Deploying (Docker on your own server)
 
 ```bash

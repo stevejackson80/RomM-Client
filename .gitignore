@@ -35,6 +35,8 @@ publish/
 PublishScripts/
 *.pubxml
 *.pubxml.user
+# ...but the publish profiles that are part of the project (Visual Studio keeps its per-user settings in *.pubxml.user)
+!**/Properties/PublishProfiles/*.pubxml
 *.publishproj
 
 # Test results
