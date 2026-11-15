@@ -5,7 +5,7 @@
 #   docker compose up -d --build
 #
 # The website and the API are published on the local machine only (127.0.0.1); put your reverse proxy in front of them
-# (see docs/WEBSITE.md): "/" goes to the website on 5090 and "/api/" to the API on 5080, or give the API its own host name.
+# (see docs/WEBSITE.md): romm-client.ijacks.co.uk goes to the website on 5090 and api-romm-client.ijacks.co.uk to the API on 5080.
 
 name: romm-client-site
 

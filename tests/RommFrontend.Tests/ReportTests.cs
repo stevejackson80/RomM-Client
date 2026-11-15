@@ -145,18 +145,31 @@ public sealed class ReportServiceTests : IDisposable
     public void Reports_only_go_to_https_or_to_this_computer(string? url, bool ok) => Assert.Equal(ok, ReportService.ValidBase(url) is not null);
 
     [Fact]
-    public void With_no_address_reporting_is_not_offered()
+    public void With_no_setting_reports_go_to_the_built_in_address_and_can_be_turned_off()
     {
         _settings.ReportsUrl = "";
-        Assert.False(new ReportService(_settings, _activity).IsAvailable);   // and there is no built-in address yet
+        var service = new ReportService(_settings, _activity);
+        Assert.True(service.IsAvailable);
+        Assert.Equal(new Uri("https://api-romm-client.ijacks.co.uk/"), service.BaseUrl);
+        Assert.Equal("https://api-romm-client.ijacks.co.uk", ReportService.DefaultUrl);
+
         _settings.ReportsUrl = "https://reports.example.test";
-        Assert.True(new ReportService(_settings, _activity).IsAvailable);
+        Assert.Equal(new Uri("https://reports.example.test/"), service.BaseUrl);   // the setting wins
+
+        foreach (var off in new[] { "off", "OFF", "  Off " })
+        {
+            _settings.ReportsUrl = off;
+            Assert.False(service.IsAvailable);
+        }
+
+        _settings.ReportsUrl = "http://reports.example.test";   // not safe: neither offered nor quietly replaced by the built-in address
+        Assert.False(service.IsAvailable);
     }
 
     [Fact]
-    public async Task Without_an_address_nothing_is_sent()
+    public async Task When_reporting_is_off_nothing_is_sent()
     {
-        _settings.ReportsUrl = "";
+        _settings.ReportsUrl = ReportService.Off;
         var handler = new Recording(_ => Created(Guid.NewGuid()));
         var result = await Service(handler).SendAsync(Service(handler).NewFeedback(5, "hi", null));
         Assert.False(result.Ok);

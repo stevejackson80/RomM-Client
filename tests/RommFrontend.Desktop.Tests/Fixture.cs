@@ -35,12 +35,13 @@ internal static class Fixture
             var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(Path.Combine(dir, "settings.json")))!;
             s.AutoSyncOnStart = false;
             s.CheckForUpdates = false;
+            s.ReportsUrl = "off";
             s.Fullscreen = false;
             File.WriteAllText(Path.Combine(dir, "settings.json"), JsonSerializer.Serialize(s));
         }
         else
         {
-            var settings = new AppSettings { ServerUrl = "http://127.0.0.1:9", Username = "me", AutoSyncOnStart = false, CheckForUpdates = false, Fullscreen = false, SecretIsToken = true };
+            var settings = new AppSettings { ServerUrl = "http://127.0.0.1:9", Username = "me", AutoSyncOnStart = false, CheckForUpdates = false, Fullscreen = false, SecretIsToken = true, ReportsUrl = "off" };
             settings.SetSecret("test-token");
             File.WriteAllText(Path.Combine(dir, "settings.json"), JsonSerializer.Serialize(settings));
             File.WriteAllText(Path.Combine(dir, "library.json"), LibraryJson);

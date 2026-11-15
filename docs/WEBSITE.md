@@ -88,8 +88,9 @@ email addresses, private network addresses) and posts them as source-generated J
 `tools/AotSmoke` check covers it). `ActivityLog` is a short in-memory list of events (a game starting, a sync, a failure) that a problem
 report can attach if the player chooses.
 
-The address is the `ReportsUrl` setting in `app.json` (empty by default, so the report options are hidden until it is set; `http` is
-accepted only for this computer). To try it against the local Aspire stack, set `"ReportsUrl": "http://localhost:5080"`.
+Reports go to `https://api-romm-client.ijacks.co.uk` (`ReportService.DefaultUrl`). The `ReportsUrl` setting in `app.json` overrides it
+(`http` is accepted only for this computer: to try the app against the local Aspire stack set `"ReportsUrl": "http://localhost:5080"`),
+and `"ReportsUrl": "off"` turns reporting off, so the app offers no way to send anything.
 
 ## Deploying (Docker on your own server)
 
@@ -99,18 +100,28 @@ cp .env.example .env     # set REPORTS_DB_CONNECTION, and GITHUB_TOKEN if you wa
 docker compose up -d --build
 ```
 
-This starts the API and the website (the database is the PostgreSQL server in `REPORTS_DB_CONNECTION`). The API and the website are published on `127.0.0.1` only (ports 5080 and 5090): put
-your reverse proxy in front, with HTTPS. A minimal nginx example:
+This starts the API and the website (the database is the PostgreSQL server in `REPORTS_DB_CONNECTION`). Both are published on `127.0.0.1`
+only (ports 5090 for the website and 5080 for the API): put your reverse proxy in front, with HTTPS. The site is
+`romm-client.ijacks.co.uk` and the API is `api-romm-client.ijacks.co.uk` (the app sends reports to the second; the website's feedback form
+reaches the API directly over the Docker network, not through the proxy). A minimal nginx example:
 
 ```nginx
 server {
-    server_name romm-client.example.com;
+    server_name romm-client.ijacks.co.uk;
     # (listen 443 ssl; certificates ...)
+    location / { proxy_pass http://127.0.0.1:5090; proxy_set_header Host $host; proxy_set_header X-Forwarded-For $remote_addr; proxy_set_header X-Forwarded-Proto $scheme; }
+}
 
-    location /api/ { proxy_pass http://127.0.0.1:5080; proxy_set_header X-Forwarded-For $remote_addr; proxy_set_header X-Forwarded-Proto $scheme; }
-    location /     { proxy_pass http://127.0.0.1:5090; proxy_set_header X-Forwarded-For $remote_addr; proxy_set_header X-Forwarded-Proto $scheme; }
+server {
+    server_name api-romm-client.ijacks.co.uk;
+    # (listen 443 ssl; certificates ...)
+    client_max_body_size 128k;    # the API refuses anything larger
+    location / { proxy_pass http://127.0.0.1:5080; proxy_set_header Host $host; proxy_set_header X-Forwarded-For $remote_addr; proxy_set_header X-Forwarded-Proto $scheme; }
 }
 ```
+
+The API's rate limit looks at `X-Forwarded-For`, so the proxy must set it (as above) and nothing but the proxy may reach ports 5080
+and 5090 (they are bound to `127.0.0.1` for this reason).
 
 Back up that database as you would any other. Update with `git pull` and `docker compose up -d --build`.
 

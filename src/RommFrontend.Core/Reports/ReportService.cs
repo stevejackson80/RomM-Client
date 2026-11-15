@@ -26,11 +26,11 @@ public sealed record ReportResult(bool Ok, Guid? Reference, string? Problem)
 /// </summary>
 public sealed class ReportService
 {
-    /// <summary>
-    /// Where reports go when the player has not set <c>ReportsUrl</c>. Empty until the service has an address: the report options
-    /// are then not offered at all, so nothing can be sent to a wrong place.
-    /// </summary>
-    public const string DefaultUrl = "";
+    /// <summary>Where reports go when the player has not set <c>ReportsUrl</c>.</summary>
+    public const string DefaultUrl = "https://api-romm-client.ijacks.co.uk";
+
+    /// <summary>The <c>ReportsUrl</c> value that turns reporting off: the app then offers no way to send a report.</summary>
+    public const string Off = "off";
 
     private static readonly HttpClient SharedHttp = CreateHttp();
 
@@ -54,10 +54,18 @@ public sealed class ReportService
         return http;
     }
 
-    /// <summary>The address of the reports service, or null when there is none (or it is not safe to send to).</summary>
-    public Uri? BaseUrl => ValidBase(string.IsNullOrWhiteSpace(_settings.ReportsUrl) ? DefaultUrl : _settings.ReportsUrl);
+    /// <summary>The address of the reports service, or null when reporting is turned off (or the address is not safe to send to).</summary>
+    public Uri? BaseUrl
+    {
+        get
+        {
+            var setting = _settings.ReportsUrl?.Trim();
+            if (string.Equals(setting, Off, StringComparison.OrdinalIgnoreCase)) return null;
+            return ValidBase(string.IsNullOrEmpty(setting) ? DefaultUrl : setting);
+        }
+    }
 
-    /// <summary>Whether reporting is set up: only then does the app offer it.</summary>
+    /// <summary>Whether reporting is on: only then does the app offer it.</summary>
     public bool IsAvailable => BaseUrl is not null;
 
     /// <summary>

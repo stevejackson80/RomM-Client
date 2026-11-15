@@ -40,7 +40,7 @@ public sealed class ReportingTests : IDisposable
     private static (MainWindow Window, Recording Service) Open(bool configured = true, Func<HttpRequestMessage, HttpResponseMessage>? answer = null)
     {
         var svc = Fixture.Services;
-        svc.Settings.ReportsUrl = configured ? "http://localhost:5080" : "";
+        svc.Settings.ReportsUrl = configured ? "http://localhost:5080" : ReportService.Off;
         var service = new Recording(answer ?? (_ => Created()));
         svc.Reports = new ReportService(svc.Settings, svc.Activity, null, new HttpClient(service));
 
