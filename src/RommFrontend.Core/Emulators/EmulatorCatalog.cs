@@ -162,6 +162,7 @@ public static class EmulatorCatalog
                 ini.Set("Main", "SaveStateOnExit", ctx.ResumeEnabled ? "true" : "false");
                 ini.Set("Main", "ConfirmPowerOff", "false"); // closing the game (or the controller quit combo) shouldn't ask "are you sure?"
                 DuckStationControls.Apply(ini); // the setup wizard is skipped, so map the controller ourselves
+                DuckStationControls.ApplyChoices(ini, ctx); // and anything the player set up for their pad
                 ini.Save();
             },
             SaveItems = EmulatorSaves.DuckStation,

@@ -19,7 +19,7 @@ internal static partial class Sdl
         ButtonLeftShoulder = 9, ButtonRightShoulder = 10, ButtonDpadUp = 11, ButtonDpadDown = 12, ButtonDpadLeft = 13, ButtonDpadRight = 14;
 
     // SDL_GamepadAxis
-    public const int AxisLeftX = 0, AxisLeftY = 1, AxisRightTrigger = 5;
+    public const int AxisLeftX = 0, AxisLeftY = 1, AxisRightX = 2, AxisRightY = 3, AxisLeftTrigger = 4, AxisRightTrigger = 5;
 
     // SDL_GamepadType: the PlayStation family (PS3, PS4, PS5)
     public static bool IsPlayStation(int type) => type is 4 or 5 or 6;

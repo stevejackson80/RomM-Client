@@ -459,6 +459,18 @@ public partial class MainWindow : Window
         finally { PopDialog(); }
     }
 
+    /// <summary>The controller screen for a platform: how the pad in use (or another) maps onto the platform's controller.</summary>
+    public async Task ShowControllerConfigAsync(string platformSlug, string platformTitle)
+    {
+        var dialog = new ControllerConfigDialog(_svc, platformSlug, platformTitle, (IPadProbe?)_pads ?? new NoPads(), _device);
+        PushDialog(dialog);
+        try { await dialog.Result; }
+        finally { PopDialog(); }
+    }
+
+    /// <summary>The pad in use, for the value beside a platform's "Controller" row.</summary>
+    internal RommFrontend.Core.Emulators.GamepadInfo? ActivePad => _pads?.Primary;
+
     /// <summary>Shows a vertical menu panel and returns the chosen index (-1 if closed).</summary>
     public async Task<int> ShowMenuAsync(string title, IReadOnlyList<MenuEntry> items, string? footer)
     {

@@ -123,6 +123,32 @@ public sealed class AppSettings
     public void SetExtraArgsForPlatform(string platformSlug, string emulatorId, string? text) => StoreText(ExtraArgsByPlatform, $"{PlatformKey(platformSlug)}|{emulatorId}", text);
     public void SetExtraArgsForGame(int romId, string emulatorId, string? text) => StoreText(ExtraArgsByGame, $"{romId}|{emulatorId}", text);
 
+    /// <summary>"pad|platform|slot" -> the gamepad control the player chose for that control of the platform's controller (a <see cref="Controllers.PadControl"/> name). Missing = the default.</summary>
+    public Dictionary<string, string> ControllerChoices { get; set; } = new();
+    /// <summary>Pad key -> its name, for every pad the player has set up or looked at, so the screen can list pads that are not plugged in.</summary>
+    public Dictionary<string, string> KnownControllers { get; set; } = new();
+
+    private static string ControllerKey(string padKey, string platformSlug, string slotId) => $"{padKey}|{PlatformKey(platformSlug)}|{slotId}";
+
+    public Controllers.PadControl? ControllerChoice(string padKey, string platformSlug, string slotId) =>
+        ControllerChoices.TryGetValue(ControllerKey(padKey, platformSlug, slotId), out var v) && Enum.TryParse<Controllers.PadControl>(v, out var c) ? c : null;
+
+    /// <summary>Stores the control chosen for a slot; null removes the choice (back to the default).</summary>
+    public void SetControllerChoice(string padKey, string padName, string platformSlug, string slotId, Controllers.PadControl? control)
+    {
+        var key = ControllerKey(padKey, platformSlug, slotId);
+        if (control is null) { ControllerChoices.Remove(key); return; }
+        ControllerChoices[key] = control.Value.ToString();
+        KnownControllers[padKey] = padName;
+    }
+
+    /// <summary>Removes every choice for this pad on this platform.</summary>
+    public void ClearControllerChoices(string padKey, string platformSlug)
+    {
+        var prefix = $"{padKey}|{PlatformKey(platformSlug)}|";
+        foreach (var key in ControllerChoices.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList()) ControllerChoices.Remove(key);
+    }
+
     /// <summary>Platform slug -> the emulator chosen for every game there ("dolphin", or "retroarch/picodrive_libretro" for a RetroArch core).</summary>
     public Dictionary<string, string> EmulatorOverrides { get; set; } = new();
     /// <summary>RomM game id -> the emulator chosen for that game alone (same form), which beats its platform's.</summary>
@@ -199,6 +225,9 @@ public sealed class GlobalSettings
     public DateTimeOffset? UpdateRemindAfter { get; set; }
     /// <summary>What the app last wrote into the (shared) emulators' own settings files.</summary>
     public Dictionary<string, string> AppliedConfigOptions { get; set; } = new();
+    /// <summary>How each gamepad is set up for each platform: the pad belongs to the computer, so every account shares it.</summary>
+    public Dictionary<string, string> ControllerChoices { get; set; } = new();
+    public Dictionary<string, string> KnownControllers { get; set; } = new();
 }
 
 public sealed class SettingsStore
@@ -236,6 +265,8 @@ public sealed class SettingsStore
                 settings.IgnoredUpdateVersion = g.IgnoredUpdateVersion;
                 settings.UpdateRemindAfter = g.UpdateRemindAfter;
                 settings.AppliedConfigOptions = g.AppliedConfigOptions;
+                settings.ControllerChoices = g.ControllerChoices;
+                settings.KnownControllers = g.KnownControllers;
             }
         }
         catch (JsonException) { }
@@ -254,6 +285,8 @@ public sealed class SettingsStore
             IgnoredUpdateVersion = settings.IgnoredUpdateVersion,
             UpdateRemindAfter = settings.UpdateRemindAfter,
             AppliedConfigOptions = settings.AppliedConfigOptions,
+            ControllerChoices = settings.ControllerChoices,
+            KnownControllers = settings.KnownControllers,
         }));
     }
 
