@@ -6,47 +6,37 @@
 <section class="wrap section narrow">
     <h1>Download RomM Client</h1>
 
-    @if (Latest is { } latest)
+    @if (Choices is { Primary: not null } choices)
     {
-        <p class="lead">
-            Version <strong>@latest.Version</strong>
-            @if (latest.Published != default)
-            {
-                <span class="dim">, released @latest.Published.ToString("d MMMM yyyy")</span>
-            }
-            @if (latest.Prerelease)
-            {
-                <span class="badge">pre-release</span>
-            }
-        </p>
-        @if (latest.Prerelease)
+        @if (choices.Stable is { } stable)
         {
-            <p class="note">Pre-releases are for testing. They work, but expect rough edges, and please tell us what you find.</p>
+            <h2>Latest release</h2>
+            <Offer Release="stable" />
         }
 
-        <div class="downloads">
-            @if (latest.Windows is { } windows)
-            {
-                <a class="download" href="@windows.Url">
-                    <strong>Windows</strong>
-                    <span>Installer (.exe) @Size(windows.Size)</span>
-                </a>
-            }
-            @if (latest.Linux is { } linux)
-            {
-                <a class="download" href="@linux.Url">
-                    <strong>Linux</strong>
-                    <span>AppImage (x86-64) @Size(linux.Size)</span>
-                </a>
-            }
-        </div>
-        <p><a href="@latest.Url" rel="noopener">Release notes and checksums</a> &middot; <a href="@ReleaseFeed.ReleasesPage" rel="noopener">All versions</a></p>
+        @if (choices.Preview is { } preview)
+        {
+            <h2>@(choices.Stable is null ? "Pre-release" : "Newer pre-release")</h2>
+            <p class="note">
+                @if (choices.Stable is null)
+                {
+                    <text>There is no normal release yet. This pre-release is for testing: it works, but expect rough edges, and please tell us what you find.</text>
+                }
+                else
+                {
+                    <text>A pre-release is newer than the latest release. It is for testing: it works, but expect rough edges, and please tell us what you find.</text>
+                }
+            </p>
+            <Offer Release="preview" />
+        }
     }
     else
     {
         <p class="lead">The newest version is on the releases page.</p>
         <p><a class="button primary" href="@ReleaseFeed.ReleasesPage" rel="noopener">Go to the releases</a></p>
     }
+
+    <p class="dim"><a href="@ReleaseFeed.ReleasesPage" rel="noopener">All versions</a></p>
 
     <h2>Installing</h2>
     <ul class="ticks">
@@ -58,9 +48,7 @@
 </section>
 
 @code {
-    private LatestRelease? Latest;
+    private Downloads? Choices;
 
-    protected override async Task OnInitializedAsync() => Latest = await Releases.GetLatestAsync();
-
-    private static string Size(long bytes) => bytes <= 0 ? "" : $"({bytes / 1048576.0:0.#} MB)";
+    protected override async Task OnInitializedAsync() => Choices = await Releases.GetAsync();
 }
