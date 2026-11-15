@@ -215,6 +215,8 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
             CorePath = e.IsRetroArch && CorePath(e, req.Core) is { } core ? AsciiLaunchPath.Resolve(core) : CorePath(e, req.Core),
             Host = Host,
             Gamepad = gamepad,
+            Controls = Controllers.ControllerMap.For(settings, gamepad, req.PlatformSlug),
+            ControlsCustomised = Controllers.ControllerMap.Changed(settings, gamepad, req.PlatformSlug) > 0,
             WiiPointer = settings.WiiPointerFor(romId),
             ResumeEnabled = ResumePolicy.Resolve(settings, e, Host, req.PlatformSlug, romId).Enabled,
             ProcessEnvironment = LinuxEnvironment(e, Path.GetDirectoryName(exe)!),

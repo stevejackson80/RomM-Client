@@ -1,4 +1,5 @@
 using System.Text;
+using RommFrontend.Core.Controllers;
 
 namespace RommFrontend.Core.Emulators;
 
@@ -8,31 +9,36 @@ namespace RommFrontend.Core.Emulators;
 /// take one made for another driver (an 8BitDo's DirectInput profile, say), whose button numbers mean different buttons here: the
 /// left stick then moved the menu the wrong way round and nothing else worked. A profile written for the SDL3 driver and the exact
 /// pad is chosen ahead of those. The numbers are SDL's gamepad layout, which RetroArch's SDL drivers use for every pad SDL
-/// recognises (Xbox, PlayStation, Switch Pro...), so one table fits them all.
+/// recognises (Xbox, PlayStation, Switch Pro...), so one table fits them all. Anything the player set up for this pad and platform
+/// on the controller screen replaces the default for that control.
 /// </summary>
 public static class RetroArchControls
 {
     public const string ProfileFile = "RomM controller.cfg";
 
-    // RetroPad control, then SDL's gamepad button or axis that drives it (buttons: south 0, east 1, west 2, north 3, back 4, guide 5,
-    // start 6, left stick 7, right stick 8, left shoulder 9, right shoulder 10, d-pad up 11, down 12, left 13, right 14;
-    // axes: left X 0, left Y 1, right X 2, right Y 3, left trigger 4, right trigger 5).
-    internal static readonly (string Key, string Value)[] Layout =
+    /// <summary>RetroArch's own pad (key stem) and the gamepad control that drives it unless the player chose another.</summary>
+    internal static readonly (string Stem, PadControl Control)[] Layout =
     [
-        ("input_b_btn", "0"), ("input_a_btn", "1"), ("input_y_btn", "2"), ("input_x_btn", "3"),
-        ("input_select_btn", "4"), ("input_start_btn", "6"),
-        ("input_up_btn", "11"), ("input_down_btn", "12"), ("input_left_btn", "13"), ("input_right_btn", "14"),
-        ("input_l_btn", "9"), ("input_r_btn", "10"),
-        ("input_l2_axis", "+4"), ("input_r2_axis", "+5"),
-        ("input_l3_btn", "7"), ("input_r3_btn", "8"),
-        ("input_l_x_plus_axis", "+0"), ("input_l_x_minus_axis", "-0"), ("input_l_y_plus_axis", "+1"), ("input_l_y_minus_axis", "-1"),
-        ("input_r_x_plus_axis", "+2"), ("input_r_x_minus_axis", "-2"), ("input_r_y_plus_axis", "+3"), ("input_r_y_minus_axis", "-3"),
-        ("input_menu_toggle_btn", "5"),
+        ("b", PadControl.South), ("a", PadControl.East), ("y", PadControl.West), ("x", PadControl.North),
+        ("select", PadControl.Back), ("start", PadControl.Start),
+        ("up", PadControl.DPadUp), ("down", PadControl.DPadDown), ("left", PadControl.DPadLeft), ("right", PadControl.DPadRight),
+        ("l", PadControl.LeftShoulder), ("r", PadControl.RightShoulder), ("l2", PadControl.LeftTrigger), ("r2", PadControl.RightTrigger),
+        ("l3", PadControl.LeftStick), ("r3", PadControl.RightStick),
+        ("l_x_plus", PadControl.LeftStickRight), ("l_x_minus", PadControl.LeftStickLeft), ("l_y_plus", PadControl.LeftStickDown), ("l_y_minus", PadControl.LeftStickUp),
+        ("r_x_plus", PadControl.RightStickRight), ("r_x_minus", PadControl.RightStickLeft), ("r_y_plus", PadControl.RightStickDown), ("r_y_minus", PadControl.RightStickUp),
+        ("menu_toggle", PadControl.Guide),
     ];
 
-    /// <summary>The profile for this pad (name and ids as the SDL3 driver reports them).</summary>
-    public static string ProfileText(GamepadInfo pad)
+    /// <summary>The profile for this pad (name and ids as the SDL3 driver reports them), with the player's choices for the platform.</summary>
+    public static string ProfileText(GamepadInfo pad, string platformSlug = "", IReadOnlyDictionary<string, PadControl>? controls = null)
     {
+        // The player's choices, by RetroArch's key stem (a platform's controller slot says which RetroPad control it is).
+        var chosen = new Dictionary<string, PadControl>();
+        if (controls is not null)
+            foreach (var slot in PlatformControllers.For(platformSlug).Slots)
+                if (controls.TryGetValue(slot.Id, out var control) && PlatformControllers.RetroArchStem(PlatformControllers.RetroPadKey(slot.Id)) is { } stem)
+                    chosen[stem] = control;
+
         var text = new StringBuilder();
         text.AppendLine("# Written by RomM Client for the controller in use.");
         text.AppendLine("input_driver = \"sdl3\"");
@@ -40,7 +46,11 @@ public static class RetroArchControls
         text.AppendLine("input_device_display_name = \"" + pad.Name.Replace("\"", "") + "\"");
         if (pad.VendorId != 0) text.AppendLine("input_vendor_id = \"" + pad.VendorId + "\"");
         if (pad.ProductId != 0) text.AppendLine("input_product_id = \"" + pad.ProductId + "\"");
-        foreach (var (key, value) in Layout) text.AppendLine($"{key} = \"{value}\"");
+        foreach (var (stem, standard) in Layout)
+        {
+            var (kind, value) = (chosen.TryGetValue(stem, out var c) ? c : standard).RetroArch();
+            text.AppendLine($"input_{stem}_{kind} = \"{value}\"");
+        }
         return text.ToString();
     }
 
@@ -51,6 +61,6 @@ public static class RetroArchControls
     {
         if (ctx.Host.IsLinux || ctx.Gamepad is not { } pad) return;
         Directory.CreateDirectory(Path.GetDirectoryName(ProfilePath(ctx))!);
-        File.WriteAllText(ProfilePath(ctx), ProfileText(pad), new UTF8Encoding(false));
+        File.WriteAllText(ProfilePath(ctx), ProfileText(pad, ctx.PlatformSlug, ctx.Controls), new UTF8Encoding(false));
     }
 }

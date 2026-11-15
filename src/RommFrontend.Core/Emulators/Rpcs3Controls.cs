@@ -1,3 +1,4 @@
+using RommFrontend.Core.Controllers;
 using System.Text;
 
 namespace RommFrontend.Core.Emulators;
@@ -23,6 +24,17 @@ public static class Rpcs3Controls
         ("Left", "Left"), ("Down", "Down"), ("Right", "Right"), ("Up", "Up"),
         ("R1", "RB"), ("R2", "RT"), ("R3", "RS"), ("L1", "LB"), ("L2", "LT"), ("L3", "LS"),
     ];
+
+    /// <summary>The PlayStation control as RPCS3 names it, to the slot of the platform's controller it is.</summary>
+    private static readonly Dictionary<string, string> SlotOf = new()
+    {
+        ["Left Stick Left"] = "ls_left", ["Left Stick Down"] = "ls_down", ["Left Stick Right"] = "ls_right", ["Left Stick Up"] = "ls_up",
+        ["Right Stick Left"] = "rs_left", ["Right Stick Down"] = "rs_down", ["Right Stick Right"] = "rs_right", ["Right Stick Up"] = "rs_up",
+        ["Start"] = "start", ["Select"] = "select", ["PS Button"] = "analog",
+        ["Square"] = "square", ["Cross"] = "cross", ["Circle"] = "circle", ["Triangle"] = "triangle",
+        ["Left"] = "left", ["Down"] = "down", ["Right"] = "right", ["Up"] = "up",
+        ["R1"] = "r1", ["R2"] = "r2", ["R3"] = "r3", ["L1"] = "l1", ["L2"] = "l2", ["L3"] = "l3",
+    };
 
     /// <summary>Numbers the SDL handler starts from (its own defaults): without them a stick with no dead zone would drift.</summary>
     internal static readonly (string Setting, string Value)[] Tuning =
@@ -52,15 +64,16 @@ public static class Rpcs3Controls
 
     private static string Quote(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
 
-    /// <summary>The profile file: player 1 on the connected pad, nobody else.</summary>
-    public static string ProfileText(GamepadInfo pad)
+    /// <summary>The profile file: player 1 on the connected pad, nobody else, with any control the player set up for this pad changed.</summary>
+    public static string ProfileText(GamepadInfo pad, IReadOnlyDictionary<string, Controllers.PadControl>? controls = null)
     {
         var text = new StringBuilder();
         text.AppendLine("Player 1 Input:");
         text.AppendLine("  Handler: SDL");
         text.AppendLine("  Device: " + Quote(DeviceName(pad)));
         text.AppendLine("  Config:");
-        foreach (var (control, button) in Buttons) text.AppendLine($"    {control}: {button}");
+        foreach (var (control, button) in Buttons)
+            text.AppendLine($"    {control}: {(controls is not null && SlotOf.TryGetValue(control, out var slot) && controls.TryGetValue(slot, out var chosen) ? chosen.Rpcs3() : button)}");
         foreach (var (setting, value) in Tuning) text.AppendLine($"    {setting}: {value}");
         text.AppendLine("  Buddy Device: \"\"");
         return text.ToString();
@@ -75,7 +88,7 @@ public static class Rpcs3Controls
     {
         if (ctx.Gamepad is not { } pad) return;
         Directory.CreateDirectory(Path.GetDirectoryName(ProfilePath(ctx))!);
-        File.WriteAllText(ProfilePath(ctx), ProfileText(pad), new UTF8Encoding(false));
+        File.WriteAllText(ProfilePath(ctx), ProfileText(pad, ctx.Controls), new UTF8Encoding(false));
     }
 
     /// <summary>The command-line option that makes RPCS3 use the profile, or "" when no controller is connected.</summary>

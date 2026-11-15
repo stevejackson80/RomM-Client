@@ -76,6 +76,10 @@ public sealed class LaunchContext
     public required AppPaths Paths { get; init; }
     /// <summary>The controller connected when the game was started, if any (for emulators that must be told which one to read).</summary>
     public GamepadInfo? Gamepad { get; init; }
+    /// <summary>The gamepad control for each control of the platform's controller (slot id to control), as the player set it up for this pad; empty = every default.</summary>
+    public IReadOnlyDictionary<string, Controllers.PadControl> Controls { get; init; } = new Dictionary<string, Controllers.PadControl>();
+    /// <summary>True when the player changed any of <see cref="Controls"/> from the default for this pad and platform.</summary>
+    public bool ControlsCustomised { get; init; }
     /// <summary>Whether this game keeps a resume point (loads one when it starts, saves one when it closes): the player's choice, when the emulator can do it.</summary>
     public bool ResumeEnabled { get; init; } = true;
     /// <summary>How the player wants this Wii game's pointer driven (a per-game choice).</summary>

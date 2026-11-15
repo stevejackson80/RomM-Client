@@ -1,3 +1,4 @@
+using RommFrontend.Core.Controllers;
 namespace RommFrontend.Core.Emulators;
 
 /// <summary>
@@ -29,6 +30,36 @@ public static class DuckStationControls
         ("Select", "Backspace"), ("Start", "Return"),
         ("L1", "Q"), ("R1", "E"), ("L2", "1"), ("R2", "3"),
     ];
+
+    /// <summary>The slot of the platform's controller (see <see cref="Controllers.PlatformControllers"/>) to the DuckStation control it is.</summary>
+    private static readonly (string Slot, string Control)[] SlotMap =
+    [
+        ("up", "Up"), ("right", "Right"), ("down", "Down"), ("left", "Left"),
+        ("triangle", "Triangle"), ("circle", "Circle"), ("cross", "Cross"), ("square", "Square"),
+        ("select", "Select"), ("start", "Start"), ("analog", "Analog"),
+        ("l1", "L1"), ("r1", "R1"), ("l2", "L2"), ("r2", "R2"), ("l3", "L3"), ("r3", "R3"),
+        ("ls_left", "LLeft"), ("ls_right", "LRight"), ("ls_down", "LDown"), ("ls_up", "LUp"),
+        ("rs_left", "RLeft"), ("rs_right", "RRight"), ("rs_down", "RDown"), ("rs_up", "RUp"),
+    ];
+
+    /// <summary>
+    /// Writes the controls the player chose on the controller screen for this pad, replacing what is there. Only the controls
+    /// they changed are written, so the rest stay as they were.
+    /// </summary>
+    public static void ApplyChoices(IniFile ini, LaunchContext ctx)
+    {
+        if (!ctx.ControlsCustomised) return;
+        foreach (var (slot, control) in SlotMap)
+        {
+            if (!ctx.Controls.TryGetValue(slot, out var chosen)) continue;
+            if (Controllers.PlatformControllers.For("psx").Find(slot) is not { } standard || standard.Default == chosen) continue;
+            var bindings = new List<string>();
+            for (var pad = 0; pad < PadsBound; pad++) bindings.Add($"SDL-{pad}/{chosen.DuckStation()}");
+            bindings.AddRange(KeyboardMap.Where(k => k.Control == control).Select(k => $"Keyboard/{k.Key}"));
+            ini.Set(Section, control, bindings[0]);
+            foreach (var extra in bindings.Skip(1)) ini.Append(Section, control, extra);
+        }
+    }
 
     /// <summary>The first two gamepads are bound, so it still works if the pad you use is not number one (a flight stick or vJoy can take that spot).</summary>
     private const int PadsBound = 2;

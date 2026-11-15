@@ -7,7 +7,7 @@ namespace RommFrontend.Desktop.Input;
 /// Reads every connected controller and turns presses into the same actions the keyboard produces, with auto-repeat.
 /// Whichever kind of pad was used last decides whether the screen shows Xbox or PlayStation button names.
 /// </summary>
-internal sealed class GamepadInput : IDisposable
+internal sealed class GamepadInput : IDisposable, IPadProbe
 {
     private static readonly TimeSpan Rescan = TimeSpan.FromSeconds(2);
 
@@ -91,6 +91,49 @@ internal sealed class GamepadInput : IDisposable
     }
 
     private uint? _lastUsed;
+
+    // ------------------------------------------------------------------ the controller screen's view of the pads
+
+    private static RommFrontend.Core.Emulators.GamepadInfo InfoOf(nint pad)
+    {
+        var type = Sdl.Type(pad);
+        var family = Sdl.IsPlayStation(type) ? RommFrontend.Core.Emulators.GamepadFamily.PlayStation
+            : Sdl.IsXbox(type) ? RommFrontend.Core.Emulators.GamepadFamily.Xbox : RommFrontend.Core.Emulators.GamepadFamily.Other;
+        return new RommFrontend.Core.Emulators.GamepadInfo(Sdl.Name(pad), family, Sdl.Vendor(pad), Sdl.Product(pad));
+    }
+
+    public IReadOnlyList<RommFrontend.Core.Emulators.GamepadInfo> Attached => _open.Values.Select(InfoOf).ToList();
+
+    public RommFrontend.Core.Emulators.GamepadInfo? Active => Primary;
+
+    /// <summary>A stick or trigger counts as pressed once it is pushed well past the middle.</summary>
+    private const int StickPressed = 20000, TriggerPressed = 16000;
+
+    public IReadOnlySet<RommFrontend.Core.Controllers.PadControl> Pressed(RommFrontend.Core.Emulators.GamepadInfo pad)
+    {
+        var held = new HashSet<RommFrontend.Core.Controllers.PadControl>();
+        foreach (var p in _open.Values.Where(p => InfoOf(p).Key == pad.Key))
+        {
+            // SDL's button numbers 0-14 are the first fifteen controls, in the same order.
+            for (var b = 0; b <= Sdl.ButtonDpadRight; b++)
+                if (Sdl.Button(p, b)) held.Add((RommFrontend.Core.Controllers.PadControl)b);
+            var lx = Sdl.Axis(p, Sdl.AxisLeftX); var ly = Sdl.Axis(p, Sdl.AxisLeftY);
+            var rx = Sdl.Axis(p, Sdl.AxisRightX); var ry = Sdl.Axis(p, Sdl.AxisRightY);
+            if (lx < -StickPressed) held.Add(RommFrontend.Core.Controllers.PadControl.LeftStickLeft);
+            if (lx > StickPressed) held.Add(RommFrontend.Core.Controllers.PadControl.LeftStickRight);
+            if (ly < -StickPressed) held.Add(RommFrontend.Core.Controllers.PadControl.LeftStickUp);   // SDL has "up" negative
+            if (ly > StickPressed) held.Add(RommFrontend.Core.Controllers.PadControl.LeftStickDown);
+            if (rx < -StickPressed) held.Add(RommFrontend.Core.Controllers.PadControl.RightStickLeft);
+            if (rx > StickPressed) held.Add(RommFrontend.Core.Controllers.PadControl.RightStickRight);
+            if (ry < -StickPressed) held.Add(RommFrontend.Core.Controllers.PadControl.RightStickUp);
+            if (ry > StickPressed) held.Add(RommFrontend.Core.Controllers.PadControl.RightStickDown);
+            if (Sdl.Axis(p, Sdl.AxisLeftTrigger) > TriggerPressed) held.Add(RommFrontend.Core.Controllers.PadControl.LeftTrigger);
+            if (Sdl.Axis(p, Sdl.AxisRightTrigger) > TriggerPressed) held.Add(RommFrontend.Core.Controllers.PadControl.RightTrigger);
+        }
+        return held;
+    }
+
+    public bool NavigationEnabled { set => Enabled = value; }
 
     private static PadState Read(nint pad) => new(
         Up: Sdl.Button(pad, Sdl.ButtonDpadUp), Down: Sdl.Button(pad, Sdl.ButtonDpadDown),

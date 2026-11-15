@@ -105,7 +105,7 @@ public sealed class PlatformsPageTests
         Assert.Contains("Download RetroArch · Genesis Plus GX", menu);
         Assert.Contains(RommFrontend.Core.Emulators.EmulatorCatalog.RetroArch.ApproxSizeFor(Fixture.Services.Emulators.Host), menu);   // the size differs between Windows and Linux
 
-        Press(w, InputAction.Down, InputAction.Down, InputAction.Down, InputAction.Down, InputAction.Accept);   // the download row
+        Press(w, InputAction.Down, InputAction.Down, InputAction.Down, InputAction.Down, InputAction.Down, InputAction.Accept);   // the download row (after Emulator, Resume points, Controller, options and arguments)
         var question = Texts(w);
         Assert.Contains("Download emulator?", question);
         Assert.Contains(question, t => t.Contains("will be downloaded from its official source"));

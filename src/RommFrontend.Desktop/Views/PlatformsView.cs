@@ -1,4 +1,5 @@
 using RommFrontend.Desktop.Services;
+using RommFrontend.Core.Controllers;
 using RommFrontend.Core.Emulators;
 using System.ComponentModel;
 using Avalonia;
@@ -536,6 +537,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
             {
                 new("play", "Emulator", PlatformEmulatorValue(slug)),
                 new("play", "Resume points", ResumeMenu.PlatformValue(resume, choice)),
+                new("menu", "Controller", ControllerConfigDialog.Summary(ControllerMap.Changed(_svc.Settings, _host.ActivePad, slug), _host.ActivePad is not null)),
             };
             var settings = new EmulatorSettingsMenu(_svc, _host);
             var optionsRow = -1;
@@ -561,6 +563,11 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
             var pick = await _host.ShowMenuAsync("Options", entries,
                 item.Title + " · these apply to every game here unless a game has its own choice");
             if (pick < 0) return;
+            if (pick == 2)
+            {
+                await _host.ShowControllerConfigAsync(slug, item.Title);
+                continue;
+            }
             if (pick == downloadRow && needs is not null)
             {
                 await DownloadEmulatorAsync(item, needs);

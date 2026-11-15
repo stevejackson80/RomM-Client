@@ -1,0 +1,392 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using RommFrontend.Core;
+using RommFrontend.Core.Controllers;
+using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Input;
+using RommFrontend.Desktop.Input;
+using RommFrontend.Desktop.Ui;
+
+namespace RommFrontend.Desktop.Views;
+
+/// <summary>
+/// Sets up a gamepad for one platform: the pad in the player's hands on the left, drawn as an outline, above the platform's own
+/// controller; and a list of the platform's controls, each with the control of the pad that drives it. With nothing chosen every
+/// control is the platform's default, a best guess at where it belongs. A control is changed by choosing it and pressing the button
+/// on the pad (or with Left and Right), and every change is saved at once. There is one set of choices for each pad, so a pad that
+/// is not connected can still be set up.
+/// </summary>
+internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
+{
+    /// <summary>How long the screen waits for a press when asked to listen.</summary>
+    internal static readonly TimeSpan ListenFor = TimeSpan.FromSeconds(8);
+
+    internal sealed record PadEntry(GamepadInfo Info, bool Connected);
+
+    private readonly AppServices _svc;
+    private readonly string _platform;
+    private readonly PlatformController _controller;
+    private readonly IPadProbe _probe;
+    private readonly TaskCompletionSource _tcs = new();
+    private readonly List<PadEntry> _pads = [];
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(30) };
+
+    private readonly ControllerDiagram _yours = new();
+    private readonly ControllerDiagram _theirs;
+    private readonly TextBlock _yourName = new() { FontSize = 18, Foreground = Palette.Muted };
+    private readonly StackPanel _rows = new();
+    private ScrollViewer? _scroll;
+    private readonly TextBlock _note = new() { FontSize = 16, Foreground = Palette.Muted, TextWrapping = TextWrapping.Wrap, MinHeight = 44 };
+    private readonly List<(Border Row, TextBlock Label, TextBlock Value)> _lines = [];
+
+    private int _pad;          // which of _pads
+    private int _row;          // 0 = the pad chooser, 1..n = the platform's controls, n + 1 = reset
+    private bool _listening;
+    private DateTime _listenUntil;
+    private HashSet<PadControl> _ignore = [];
+
+    public Task Result => _tcs.Task;
+
+    public ControllerConfigDialog(AppServices svc, string platformSlug, string platformTitle, IPadProbe probe, InputSource device)
+    {
+        _svc = svc;
+        _platform = platformSlug;
+        _controller = PlatformControllers.For(platformSlug);
+        _theirs = new ControllerDiagram(
+            leftStick: _controller.Slots.Any(s => s.Id.StartsWith("ls_") || s.Id == "l3"), rightStick: _controller.Slots.Any(s => s.Id.StartsWith("rs_") || s.Id == "r3"));
+        _probe = probe;
+        _timer.Tick += (_, _) => Listen();
+
+        foreach (var info in probe.Attached) if (_pads.All(p => p.Info.Key != info.Key)) _pads.Add(new(info, true));
+        foreach (var (key, name) in svc.Settings.KnownControllers)
+            if (_pads.All(p => p.Info.Key != key)) _pads.Add(new(ControllerMap.PadFromKey(key, name), false));
+        if (probe.Active is { } active && _pads.FindIndex(p => p.Info.Key == active.Key) is var at and >= 0) _pad = at;
+
+        _yours.ShowAll();
+        foreach (var slot in _controller.Slots) _theirs.Show(ControllerDiagram.PlaceOf(slot.Id));
+
+        // ----- left: the two drawings
+        var left = new StackPanel { Width = 470, Margin = new Thickness(0, 0, 36, 0) };
+        left.Children.Add(Title("Your controller"));
+        left.Children.Add(_yourName);
+        left.Children.Add(Fit(_yours));
+        left.Children.Add(Title(_controller.Name, 14));
+        left.Children.Add(Fit(_theirs));
+
+        // ----- right: the list
+        var right = new Grid { Width = 560, Height = 690, RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto") };
+        right.Children.Add(new TextBlock { Text = "Controller · " + platformTitle, FontSize = 32, FontWeight = FontWeight.SemiBold, Foreground = Palette.Fg, TextWrapping = TextWrapping.Wrap });
+
+        if (_pads.Count == 0)
+        {
+            var none = new TextBlock
+            {
+                Text = "No controller is connected. Connect one to set it up for this platform. Until then every control is where the platform expects it.",
+                FontSize = 20, Foreground = Palette.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 24, 0, 0),
+            };
+            Grid.SetRow(none, 1);
+            right.Children.Add(none);
+        }
+        else
+        {
+            for (var i = 0; i < _controller.Slots.Count + 2; i++) _rows.Children.Add(BuildRow(i));
+            _scroll = new ScrollViewer
+            {
+                Content = _rows, Margin = new Thickness(0, 14, 0, 0), Padding = new Thickness(0, 0, 14, 0),
+                VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Visible, AllowAutoHide = false,   // always shown, so it is clear there is more
+                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+            };
+            Grid.SetRow(_scroll, 1);
+            right.Children.Add(_scroll);
+        }
+        Grid.SetRow(_note, 2);
+        _note.Margin = new Thickness(0, 10, 0, 0);
+        right.Children.Add(_note);
+
+        var hints = new HintBar { Margin = new Thickness(0, 12, 0, 0) };
+        hints.Render([new("Choose", Glyph.Move), new("Set", Glyph.Confirm), new("Reset control", Glyph.Options), new("Done", Glyph.Back)], device);
+        Grid.SetRow(hints, 3);
+        right.Children.Add(hints);
+
+        var layout = new StackPanel { Orientation = Orientation.Horizontal };
+        layout.Children.Add(left);
+        layout.Children.Add(right);
+
+        Content = new Border
+        {
+            Background = Palette.Panel, CornerRadius = new CornerRadius(12), Padding = new Thickness(36, 28, 36, 24),
+            Child = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Child = layout },
+        };
+        Refresh();
+    }
+
+    private static TextBlock Title(string text, double top = 0) => new()
+    {
+        Text = text, FontSize = 22, FontWeight = FontWeight.SemiBold, Foreground = Palette.Fg, Margin = new Thickness(0, top, 0, 2), TextWrapping = TextWrapping.Wrap,
+    };
+
+    private static Viewbox Fit(ControllerDiagram d) => new() { Width = 420, Height = 275, Child = d, Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+
+    private Border BuildRow(int index)
+    {
+        var label = new TextBlock { FontSize = 20, Foreground = Palette.Fg, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        var value = new TextBlock
+        {
+            FontSize = 17, Foreground = Palette.Muted, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Right, Margin = new Thickness(16, 0, 0, 0),
+        };
+        var line = new DockPanel();
+        DockPanel.SetDock(value, Dock.Right);
+        line.Children.Add(value);
+        line.Children.Add(label);
+        var row = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(16, 9), Margin = new Thickness(0, 2), Child = line, Background = Brushes.Transparent }.Hand();
+        row.PointerMoved += (_, _) => { if (_row != index && !_listening) { _row = index; Refresh(); } };
+        row.PointerReleased += (_, _) => { _row = index; Refresh(); Handle(InputAction.Accept); };
+        _lines.Add((row, label, value));
+        return row;
+    }
+
+    // ------------------------------------------------------------------ state
+
+    private PadEntry? Pad => _pads.Count == 0 ? null : _pads[_pad];
+
+    private int SlotCount => _controller.Slots.Count;
+
+    private ControllerSlot? SelectedSlot => _row >= 1 && _row <= SlotCount ? _controller.Slots[_row - 1] : null;
+
+    private PadControl ControlOf(ControllerSlot slot) => ControllerMap.Resolve(_svc.Settings, Pad?.Info, _platform, slot);
+
+    private void Choose(ControllerSlot slot, PadControl control)
+    {
+        if (Pad is not { } pad) return;
+        // Choosing what it is already is the same as having made no choice, so the list says "default" again.
+        _svc.Settings.SetControllerChoice(pad.Info.Key, pad.Info.Name, _platform, slot.Id, control == slot.Default ? null : control);
+        _svc.SaveSettings();
+    }
+
+    /// <summary>The value beside the "Controller" row of a platform's options.</summary>
+    internal static string Summary(int changed, bool padConnected) =>
+        changed > 0 ? $"{changed} changed" : padConnected ? "Defaults" : "No controller connected";
+
+    /// <summary>The value written beside a control in the list.</summary>
+    internal static string ValueText(ControllerSlot slot, PadControl control) => control == slot.Default ? control.Label() + " · default" : control.Label();
+
+    // ------------------------------------------------------------------ drawing
+
+    private void Refresh()
+    {
+        if (Pad is not { } pad)
+        {
+            _yourName.Text = "None connected";
+            foreach (var place in PadControls.All) _yours.Set(place, "", SpotState.Idle);
+            foreach (var slot in _controller.Slots) _theirs.Set(ControllerDiagram.PlaceOf(slot.Id), ControllerDiagram.ShortLabel(slot), SpotState.Assigned);
+            _note.Text = "";
+            return;
+        }
+
+        _yourName.Text = pad.Info.Name + (pad.Connected ? "" : " (not connected)");
+
+        // your pad: what each control drives, with the selected control lit
+        var byControl = new Dictionary<PadControl, List<string>>();
+        foreach (var slot in _controller.Slots)
+        {
+            var control = ControlOf(slot);
+            if (!byControl.TryGetValue(control, out var names)) byControl[control] = names = [];
+            names.Add(ControllerDiagram.ShortLabel(slot));
+        }
+        var selected = SelectedSlot;
+        var selectedControl = selected is null ? (PadControl?)null : ControlOf(selected);
+        foreach (var place in PadControls.All)
+        {
+            var names = byControl.TryGetValue(place, out var n) ? n : [];
+            var state = place == selectedControl ? SpotState.Selected : names.Count > 0 ? SpotState.Assigned : SpotState.Idle;
+            _yours.Set(place, ControllerDiagram.Join(names), state);
+        }
+
+        // the platform's controller: the selected control lit
+        foreach (var slot in _controller.Slots)
+            _theirs.Set(ControllerDiagram.PlaceOf(slot.Id), ControllerDiagram.ShortLabel(slot), slot == selected ? SpotState.Selected : SpotState.Assigned);
+
+        // the list
+        for (var i = 0; i < _lines.Count; i++)
+        {
+            var (row, label, value) = _lines[i];
+            if (i == 0)
+            {
+                label.Text = "Controller";
+                value.Text = (_pads.Count > 1 ? "‹  " : "") + pad.Info.Name + (pad.Connected ? "" : " (not connected)") + (_pads.Count > 1 ? "  ›" : "");
+            }
+            else if (i <= SlotCount)
+            {
+                var slot = _controller.Slots[i - 1];
+                label.Text = slot.Label;
+                value.Text = _listening && i == _row ? "Press a button…" : ValueText(slot, ControlOf(slot));
+            }
+            else
+            {
+                var changed = ControllerMap.Changed(_svc.Settings, pad.Info, _platform);
+                label.Text = "Reset to defaults";
+                value.Text = changed == 0 ? "Nothing changed" : $"{changed} changed";
+            }
+            var on = i == _row;
+            row.Background = on ? Palette.Accent : Brushes.Transparent;
+            label.Foreground = on ? Brushes.Black : Palette.Fg;
+            value.Foreground = on ? Brushes.Black : Palette.Muted;
+        }
+        if (_lines.Count > 0)
+        {
+            _lines[_row].Row.BringIntoView();
+            if (_row == 0) _scroll?.ScrollToHome();
+            else if (_row == _lines.Count - 1) _scroll?.ScrollToEnd();
+        }
+
+        _note.Text = NoteText(pad);
+    }
+
+    private string NoteText(PadEntry pad)
+    {
+        if (_listening) return $"Press the button, trigger or stick on your controller you want for {SelectedSlot?.Label}. Esc to cancel.";
+        if (_row == 0) return _pads.Count > 1 ? "Left and Right choose which controller to set up. Each one keeps its own choices." : "Each controller keeps its own choices for every platform.";
+        if (SelectedSlot is not null)
+            return pad.Connected
+                ? "Press Select, then the button you want on your controller. Left and Right also step through the choices."
+                : "This controller is not connected, so use Left and Right to choose a control.";
+        return "Puts every control back to where this platform expects it, for this controller only.";
+    }
+
+    // ------------------------------------------------------------------ listening for a press
+
+    private void StartListening()
+    {
+        if (Pad is not { Connected: true } pad || SelectedSlot is null) return;
+        _listening = true;
+        _listenUntil = DateTime.UtcNow + ListenFor;
+        _ignore = _probe.Pressed(pad.Info).ToHashSet();   // anything already held is not the answer
+        _probe.NavigationEnabled = false;                 // so the press is not also a move or a Back
+        _timer.Start();
+        Refresh();
+    }
+
+    private bool _releasing;
+    private DateTime _releaseUntil;
+
+    /// <summary>
+    /// Ends the wait. When it ended because a button was pressed, controller navigation stays off until the pad has been let go of:
+    /// the press that was just taken as the answer is still down, and the moment navigation came back it would be read as a command
+    /// too (the pad's A button, which is Back, closed this screen).
+    /// </summary>
+    private void StopListening(bool pressedAnswer = false)
+    {
+        if (!_listening) return;
+        _listening = false;
+        if (pressedAnswer && Pad is { } pad && _probe.Pressed(pad.Info).Count > 0)
+        {
+            _releasing = true;
+            _releaseUntil = DateTime.UtcNow + TimeSpan.FromSeconds(3);   // the timer keeps running until then
+        }
+        else
+        {
+            _timer.Stop();
+            _probe.NavigationEnabled = true;
+        }
+        Refresh();
+    }
+
+    private void FinishReleasing()
+    {
+        _releasing = false;
+        _timer.Stop();
+        _probe.NavigationEnabled = true;
+    }
+
+    /// <summary>Called by the timer: takes the first control that is newly pressed, or gives up after <see cref="ListenFor"/>.</summary>
+    internal void Listen()
+    {
+        if (_releasing)
+        {
+            if (Pad is not { } p || _probe.Pressed(p.Info).Count == 0 || DateTime.UtcNow >= _releaseUntil) FinishReleasing();
+            return;
+        }
+        if (!_listening || Pad is not { } pad || SelectedSlot is not { } slot) { StopListening(); return; }
+        var held = _probe.Pressed(pad.Info);
+        _ignore.IntersectWith(held);   // a control that was let go of counts again
+        var pressed = held.Where(c => !_ignore.Contains(c)).OrderBy(c => c).FirstOrDefault(c => true, (PadControl)(-1));
+        if (pressed != (PadControl)(-1))
+        {
+            Choose(slot, pressed);
+            StopListening(pressedAnswer: true);
+        }
+        else if (DateTime.UtcNow >= _listenUntil) StopListening();
+    }
+
+    // ------------------------------------------------------------------ input
+
+    public bool Handle(InputAction action)
+    {
+        if (_listening)
+        {
+            if (action == InputAction.Back) StopListening();   // the keyboard's Esc (a pad's presses are being read as answers instead)
+            return true;
+        }
+
+        switch (action)
+        {
+            case InputAction.Up: if (_lines.Count > 0) { _row = Math.Max(0, _row - 1); Refresh(); } break;
+            case InputAction.Down: if (_lines.Count > 0) { _row = Math.Min(_lines.Count - 1, _row + 1); Refresh(); } break;
+            case InputAction.Left: Step(-1); break;
+            case InputAction.Right: Step(1); break;
+            case InputAction.Accept:
+                if (SelectedSlot is not null) StartListening();
+                else if (_row == _lines.Count - 1 && _lines.Count > 0) Reset();
+                else Step(1);
+                break;
+            case InputAction.Options:
+                if (SelectedSlot is { } slot) { Choose(slot, slot.Default); Refresh(); }
+                break;
+            case InputAction.Back or InputAction.Menu: Close(); break;
+        }
+        return true;   // modal: swallow everything
+    }
+
+    /// <summary>Left or Right: on the controller row, another pad; on a control, the next control of the pad.</summary>
+    private void Step(int by)
+    {
+        if (_lines.Count == 0) return;
+        if (_row == 0)
+        {
+            if (_pads.Count > 1) { _pad = (_pad + by + _pads.Count) % _pads.Count; Refresh(); }
+            return;
+        }
+        if (SelectedSlot is not { } slot) return;
+        var all = PadControls.All;
+        var next = all[(all.ToList().IndexOf(ControlOf(slot)) + by + all.Count) % all.Count];
+        Choose(slot, next);
+        Refresh();
+    }
+
+    private void Reset()
+    {
+        if (Pad is not { } pad) return;
+        _svc.Settings.ClearControllerChoices(pad.Info.Key, _platform);
+        _svc.SaveSettings();
+        Refresh();
+    }
+
+    private void Close()
+    {
+        StopListening();
+        if (_releasing) FinishReleasing();
+        _tcs.TrySetResult();
+    }
+
+    // ------------------------------------------------------------------ for tests
+
+    internal int Row => _row;
+    internal bool Listening => _listening;
+    internal string Note => _note.Text ?? "";
+    internal IReadOnlyList<string> RowValues => _lines.Select(l => l.Value.Text ?? "").ToList();
+    internal ControllerDiagram Yours => _yours;
+    internal ControllerDiagram Theirs => _theirs;
+}
