@@ -80,6 +80,8 @@ public sealed class LaunchContext
     public IReadOnlyDictionary<string, Controllers.PadControl> Controls { get; init; } = new Dictionary<string, Controllers.PadControl>();
     /// <summary>True when the player changed any of <see cref="Controls"/> from the default for this pad and platform.</summary>
     public bool ControlsCustomised { get; init; }
+    /// <summary>True when the last game for this emulator and platform was started with changed controls and this one has none: the emulator's own files still hold the old ones, so every control is written again.</summary>
+    public bool ControlsRestore { get; init; }
     /// <summary>Whether this game keeps a resume point (loads one when it starts, saves one when it closes): the player's choice, when the emulator can do it.</summary>
     public bool ResumeEnabled { get; init; } = true;
     /// <summary>How the player wants this Wii game's pointer driven (a per-game choice).</summary>

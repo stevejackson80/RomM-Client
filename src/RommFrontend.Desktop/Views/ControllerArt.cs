@@ -1,0 +1,165 @@
+using Avalonia;
+using RommFrontend.Core.Emulators;
+
+namespace RommFrontend.Desktop.Views;
+
+/// <summary>A piece of a controller's body.</summary>
+internal sealed record Part(double X, double Y, double Width, double Height, double Radius);
+
+/// <summary>A control on a platform's controller: where it is on the 520 by 340 drawing, its shape and an optional colour.</summary>
+internal sealed record Spot(string Slot, double X, double Y, double Width, double Height, bool Round, string? Color = null)
+{
+    public Rect Rect => new(X, Y, Width, Height);
+}
+
+/// <summary>The drawing of one platform's controller: its body (the outer edge of the parts together), things drawn on it, rings for sticks and its controls.</summary>
+internal sealed record Art(IReadOnlyList<Part> Body, IReadOnlyList<Part> Decor, IReadOnlyList<(double X, double Y, double R)> Rings, IReadOnlyList<Spot> Spots);
+
+/// <summary>
+/// Each platform's own controller drawn roughly as the real one looks, with every control where it is on that controller and the
+/// colours its buttons have. A control is named by its slot id (see <see cref="RommFrontend.Core.Controllers.PlatformControllers"/>).
+/// A platform with no drawing here is shown on a standard gamepad, each control where it sits by default.
+/// </summary>
+internal static class ControllerArt
+{
+    private const string Red = "#F85149", Green = "#3FB950", Blue = "#58A6FF", Yellow = "#D29922", Grey = "#8B949E", Pink = "#DB61A2";
+
+    private static Spot C(string id, double cx, double cy, double r, string? color = null) => new(id, cx - r, cy - r, 2 * r, 2 * r, true, color);
+    private static Spot B(string id, double x, double y, double w, double h, string? color = null) => new(id, x, y, w, h, false, color);
+
+    private static IEnumerable<Spot> DPad(double cx, double cy) =>
+    [
+        B("up", cx - 14, cy - 44, 28, 30), B("down", cx - 14, cy + 14, 28, 30), B("left", cx - 44, cy - 14, 30, 28), B("right", cx + 14, cy - 14, 30, 28),
+    ];
+
+    private static IEnumerable<Spot> Stick(string prefix, double cx, double cy, double reach, string? color = null) =>
+    [
+        C(prefix + "_up", cx, cy - reach, 10, color), C(prefix + "_down", cx, cy + reach, 10, color),
+        C(prefix + "_left", cx - reach, cy, 10, color), C(prefix + "_right", cx + reach, cy, 10, color),
+    ];
+
+    private static Art Make(Part[] body, Part[] decor, (double, double, double)[] rings, params IEnumerable<Spot>[] spots) =>
+        new(body, decor, rings, spots.SelectMany(s => s).ToArray());
+
+    private static readonly Dictionary<string, Art> ByPlatform = new()
+    {
+        ["nes"] = Make([new(50, 90, 420, 160, 10)], [new(70, 105, 380, 130, 6)], [],
+            DPad(140, 170), [B("select", 225, 196, 50, 18, Grey), B("start", 290, 196, 50, 18, Grey), C("b", 385, 185, 22, Red), C("a", 440, 185, 22, Red)]),
+
+        ["snes"] = Make([new(40, 120, 160, 150, 75), new(320, 120, 160, 150, 75), new(100, 140, 320, 110, 25)], [], [],
+            DPad(115, 190),
+            [B("select", 204, 203, 50, 18, Grey), B("start", 264, 203, 50, 18, Grey), B("l", 50, 92, 110, 22), B("r", 360, 92, 110, 22),
+             C("x", 405, 156, 15, Blue), C("y", 373, 190, 15, Green), C("a", 437, 190, 15, Red), C("b", 405, 224, 15, Yellow)]),
+
+        ["n64"] = Make([new(50, 110, 110, 215, 40), new(360, 110, 110, 215, 40), new(205, 150, 110, 175, 45), new(50, 110, 420, 95, 40)], [], [(260, 215, 30)],
+            DPad(105, 175), Stick("ls", 260, 215, 40),
+            [B("l", 60, 78, 100, 22), B("r", 360, 78, 100, 22), B("l2", 225, 298, 70, 24), B("start", 237, 125, 46, 18, Red),
+             C("rs_up", 415, 118, 10, Yellow), C("rs_down", 415, 182, 10, Yellow), C("rs_left", 383, 150, 10, Yellow), C("rs_right", 447, 150, 10, Yellow),
+             C("y", 395, 235, 17, Green), C("b", 435, 260, 19, Blue)]),
+
+        ["genesis"] = MegaDrive(),
+        ["sega32"] = MegaDrive(),
+        ["segacd"] = MegaDrive(),
+        ["sms"] = MasterSystem(),
+        ["gamegear"] = GameGear(),
+        ["dc"] = Dreamcast(),
+        ["jaguar"] = Jaguar(),
+        ["xbox360"] = Xbox360(),
+        ["xbox"] = XboxOriginal(),
+
+        ["gb"] = GameBoy(),
+        ["gbc"] = GameBoy(),
+
+        ["gba"] = Make([new(60, 100, 400, 160, 40)], [new(190, 115, 140, 115, 4)], [],
+            DPad(125, 180),
+            [C("a", 420, 165, 18, Pink), C("b", 382, 192, 18, Pink), B("l", 75, 76, 80, 22), B("r", 365, 76, 80, 22),
+             B("select", 200, 240, 44, 18, Grey), B("start", 276, 240, 44, 18, Grey)]),
+
+        ["psx"] = DualShock(),
+        ["ps2"] = DualShock(),
+        ["ps3"] = DualShock(),
+
+        ["ngc"] = Make([new(90, 70, 340, 200, 100), new(55, 160, 120, 160, 55), new(345, 160, 120, 160, 55)], [], [(150, 130, 30), (335, 235, 26)],
+            DPad(185, 230), Stick("ls", 150, 130, 42), Stick("rs", 335, 235, 38, Yellow),
+            [C("a", 400, 150, 26, Green), C("b", 360, 178, 14, Red), C("x", 443, 128, 15, Grey), C("y", 392, 100, 15, Grey),
+             B("z", 310, 76, 48, 16, Blue), B("l", 70, 48, 90, 20, Grey), B("r", 360, 48, 90, 20, Grey), B("start", 240, 152, 44, 18, Grey)]),
+
+        // The Wii Remote on the left, the pointer between, the Nunchuk on the right.
+        ["wii"] = Make([new(45, 15, 115, 310, 28), new(300, 35, 170, 260, 70)], [], [(385, 130, 28)],
+            DPad(102, 70), Stick("ls", 385, 130, 38), Stick("rs", 230, 120, 26),
+            [C("a", 102, 140, 22, Blue), C("minus", 70, 198, 11), C("home", 102, 198, 13), C("plus", 134, 198, 11),
+             C("one", 102, 255, 13), C("two", 102, 290, 13), B("b", 166, 110, 14, 80, Grey), C("shake", 230, 230, 12),
+             C("recenter", 230, 120, 10, Yellow), C("c", 385, 205, 18, Grey), B("z", 357, 240, 56, 22, Grey), C("nshake", 385, 278, 10)]),
+
+        ["nds"] = Make([new(110, 10, 300, 150, 22), new(90, 172, 340, 158, 22)], [new(160, 25, 200, 110, 4), new(180, 185, 160, 125, 4)], [],
+            DPad(135, 250),
+            [C("x", 395, 218, 14), C("y", 365, 250, 14), C("a", 425, 250, 14), C("b", 395, 282, 14),
+             B("select", 330, 304, 50, 18, Grey), B("start", 388, 304, 50, 18, Grey), B("l", 95, 150, 70, 16), B("r", 355, 150, 70, 16)]),
+
+        ["3ds"] = Make([new(90, 10, 340, 125, 20), new(60, 150, 400, 180, 26)], [new(130, 22, 260, 95, 4), new(160, 168, 200, 120, 4)], [(110, 200, 24)],
+            DPad(110, 290), Stick("ls", 110, 200, 34), Stick("rs", 410, 295, 24),
+            [C("x", 410, 185, 14), C("y", 380, 215, 14), C("a", 440, 215, 14), C("b", 410, 245, 14),
+             B("select", 175, 298, 44, 18, Grey), C("home", 260, 305, 13, Grey), B("start", 300, 298, 44, 18, Grey),
+             B("l", 65, 130, 75, 16), B("r", 380, 130, 75, 16), B("zl", 30, 100, 60, 16), B("zr", 430, 100, 60, 16)]),
+    };
+
+    // The Mega Drive's pad: a long rounded body, a round D-pad on the left, Mode and Start between, A B C rising to the right, X Y Z above them.
+    private static Art MegaDrive() => Make([new(40, 100, 440, 180, 90)], [new(75, 140, 100, 100, 50)], [],
+        DPad(125, 190),
+        [B("select", 233, 128, 54, 20, Grey), B("start", 233, 238, 54, 20, Grey),
+         C("y", 330, 238, 19), C("b", 378, 220, 19), C("a", 426, 202, 19),
+         C("l", 336, 168, 13), C("x", 378, 154, 13), C("r", 420, 140, 13)]);
+
+    // The Master System's pad: a plain block with a D-pad and two big square buttons.
+    private static Art MasterSystem() => Make([new(120, 105, 280, 160, 18)], [new(130, 115, 260, 12, 6)], [],
+        DPad(185, 190),
+        [B("b", 268, 165, 52, 52, Red), B("a", 332, 165, 52, 52, Red), B("start", 234, 135, 54, 18, Grey)]);
+
+    private static Art GameGear() => Make([new(50, 90, 420, 170, 55)], [new(165, 105, 190, 140, 6)], [],
+        DPad(105, 175),
+        [C("b", 400, 210, 20), C("a", 440, 175, 20), B("start", 385, 112, 60, 20, Grey)]);
+
+    // The Dreamcast pad: triggers on top, the D-pad above the analogue stick on the left, A B X Y on the right and a memory card slot in the middle.
+    private static Art Dreamcast() => Make([new(80, 95, 360, 165, 60), new(40, 170, 110, 130, 50), new(370, 170, 110, 130, 50)], [new(225, 175, 70, 70, 8)], [(165, 240, 28)],
+        DPad(115, 145), Stick("ls", 165, 240, 40),
+        [B("l2", 70, 60, 100, 26), B("r2", 350, 60, 100, 26), B("start", 238, 110, 44, 20, Grey),
+         C("x", 380, 150, 16), C("y", 348, 182, 16), C("a", 412, 182, 16), C("b", 380, 214, 16)]);
+
+    // The Jaguar pad: a wide slab with a D-pad, Pause and Option, three fire buttons and a keypad.
+    private static Art Jaguar() => Make([new(40, 70, 440, 200, 28)], Keypad(), [],
+        DPad(115, 170),
+        [B("start", 195, 95, 64, 22, Grey), B("select", 267, 95, 64, 22, Grey), C("a", 195, 220, 20), C("b", 247, 220, 20), C("y", 299, 220, 20)]);
+
+    private static Part[] Keypad() =>
+        [.. from row in Enumerable.Range(0, 4) from col in Enumerable.Range(0, 3) select new Part(345 + col * 36, 100 + row * 38, 30, 30, 4)];
+
+    // The Xbox 360 pad: sticks top-left and bottom-right, a disc D-pad, coloured A B X Y and the lit Xbox button.
+    private static Art Xbox360() => Make([new(60, 50, 400, 215, 95), new(40, 170, 140, 150, 70), new(340, 170, 140, 150, 70)],
+        [new(238, 56, 44, 44, 22), new(160, 195, 60, 60, 30)], [(150, 120, 30), (330, 225, 30)],
+        DPad(190, 225), Stick("ls", 150, 120, 50), Stick("rs", 330, 225, 50),
+        [B("lt", 90, 6, 100, 26), B("rt", 330, 6, 100, 26), B("lb", 85, 38, 110, 24), B("rb", 325, 38, 110, 24),
+         C("lsc", 150, 120, 15), C("rsc", 330, 225, 15), B("back", 212, 109, 54, 24, Grey), B("start", 276, 109, 54, 24, Grey), C("guide", 260, 78, 14, Green),
+         C("xy", 385, 88, 16, Yellow), C("xx", 353, 120, 16, Blue), C("xb", 417, 120, 16, Red), C("xa", 385, 152, 16, Green)]);
+
+    // The original Xbox pad: big, with the Xbox logo in the middle and Black and White buttons under the face buttons.
+    private static Art XboxOriginal() => Make([new(50, 70, 420, 200, 90), new(30, 170, 130, 150, 55), new(360, 170, 130, 150, 55)], [new(222, 90, 76, 76, 38)], [(130, 125, 30), (340, 235, 30)],
+        DPad(185, 225), Stick("ls", 130, 125, 48), Stick("rs", 340, 235, 48),
+        [B("lt", 80, 10, 100, 26), B("rt", 340, 10, 100, 26), C("lsc", 130, 125, 15), C("rsc", 340, 235, 15),
+         C("lb", 405, 205, 13, Grey), C("rb", 450, 205, 13, Grey),
+         B("back", 205, 245, 50, 20, Grey), B("start", 265, 245, 50, 20, Grey),
+         C("xy", 395, 92, 16, Yellow), C("xx", 363, 125, 16, Blue), C("xb", 427, 125, 16, Red), C("xa", 395, 158, 16, Green)]);
+
+    private static Art GameBoy() => Make([new(170, 10, 180, 320, 22)], [new(190, 30, 140, 110, 6)], [],
+        DPad(225, 215),
+        [C("a", 320, 210, 17, Pink), C("b", 285, 235, 17, Pink), B("select", 205, 286, 50, 18, Grey), B("start", 265, 286, 50, 18, Grey)]);
+
+    private static Art DualShock() => Make([new(80, 70, 360, 180, 80), new(50, 170, 120, 150, 60), new(350, 170, 120, 150, 60)], [], [(205, 215, 32), (315, 215, 32)],
+        DPad(150, 125), Stick("ls", 205, 215, 44), Stick("rs", 315, 215, 44),
+        [B("l2", 95, 8, 90, 26), B("r2", 335, 8, 90, 26), B("l1", 85, 38, 110, 24), B("r1", 325, 38, 110, 24),
+         C("triangle", 375, 93, 16, Green), C("square", 343, 125, 16, Pink), C("circle", 407, 125, 16, Red), C("cross", 375, 157, 16, Blue),
+         B("select", 200, 106, 54, 20, Grey), B("start", 266, 106, 54, 20, Grey), C("analog", 260, 160, 13, Grey),
+         C("l3", 205, 215, 14), C("r3", 315, 215, 14)]);
+
+    /// <summary>The drawing of this platform's controller, or null when it has none (it is then shown on a standard gamepad).</summary>
+    public static Art? For(string platformSlug) => ByPlatform.GetValueOrDefault(PlatformCatalog.Canonical(platformSlug));
+}

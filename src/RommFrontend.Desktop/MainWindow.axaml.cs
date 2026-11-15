@@ -460,9 +460,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>The controller screen for a platform: how the pad in use (or another) maps onto the platform's controller.</summary>
-    public async Task ShowControllerConfigAsync(string platformSlug, string platformTitle)
+    public async Task ShowControllerConfigAsync(string platformSlug, string platformTitle, string? emulatorName = null, bool emulatorUses = true)
     {
-        var dialog = new ControllerConfigDialog(_svc, platformSlug, platformTitle, (IPadProbe?)_pads ?? new NoPads(), _device);
+        var dialog = new ControllerConfigDialog(_svc, platformSlug, platformTitle, (IPadProbe?)_pads ?? new NoPads(), _device, emulatorName, emulatorUses);
         PushDialog(dialog);
         try { await dialog.Result; }
         finally { PopDialog(); }

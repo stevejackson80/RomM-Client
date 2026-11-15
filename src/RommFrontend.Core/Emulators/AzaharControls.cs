@@ -1,3 +1,4 @@
+using RommFrontend.Core.Controllers;
 namespace RommFrontend.Core.Emulators;
 
 /// <summary>
@@ -21,6 +22,47 @@ public static class AzaharControls
     private static string Trigger(int axis) => $"api:controller,axis:{axis},direction:+,engine:sdl,maptype:all,threshold:0.500000";
     private static string Stick(int x, int y) => $"api:controller,axis_x:{x},axis_y:{y},deadzone:0.100000,engine:sdl,maptype:all";
 
+    private static string AxisButton(int axis, int sign) =>
+        $"api:controller,axis:{axis},direction:{(sign > 0 ? "+" : "-")},engine:sdl,maptype:all,threshold:0.500000";
+
+    /// <summary>The slot of the 3DS controller (see <see cref="Controllers.PlatformControllers"/>) to the Azahar setting it is.</summary>
+    private static readonly (string Slot, string Key)[] ButtonSlots =
+    [
+        ("a", "button_a"), ("b", "button_b"), ("x", "button_x"), ("y", "button_y"), ("l", "button_l"), ("r", "button_r"),
+        ("zl", "button_zl"), ("zr", "button_zr"), ("start", "button_start"), ("select", "button_select"), ("home", "button_home"),
+        ("up", "button_up"), ("down", "button_down"), ("left", "button_left"), ("right", "button_right"),
+    ];
+
+    /// <summary>
+    /// The settings that differ from the standard ones because the player chose other controls. A 3DS button can be driven by
+    /// a button, a trigger or a stick direction. A 3DS stick (the circle pad, the C-stick) is a pair of axes in Azahar, so it can be
+    /// moved to the other stick or kept, but not have one direction changed alone.
+    /// </summary>
+    internal static IReadOnlyList<(string Key, string Value)> Choices(LaunchContext ctx)
+    {
+        var changes = new List<(string, string)>();
+        if (!ctx.ControlsCustomised) return changes;
+        var controller = Controllers.PlatformControllers.For("3ds");
+        Controllers.PadControl? Chosen(string slot) =>
+            ctx.Controls.TryGetValue(slot, out var c) && controller.Find(slot) is { } s && s.Default != c ? c : null;
+
+        foreach (var (slot, key) in ButtonSlots)
+        {
+            if (Chosen(slot) is not { } control) continue;
+            changes.Add((key, control.SdlAxis() is { } axis ? AxisButton(axis.Axis, axis.Sign) : Pad((int)control)));
+        }
+        foreach (var (prefix, key, defaultX, defaultY) in new[] { ("ls", "circle_pad", AxisLeftX, AxisLeftY), ("rs", "c_stick", AxisRightX, AxisRightY) })
+        {
+            // The axis the player moved a horizontal and a vertical direction onto, or the standard one.
+            int Axis(string a, string b, int standard) =>
+                (Chosen(prefix + "_" + a) ?? Chosen(prefix + "_" + b))?.SdlAxis() is { Axis: <= 3 } found ? found.Axis : standard;
+            var x = Axis("left", "right", defaultX);
+            var y = Axis("up", "down", defaultY);
+            if (x != defaultX || y != defaultY) changes.Add((key, Stick(x, y)));
+        }
+        return changes;
+    }
+
     public static IReadOnlyList<(string Key, string Value)> Bindings { get; } =
     [
         ("button_a", Pad(BtnB)), ("button_b", Pad(BtnA)), ("button_x", Pad(BtnY)), ("button_y", Pad(BtnX)),
@@ -34,7 +76,7 @@ public static class AzaharControls
     ];
 
     /// <summary>Writes the gamepad bindings unless the player has already changed Azahar's controls (then they are left alone).</summary>
-    public static void Apply(IniFile ini)
+    public static void Apply(IniFile ini, LaunchContext? ctx = null)
     {
         // No closing confirmation: it blocks the controller quit combo until it times out.
         ini.Set("UI", @"confirmClose\default", "false");
@@ -52,10 +94,12 @@ public static class AzaharControls
         // "All controllers": the bindings follow whichever gamepad is plugged in, rather than one particular device.
         ini.Set(Section, @"profiles\1\input_maptype\default", "false");
         ini.Set(Section, @"profiles\1\input_maptype", "0");
-        foreach (var (key, value) in Bindings)
+        var all = Bindings;
+        var chosen = ctx is null ? [] : Choices(ctx).ToDictionary(c => c.Key, c => c.Value);
+        foreach (var (key, value) in all)
         {
             ini.Set(Section, $@"profiles\1\{key}\default", "false");
-            ini.Set(Section, $@"profiles\1\{key}", $"\"{value}\"");
+            ini.Set(Section, $@"profiles\1\{key}", $"\"{(chosen.TryGetValue(key, out var own) ? own : value)}\"");
         }
     }
 }

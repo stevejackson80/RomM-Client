@@ -128,6 +128,7 @@ public sealed class AppSettings
     /// <summary>Pad key -> its name, for every pad the player has set up or looked at, so the screen can list pads that are not plugged in.</summary>
     public Dictionary<string, string> KnownControllers { get; set; } = new();
 
+
     private static string ControllerKey(string padKey, string platformSlug, string slotId) => $"{padKey}|{PlatformKey(platformSlug)}|{slotId}";
 
     public Controllers.PadControl? ControllerChoice(string padKey, string platformSlug, string slotId) =>

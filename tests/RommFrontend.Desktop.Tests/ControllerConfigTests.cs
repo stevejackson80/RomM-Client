@@ -209,9 +209,9 @@ public sealed class ControllerConfigTests
         Headless.Run(() =>
         {
             var (d, _, _) = Open("nes", EightBitDo);
-            Assert.True(d.Theirs.Has(PadControl.DPadUp));
-            Assert.True(d.Theirs.Has(PadControl.East));
-            Assert.False(d.Theirs.Has(PadControl.LeftTrigger));   // an NES pad has no triggers
+            Assert.True(d.Theirs.Has("up"));
+            Assert.True(d.Theirs.Has("a"));
+            Assert.False(d.Theirs.Has("l2"));   // an NES pad has no triggers
             Assert.True(d.Yours.Has(PadControl.LeftTrigger));     // a gamepad has everything
         });
     }
@@ -223,7 +223,7 @@ public sealed class ControllerConfigTests
         Headless.Run(() =>
         {
             var (d, _, _) = Open(platform, EightBitDo);
-            Assert.Equal(PlatformControllers.For(platform).Slots.Count + 2, d.RowValues.Count);
+            Assert.Equal(PlatformControllers.For(platform).Slots.Count + 2, d.RowValues.Count);   // the pad, the controls and reset
         });
     }
 
@@ -235,11 +235,11 @@ public sealed class ControllerConfigTests
         if (Environment.GetEnvironmentVariable("ROMM_CONTROLLER_SCREENSHOT") is not { Length: > 0 } dir) return;
         Headless.Run(() =>
         {
-            foreach (var platform in new[] { "snes", "ps3", "n64" })
+            foreach (var platform in new[] { "genesis", "sms", "gamegear", "dc", "jaguar", "xbox360", "xbox", "segacd" })
             {
                 var svc = NewServices();
                 svc.Settings.SetControllerChoice(EightBitDo.Key, EightBitDo.Name, platform, PlatformControllers.For(platform).Slots[0].Id, PadControl.RightTrigger);
-                var dialog = new ControllerConfigDialog(svc, platform, platform, new FakePads(EightBitDo, Dualshock), InputSource.Xbox);
+                var dialog = new ControllerConfigDialog(svc, platform, platform, new FakePads(EightBitDo, Dualshock), InputSource.Xbox, platform == "wii" ? "Dolphin" : "xemu", platform == "wii");
                 Press(dialog, InputAction.Down, InputAction.Down);
                 var window = new Window { Width = 1600, Height = 900, Content = new Grid { Background = Avalonia.Media.Brushes.Black, Children = { dialog } } };
                 window.Show();
@@ -251,5 +251,34 @@ public sealed class ControllerConfigTests
                 window.Close();
             }
         });
+    }
+
+    [Theory]
+    [InlineData("nes")] [InlineData("snes")] [InlineData("gb")] [InlineData("gbc")] [InlineData("gba")] [InlineData("n64")] [InlineData("genesis")]
+    [InlineData("psx")] [InlineData("ps2")] [InlineData("ps3")] [InlineData("ngc")] [InlineData("wii")] [InlineData("nds")] [InlineData("3ds")]
+    [InlineData("xbox")] [InlineData("xbox360")] [InlineData("atari2600")] [InlineData("sms")] [InlineData("gamegear")] [InlineData("sega32")] [InlineData("segacd")] [InlineData("dc")] [InlineData("jaguar")]
+    public void Every_control_of_a_platforms_controller_is_drawn_on_it(string platform)
+    {
+        Headless.Run(() =>
+        {
+            var (d, _, _) = Open(platform, EightBitDo);
+            foreach (var slot in PlatformControllers.For(platform).Slots)
+                Assert.True(d.Theirs.Has(slot.Id), $"{platform}: {slot.Id} is not drawn");
+        });
+    }
+
+    [Fact]
+    public void The_Xbox_controllers_call_their_buttons_the_Xbox_way_round()
+    {
+        // an Xbox pad's A is at the bottom and its B at the right: the reverse of the names on a Nintendo pad
+        foreach (var platform in new[] { "xbox", "xbox360" })
+        {
+            var controller = PlatformControllers.For(platform);
+            Assert.Equal(PadControl.South, controller.Find("xa")!.Default);
+            Assert.Equal("A", controller.Find("xa")!.Label);
+            Assert.Equal(PadControl.East, controller.Find("xb")!.Default);
+            Assert.Equal("B", controller.Find("xb")!.Label);
+        }
+        Assert.Equal(PadControl.East, PlatformControllers.For("snes").Find("a")!.Default);   // and a Nintendo pad's A is at the right
     }
 }

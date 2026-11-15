@@ -67,6 +67,20 @@ public sealed class IniFile
         return false;
     }
 
+    /// <summary>Removes every line for a key in the section whose value starts with <paramref name="prefix"/> (the other lines for the key stay).</summary>
+    public void RemoveValues(string section, string key, string prefix)
+    {
+        var s = _lines.FindIndex(l => l.Trim().Equals($"[{section}]", StringComparison.OrdinalIgnoreCase));
+        if (s < 0) return;
+        var end = s + 1;
+        while (end < _lines.Count && !_lines[end].TrimStart().StartsWith('[')) end++;
+        for (var i = end - 1; i > s; i--)
+        {
+            var t = _lines[i].Split('=', 2);
+            if (t.Length == 2 && t[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase) && t[1].Trim().StartsWith(prefix, StringComparison.Ordinal)) _lines.RemoveAt(i);
+        }
+    }
+
     /// <summary>Adds another line for a key that may repeat (an input with several bindings), after any it already has.</summary>
     public void Append(string section, string key, string value)
     {

@@ -408,12 +408,19 @@ and a list of the platform's controls with the pad control that drives each.
   Left / Right to step through the choices. Y / F4 / Triangle puts one control back; the last row resets the platform for that pad.
 - Each pad has its own choices for each platform, saved at once. Pads are told apart by their USB ids (their name when they have none), so
   unplugging a pad doesn't lose them, and a pad that isn't connected can still be set up. They belong to the computer, not to an account.
-- Left / Right on the first row switches to another pad.
+- Left / Right on the first row switches to another pad. Defaults put each platform control on the pad control that sits where it does on the platform's controller (an Xbox pad's A at the bottom, a Nintendo pad's A at the right), whatever is printed on your pad's buttons.
 
-Choices are used by **RetroArch** (every core), **DuckStation** (PlayStation) and **RPCS3** (PlayStation 3). Other emulators read the pad
-as before (the app sets them up for the pad in use with their own default layout) until they are added. Platforms with a controller of
-their own on the screen are NES, SNES, Game Boy / Color / Advance, Nintendo 64, Mega Drive, PlayStation 1, 2 and 3; any other platform
-shows RetroArch's generic pad. Stored in `settings.json` as `ControllerChoices` and `KnownControllers` (the global file).
+Choices are used by **RetroArch** (every core), **DuckStation** (PlayStation), **PCSX2** (PlayStation 2), **RPCS3** (PlayStation 3),
+**Dolphin** (GameCube, and the Wii Remote with Nunchuk), **Azahar** (3DS) and **melonDS** (DS). The screen says under its title whether the
+emulator that plays the platform uses them; **xemu, PPSSPP and Cemu** don't yet, so changes for their platforms are kept until they do.
+
+- Platforms with a controller of their own on the screen: NES, SNES, Game Boy / Color / Advance, Nintendo 64, Mega Drive (also used for the 32X and Mega CD),
+  Master System, Game Gear, Dreamcast, Atari Jaguar, PlayStation 1, 2 and 3, Xbox, Xbox 360,
+  GameCube, Wii, DS and 3DS. Any other platform shows RetroArch's generic pad.
+- Azahar's two sticks can be swapped but not changed one direction at a time; melonDS binds buttons only, so a trigger or stick chosen for a DS
+  button is ignored. DuckStation and PCSX2 bind the first two pads, so a choice applies to both.
+- Controls the player did not change keep the emulator's usual default; putting everything back restores them in the emulator's files too.
+- Stored in `settings.json` as `ControllerChoices` and `KnownControllers` (the global file).
 
 ## Resume points
 

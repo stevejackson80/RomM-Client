@@ -179,4 +179,141 @@ public sealed class ControllerMapTests : IDisposable
         DuckStationControls.ApplyChoices(ini, Context("psx", new AppSettings()));
         Assert.Equal("SDL-0/X", ini.Get("Pad1", "Cross"));
     }
+
+    // ------------------------------------------------------------------ the other emulators
+
+    private LaunchContext Restoring(string platform, AppSettings settings) => new()
+    {
+        RomPath = Path.Combine(_root, "game.bin"), InstallDir = Path.Combine(_root, "emu"), ExePath = Path.Combine(_root, "emu", "emu.exe"),
+        PlatformSlug = platform, BiosFiles = [], Paths = new AppPaths(_root), Host = EmulatorHost.Windows, Gamepad = Pad,
+        Controls = ControllerMap.For(settings, Pad, platform), ControlsRestore = true,
+    };
+
+    private string Read(LaunchContext ctx, string relative) => File.ReadAllText(Path.Combine(ctx.InstallDir, relative));
+
+    [Fact]
+    public void Dolphin_gets_the_GameCube_controls_the_player_changed_and_the_standard_rest()
+    {
+        var settings = new AppSettings();
+        settings.SetControllerChoice(Pad.Key, Pad.Name, "ngc", "a", PadControl.North);
+        settings.SetControllerChoice(Pad.Key, Pad.Name, "ngc", "l", PadControl.LeftShoulder);
+        var ctx = Context("ngc", settings);
+        DolphinControls.Apply(ctx);
+        var text = Read(ctx, Path.Combine("User", "Config", "GCPadNew.ini"));
+        Assert.Contains("Buttons/A = `Button Y`", text);
+        Assert.Contains("Triggers/L = `Shoulder L`", text);
+        Assert.Contains("Triggers/L-Analog = `Shoulder L`", text);   // both of the trigger's controls follow
+        Assert.Contains("Buttons/B = `Button X`", text);
+    }
+
+    [Fact]
+    public void Dolphin_gets_the_Wii_Remote_controls_the_player_changed_and_the_GameCube_pad_is_left_alone()
+    {
+        var settings = new AppSettings();
+        settings.SetControllerChoice(Pad.Key, Pad.Name, "wii", "b", PadControl.East);       // the Remote's trigger on the east button only
+        settings.SetControllerChoice(Pad.Key, Pad.Name, "wii", "c", PadControl.LeftTrigger);
+        var ctx = Context("wii", settings);
+        DolphinControls.Apply(ctx);
+        DolphinControls.ApplyWiimote(ctx);
+        var wii = Read(ctx, Path.Combine("User", "Config", "WiimoteNew.ini"));
+        Assert.Contains("Buttons/B = `Button B`", wii);
+        Assert.Contains("Nunchuk/Buttons/C = `Trigger L`", wii);
+        Assert.Contains("Buttons/A = `Button A`", wii);
+        Assert.DoesNotContain("Trigger L`", Read(ctx, Path.Combine("User", "Config", "GCPadNew.ini")).Replace("Triggers/L = `Trigger L`", "").Replace("Triggers/L-Analog = `Trigger L`", ""));
+    }
+
+    [Fact]
+    public void Azahar_gets_a_button_moved_to_another_control_and_a_stick_moved_to_the_other_stick()
+    {
+        var settings = new AppSettings();
+        settings.SetControllerChoice(Pad.Key, Pad.Name, "3ds", "zl", PadControl.LeftShoulder);
+        settings.SetControllerChoice(Pad.Key, Pad.Name, "3ds", "a", PadControl.RightTrigger);
+        settings.SetControllerChoice(Pad.Key, Pad.Name, "3ds", "ls_left", PadControl.RightStickLeft);
+        settings.SetControllerChoice(Pad.Key, Pad.Name, "3ds", "ls_up", PadControl.RightStickUp);
+        var choices = AzaharControls.Choices(Context("3ds", settings)).ToDictionary(c => c.Key, c => c.Value);
+        Assert.Equal("api:controller,button:9,engine:sdl,maptype:all", choices["button_zl"]);
+        Assert.Equal("api:controller,axis:5,direction:+,engine:sdl,maptype:all,threshold:0.500000", choices["button_a"]);
+        Assert.Equal("api:controller,axis_x:2,axis_y:3,deadzone:0.100000,engine:sdl,maptype:all", choices["circle_pad"]);
+        Assert.DoesNotContain("c_stick", choices.Keys);
+        Assert.Empty(AzaharControls.Choices(Context("3ds", new AppSettings())));
+    }
+
+    [Fact]
+    public void PCSX2_gets_the_players_choice_in_place_of_the_pads_old_binding_and_keeps_the_keyboard()
+    {
+        var path = Path.Combine(_root, "PCSX2.ini");
+        File.WriteAllText(path, "[Pad1]\nCross = SDL-0/A\nCross = SDL-1/A\nCross = Keyboard/X\nCircle = SDL-0/B\n");
+        var settings = new AppSettings();
+        settings.SetControllerChoice(Pad.Key, Pad.Name, "ps2", "cross", PadControl.East);
+        var ini = new IniFile(path);
+        DuckStationControls.ApplyChoices(ini, Context("ps2", settings), "ps2");
+        ini.Save();
+        var text = File.ReadAllText(path);
+        Assert.DoesNotContain("SDL-0/A", text);
+        Assert.DoesNotContain("SDL-1/A", text);
+        Assert.Contains("Cross = SDL-0/B", text);
+        Assert.Contains("Cross = SDL-1/B", text);
+        Assert.Contains("Cross = Keyboard/X", text);
+        Assert.Contains("Circle = SDL-0/B", text);   // untouched
+    }
+
+    [Fact]
+    public void When_every_choice_has_been_reset_since_the_last_game_the_defaults_are_written_back()
+    {
+        var path = Path.Combine(_root, "settings.ini");
+        File.WriteAllText(path, "[Pad1]\nCross = SDL-0/B\nCross = SDL-1/B\n");
+        var ini = new IniFile(path);
+        DuckStationControls.ApplyChoices(ini, Restoring("psx", new AppSettings()));
+        ini.Save();
+        var text = File.ReadAllText(path);
+        Assert.Contains("Cross = SDL-0/A", text);
+        Assert.DoesNotContain("Cross = SDL-0/B", text);
+    }
+
+    [Fact]
+    public void melonDS_gets_the_players_choice_for_buttons_it_can_bind_and_ignores_the_rest()
+    {
+        var settings = new AppSettings();
+        settings.SetControllerChoice(Pad.Key, Pad.Name, "nds", "a", PadControl.South);
+        settings.SetControllerChoice(Pad.Key, Pad.Name, "nds", "b", PadControl.RightTrigger);   // a trigger: melonDS can't
+        var buttons = MelonDsControls.Buttons(Pad, EmulatorHost.Windows, ControllerMap.For(settings, Pad, "nds"));
+        Assert.Equal(0, buttons["A"]);       // south is button 0 on an Xbox-style pad
+        Assert.Equal(0, buttons["B"]);       // unchanged: B stays on the south button (the trigger is ignored)
+        Assert.Equal(2, buttons["Y"]);
+    }
+
+    [Theory]
+    [InlineData("retroarch", true)] [InlineData("dolphin", true)] [InlineData("azahar", true)] [InlineData("melonds", true)]
+    [InlineData("pcsx2", true)] [InlineData("duckstation", true)] [InlineData("rpcs3", true)]
+    [InlineData("xemu", false)] [InlineData("ppsspp", false)] [InlineData("cemu", false)] [InlineData("xenia", false)]
+    public void The_screen_knows_which_emulators_use_the_choices(string emulator, bool uses) => Assert.Equal(uses, ControllerSupport.Uses(emulator));
+
+    [Fact]
+    public void Every_new_platform_slot_can_be_written_for_every_emulator_that_uses_it()
+    {
+        foreach (var platform in new[] { "ngc", "wii", "nds", "3ds" })
+            foreach (var slot in PlatformControllers.For(platform).Slots)
+                Assert.False(string.IsNullOrWhiteSpace(slot.Label), $"{platform}/{slot.Id}");
+        // no two controls of a controller are drawn in the same place
+        foreach (var platform in new[] { "nes", "snes", "n64", "genesis", "psx", "ngc", "wii", "nds", "3ds" })
+        {
+            var slots = PlatformControllers.For(platform).Slots;
+            Assert.Equal(slots.Count, slots.Select(s => s.Default).Distinct().Count());
+        }
+    }
+
+    [Fact]
+    public void Defaults_put_each_platform_control_where_it_sits_on_the_pad_whatever_the_pad_has_printed_on_it()
+    {
+        // an Xbox pad's A is at the bottom and its B at the right, however the player's pad is labelled
+        var xbox = ControllerMap.For(new AppSettings(), Pad, "xbox360");
+        Assert.Equal(PadControl.South, xbox["xa"]);
+        Assert.Equal(PadControl.East, xbox["xb"]);
+        Assert.Equal(PadControl.West, xbox["xx"]);
+        Assert.Equal(PadControl.North, xbox["xy"]);
+        // a Nintendo pad's A is at the right and its B at the bottom
+        var snes = ControllerMap.For(new AppSettings(), Pad, "snes");
+        Assert.Equal(PadControl.East, snes["a"]);
+        Assert.Equal(PadControl.South, snes["b"]);
+    }
 }
