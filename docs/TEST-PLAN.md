@@ -367,9 +367,9 @@ Needs a PSP game folder on the RomM server with a `dlc` subfolder holding the pa
 
 ## 15. Feedback and reports
 
-Needs the reports service running (for example `dotnet run --project src/RommClient.AppHost`) and `"ReportsUrl": "http://localhost:5080"` in `app.json`. Without that setting none of these options exist.
+By default reports go to `https://api-romm-client.ijacks.co.uk`, which needs the service deployed. To try it against a local service (for example `dotnet run --project src/RommClient.AppHost`) set `"ReportsUrl": "http://localhost:5080"` in `app.json`. `"ReportsUrl": "off"` removes these options.
 
-- [ ] 15.1 With no `ReportsUrl`, the menu has no **Send feedback** or **Report a problem**, and a failure dialog has only **OK**. With it set, the menu has both and a failure dialog also has **Send error report**.
+- [ ] 15.1 With `"ReportsUrl": "off"`, the menu has no **Send feedback** or **Report a problem**, and a failure dialog has only **OK**. Without it (or with an address) the menu has both and a failure dialog also has **Send error report**. An `http` address that isn't this computer is treated as off.
 - [ ] 15.2 Menu → **Send feedback**: pick a rating (or *No rating*), type a message, choose whether to add an email address, and the review lists the rating, message, version and system. **Cancel** or closing it sends nothing; **Send** shows *Sent* with a reference. The report is in the `reports` table.
 - [ ] 15.3 Menu → **Report a problem**: title, what happened, optional steps, whether to include what the app has been doing, optional email. The review shows all of it (and the recent activity if included), says an issue is also opened in the private tracker and that the email is not put in it. After **Send** the row is in the database with `Forward = 1` (waiting), or `2` with an issue number once a GitHub token is set.
 - [ ] 15.4 Cause a failure (for example `retroarch.exe` renamed so a game fails, or an unreachable server) and choose **Send error report**: the review shows the message, platform and emulator, with your server address, user name and folders replaced by `[server]`, `[user]` and `~`. **Add a note** adds your words. Closing sends nothing.

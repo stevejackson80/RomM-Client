@@ -33,7 +33,7 @@ public sealed class AppSettings
     public bool CheckForUpdates { get; set; } = true;
     /// <summary>
     /// Where error reports, feedback and problem reports go (a web address, https, or http to this computer). Empty: the built-in
-    /// address, if there is one. With none, the app does not offer to send reports.
+    /// address. "off" turns reporting off: the app then offers no way to send a report.
     /// </summary>
     public string ReportsUrl { get; set; } = "";
     /// <summary>The version the player chose to ignore: it is not offered again by the start-up check (a newer one is).</summary>

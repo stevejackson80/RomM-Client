@@ -280,8 +280,9 @@ includes your library or saves. Every report carries the app version, your opera
 include a short list of what the app has been doing lately (kept in memory only, never in a file), and an email address if you want a
 reply (kept private, and not put in the issue tracker). The privacy page of the website says the same.
 
-The options appear only when the app knows where to send reports: set `ReportsUrl` in `app.json` in the data folder (for example
-`"ReportsUrl": "https://example.org"`; `http` is accepted only for this computer, such as `http://localhost:5080` for development).
+Reports go to the project's reports service (`https://api-romm-client.ijacks.co.uk`). To send them somewhere else, or not at all, set
+`ReportsUrl` in `app.json` in the data folder: another address (`https`; `http` is accepted only for this computer, such as
+`http://localhost:5080` for development), or `"off"` to remove the report options from the app.
 
 ## Website and reports service
 

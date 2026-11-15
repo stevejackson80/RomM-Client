@@ -20,7 +20,7 @@ public sealed class AccountMenuTests : IDisposable
     {
         Directory.CreateDirectory(_root);
         var file = Path.Combine(_root, "settings.json");
-        var s = new AppSettings { ServerUrl = "http://127.0.0.1:9", Username = "alice", AutoSyncOnStart = false, CheckForUpdates = false, Fullscreen = false };
+        var s = new AppSettings { ServerUrl = "http://127.0.0.1:9", Username = "alice", AutoSyncOnStart = false, CheckForUpdates = false, Fullscreen = false, ReportsUrl = "off" };
         s.SetSecret("pw");
         new SettingsStore(file).Save(s);
 
