@@ -1,0 +1,201 @@
+@page "/features"
+
+<PageTitle>Features: RomM Client</PageTitle>
+
+<section class="wrap page-head">
+    <p class="eyebrow">Features</p>
+    <h1>Everything between your library and the game.</h1>
+    <p class="lead">A closer look at what RomM Client does, using the real app on a made-up library.</p>
+    <ul class="toc">
+        <li><a href="#browse">Browse</a></li>
+        <li><a href="#couch">Controller and keyboard</a></li>
+        <li><a href="#play">Playing</a></li>
+        <li><a href="#emulators">Emulators</a></li>
+        <li><a href="#saves">Saves</a></li>
+        <li><a href="#profiles">Profiles</a></li>
+        <li><a href="#options">Game options</a></li>
+        <li><a href="#updates">Updates and DLC</a></li>
+        <li><a href="#offline">Downloads and offline</a></li>
+        <li><a href="#extras">Discord, sound and more</a></li>
+        <li><a href="#app-updates">Keeping the app current</a></li>
+        <li><a href="#feedback">Feedback and privacy</a></li>
+    </ul>
+</section>
+
+<div class="wrap">
+    <section id="browse" class="feature">
+        <div class="split">
+            <div class="split-text">
+                <h2>Browse your library</h2>
+                <p>The <strong>Home</strong> page shows what you played recently, games recommended from your history, and your collections. <strong>Platforms</strong> are grouped by manufacturer, each with its icon and how many games it holds. Pick one and you get its games as a grid of covers.</p>
+                <ul class="checks">
+                    <li><strong>Search</strong> from the controller with the on-screen keyboard, or just type.</li>
+                    <li><strong>Jump by letter</strong> with the shoulder buttons in a long list.</li>
+                    <li>Cover art, play time, status and your rating, in step with your RomM server.</li>
+                    <li><strong>Collections</strong> from RomM, including the ones you made there.</li>
+                    <li>The last sync is kept, so you can still browse when the server is off.</li>
+                </ul>
+            </div>
+            <Shot Name="platforms" Alt="The Platforms page with consoles grouped by manufacturer." Caption="Platforms, grouped by manufacturer." />
+        </div>
+        <div class="gallery">
+            <Shot Name="games" Alt="A platform's game list with the details of the highlighted game." Caption="A platform's games. The highlighted one shows its details, with Downloaded and Soundtrack markers." />
+            <Shot Name="collections" Alt="The Collections page." Caption="Collections from your server." />
+        </div>
+    </section>
+
+    <section id="couch" class="feature">
+        <div class="split reverse">
+            <div class="split-text">
+                <h2>Made for a controller</h2>
+                <p>Every screen works from the sofa. The hints along the bottom change to match the controller you are holding, with Xbox or PlayStation button names, and the keyboard works just as well.</p>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Controller</th><th>Keyboard</th><th>Does</th></tr></thead>
+                        <tbody>
+                            <tr><td>D-pad</td><td>Arrow keys</td><td>Move around</td></tr>
+                            <tr><td>A / Cross</td><td><kbd>Enter</kbd></td><td>Select</td></tr>
+                            <tr><td>B / Circle</td><td><kbd>Esc</kbd></td><td>Back</td></tr>
+                            <tr><td>X / Square</td><td><kbd>F3</kbd></td><td>Search</td></tr>
+                            <tr><td>Y / Triangle</td><td><kbd>F4</kbd></td><td>Game options</td></tr>
+                            <tr><td>LB / RB</td><td><kbd>PgUp</kbd> / <kbd>PgDn</kbd></td><td>Jump by letter</td></tr>
+                            <tr><td>R2</td><td><kbd>F6</kbd></td><td>Play or pause the soundtrack</td></tr>
+                            <tr><td>Start</td><td><kbd>F10</kbd></td><td>Menu</td></tr>
+                            <tr><td></td><td><kbd>F11</kbd></td><td>Fullscreen on or off</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <Shot Name="menu" Alt="The main menu opened over the home page." Caption="The menu: users, settings, updates, feedback and exit." />
+        </div>
+    </section>
+
+    <section id="play" class="feature">
+        <div class="split">
+            <div class="split-text">
+                <h2>Press play</h2>
+                <p>Choosing a game does everything in order: it makes sure the emulator is installed, downloads the game if it is not already on this computer, brings your saves up to date, and starts it fullscreen.</p>
+                <p>While the game runs, RomM Client shows a calm screen with the game's name, the emulator, and your total play time. When you close the game, your saves are sent back to the server and you are returned to where you were.</p>
+                <ul class="checks">
+                    <li>Progress is shown for each step, with a clear message if something needs your attention.</li>
+                    <li>Total play time and last played are kept for every game, per profile.</li>
+                    <li>Resume where you left off with RetroArch, DuckStation and PCSX2.</li>
+                </ul>
+            </div>
+            <Shot Name="playing" Alt="The playing screen showing the game, emulator, play time and last played." Caption="The screen shown while a game is running." />
+        </div>
+    </section>
+
+    <section id="emulators" class="feature">
+        <div class="split reverse">
+            <div class="split-text">
+                <h2>Emulators, set up for you</h2>
+                <p>The first time you play a system, RomM Client downloads the right emulator from its official source and configures it for fullscreen, controller use. BIOS and firmware files come from your RomM server, so there is nothing to hunt for.</p>
+                <p>You are not locked in. Each emulator has a short list of settings you can change from the game's options, and the app remembers them.</p>
+                <p><a class="more" href="/platforms">Which emulator plays what &rarr;</a></p>
+            </div>
+            <Shot Name="emulator-options" Alt="The emulator options list for a PlayStation 3 game." Caption="A few settings for the emulator, chosen per system." />
+        </div>
+    </section>
+
+    <section id="saves" class="feature">
+        <div class="split">
+            <div class="split-text">
+                <h2>Saves that follow you</h2>
+                <p>Saves and save states are stored on your RomM server. Before a game starts they are brought up to date, and when you finish they are sent back. Play on the living room PC tonight and carry on from the laptop tomorrow.</p>
+                <ul class="checks">
+                    <li>Nothing to configure: it happens around every play session.</li>
+                    <li>Saves and save states belong to the emulator that made them, so each emulator keeps its own.</li>
+                    <li>Resume points can be switched on or off for a whole platform or for a single game.</li>
+                </ul>
+            </div>
+            <Shot Name="home" Alt="The home page, showing recently played games." Caption="Recently played games are always one press away." />
+        </div>
+    </section>
+
+    <section id="profiles" class="feature">
+        <div class="split reverse">
+            <div class="split-text">
+                <h2>Everyone gets their own profile</h2>
+                <p>One computer can hold several users and several servers. Each profile has its own library view, play history, progress and settings, and shows the picture from RomM.</p>
+                <p>A <strong>Who's playing?</strong> screen opens the app, even if there is only one profile, so the right person is always in. Only the owner of a profile can remove it.</p>
+            </div>
+            <Shot Name="who" Alt="The Who's playing screen with three profiles." Caption="Choose who is playing when the app starts." />
+        </div>
+    </section>
+
+    <section id="options" class="feature">
+        <div class="split">
+            <div class="split-text">
+                <h2>Game options</h2>
+                <p>Press the options button on any game to see everything you can do with it: play, download or remove it, change its status and rating, pick the emulator, set emulator options, or manage updates and DLC.</p>
+                <p>Long lists scroll, so it works on small screens and handheld PCs as well as on a television.</p>
+            </div>
+            <Shot Name="options" Alt="The options list for a game." Caption="Everything for a game in one list." />
+        </div>
+    </section>
+
+    <section id="updates" class="feature">
+        <div class="split reverse">
+            <div class="split-text">
+                <h2>Game updates and DLC</h2>
+                <p>For PlayStation 3, RomM Client can find the official update for a game and install it into the emulator, or use update files you keep on your RomM server. For emulators that support downloadable content, such as PSP games, DLC kept with the game on your server is downloaded and installed alongside it.</p>
+                <p>You are told what is found, what will be downloaded and how big it is before anything happens, and a failed upload to the server never stops a game that installed correctly.</p>
+            </div>
+            <Shot Name="options-updates" Alt="The game options showing the game updates entry." Caption="Game updates, listed with the game's other options." />
+        </div>
+    </section>
+
+    <section id="offline" class="feature">
+        <div class="split">
+            <div class="split-text">
+                <h2>Downloads and offline</h2>
+                <p>Download a game or an emulator before you want to play it, then remove it again to free space. The Games list shows which games are on this computer, and the last sync of your library can be browsed with no connection at all.</p>
+                <ul class="checks">
+                    <li>Games that were deleted from your server are cleaned from the local copy.</li>
+                    <li>Soundtracks can be saved for offline listening from a game's options.</li>
+                </ul>
+            </div>
+            <Shot Name="games" Alt="A games list with downloaded games marked." Caption="Downloaded games are marked in the list." />
+        </div>
+    </section>
+
+    <section id="extras" class="feature">
+        <h2>Discord, sound and the details</h2>
+        <div class="pillars">
+            <article class="pillar"><h3>Discord status</h3><p>Optionally show what you are playing, with the platform and the emulator, on Discord. Off unless you switch it on.</p></article>
+            <article class="pillar"><h3>Soundtracks</h3><p>Games with a soundtrack on your server play it while you browse. Press R2 or F6 to pause and resume it.</p></article>
+            <article class="pillar"><h3>Fullscreen or windowed</h3><p>It starts fullscreen for a television and can be windowed for a desktop. F11 switches between them.</p></article>
+            <article class="pillar"><h3>Secure by default</h3><p>Your RomM login or API token is stored encrypted on your computer and sent only to your own server.</p></article>
+        </div>
+    </section>
+
+    <section id="app-updates" class="feature">
+        <div class="split">
+            <div class="split-text">
+                <h2>Keeps itself current</h2>
+                <p>RomM Client checks for new versions and, when one is out, tells you what changed before it installs anything. You choose when to update, and a check costs nothing if there is nothing new.</p>
+                <p>Windows updates replace the installed copy in place, and a portable copy stays portable.</p>
+            </div>
+            <Shot Name="update" Alt="The update dialog listing what is new in a version." Caption="You see what changed before anything is installed." />
+        </div>
+    </section>
+
+    <section id="feedback" class="feature">
+        <div class="split reverse">
+            <div class="split-text">
+                <h2>Feedback and problem reports, on your terms</h2>
+                <p>If something goes wrong, or you just want to say something nice, you can send feedback or report a problem from the menu. You see exactly what will be sent before you choose to send it, and nothing is ever sent automatically.</p>
+                <p><a class="more" href="/privacy">How reports are handled &rarr;</a></p>
+            </div>
+            <Shot Name="feedback" Alt="The feedback review screen showing the message and the information that will be sent." Caption="Review exactly what is sent, then choose." />
+        </div>
+    </section>
+</div>
+
+<section class="section band cta-band">
+    <div class="wrap">
+        <h2>Try it with your own library.</h2>
+        <p class="actions"><a class="button primary big" href="/download">Download</a><a class="button big" href="/getting-started">Getting started</a></p>
+    </div>
+</section>

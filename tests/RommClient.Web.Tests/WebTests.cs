@@ -114,6 +114,70 @@ public sealed class PageTests : IDisposable
         Assert.Contains("nothing is sent until you choose Send", html);
     }
 
+    public static TheoryData<string> AllPages => ["/", "/features", "/platforms", "/getting-started", "/download", "/feedback", "/privacy"];
+
+    [Theory]
+    [MemberData(nameof(AllPages))]
+    public async Task Every_page_has_the_theme_switch_the_navigation_and_the_app_icon(string path)
+    {
+        var html = await Page(path);
+        Assert.Contains("id=\"theme-toggle\"", html);
+        foreach (var link in new[] { "href=\"/features\"", "href=\"/platforms\"", "href=\"/getting-started\"", "href=\"/download\"" })
+            Assert.Contains(link, html);
+        Assert.Contains("img/icon-64", html);
+        Assert.DoesNotContain("\"icon.png\"", html);   // the old file that was never there
+    }
+
+    [Theory]
+    [MemberData(nameof(AllPages))]
+    public async Task Every_picture_script_and_stylesheet_a_page_points_at_exists(string path)
+    {
+        var html = await Page(path);
+        var urls = Regex.Matches(html, "(?:src|href)=\"(/?[^\"#:]+\\.(?:png|ico|js|css))\"").Select(m => m.Groups[1].Value).Distinct().ToList();
+        Assert.NotEmpty(urls);
+        foreach (var url in urls)
+        {
+            var response = await _http.GetAsync(url.StartsWith('/') ? url : "/" + url);
+            Assert.True(response.IsSuccessStatusCode, $"{path} points at {url}, which answered {(int)response.StatusCode}");
+        }
+    }
+
+    [Fact]
+    public async Task The_favicon_is_served()
+    {
+        var response = await _http.GetAsync("/favicon.ico");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_features_page_shows_real_screenshots_with_descriptions()
+    {
+        var html = await Page("/features");
+        Assert.True(Regex.Matches(html, "img/screens/[a-z-]+[^\"]*\\.png").Count >= 8, "expected the real screenshots on the features page");
+        Assert.Contains("Game updates and DLC", html);
+        Assert.Contains("Who's playing?", html);
+        Assert.DoesNotContain("class=\"mock", html);
+    }
+
+    [Fact]
+    public async Task The_platforms_and_getting_started_pages_explain_the_emulators_and_the_first_steps()
+    {
+        var platforms = await Page("/platforms");
+        Assert.Contains("DuckStation", platforms);
+        Assert.Contains("RPCS3", platforms);
+        var start = await Page("/getting-started");
+        Assert.Contains("Connect to your server", start);
+    }
+
+    [Fact]
+    public void The_stylesheet_has_light_and_dark_colours_and_follows_the_device_by_default()
+    {
+        var css = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "RommClient.Web", "wwwroot", "app.css"));
+        Assert.Contains("prefers-color-scheme: dark", css);
+        Assert.Contains(":root[data-theme=\"dark\"]", css);
+        Assert.Contains("data-theme=\"light\"", css);
+    }
+
     [Fact]
     public async Task An_unknown_page_is_a_friendly_404()
     {

@@ -3,14 +3,29 @@
 <header class="site-header">
     <div class="wrap bar">
         <a class="brand" href="/">
-            <img src="icon.png" alt="" width="32" height="32" />
+            <img src="@Assets["img/icon-64.png"]" alt="" width="32" height="32" />
             <span>RomM Client</span>
         </a>
-        <nav aria-label="Main">
-            <a href="/#features">Features</a>
-            <a href="/download">Download</a>
+        <nav class="nav" aria-label="Main">
+            <a href="/features">Features</a>
+            <a href="/platforms">Platforms</a>
+            <a href="/getting-started">Getting started</a>
             <a href="/feedback">Feedback</a>
-            <a href="/privacy">Privacy</a>
+            <a class="cta" href="/download">Download</a>
+            <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Colour theme: automatic (follows your device). Click for light." title="Colour theme">
+                <span class="when-system">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>
+                    <span class="label">Auto</span>
+                </span>
+                <span class="when-light">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+                    <span class="label">Light</span>
+                </span>
+                <span class="when-dark">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
+                    <span class="label">Dark</span>
+                </span>
+            </button>
         </nav>
     </div>
 </header>
@@ -21,13 +36,41 @@
 
 <footer class="site-footer">
     <div class="wrap">
-        <p>
-            RomM Client is an independent, unofficial app for <a href="https://romm.app" rel="noopener">RomM</a>. It is not made by or
-            affiliated with the RomM project. Game and console names belong to their owners. You need your own RomM server and your own games.
-        </p>
-        <p>
-            <a href="/download">Download</a> &middot; <a href="/feedback">Send feedback</a> &middot; <a href="/privacy">Privacy</a> &middot;
-            <a href="@RommClient.Web.Services.ReleaseFeed.ReleasesPage" rel="noopener">All releases</a>
+        <div class="footer-grid">
+            <div>
+                <a class="brand" href="/">
+                    <img src="@Assets["img/icon-64.png"]" alt="" width="32" height="32" />
+                    <span>RomM Client</span>
+                </a>
+                <p style="margin-top:0.8rem">Play your <a href="https://romm.app" rel="noopener">RomM</a> library from the couch, on Windows and Linux.</p>
+            </div>
+            <div>
+                <h4>The app</h4>
+                <ul>
+                    <li><a href="/">About</a></li>
+                    <li><a href="/features">Features</a></li>
+                    <li><a href="/platforms">Platforms and emulators</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Get it</h4>
+                <ul>
+                    <li><a href="/download">Download</a></li>
+                    <li><a href="/getting-started">Getting started</a></li>
+                    <li><a href="@RommClient.Web.Services.ReleaseFeed.ReleasesPage" rel="noopener">All releases</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Help</h4>
+                <ul>
+                    <li><a href="/feedback">Send feedback</a></li>
+                    <li><a href="/privacy">Privacy</a></li>
+                </ul>
+            </div>
+        </div>
+        <p class="legal">
+            RomM Client is an independent, unofficial app for RomM. It is not made by or affiliated with the RomM project. Game and console names
+            belong to their owners. You need your own RomM server and your own games.
         </p>
     </div>
 </footer>

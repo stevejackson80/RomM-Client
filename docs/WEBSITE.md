@@ -42,6 +42,31 @@ dotnet user-secrets set "GitHub:Token" "<token>" --project src/RommClient.AppHos
 
 Without one, reports are stored and issues wait (they are opened later if a token is added).
 
+## The pages, colours, icons and screenshots
+
+Pages: Home (about the app), Features, Platforms, Getting started (with a short FAQ), Download, Feedback and Privacy.
+
+**Colour theme.** The site follows the device's light or dark setting by default. The header button cycles Auto, Light and Dark; the choice is
+kept in the browser (`localStorage`) and applied by `wwwroot/theme.js` in the page head so there is no flash. The colours are CSS variables at
+the top of `wwwroot/app.css`.
+
+**Icons.** The site's icons are made from the app's own icon (`src/RommFrontend.Desktop/Assets/app-1024.png`). To remake them:
+
+```powershell
+./tools/make-web-icons.ps1
+```
+
+**Screenshots.** The pictures in `wwwroot/img/screens` are the real app drawn headlessly on a made-up library
+(`tests/RommFrontend.Desktop.Tests/DemoLibrary.cs`: invented games, covers and people, so nothing real is shown). Remake them after the
+app's screens change:
+
+```powershell
+$env:ROMM_WEBSITE_SCREENSHOTS = "src/RommClient.Web/wwwroot/img/screens"
+dotnet test tests/RommFrontend.Desktop.Tests --filter WebsiteScreenshots
+```
+
+The tests check that every picture, script and stylesheet a page points at exists.
+
 ## The Download page
 
 It reads `releases.json` (kept in the releases repository by the *Update list* workflow: after every release, every hour, or by hand) and

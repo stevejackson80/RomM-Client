@@ -79,8 +79,11 @@ public sealed class ReportService
         return uri.Scheme == Uri.UriSchemeHttp && (uri.IsLoopback || uri.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)) ? uri : null;
     }
 
+    /// <summary>Lets a test (or the website's screenshots) say what the system is, instead of this computer.</summary>
+    internal Func<ClientInfo>? ClientOverride { get; set; }
+
     /// <summary>The app version, system and processor that go in every report. Nothing that names the player.</summary>
-    public ClientInfo Client() => new()
+    public ClientInfo Client() => ClientOverride?.Invoke() ?? new()
     {
         AppVersion = UpdateService.CurrentVersion,
         Os = Fit(RuntimeInformation.OSDescription, ReportLimits.Os) ?? "",

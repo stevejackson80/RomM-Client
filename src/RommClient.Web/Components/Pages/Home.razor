@@ -4,101 +4,147 @@
 <PageTitle>RomM Client: play your RomM library from the couch</PageTitle>
 
 <section class="hero">
-    <div class="wrap hero-grid">
-        <div>
-            <p class="eyebrow">For Windows and Linux</p>
-            <h1>Your RomM library, on the big screen.</h1>
+    <div class="wrap">
+        <p class="eyebrow">For Windows and Linux</p>
+        <h1>Your RomM library, on the big screen.</h1>
+        <p class="lead">
+            RomM Client is a fullscreen, controller-friendly front end for your <a href="https://romm.app" rel="noopener">RomM</a> server.
+            Pick a game and press play. The emulator, the game files and your saves are taken care of.
+        </p>
+        <p class="actions">
+            <a class="button primary big" href="/download">Download@(Choices?.Primary is { } l ? $" {l.Version}" : "")</a>
+            <a class="button big" href="/features">See the features</a>
+        </p>
+        @if (Choices is { Stable: null, Preview: not null })
+        {
+            <p class="note">Currently released as a pre-release for testing.</p>
+        }
+        else if (Choices is { Stable: not null, Preview: { } newer })
+        {
+            <p class="note">A newer pre-release, @newer.Version, is also <a href="/download">available</a> for testing.</p>
+        }
+    </div>
+    <div class="hero-shot">
+        <Shot Name="home" Eager="true" Alt="The RomM Client home page: recently played games, recommendations and your collections, with a controller button guide along the bottom." />
+    </div>
+</section>
+
+<section class="section">
+    <div class="wrap">
+        <div class="center">
+            <p class="eyebrow">What it is</p>
+            <h2>A console-style front end for a server you already run.</h2>
             <p class="lead">
-                RomM Client is a fullscreen, controller-friendly front end for your <a href="https://romm.app" rel="noopener">RomM</a> server.
-                Pick a game, press play. The emulator, the game and your saves are taken care of.
+                RomM keeps your game library tidy on your own server. RomM Client turns it into something you can sit back and use from the sofa:
+                big covers, no mouse, no file shuffling and no emulator set-up.
             </p>
-            <p class="actions">
-                <a class="button primary" href="/download">Download@(Choices?.Primary is { } l ? $" {l.Version}" : "")</a>
-                <a class="button" href="#features">See what it does</a>
-            </p>
-            @if (Choices is { Stable: null, Preview: not null })
-            {
-                <p class="note">Currently released as a pre-release for testing.</p>
-            }
-            else if (Choices is { Stable: not null, Preview: { } newer })
-            {
-                <p class="note">A newer pre-release, @newer.Version, is also <a href="/download">available</a> for testing.</p>
-            }
         </div>
-        <div class="mock" aria-hidden="true">
-            <div class="mock-top"><span>Platforms</span><span class="dim">Nintendo &middot; Sega &middot; Sony</span></div>
-            <div class="mock-row">
-                <div class="tile hot"><b>N</b>Nintendo</div>
-                <div class="tile"><b>S</b>Sega</div>
-                <div class="tile"><b>P</b>Sony</div>
-                <div class="tile"><b>X</b>Microsoft</div>
-            </div>
-            <div class="mock-card">
-                <div class="art">&#9654;</div>
-                <div>
-                    <div class="line w60"></div>
-                    <div class="line w40 dim"></div>
-                    <div class="chips"><span>Downloaded</span><span>Resume</span><span>Saves synced</span></div>
-                </div>
-            </div>
-            <div class="mock-hints"><span>A Choose</span><span>B Back</span><span>Y Search</span><span>X Options</span></div>
+        <div class="pillars" style="margin-top:2.2rem">
+            <article class="pillar">
+                <div class="icon-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01" /><path d="M17.3 5H6.7a4 4 0 0 0-3.9 3.2l-1.2 6A3 3 0 0 0 4.5 18c1 0 1.9-.5 2.4-1.3L8 15h8l1.1 1.7c.5.8 1.4 1.3 2.4 1.3a3 3 0 0 0 2.9-3.8l-1.2-6A4 4 0 0 0 17.3 5z" /></svg></div>
+                <h3>Made for the couch</h3>
+                <p>Drive everything with an Xbox or PlayStation controller, the keyboard or a mouse. The on-screen hints use the button names of the pad you are holding.</p>
+            </article>
+            <article class="pillar">
+                <div class="icon-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3l14 9-14 9z" /></svg></div>
+                <h3>Press play</h3>
+                <p>The right emulator is downloaded from its official source and configured the first time you need it. Games download when you play them, or ahead of time.</p>
+            </article>
+            <article class="pillar">
+                <div class="icon-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.6 1.5A4 4 0 0 0 6.5 19z" /></svg></div>
+                <h3>Saves that follow you</h3>
+                <p>Saves and save states live on your RomM server and are brought up to date before you play, so any computer picks up where you left off.</p>
+            </article>
+            <article class="pillar">
+                <div class="icon-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20" /></svg></div>
+                <h3>Everyone gets a profile</h3>
+                <p>Several people and servers can share one computer, each with their own library, history and progress, and their picture from RomM.</p>
+            </article>
         </div>
     </div>
 </section>
 
-<section id="features" class="wrap section">
-    <h2>What it does</h2>
-    <div class="grid">
-        <article>
-            <h3>Made for the couch</h3>
-            <p>A fullscreen interface you can drive with an Xbox or PlayStation controller, the keyboard or the mouse, with the button names of the pad you are holding.</p>
-        </article>
-        <article>
-            <h3>Your whole RomM library</h3>
-            <p>Platforms grouped by manufacturer, collections, search, cover art, play time and your status and ratings, all kept in step with your server. The last sync can be browsed offline.</p>
-        </article>
-        <article>
-            <h3>Emulators set up for you</h3>
-            <p>The first time you play, the right emulator is downloaded from its official source and configured: RetroArch and its cores, DuckStation, PCSX2, PPSSPP, Dolphin, melonDS, Azahar, Cemu, RPCS3, xemu and Xenia. BIOS and firmware come from your RomM server.</p>
-        </article>
-        <article>
-            <h3>Saves that follow you</h3>
-            <p>Saves and save states are kept on your RomM server and brought up to date before you play, so you pick up where you left off on any computer. Resume points where the emulator allows.</p>
-        </article>
-        <article>
-            <h3>Everyone gets their own profile</h3>
-            <p>Several users and servers on one computer, each with their own library, history and progress, and the picture from RomM. A "Who's playing?" screen opens the app.</p>
-        </article>
-        <article>
-            <h3>Updates and extra content</h3>
-            <p>Find and install PlayStation 3 game updates, and fetch downloadable content kept with a game on your server. Game soundtracks play while you browse.</p>
-        </article>
-        <article>
-            <h3>Download ahead of time</h3>
-            <p>Download an emulator or a game before you want to play it, and remove it again to free space. Games that were deleted from your server are cleaned up for you.</p>
-        </article>
-        <article>
-            <h3>Stays out of your way</h3>
-            <p>Optional Discord status, automatic updates you control, and a short list of settings for each emulator. Nothing about you is sent anywhere unless you choose to report a problem.</p>
-        </article>
+<section class="section band">
+    <div class="wrap">
+        <div class="split">
+            <div class="split-text">
+                <p class="eyebrow">Browse</p>
+                <h2>Your whole library, organised the way you think of it.</h2>
+                <p>Platforms are grouped by manufacturer, with your recent games, recommendations and collections on the home page. Search from the controller, jump by letter, and see cover art, play time, status and ratings, all kept in step with your server.</p>
+                <ul class="checks">
+                    <li>Home, Platforms, Collections and a Games list that scales to thousands of titles.</li>
+                    <li>The last sync can be browsed offline.</li>
+                </ul>
+                <a class="more" href="/features#browse">More about browsing &rarr;</a>
+            </div>
+            <Shot Name="platforms" Alt="The Platforms page: consoles grouped by manufacturer, each with its icon and game count." />
+        </div>
     </div>
 </section>
 
-<section class="band">
-    <div class="wrap band-grid">
-        <div>
-            <h2>What you need</h2>
-            <ul class="ticks">
-                <li>A RomM server of your own, with your games on it.</li>
-                <li>Windows 10 or 11, or a 64-bit Linux computer.</li>
-                <li>A controller if you want the couch experience; a keyboard and mouse work too.</li>
-            </ul>
+<section class="section">
+    <div class="wrap">
+        <div class="split reverse">
+            <div class="split-text">
+                <p class="eyebrow">Play</p>
+                <h2>From the cover to the game in one press.</h2>
+                <p>Select a game and RomM Client finds the emulator, fetches anything missing, syncs your saves and launches it fullscreen. While you play, a friendly screen shows what it is doing, and an optional Discord status shows what you are playing.</p>
+                <ul class="checks">
+                    <li>Emulators installed and configured for you, with BIOS and firmware taken from your server.</li>
+                    <li>Resume where you left off, on the emulators that support it.</li>
+                </ul>
+                <a class="more" href="/features#play">More about playing &rarr;</a>
+            </div>
+            <Shot Name="playing" Alt="The playing screen: the game's name, the emulator in use, play time and last played." />
         </div>
-        <div>
-            <h2>Found a problem?</h2>
-            <p>You can report a problem or send feedback from the app or this website. Reports are only ever sent when you choose to, and you see what goes in them first.</p>
-            <p><a class="button" href="/feedback">Send feedback</a> <a class="button" href="/privacy">How reports are handled</a></p>
+    </div>
+</section>
+
+<section class="section band">
+    <div class="wrap">
+        <div class="center">
+            <p class="eyebrow">Getting going</p>
+            <h2>Three steps to the first game.</h2>
         </div>
+        <ol class="steps">
+            <li>
+                <h3>Install</h3>
+                <p>Download the installer for Windows or the AppImage for Linux. Nothing else is needed first.</p>
+            </li>
+            <li>
+                <h3>Connect</h3>
+                <p>Enter your RomM server address and log in, or paste an API token. Your details are stored encrypted on your computer.</p>
+            </li>
+            <li>
+                <h3>Play</h3>
+                <p>Choose a game. The emulator and the game download, and it starts. That is it.</p>
+            </li>
+        </ol>
+        <p class="center" style="margin-top:1.5rem"><a class="more" href="/getting-started">Read the getting started guide &rarr;</a></p>
+    </div>
+</section>
+
+<section class="section">
+    <div class="wrap center">
+        <p class="eyebrow">Many systems</p>
+        <h2>From the NES to the PlayStation 3.</h2>
+        <p class="lead">Every system your RomM server holds can be played, using the emulator best suited to it.</p>
+        <ul class="chips">
+            <li>NES</li><li>SNES</li><li>Nintendo 64</li><li>Game Boy family</li><li>GameCube</li><li>Wii</li><li>Wii U</li><li>3DS</li><li>DS</li>
+            <li>Master System</li><li>Genesis</li><li>Dreamcast</li><li>PlayStation</li><li>PlayStation 2</li><li>PlayStation 3</li><li>PSP</li><li>Xbox</li><li>Xbox 360</li>
+        </ul>
+        <p style="margin-top:1.5rem"><a class="more" href="/platforms">See the platforms and emulators &rarr;</a></p>
+    </div>
+</section>
+
+<section class="section band cta-band">
+    <div class="wrap">
+        <h2>Ready to try it?</h2>
+        <p class="lead">Free to download. You bring your own RomM server and your own games.</p>
+        <p class="actions">
+            <a class="button primary big" href="/download">Download@(Choices?.Primary is { } p ? $" {p.Version}" : "")</a>
+            <a class="button big" href="/feedback">Send feedback</a>
+        </p>
     </div>
 </section>
 

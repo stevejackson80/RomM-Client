@@ -1,0 +1,18 @@
+<figure class="shot">
+    <div class="shot-frame"><img src="@Assets["img/screens/" + Name + ".png"]" alt="@Alt" width="1600" height="@Height" loading="@(Eager ? "eager" : "lazy")" decoding="async" /></div>
+    @if (Caption is { Length: > 0 })
+    {
+        <figcaption>@Caption</figcaption>
+    }
+</figure>
+
+@code {
+    /// <summary>The file name (without .png) in wwwroot/img/screens.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter, EditorRequired] public string Alt { get; set; } = "";
+    [Parameter] public string? Caption { get; set; }
+    [Parameter] public bool Eager { get; set; }
+
+    // options pictures are taken on a taller window.
+    private int Height => Name.StartsWith("options") || Name == "emulator-options" ? 1080 : 900;
+}
