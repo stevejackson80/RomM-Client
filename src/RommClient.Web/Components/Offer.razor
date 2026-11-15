@@ -1,0 +1,36 @@
+<p class="lead">
+    Version <strong>@Release.Version</strong>
+    @if (Release.Published != default)
+    {
+        <span class="dim">, released @Release.Published.ToString("d MMMM yyyy")</span>
+    }
+    @if (Release.Prerelease)
+    {
+        <span class="badge">pre-release</span>
+    }
+</p>
+
+<div class="downloads">
+    @if (Release.Windows is { } windows)
+    {
+        <a class="download" href="@windows.Url">
+            <strong>Windows</strong>
+            <span>Installer (.exe) @Size(windows.Size)</span>
+        </a>
+    }
+    @if (Release.Linux is { } linux)
+    {
+        <a class="download" href="@linux.Url">
+            <strong>Linux</strong>
+            <span>AppImage (x86-64) @Size(linux.Size)</span>
+        </a>
+    }
+</div>
+<p><a href="@Release.Url" rel="noopener">Release notes and checksums</a></p>
+
+@code {
+    [Parameter, EditorRequired]
+    public LatestRelease Release { get; set; } = default!;
+
+    private static string Size(long bytes) => bytes <= 0 ? "" : $"({bytes / 1048576.0:0.#} MB)";
+}

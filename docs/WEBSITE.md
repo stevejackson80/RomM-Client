@@ -5,7 +5,7 @@ and `tests/RommClient.*`; the desktop app does not depend on any of it.
 
 | Project | What it is |
 |---|---|
-| `RommClient.Web` | The public website: a Blazor Web App using static server rendering (no JavaScript needed). Home, Download (reads the same `releases.json` the app uses to look for updates), Feedback form, Privacy. |
+| `RommClient.Web` | The public website: a Blazor Web App using static server rendering (no JavaScript needed). Home, Download, Feedback form, Privacy. The Download page reads the same `releases.json` the app uses to look for updates (see below). |
 | `RommClient.Api` | A minimal API. Takes error reports, feedback and problem reports; stores them in PostgreSQL; opens problem reports as GitHub issues. |
 | `RommClient.Contracts` | The report formats and their size limits, shared by the website, the API and (next) the app. Its JSON is source-generated, so the app, which is built ahead of time, can use it. |
 | `RommClient.ServiceDefaults` | Aspire's shared settings: health checks, telemetry, service discovery and resilient HTTP clients. |
@@ -41,6 +41,18 @@ dotnet user-secrets set "GitHub:Token" "<token>" --project src/RommClient.AppHos
 ```
 
 Without one, reports are stored and issues wait (they are opened later if a token is added).
+
+## The Download page
+
+It reads `releases.json` (kept in the releases repository by the *Update list* workflow: after every release, every hour, or by hand) and
+offers **the latest normal release** and **a newer pre-release** if there is one newer than that release; with no normal release yet it
+offers just the newest pre-release. The newest is found by **version number** (semantic versioning: `1.0.0` is newer than `1.0.0-rc.2`,
+which is newer than `1.0.0-rc.1`, and `0.10.0` is newer than `0.9.0`), never by its place in the list, and whether a release is a
+pre-release comes from its GitHub flag. A draft, a release with no installer or AppImage, and a tag that is not a version are ignored.
+
+A new release shows up within about ten minutes: the list file is rewritten when the release is published, GitHub's file cache can hold
+the old one for up to five minutes, and the website keeps its answer for three. If the list can't be read the page keeps showing the last
+answer it had, and with none it links to the releases page.
 
 ## The API
 

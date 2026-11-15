@@ -13,12 +13,16 @@
                 Pick a game, press play. The emulator, the game and your saves are taken care of.
             </p>
             <p class="actions">
-                <a class="button primary" href="/download">Download@(Latest is { } l ? $" {l.Version}" : "")</a>
+                <a class="button primary" href="/download">Download@(Choices?.Primary is { } l ? $" {l.Version}" : "")</a>
                 <a class="button" href="#features">See what it does</a>
             </p>
-            @if (Latest is { Prerelease: true })
+            @if (Choices is { Stable: null, Preview: not null })
             {
                 <p class="note">Currently released as a pre-release for testing.</p>
+            }
+            else if (Choices is { Stable: not null, Preview: { } newer })
+            {
+                <p class="note">A newer pre-release, @newer.Version, is also <a href="/download">available</a> for testing.</p>
             }
         </div>
         <div class="mock" aria-hidden="true">
@@ -99,7 +103,7 @@
 </section>
 
 @code {
-    private LatestRelease? Latest;
+    private Downloads? Choices;
 
-    protected override async Task OnInitializedAsync() => Latest = await Releases.GetLatestAsync();
+    protected override async Task OnInitializedAsync() => Choices = await Releases.GetAsync();
 }
