@@ -1,3 +1,4 @@
+using RommFrontend.Desktop.Services;
 using RommFrontend.Core.Emulators;
 using System.ComponentModel;
 using Avalonia;
@@ -637,7 +638,7 @@ public sealed partial class GamesView : UserControl, IView
         catch (Exception ex)
         {
             progress.Dispose();
-            await _host.ChoiceAsync("Couldn't download the game", ex.Message, "OK");
+            await _host.ShowProblemAsync("Couldn't download the game", ex.Message, ProblemInfo.For(_svc, g.Rom));
             return;
         }
         g.Cached = true;   // the tick beside it in the list
@@ -650,7 +651,7 @@ public sealed partial class GamesView : UserControl, IView
         catch (Exception ex)
         {
             progress.Dispose();
-            await _host.ChoiceAsync("The game downloaded, but its extra content didn't", ex.Message + "\n\nIt is tried again the next time the game starts.", "OK");
+            await _host.ShowProblemAsync("The game downloaded, but its extra content didn't", ex.Message + "\n\nIt is tried again the next time the game starts.", ProblemInfo.For(_svc, g.Rom));
         }
     }
 
@@ -848,7 +849,7 @@ public sealed partial class GamesView : UserControl, IView
             }
             catch (Exception ex)
             {
-                await _host.ChoiceAsync("Couldn't save to your server", ex.Message, "OK");
+                await _host.ShowProblemAsync("Couldn't save to your server", ex.Message);
             }
         }
     }

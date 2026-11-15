@@ -93,7 +93,7 @@ internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<Cance
         catch (OperationCanceledException) { return; }
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException)
         {
-            await ui.ChoiceAsync("Update failed", ex.Message, "OK");
+            await ui.ShowProblemAsync("Update failed", ex.Message);
             return;
         }
 
@@ -109,7 +109,7 @@ internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<Cance
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
-            await ui.ChoiceAsync("Update failed", ex.Message + $"\n\nThe download is kept at:\n{file}", "OK");
+            await ui.ShowProblemAsync("Update failed", ex.Message + $"\n\nThe download is kept at:\n{file}");
         }
     }
 }

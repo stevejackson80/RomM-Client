@@ -1,0 +1,105 @@
+﻿@page "/"
+@inject ReleaseFeed Releases
+
+<PageTitle>RomM Client: play your RomM library from the couch</PageTitle>
+
+<section class="hero">
+    <div class="wrap hero-grid">
+        <div>
+            <p class="eyebrow">For Windows and Linux</p>
+            <h1>Your RomM library, on the big screen.</h1>
+            <p class="lead">
+                RomM Client is a fullscreen, controller-friendly front end for your <a href="https://romm.app" rel="noopener">RomM</a> server.
+                Pick a game, press play. The emulator, the game and your saves are taken care of.
+            </p>
+            <p class="actions">
+                <a class="button primary" href="/download">Download@(Latest is { } l ? $" {l.Version}" : "")</a>
+                <a class="button" href="#features">See what it does</a>
+            </p>
+            @if (Latest is { Prerelease: true })
+            {
+                <p class="note">Currently released as a pre-release for testing.</p>
+            }
+        </div>
+        <div class="mock" aria-hidden="true">
+            <div class="mock-top"><span>Platforms</span><span class="dim">Nintendo &middot; Sega &middot; Sony</span></div>
+            <div class="mock-row">
+                <div class="tile hot"><b>N</b>Nintendo</div>
+                <div class="tile"><b>S</b>Sega</div>
+                <div class="tile"><b>P</b>Sony</div>
+                <div class="tile"><b>X</b>Microsoft</div>
+            </div>
+            <div class="mock-card">
+                <div class="art">&#9654;</div>
+                <div>
+                    <div class="line w60"></div>
+                    <div class="line w40 dim"></div>
+                    <div class="chips"><span>Downloaded</span><span>Resume</span><span>Saves synced</span></div>
+                </div>
+            </div>
+            <div class="mock-hints"><span>A Choose</span><span>B Back</span><span>Y Search</span><span>X Options</span></div>
+        </div>
+    </div>
+</section>
+
+<section id="features" class="wrap section">
+    <h2>What it does</h2>
+    <div class="grid">
+        <article>
+            <h3>Made for the couch</h3>
+            <p>A fullscreen interface you can drive with an Xbox or PlayStation controller, the keyboard or the mouse, with the button names of the pad you are holding.</p>
+        </article>
+        <article>
+            <h3>Your whole RomM library</h3>
+            <p>Platforms grouped by manufacturer, collections, search, cover art, play time and your status and ratings, all kept in step with your server. The last sync can be browsed offline.</p>
+        </article>
+        <article>
+            <h3>Emulators set up for you</h3>
+            <p>The first time you play, the right emulator is downloaded from its official source and configured: RetroArch and its cores, DuckStation, PCSX2, PPSSPP, Dolphin, melonDS, Azahar, Cemu, RPCS3, xemu and Xenia. BIOS and firmware come from your RomM server.</p>
+        </article>
+        <article>
+            <h3>Saves that follow you</h3>
+            <p>Saves and save states are kept on your RomM server and brought up to date before you play, so you pick up where you left off on any computer. Resume points where the emulator allows.</p>
+        </article>
+        <article>
+            <h3>Everyone gets their own profile</h3>
+            <p>Several users and servers on one computer, each with their own library, history and progress, and the picture from RomM. A "Who's playing?" screen opens the app.</p>
+        </article>
+        <article>
+            <h3>Updates and extra content</h3>
+            <p>Find and install PlayStation 3 game updates, and fetch downloadable content kept with a game on your server. Game soundtracks play while you browse.</p>
+        </article>
+        <article>
+            <h3>Download ahead of time</h3>
+            <p>Download an emulator or a game before you want to play it, and remove it again to free space. Games that were deleted from your server are cleaned up for you.</p>
+        </article>
+        <article>
+            <h3>Stays out of your way</h3>
+            <p>Optional Discord status, automatic updates you control, and a short list of settings for each emulator. Nothing about you is sent anywhere unless you choose to report a problem.</p>
+        </article>
+    </div>
+</section>
+
+<section class="band">
+    <div class="wrap band-grid">
+        <div>
+            <h2>What you need</h2>
+            <ul class="ticks">
+                <li>A RomM server of your own, with your games on it.</li>
+                <li>Windows 10 or 11, or a 64-bit Linux computer.</li>
+                <li>A controller if you want the couch experience; a keyboard and mouse work too.</li>
+            </ul>
+        </div>
+        <div>
+            <h2>Found a problem?</h2>
+            <p>You can report a problem or send feedback from the app or this website. Reports are only ever sent when you choose to, and you see what goes in them first.</p>
+            <p><a class="button" href="/feedback">Send feedback</a> <a class="button" href="/privacy">How reports are handled</a></p>
+        </div>
+    </div>
+</section>
+
+@code {
+    private LatestRelease? Latest;
+
+    protected override async Task OnInitializedAsync() => Latest = await Releases.GetLatestAsync();
+}

@@ -270,6 +270,25 @@ behind filters live as you type. The connect screen uses the same keyboard for t
 With a keyboard or mouse you type directly into the search box and get a dropdown of matches (Up/Down, then Enter).
 Every typed word must appear in the title, so "mario 3" finds "Super Mario Bros. 3".
 
+## Sending feedback and reports
+
+Menu → **Send feedback** and **Report a problem**, and a **Send error report** button on the failure dialogs (a download that failed, an
+emulator that closed unexpectedly, a sync or update that failed), send a report to the project's reports service. Nothing is ever sent by
+itself: each one asks for the details, then shows **everything that will be sent** and only goes when you choose Send (closing it sends
+nothing). Your server address, user names, passwords, computer name and folder names are taken out of the text first, and a report never
+includes your library or saves. Every report carries the app version, your operating system and processor type. A problem report can
+include a short list of what the app has been doing lately (kept in memory only, never in a file), and an email address if you want a
+reply (kept private, and not put in the issue tracker). The privacy page of the website says the same.
+
+The options appear only when the app knows where to send reports: set `ReportsUrl` in `app.json` in the data folder (for example
+`"ReportsUrl": "https://example.org"`; `http` is accepted only for this computer, such as `http://localhost:5080` for development).
+
+## Website and reports service
+
+The project website (Blazor) and the reports API (error reports, feedback and problem reports, sent only when a player asks) live
+beside the app in `src/RommClient.*`. Local development runs the site and the API in Docker through Aspire
+(`dotnet run --project src/RommClient.AppHost`), against a PostgreSQL server you point it at. Deployment is `deploy/docker-compose.yml`. See [docs/WEBSITE.md](docs/WEBSITE.md).
+
 ## Continuous integration
 
 GitHub Actions (`.github/workflows`), run on this repository's self-hosted runners (labels `self-hosted` + `Windows` or `Linux`

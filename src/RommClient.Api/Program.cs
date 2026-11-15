@@ -1,0 +1,105 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using RommClient.Api.Background;
+using RommClient.Api.Data;
+using RommClient.Api.GitHub;
+using RommClient.Api.Reports;
+using RommClient.Contracts;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.AddServiceDefaults();
+
+builder.Services.Configure<ReportOptions>(builder.Configuration.GetSection(ReportOptions.Section));
+builder.Services.Configure<GitHubOptions>(builder.Configuration.GetSection(GitHubOptions.Section));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ReportMapper>();
+
+// The same JSON the app writes (see ReportJson); anything else falls back to the usual rules.
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(0, ReportJson.Default));
+
+builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = ReportLimits.RequestBytes);
+
+var connection = builder.Configuration.GetConnectionString("reports");
+builder.Services.AddDbContext<ReportsDb>(o => o.UseNpgsql(connection));
+builder.Services.AddHealthChecks().AddDbContextCheck<ReportsDb>("database");
+
+// GitHub: the token stays on the server. With none set, issue reports are stored and wait.
+builder.Services.AddHttpClient<GitHubIssueClient>((sp, http) =>
+{
+    http.BaseAddress = new Uri("https://api.github.com/");
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("RommClient-Api");
+    http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+    http.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
+    http.Timeout = TimeSpan.FromSeconds(20);
+});
+builder.Services.AddTransient<IGitHubIssues>(sp => sp.GetRequiredService<GitHubIssueClient>());
+builder.Services.AddHostedService<IssueForwardingService>();
+builder.Services.AddHostedService<RetentionService>();
+
+// One sender may only send so many reports in a window; the sender is told when to try again.
+builder.Services.AddRateLimiter(limiter =>
+{
+    limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    limiter.AddPolicy(ReportEndpoints.RateLimitPolicy, context =>
+    {
+        var o = context.RequestServices.GetRequiredService<IOptions<ReportOptions>>().Value;
+        return RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = Math.Max(1, o.RateLimitPerWindow),
+            Window = TimeSpan.FromMinutes(Math.Max(1, o.RateLimitWindowMinutes)),
+            QueueLimit = 0,
+        });
+    });
+    limiter.OnRejected = (context, _) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait))
+            context.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString();
+        return ValueTask.CompletedTask;
+    };
+});
+
+if (builder.Configuration.GetValue<bool>($"{ReportOptions.Section}:{nameof(ReportOptions.TrustForwardedHeaders)}"))
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(o =>
+    {
+        o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        o.KnownIPNetworks.Clear();   // the API is only reachable through the proxy (see the compose file)
+        o.KnownProxies.Clear();
+    });
+}
+
+var app = builder.Build();
+
+if (builder.Configuration.GetValue<bool>($"{ReportOptions.Section}:{nameof(ReportOptions.TrustForwardedHeaders)}"))
+    app.UseForwardedHeaders();
+
+// Make sure the database is there and up to date before anything is accepted.
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<ReportsDb>();
+    if (db.Database.IsNpgsql()) await db.Database.MigrateAsync();
+    else await db.Database.EnsureCreatedAsync();   // tests use an in-memory database with no migrations
+}
+
+// A report is small: anything declared larger than the limit is refused before it is read (Kestrel enforces the same limit
+// for bodies that do not declare their size).
+app.Use(async (context, next) =>
+{
+    if (context.Request.ContentLength > ReportLimits.RequestBytes)
+    {
+        context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+        return;
+    }
+    await next();
+});
+
+app.UseRateLimiter();
+app.MapDefaultEndpoints();
+app.MapReportEndpoints();
+
+app.Run();
+
+/// <summary>Lets the tests start the API.</summary>
+public partial class Program;

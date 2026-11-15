@@ -1,0 +1,36 @@
+@page "/privacy"
+
+<PageTitle>Privacy: RomM Client</PageTitle>
+
+<section class="wrap section narrow prose">
+    <h1>Privacy</h1>
+    <p class="lead">RomM Client sends nothing about you anywhere unless you choose to send a report. This page says exactly what that means.</p>
+
+    <h2>The app</h2>
+    <ul class="ticks">
+        <li>It talks to <strong>your own RomM server</strong> and to the sites it downloads things from (emulators, game updates, release information on GitHub). It does not have an account system or analytics, and it does not track you.</li>
+        <li>Your server address, login and library stay on your computer. Passwords and API tokens are stored encrypted.</li>
+        <li>The optional Discord status is off until you turn it on, and shows the game and emulator only.</li>
+    </ul>
+
+    <h2>Reports you choose to send</h2>
+    <p>The app can send three kinds of report, <strong>only when you ask it to</strong>. Before anything is sent, the app shows you what will go.</p>
+    <ul class="ticks">
+        <li><strong>Error report.</strong> After something goes wrong you can choose to send it: a short title, what the app told you, optionally the end of the emulator's output, and which platform and emulator it was.</li>
+        <li><strong>Feedback.</strong> Your message and, if you give one, a rating.</li>
+        <li><strong>Problem report.</strong> A description of a problem, optionally the steps to repeat it and a short list of what the app has been doing lately (kept in memory only, never in a file). These are also opened as an issue on GitHub so they can be tracked, <em>without</em> your email address.</li>
+    </ul>
+    <p>Every report also carries the app version, your operating system and your processor type, so a problem can be matched to a version. That is all. The app also takes your server address, user names, passwords, computer name and folder names out of the text before showing it to you, and it never includes your library or saved games. Look at the review screen: nothing is sent until you choose Send, and you can close it to send nothing.</p>
+
+    <h2>Your email address</h2>
+    <p>Giving an email address is optional. It is only used to reply to you, is kept on our server, and is never put on GitHub or anywhere public.</p>
+
+    <h2>How long reports are kept</h2>
+    <p>Reports are deleted from our database after 90 days. An issue opened on GitHub is in the project's private issue tracker, where only its maintainer can see it, and stays there until it is closed or deleted. Ask through the feedback form if you want one removed.</p>
+
+    <h2>Protection against misuse</h2>
+    <p>To keep the service usable, the number of reports one network can send is limited, and your network address is looked at for that. It is not stored with the report.</p>
+
+    <h2>Questions</h2>
+    <p>Use the <a href="/feedback">feedback form</a>, and say you want a reply.</p>
+</section>

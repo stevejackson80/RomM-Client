@@ -365,6 +365,17 @@ Needs a PSP game folder on the RomM server with a `dlc` subfolder holding the pa
 - [ ] 14.3 Starting it again does not copy anything again, and works with the network unplugged (DLC already downloaded). If the server can't be reached and some DLC was never downloaded, the game still starts.
 - [ ] 14.4 A PSP game with no `dlc` folder behaves exactly as before. Other consoles are unchanged.
 
+## 15. Feedback and reports
+
+Needs the reports service running (for example `dotnet run --project src/RommClient.AppHost`) and `"ReportsUrl": "http://localhost:5080"` in `app.json`. Without that setting none of these options exist.
+
+- [ ] 15.1 With no `ReportsUrl`, the menu has no **Send feedback** or **Report a problem**, and a failure dialog has only **OK**. With it set, the menu has both and a failure dialog also has **Send error report**.
+- [ ] 15.2 Menu → **Send feedback**: pick a rating (or *No rating*), type a message, choose whether to add an email address, and the review lists the rating, message, version and system. **Cancel** or closing it sends nothing; **Send** shows *Sent* with a reference. The report is in the `reports` table.
+- [ ] 15.3 Menu → **Report a problem**: title, what happened, optional steps, whether to include what the app has been doing, optional email. The review shows all of it (and the recent activity if included), says an issue is also opened in the private tracker and that the email is not put in it. After **Send** the row is in the database with `Forward = 1` (waiting), or `2` with an issue number once a GitHub token is set.
+- [ ] 15.4 Cause a failure (for example `retroarch.exe` renamed so a game fails, or an unreachable server) and choose **Send error report**: the review shows the message, platform and emulator, with your server address, user name and folders replaced by `[server]`, `[user]` and `~`. **Add a note** adds your words. Closing sends nothing.
+- [ ] 15.5 Stop the reports service and try to send: the app says it can't be reached and offers **Try again** / **Close**; start it again and **Try again** sends. Sending more than 10 reports in 10 minutes says *You have sent a few reports just now*.
+- [ ] 15.6 Nothing is sent without choosing Send: watch the service's logs (or the `reports` table) while using the app normally, including after errors. It stays empty until you send something.
+
 ---
 
 ## Reporting

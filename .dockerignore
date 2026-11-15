@@ -1,0 +1,15 @@
+# Keeps the Docker build context small: only the website, API and what they share are built in containers.
+**/bin/
+**/obj/
+**/.vs/
+.git/
+.github/
+docs/
+tests/
+installer/
+tools/
+src/RommFrontend.Core/
+src/RommFrontend.Desktop/
+src/RommClient.AppHost/
+deploy/
+*.md

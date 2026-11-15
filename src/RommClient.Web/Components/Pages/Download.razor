@@ -1,0 +1,66 @@
+@page "/download"
+@inject ReleaseFeed Releases
+
+<PageTitle>Download RomM Client</PageTitle>
+
+<section class="wrap section narrow">
+    <h1>Download RomM Client</h1>
+
+    @if (Latest is { } latest)
+    {
+        <p class="lead">
+            Version <strong>@latest.Version</strong>
+            @if (latest.Published != default)
+            {
+                <span class="dim">, released @latest.Published.ToString("d MMMM yyyy")</span>
+            }
+            @if (latest.Prerelease)
+            {
+                <span class="badge">pre-release</span>
+            }
+        </p>
+        @if (latest.Prerelease)
+        {
+            <p class="note">Pre-releases are for testing. They work, but expect rough edges, and please tell us what you find.</p>
+        }
+
+        <div class="downloads">
+            @if (latest.Windows is { } windows)
+            {
+                <a class="download" href="@windows.Url">
+                    <strong>Windows</strong>
+                    <span>Installer (.exe) @Size(windows.Size)</span>
+                </a>
+            }
+            @if (latest.Linux is { } linux)
+            {
+                <a class="download" href="@linux.Url">
+                    <strong>Linux</strong>
+                    <span>AppImage (x86-64) @Size(linux.Size)</span>
+                </a>
+            }
+        </div>
+        <p><a href="@latest.Url" rel="noopener">Release notes and checksums</a> &middot; <a href="@ReleaseFeed.ReleasesPage" rel="noopener">All versions</a></p>
+    }
+    else
+    {
+        <p class="lead">The newest version is on the releases page.</p>
+        <p><a class="button primary" href="@ReleaseFeed.ReleasesPage" rel="noopener">Go to the releases</a></p>
+    }
+
+    <h2>Installing</h2>
+    <ul class="ticks">
+        <li><strong>Windows:</strong> run the installer. It upgrades an existing copy in place, and keeps a portable copy portable.</li>
+        <li><strong>Linux:</strong> make the file executable (<code>chmod +x RomM-Client-*.AppImage</code>) and run it.</li>
+        <li>The app asks for your RomM server address and your login (or an API token) the first time. They are stored encrypted on your computer.</li>
+        <li>Once installed, the app looks for updates itself and shows what changed before it installs one.</li>
+    </ul>
+</section>
+
+@code {
+    private LatestRelease? Latest;
+
+    protected override async Task OnInitializedAsync() => Latest = await Releases.GetLatestAsync();
+
+    private static string Size(long bytes) => bytes <= 0 ? "" : $"({bytes / 1048576.0:0.#} MB)";
+}

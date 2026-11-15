@@ -31,6 +31,11 @@ public sealed class AppSettings
     public string DeviceOwner { get; set; } = "";
     /// <summary>Look for a newer version of the app when it starts (in the background).</summary>
     public bool CheckForUpdates { get; set; } = true;
+    /// <summary>
+    /// Where error reports, feedback and problem reports go (a web address, https, or http to this computer). Empty: the built-in
+    /// address, if there is one. With none, the app does not offer to send reports.
+    /// </summary>
+    public string ReportsUrl { get; set; } = "";
     /// <summary>The version the player chose to ignore: it is not offered again by the start-up check (a newer one is).</summary>
     public string IgnoredUpdateVersion { get; set; } = "";
     /// <summary>"Remind me later": no update is offered at start-up before this time.</summary>
@@ -189,6 +194,7 @@ public sealed class GlobalSettings
 {
     public bool Fullscreen { get; set; } = true;
     public bool CheckForUpdates { get; set; } = true;
+    public string ReportsUrl { get; set; } = "";
     public string IgnoredUpdateVersion { get; set; } = "";
     public DateTimeOffset? UpdateRemindAfter { get; set; }
     /// <summary>What the app last wrote into the (shared) emulators' own settings files.</summary>
@@ -226,6 +232,7 @@ public sealed class SettingsStore
             {
                 settings.Fullscreen = g.Fullscreen;
                 settings.CheckForUpdates = g.CheckForUpdates;
+                settings.ReportsUrl = g.ReportsUrl;
                 settings.IgnoredUpdateVersion = g.IgnoredUpdateVersion;
                 settings.UpdateRemindAfter = g.UpdateRemindAfter;
                 settings.AppliedConfigOptions = g.AppliedConfigOptions;
@@ -243,6 +250,7 @@ public sealed class SettingsStore
         {
             Fullscreen = settings.Fullscreen,
             CheckForUpdates = settings.CheckForUpdates,
+            ReportsUrl = settings.ReportsUrl,
             IgnoredUpdateVersion = settings.IgnoredUpdateVersion,
             UpdateRemindAfter = settings.UpdateRemindAfter,
             AppliedConfigOptions = settings.AppliedConfigOptions,
