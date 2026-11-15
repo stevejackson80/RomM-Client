@@ -52,6 +52,21 @@ public static class PlatformControllers
          S("l3", "L3", PadControl.LeftStick), S("r3", "R3", PadControl.RightStick), Select, Start],
         Dpad(), LeftStick("Left stick "), RightStick("Right stick "));
 
+    private static PlatformController Xbox(string name, bool guide) => Make(name,
+        [S("xa", "A", PadControl.South), S("xb", "B", PadControl.East), S("xx", "X", PadControl.West), S("xy", "Y", PadControl.North),
+         S("lb", guide ? "LB" : "Black", PadControl.LeftShoulder), S("rb", guide ? "RB" : "White", PadControl.RightShoulder),
+         S("lt", "LT", PadControl.LeftTrigger), S("rt", "RT", PadControl.RightTrigger),
+         S("lsc", "Left stick (press)", PadControl.LeftStick), S("rsc", "Right stick (press)", PadControl.RightStick),
+         S("back", "Back", PadControl.Back), S("start", "Start", PadControl.Start)],
+        guide ? [S("guide", "Xbox button", PadControl.Guide)] : [],
+        Dpad(), LeftStick("Left stick "), RightStick("Right stick "));
+
+    // Genesis Plus GX: A, B and C are RetroPad Y, B and A; X, Y and Z are L, X and R; Mode is Select.
+    private static PlatformController MegaDrive() => Make("Mega Drive / Genesis 6-button pad",
+        [S("y", "A", PadControl.West), S("b", "B", PadControl.South), S("a", "C", PadControl.East),
+         S("l", "X", PadControl.LeftShoulder), S("x", "Y", PadControl.North), S("r", "Z", PadControl.RightShoulder),
+         S("select", "Mode", PadControl.Back), Start], Dpad());
+
     private static PlatformController PlayStation(string name) => Make(name,
         [S("cross", "Cross", PadControl.South), S("circle", "Circle", PadControl.East), S("square", "Square", PadControl.West), S("triangle", "Triangle", PadControl.North),
          S("l1", "L1", PadControl.LeftShoulder), S("r1", "R1", PadControl.RightShoulder), S("l2", "L2", PadControl.LeftTrigger), S("r2", "R2", PadControl.RightTrigger),
@@ -75,10 +90,42 @@ public static class PlatformControllers
              S("l", "L", PadControl.LeftShoulder), S("r", "R", PadControl.RightShoulder), Start],
             Dpad(), LeftStick("Control stick "), RightStick("C buttons ")),
         // Genesis Plus GX: A, B and C are RetroPad Y, B and A; X, Y and Z are L, X and R; Mode is Select.
-        ["genesis"] = Make("Mega Drive / Genesis 6-button pad",
-            [S("y", "A", PadControl.West), S("b", "B", PadControl.South), S("a", "C", PadControl.East),
-             S("l", "X", PadControl.LeftShoulder), S("x", "Y", PadControl.North), S("r", "Z", PadControl.RightShoulder),
-             S("select", "Mode", PadControl.Back), Start], Dpad()),
+        ["genesis"] = MegaDrive(),
+        // The 32X and the Mega CD use the Mega Drive's pads.
+        ["sega32"] = MegaDrive(),
+        ["segacd"] = MegaDrive(),
+        // The Master System and Game Gear have two buttons, and Pause (on the Master System's console, Start on the Game Gear).
+        ["sms"] = Make("Master System pad", [S("b", "1", PadControl.South), S("a", "2", PadControl.East), S("start", "Pause", PadControl.Start)], Dpad()),
+        ["gamegear"] = Make("Game Gear", [S("b", "1", PadControl.South), S("a", "2", PadControl.East), Start], Dpad()),
+        // Flycast: A, B, X and Y are RetroPad B, A, Y and X; the triggers are L2 and R2; the analogue stick is the left stick.
+        ["dc"] = Make("Dreamcast controller",
+            [S("b", "A", PadControl.South), S("a", "B", PadControl.East), S("y", "X", PadControl.West), S("x", "Y", PadControl.North),
+             S("l2", "L", PadControl.LeftTrigger), S("r2", "R", PadControl.RightTrigger), Start],
+            Dpad(), LeftStick("Analog stick ")),
+        ["jaguar"] = Make("Atari Jaguar pad",
+            [S("a", "A", PadControl.East), S("b", "B", PadControl.South), S("y", "C", PadControl.West), S("select", "Option", PadControl.Back), S("start", "Pause", PadControl.Start)], Dpad()),
+        ["nds"] = Make("Nintendo DS",
+            [S("a", "A", PadControl.East), S("b", "B", PadControl.South), S("x", "X", PadControl.North), S("y", "Y", PadControl.West),
+             S("l", "L", PadControl.LeftShoulder), S("r", "R", PadControl.RightShoulder), Select, Start], Dpad()),
+        ["3ds"] = Make("Nintendo 3DS",
+            [S("a", "A", PadControl.East), S("b", "B", PadControl.South), S("x", "X", PadControl.North), S("y", "Y", PadControl.West),
+             S("l", "L", PadControl.LeftShoulder), S("r", "R", PadControl.RightShoulder), S("zl", "ZL", PadControl.LeftTrigger), S("zr", "ZR", PadControl.RightTrigger),
+             Select, Start, S("home", "Home", PadControl.Guide)],
+            Dpad(), LeftStick("Circle pad "), RightStick("C-stick ")),
+        ["ngc"] = Make("GameCube controller",
+            [S("a", "A", PadControl.South), S("b", "B", PadControl.West), S("x", "X", PadControl.East), S("y", "Y", PadControl.North),
+             S("z", "Z", PadControl.RightShoulder), S("l", "L", PadControl.LeftTrigger), S("r", "R", PadControl.RightTrigger), Start],
+            Dpad(), LeftStick("Control stick "), RightStick("C-stick ")),
+        // Dolphin's emulated Wii Remote with a Nunchuk. The pointer is the right stick unless the game uses motion (see the Wii pointer option).
+        ["wii"] = Make("Wii Remote + Nunchuk",
+            [S("a", "A", PadControl.South), S("b", "B", PadControl.RightTrigger), S("one", "1", PadControl.West), S("two", "2", PadControl.North),
+             S("minus", "−", PadControl.Back), S("plus", "+", PadControl.Start), S("home", "Home", PadControl.Guide),
+             S("shake", "Shake Remote", PadControl.RightShoulder), S("recenter", "Recentre the pointer", PadControl.RightStick),
+             S("c", "Nunchuk C", PadControl.LeftShoulder), S("z", "Nunchuk Z", PadControl.LeftTrigger), S("nshake", "Shake Nunchuk", PadControl.LeftStick)],
+            Dpad(), LeftStick("Nunchuk stick "), RightStick("Pointer ")),
+        // The Xbox pads' own names: A at the bottom, B at the right (the reverse of a Nintendo pad's A and B).
+        ["xbox360"] = Xbox("Xbox 360 controller", guide: true),
+        ["xbox"] = Xbox("Xbox controller", guide: false),
         ["psx"] = PlayStation("PlayStation controller (DualShock)"),
         ["ps2"] = PlayStation("PlayStation 2 controller (DualShock 2)"),
         ["ps3"] = PlayStation("PlayStation 3 controller (DualShock 3)"),

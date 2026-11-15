@@ -75,6 +75,7 @@ public static class Pcsx2Setup
         ini.Set("UI", "SaveStateOnShutdown", ctx.ResumeEnabled ? "true" : "false");
         ini.Set("UI", "ConfirmShutdown", "false");
         Pcsx2Controls.Apply(ini);
+        DuckStationControls.ApplyChoices(ini, ctx, "ps2");   // and anything the player set up for their pad
         ini.Save();
     }
 }

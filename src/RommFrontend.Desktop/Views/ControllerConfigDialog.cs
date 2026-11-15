@@ -36,6 +36,7 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
 
     private readonly ControllerDiagram _yours = new();
     private readonly ControllerDiagram _theirs;
+    private readonly Art? _art;
     private readonly TextBlock _yourName = new() { FontSize = 18, Foreground = Palette.Muted };
     private readonly StackPanel _rows = new();
     private ScrollViewer? _scroll;
@@ -50,13 +51,14 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
 
     public Task Result => _tcs.Task;
 
-    public ControllerConfigDialog(AppServices svc, string platformSlug, string platformTitle, IPadProbe probe, InputSource device)
+    public ControllerConfigDialog(AppServices svc, string platformSlug, string platformTitle, IPadProbe probe, InputSource device, string? emulatorName = null, bool emulatorUses = true)
     {
         _svc = svc;
         _platform = platformSlug;
         _controller = PlatformControllers.For(platformSlug);
-        _theirs = new ControllerDiagram(
-            leftStick: _controller.Slots.Any(s => s.Id.StartsWith("ls_") || s.Id == "l3"), rightStick: _controller.Slots.Any(s => s.Id.StartsWith("rs_") || s.Id == "r3"));
+        _art = ControllerArt.For(platformSlug);
+        _theirs = new ControllerDiagram(_art,
+            leftStick: _controller.Slots.Any(s => s.Id.StartsWith("ls_") || s.Id is "l3" or "lsc"), rightStick: _controller.Slots.Any(s => s.Id.StartsWith("rs_") || s.Id is "r3" or "rsc"));
         _probe = probe;
         _timer.Tick += (_, _) => Listen();
 
@@ -66,7 +68,7 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
         if (probe.Active is { } active && _pads.FindIndex(p => p.Info.Key == active.Key) is var at and >= 0) _pad = at;
 
         _yours.ShowAll();
-        foreach (var slot in _controller.Slots) _theirs.Show(ControllerDiagram.PlaceOf(slot.Id));
+        if (_art is null) foreach (var slot in _controller.Slots) _theirs.ShowPlace(slot.Id, slot.Default);   // drawn where the control sits on the standard layout
 
         // ----- left: the two drawings
         var left = new StackPanel { Width = 470, Margin = new Thickness(0, 0, 36, 0) };
@@ -78,7 +80,15 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
 
         // ----- right: the list
         var right = new Grid { Width = 560, Height = 690, RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto") };
-        right.Children.Add(new TextBlock { Text = "Controller · " + platformTitle, FontSize = 32, FontWeight = FontWeight.SemiBold, Foreground = Palette.Fg, TextWrapping = TextWrapping.Wrap });
+        var heading = new StackPanel();
+        heading.Children.Add(new TextBlock { Text = "Controller · " + platformTitle, FontSize = 32, FontWeight = FontWeight.SemiBold, Foreground = Palette.Fg, TextWrapping = TextWrapping.Wrap });
+        if (emulatorName is not null)
+            heading.Children.Add(new TextBlock
+            {
+                Text = SupportText(emulatorName, emulatorUses), FontSize = 15, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
+                Foreground = emulatorUses ? Palette.Muted : Palette.Hex("#D29922"),
+            });
+        right.Children.Add(heading);
 
         if (_pads.Count == 0)
         {
@@ -151,10 +161,10 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
     // ------------------------------------------------------------------ state
 
     private PadEntry? Pad => _pads.Count == 0 ? null : _pads[_pad];
-
     private int SlotCount => _controller.Slots.Count;
 
     private ControllerSlot? SelectedSlot => _row >= 1 && _row <= SlotCount ? _controller.Slots[_row - 1] : null;
+
 
     private PadControl ControlOf(ControllerSlot slot) => ControllerMap.Resolve(_svc.Settings, Pad?.Info, _platform, slot);
 
@@ -165,6 +175,10 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
         _svc.Settings.SetControllerChoice(pad.Info.Key, pad.Info.Name, _platform, slot.Id, control == slot.Default ? null : control);
         _svc.SaveSettings();
     }
+
+    /// <summary>The line under the title: whether the emulator that plays this platform uses the choices.</summary>
+    internal static string SupportText(string emulatorName, bool uses) =>
+        uses ? $"Used by {emulatorName}." : $"{emulatorName} doesn't use these choices yet. They are kept for when it does.";
 
     /// <summary>The value beside the "Controller" row of a platform's options.</summary>
     internal static string Summary(int changed, bool padConnected) =>
@@ -181,7 +195,7 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
         {
             _yourName.Text = "None connected";
             foreach (var place in PadControls.All) _yours.Set(place, "", SpotState.Idle);
-            foreach (var slot in _controller.Slots) _theirs.Set(ControllerDiagram.PlaceOf(slot.Id), ControllerDiagram.ShortLabel(slot), SpotState.Assigned);
+            foreach (var slot in _controller.Slots) _theirs.Set(slot.Id, ControllerDiagram.ShortLabel(slot), SpotState.Assigned);
             _note.Text = "";
             return;
         }
@@ -207,7 +221,7 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
 
         // the platform's controller: the selected control lit
         foreach (var slot in _controller.Slots)
-            _theirs.Set(ControllerDiagram.PlaceOf(slot.Id), ControllerDiagram.ShortLabel(slot), slot == selected ? SpotState.Selected : SpotState.Assigned);
+            _theirs.Set(slot.Id, ControllerDiagram.ShortLabel(slot), slot == selected ? SpotState.Selected : SpotState.Assigned);
 
         // the list
         for (var i = 0; i < _lines.Count; i++)

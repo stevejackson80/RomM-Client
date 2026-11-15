@@ -43,21 +43,21 @@ public static class DuckStationControls
     ];
 
     /// <summary>
-    /// Writes the controls the player chose on the controller screen for this pad, replacing what is there. Only the controls
-    /// they changed are written, so the rest stay as they were.
+    /// Writes the controls the player chose on the controller screen for this pad, in place of the pad's bindings for them (a
+    /// keyboard binding stays). Only the controls they changed are written, so the rest stay as they were; when they have put
+    /// everything back to the defaults since the last game, every control is written again so the old choice doesn't stay.
+    /// Used for DuckStation (<c>psx</c>) and PCSX2 (<c>ps2</c>), which read pads the same way.
     /// </summary>
-    public static void ApplyChoices(IniFile ini, LaunchContext ctx)
+    public static void ApplyChoices(IniFile ini, LaunchContext ctx, string platform = "psx")
     {
-        if (!ctx.ControlsCustomised) return;
+        if (!ctx.ControlsCustomised && !ctx.ControlsRestore) return;
+        var controller = Controllers.PlatformControllers.For(platform);
         foreach (var (slot, control) in SlotMap)
         {
-            if (!ctx.Controls.TryGetValue(slot, out var chosen)) continue;
-            if (Controllers.PlatformControllers.For("psx").Find(slot) is not { } standard || standard.Default == chosen) continue;
-            var bindings = new List<string>();
-            for (var pad = 0; pad < PadsBound; pad++) bindings.Add($"SDL-{pad}/{chosen.DuckStation()}");
-            bindings.AddRange(KeyboardMap.Where(k => k.Control == control).Select(k => $"Keyboard/{k.Key}"));
-            ini.Set(Section, control, bindings[0]);
-            foreach (var extra in bindings.Skip(1)) ini.Append(Section, control, extra);
+            if (!ctx.Controls.TryGetValue(slot, out var chosen) || controller.Find(slot) is not { } standard) continue;
+            if (!ctx.ControlsRestore && standard.Default == chosen) continue;
+            ini.RemoveValues(Section, control, "SDL-");
+            for (var pad = 0; pad < PadsBound; pad++) ini.Append(Section, control, $"SDL-{pad}/{chosen.DuckStation()}");
         }
     }
 

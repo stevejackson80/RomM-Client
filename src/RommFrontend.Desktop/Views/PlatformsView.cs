@@ -565,7 +565,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
             if (pick < 0) return;
             if (pick == 2)
             {
-                await _host.ShowControllerConfigAsync(slug, item.Title);
+                await _host.ShowControllerConfigAsync(slug, item.Title, emulator?.ShortName, emulator is null || ControllerSupport.Uses(emulator.Id));
                 continue;
             }
             if (pick == downloadRow && needs is not null)

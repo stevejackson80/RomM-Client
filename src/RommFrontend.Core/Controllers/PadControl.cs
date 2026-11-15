@@ -115,4 +115,33 @@ public static class PadControls
         PadControl.RightStickUp => "RS Y+", PadControl.RightStickDown => "RS Y-", PadControl.RightStickLeft => "RS X-", PadControl.RightStickRight => "RS X+",
         _ => throw new ArgumentOutOfRangeException(nameof(c)),
     };
+
+    // ------------------------------------------------------------------ SDL's own numbers
+
+    /// <summary>SDL's gamepad button number, or null for a trigger or a stick direction (read as an axis).</summary>
+    public static int? SdlButton(this PadControl c) => c.IsAxis() ? null : (int)c;
+
+    /// <summary>SDL's gamepad axis number and the direction that counts as pressed (+1 or -1), or null for a button.</summary>
+    public static (int Axis, int Sign)? SdlAxis(this PadControl c) => c switch
+    {
+        PadControl.LeftTrigger => (4, 1), PadControl.RightTrigger => (5, 1),
+        PadControl.LeftStickUp => (1, -1), PadControl.LeftStickDown => (1, 1), PadControl.LeftStickLeft => (0, -1), PadControl.LeftStickRight => (0, 1),
+        PadControl.RightStickUp => (3, -1), PadControl.RightStickDown => (3, 1), PadControl.RightStickLeft => (2, -1), PadControl.RightStickRight => (2, 1),
+        _ => null,
+    };
+
+    // ------------------------------------------------------------------ Dolphin (the names it gives a pad's controls, the same for XInput and SDL)
+
+    public static string Dolphin(this PadControl c) => c switch
+    {
+        PadControl.South => "`Button A`", PadControl.East => "`Button B`", PadControl.West => "`Button X`", PadControl.North => "`Button Y`",
+        PadControl.Back => "`Back`", PadControl.Guide => "`Guide`", PadControl.Start => "`Start`",
+        PadControl.LeftStick => "`Thumb L`", PadControl.RightStick => "`Thumb R`",
+        PadControl.LeftShoulder => "`Shoulder L`", PadControl.RightShoulder => "`Shoulder R`",
+        PadControl.DPadUp => "`Pad N`", PadControl.DPadDown => "`Pad S`", PadControl.DPadLeft => "`Pad W`", PadControl.DPadRight => "`Pad E`",
+        PadControl.LeftTrigger => "`Trigger L`", PadControl.RightTrigger => "`Trigger R`",
+        PadControl.LeftStickUp => "`Left Y+`", PadControl.LeftStickDown => "`Left Y-`", PadControl.LeftStickLeft => "`Left X-`", PadControl.LeftStickRight => "`Left X+`",
+        PadControl.RightStickUp => "`Right Y+`", PadControl.RightStickDown => "`Right Y-`", PadControl.RightStickLeft => "`Right X-`", PadControl.RightStickRight => "`Right X+`",
+        _ => throw new ArgumentOutOfRangeException(nameof(c)),
+    };
 }

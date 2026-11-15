@@ -11,9 +11,10 @@ namespace RommFrontend.Desktop.Views;
 internal enum SpotState { Idle, Assigned, Selected }
 
 /// <summary>
-/// An outline drawing of a gamepad with its buttons, sticks, bumpers and triggers. It is used twice on the controller screen: for the
-/// pad in the player's hands (every spot is there) and for the platform's own controller (only the spots that controller has).
-/// A spot is named by the place it is on the pad, so the platform's controls are drawn where they sit by default.
+/// An outline drawing of a controller with its buttons, sticks, bumpers and triggers. It is used twice on the controller screen: for
+/// the pad in the player's hands (a standard gamepad, every control there) and for the platform's own controller, drawn as that
+/// controller looks (<see cref="ControllerArt"/>), or on the standard gamepad where the platform has no drawing of its own. A spot is
+/// named by a key: the control's place on the pad for the player's pad, the slot id for the platform's controller.
 /// </summary>
 internal sealed class ControllerDiagram : Canvas
 {
@@ -23,46 +24,45 @@ internal sealed class ControllerDiagram : Canvas
     private static readonly IBrush Ring = Palette.Hex("#30363D");
     private static readonly IBrush AssignedFill = new SolidColorBrush(Color.FromArgb(0x55, 0x58, 0xA6, 0xFF));
 
-    /// <summary>Where each place on the pad is, and whether it is round or a rounded bar.</summary>
+    /// <summary>Where each place on a standard gamepad is, and whether it is round or a rounded bar.</summary>
     private static readonly Dictionary<PadControl, (Rect Rect, bool Round)> Places = Build();
 
-    private static Dictionary<PadControl, (Rect, bool)> Build()
+    private static Rect Circle(double cx, double cy, double r) => new(cx - r, cy - r, 2 * r, 2 * r);
+
+    private static Dictionary<PadControl, (Rect, bool)> Build() => new()
     {
-        static Rect Circle(double cx, double cy, double r) => new(cx - r, cy - r, 2 * r, 2 * r);
-        var places = new Dictionary<PadControl, (Rect, bool)>
-        {
-            [PadControl.LeftTrigger] = (new Rect(90, 6, 100, 26), false),
-            [PadControl.RightTrigger] = (new Rect(330, 6, 100, 26), false),
-            [PadControl.LeftShoulder] = (new Rect(85, 38, 110, 24), false),
-            [PadControl.RightShoulder] = (new Rect(325, 38, 110, 24), false),
+        [PadControl.LeftTrigger] = (new Rect(90, 6, 100, 26), false),
+        [PadControl.RightTrigger] = (new Rect(330, 6, 100, 26), false),
+        [PadControl.LeftShoulder] = (new Rect(85, 38, 110, 24), false),
+        [PadControl.RightShoulder] = (new Rect(325, 38, 110, 24), false),
 
-            [PadControl.LeftStick] = (Circle(150, 120, 15), true),
-            [PadControl.LeftStickUp] = (Circle(150, 70, 11), true), [PadControl.LeftStickDown] = (Circle(150, 170, 11), true),
-            [PadControl.LeftStickLeft] = (Circle(100, 120, 11), true), [PadControl.LeftStickRight] = (Circle(200, 120, 11), true),
-            [PadControl.RightStick] = (Circle(330, 225, 15), true),
-            [PadControl.RightStickUp] = (Circle(330, 175, 11), true), [PadControl.RightStickDown] = (Circle(330, 275, 11), true),
-            [PadControl.RightStickLeft] = (Circle(280, 225, 11), true), [PadControl.RightStickRight] = (Circle(380, 225, 11), true),
+        [PadControl.LeftStick] = (Circle(150, 120, 15), true),
+        [PadControl.LeftStickUp] = (Circle(150, 70, 11), true), [PadControl.LeftStickDown] = (Circle(150, 170, 11), true),
+        [PadControl.LeftStickLeft] = (Circle(100, 120, 11), true), [PadControl.LeftStickRight] = (Circle(200, 120, 11), true),
+        [PadControl.RightStick] = (Circle(330, 225, 15), true),
+        [PadControl.RightStickUp] = (Circle(330, 175, 11), true), [PadControl.RightStickDown] = (Circle(330, 275, 11), true),
+        [PadControl.RightStickLeft] = (Circle(280, 225, 11), true), [PadControl.RightStickRight] = (Circle(380, 225, 11), true),
 
-            [PadControl.DPadUp] = (new Rect(177, 189, 26, 30), false), [PadControl.DPadDown] = (new Rect(177, 231, 26, 30), false),
-            [PadControl.DPadLeft] = (new Rect(148, 212, 30, 26), false), [PadControl.DPadRight] = (new Rect(202, 212, 30, 26), false),
+        [PadControl.DPadUp] = (new Rect(177, 189, 26, 30), false), [PadControl.DPadDown] = (new Rect(177, 231, 26, 30), false),
+        [PadControl.DPadLeft] = (new Rect(148, 212, 30, 26), false), [PadControl.DPadRight] = (new Rect(202, 212, 30, 26), false),
 
-            [PadControl.North] = (Circle(385, 88, 16), true), [PadControl.West] = (Circle(353, 120, 16), true),
-            [PadControl.East] = (Circle(417, 120, 16), true), [PadControl.South] = (Circle(385, 152, 16), true),
+        [PadControl.North] = (Circle(385, 88, 16), true), [PadControl.West] = (Circle(353, 120, 16), true),
+        [PadControl.East] = (Circle(417, 120, 16), true), [PadControl.South] = (Circle(385, 152, 16), true),
 
-            [PadControl.Back] = (new Rect(212, 109, 54, 24), false), [PadControl.Start] = (new Rect(276, 109, 54, 24), false),
-            [PadControl.Guide] = (Circle(260, 78, 14), true),
-        };
-        return places;
-    }
+        [PadControl.Back] = (new Rect(212, 109, 54, 24), false), [PadControl.Start] = (new Rect(276, 109, 54, 24), false),
+        [PadControl.Guide] = (Circle(260, 78, 14), true),
+    };
 
-    private readonly Dictionary<PadControl, (Border Border, TextBlock Text)> _spots = new();
+    private readonly Dictionary<string, (Border Border, TextBlock Text, string? Color)> _spots = new();
 
-    /// <param name="sticks">Which sticks to draw a ring for: left, right.</param>
-    public ControllerDiagram(bool leftStick = true, bool rightStick = true)
+    /// <summary>A standard gamepad (every control placed with <see cref="ShowPlace"/> or <see cref="ShowAll"/>), or the drawing in <paramref name="art"/>.</summary>
+    /// <param name="sticks">For a standard gamepad: whether to draw the ring each stick sits in (left, right).</param>
+    public ControllerDiagram(Art? art = null, bool leftStick = true, bool rightStick = true)
     {
         Width = DrawingWidth;
         Height = DrawingHeight;
-        DrawBody(leftStick, rightStick);
+        if (art is null) DrawStandardBody(leftStick, rightStick);
+        else DrawArt(art);
     }
 
     private void Add(Control c, double x, double y, double w, double h)
@@ -72,77 +72,92 @@ internal sealed class ControllerDiagram : Canvas
         Children.Add(c);
     }
 
-    private void DrawBody(bool leftStick, bool rightStick)
+    /// <summary>The outline is the outer edge of the parts drawn together: each part a little larger in the outline colour, then all of them in the panel colour on top.</summary>
+    private void DrawBody(IReadOnlyList<Part> parts)
     {
-        // The outline is the outer edge of three shapes drawn together: each is drawn a little larger in the outline colour,
-        // then all three again in the panel colour on top, which leaves only the outer edge of their union.
-        (double X, double Y, double W, double H, double R)[] shapes = [(60, 50, 400, 215, 95), (40, 170, 140, 150, 70), (340, 170, 140, 150, 70)];
-        foreach (var (x, y, w, h, r) in shapes)
-            Add(new Border { Background = Outline, CornerRadius = new CornerRadius(r + 3) }, x - 3, y - 3, w + 6, h + 6);
-        foreach (var (x, y, w, h, r) in shapes)
-            Add(new Border { Background = Palette.Panel, CornerRadius = new CornerRadius(r) }, x, y, w, h);
-
-        // The ring each stick sits in.
-        foreach (var (cx, cy) in new[] { (150.0, 120.0, leftStick), (330.0, 225.0, rightStick) }.Where(s => s.Item3).Select(s => (s.Item1, s.Item2)))
-            Add(new Border { BorderBrush = Ring, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(36) }, cx - 36, cy - 36, 72, 72);
+        foreach (var p in parts)
+            Add(new Border { Background = Outline, CornerRadius = new CornerRadius(p.Radius + 3) }, p.X - 3, p.Y - 3, p.Width + 6, p.Height + 6);
+        foreach (var p in parts)
+            Add(new Border { Background = Palette.Panel, CornerRadius = new CornerRadius(p.Radius) }, p.X, p.Y, p.Width, p.Height);
     }
 
-    /// <summary>Draws a spot at the place <paramref name="where"/> on the pad.</summary>
-    public void Show(PadControl where)
+    private void DrawRing(double cx, double cy, double r) =>
+        Add(new Border { BorderBrush = Ring, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(r + 6) }, cx - r - 6, cy - r - 6, 2 * r + 12, 2 * r + 12);
+
+    private void DrawStandardBody(bool leftStick, bool rightStick)
     {
-        if (_spots.ContainsKey(where) || !Places.TryGetValue(where, out var place)) return;
+        DrawBody([new(60, 50, 400, 215, 95), new(40, 170, 140, 150, 70), new(340, 170, 140, 150, 70)]);
+        if (leftStick) DrawRing(150, 120, 30);
+        if (rightStick) DrawRing(330, 225, 30);
+    }
+
+    private void DrawArt(Art art)
+    {
+        DrawBody(art.Body);
+        foreach (var d in art.Decor)
+            Add(new Border { BorderBrush = Ring, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(d.Radius) }, d.X, d.Y, d.Width, d.Height);
+        foreach (var (x, y, r) in art.Rings) DrawRing(x, y, r);
+        foreach (var spot in art.Spots) ShowSpot(spot.Slot, spot.Rect, spot.Round, spot.Color);
+    }
+
+    /// <summary>Draws a spot at <paramref name="rect"/>.</summary>
+    public void ShowSpot(string key, Rect rect, bool round, string? color = null)
+    {
+        if (_spots.ContainsKey(key)) return;
         var text = new TextBlock
         {
-            FontSize = place.Round ? 17 : 15, Foreground = Palette.Fg, TextAlignment = TextAlignment.Center,
+            FontSize = round ? 17 : 15, Foreground = Palette.Fg, TextAlignment = TextAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         };
         var border = new Border
         {
             BorderThickness = new Thickness(1.5), BorderBrush = Outline, Child = text,
-            CornerRadius = new CornerRadius(place.Round ? place.Rect.Width / 2 : 7),
+            CornerRadius = new CornerRadius(round ? rect.Width / 2 : 7),
         };
-        Add(border, place.Rect.X, place.Rect.Y, place.Rect.Width, place.Rect.Height);
-        _spots[where] = (border, text);
+        Add(border, rect.X, rect.Y, rect.Width, rect.Height);
+        _spots[key] = (border, text, color);
     }
 
-    /// <summary>Draws every spot a pad has.</summary>
+    /// <summary>Draws a spot at the place <paramref name="place"/> on a standard gamepad, named <paramref name="key"/>.</summary>
+    public void ShowPlace(string key, PadControl place)
+    {
+        if (Places.TryGetValue(place, out var p)) ShowSpot(key, p.Rect, p.Round);
+    }
+
+    /// <summary>Draws every place of a standard gamepad (the player's own pad).</summary>
     public void ShowAll()
     {
-        foreach (var place in PadControls.All) Show(place);
+        foreach (var place in PadControls.All) ShowPlace(place.ToString(), place);
     }
 
-    public bool Has(PadControl where) => _spots.ContainsKey(where);
+    public bool Has(string key) => _spots.ContainsKey(key);
 
-    public void Set(PadControl where, string label, SpotState state)
+    public bool Has(PadControl place) => Has(place.ToString());
+
+    public void Set(PadControl place, string label, SpotState state) => Set(place.ToString(), label, state);
+
+    public void Set(string key, string label, SpotState state)
     {
-        if (!_spots.TryGetValue(where, out var spot)) return;
+        if (!_spots.TryGetValue(key, out var spot)) return;
+        Color? tint = spot.Color is null ? null : Color.Parse(spot.Color);
         spot.Text.Text = label;
-        spot.Border.Background = state switch { SpotState.Selected => Palette.Accent, SpotState.Assigned => AssignedFill, _ => Brushes.Transparent };
-        spot.Border.BorderBrush = state == SpotState.Idle ? Outline : Palette.Accent;
+        spot.Border.Background = state switch
+        {
+            SpotState.Selected => Palette.Accent,
+            SpotState.Assigned => tint is { } t ? new SolidColorBrush(Color.FromArgb(0x55, t.R, t.G, t.B)) : AssignedFill,
+            _ => Brushes.Transparent,
+        };
+        spot.Border.BorderBrush = state == SpotState.Idle ? Outline : tint is { } c && state == SpotState.Assigned ? new SolidColorBrush(c) : Palette.Accent;
         spot.Text.Foreground = state == SpotState.Selected ? Brushes.Black : Palette.Fg;
     }
-
-    /// <summary>
-    /// Where on the pad a control of a platform's controller is drawn: the place it is by default. Slots are named after the
-    /// RetroPad control, or for the PlayStation controllers after the button.
-    /// </summary>
-    public static PadControl PlaceOf(string slotId) => slotId switch
-    {
-        "up" => PadControl.DPadUp, "down" => PadControl.DPadDown, "left" => PadControl.DPadLeft, "right" => PadControl.DPadRight,
-        "ls_up" => PadControl.LeftStickUp, "ls_down" => PadControl.LeftStickDown, "ls_left" => PadControl.LeftStickLeft, "ls_right" => PadControl.LeftStickRight,
-        "rs_up" => PadControl.RightStickUp, "rs_down" => PadControl.RightStickDown, "rs_left" => PadControl.RightStickLeft, "rs_right" => PadControl.RightStickRight,
-        "b" or "cross" => PadControl.South, "a" or "circle" => PadControl.East, "y" or "square" => PadControl.West, "x" or "triangle" => PadControl.North,
-        "l" or "l1" => PadControl.LeftShoulder, "r" or "r1" => PadControl.RightShoulder, "l2" => PadControl.LeftTrigger, "r2" => PadControl.RightTrigger,
-        "l3" => PadControl.LeftStick, "r3" => PadControl.RightStick,
-        "select" => PadControl.Back, "start" => PadControl.Start, "analog" => PadControl.Guide,
-        _ => PadControl.Guide,
-    };
 
     /// <summary>A few characters to write on a spot: arrows for directions, the name for anything short.</summary>
     public static string ShortLabel(ControllerSlot slot) => slot.Id switch
     {
         "up" or "ls_up" or "rs_up" => "↑", "down" or "ls_down" or "rs_down" => "↓",
         "left" or "ls_left" or "rs_left" => "←", "right" or "ls_right" or "rs_right" => "→",
+        "lsc" => "LS", "rsc" => "RS", "xa" => "A", "xb" => "B", "xx" => "X", "xy" => "Y", "guide" => "●", "back" => "Back",
+        "c" => "C", "z" => "Z", "shake" or "nshake" => "~", "recenter" => "•", "home" => "H", "one" => "1", "two" => "2", "minus" => "−", "plus" => "+",
         "analog" => "PS", "cross" => "×", "circle" => "○", "square" => "□", "triangle" => "△",
         _ => slot.Label.Length <= 8 ? slot.Label : slot.Label[..7] + "…",
     };

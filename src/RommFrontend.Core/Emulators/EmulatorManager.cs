@@ -217,6 +217,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
             Gamepad = gamepad,
             Controls = Controllers.ControllerMap.For(settings, gamepad, req.PlatformSlug),
             ControlsCustomised = Controllers.ControllerMap.Changed(settings, gamepad, req.PlatformSlug) > 0,
+            ControlsRestore = Controllers.ControllerMap.Changed(settings, gamepad, req.PlatformSlug) == 0 && settings.AppliedConfigOptions.ContainsKey(ControlsRecord(e.Id, req.PlatformSlug)),
             WiiPointer = settings.WiiPointerFor(romId),
             ResumeEnabled = ResumePolicy.Resolve(settings, e, Host, req.PlatformSlug, romId).Enabled,
             ProcessEnvironment = LinuxEnvironment(e, Path.GetDirectoryName(exe)!),
@@ -465,6 +466,8 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         }
     }
 
+    private static string ControlsRecord(string emulatorId, string platformSlug) => $"controls|{emulatorId}|{PlatformCatalog.Canonical(platformSlug)}";
+
     /// <summary>The command line, folder and environment the emulator is started with.</summary>
     internal ProcessStartInfo BuildStartInfo(EmulatorDefinition e, string exe, LaunchContext ctx)
     {
@@ -493,6 +496,10 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         var ctx = BuildContext(req, exe, romPath, biosFiles, romId, gamepad);
         PrepareLinuxData(e, ctx.InstallDir);
         e.Configure?.Invoke(ctx);
+        // Remember that the emulator's files now hold changed controls, so putting them all back later is noticed (see ControlsRestore).
+        var controlsRecord = ControlsRecord(e.Id, req.PlatformSlug);
+        if (ctx.ControlsCustomised) { if (settings.AppliedConfigOptions.TryAdd(controlsRecord, "custom")) settingsChanged?.Invoke(); }
+        else if (ctx.ControlsRestore && settings.AppliedConfigOptions.Remove(controlsRecord)) settingsChanged?.Invoke();
         e.RestoreSaves?.Invoke(ctx);
         if (e.Prepare != null) await e.Prepare(ctx, ct);
         // Last, so the player's choices for settings-file options win over anything the steps above wrote.

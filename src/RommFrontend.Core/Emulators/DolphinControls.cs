@@ -1,3 +1,4 @@
+using RommFrontend.Core.Controllers;
 namespace RommFrontend.Core.Emulators;
 
 /// <summary>
@@ -12,7 +13,8 @@ public static class DolphinControls
     /// <summary>The GameCube control and the pad control that drives it (from Dolphin's shipped GCPad profile "SDL Gamepad").</summary>
     internal static readonly (string Control, string Binding)[] Bindings =
     [
-        ("Buttons/A", "`Button A`"), ("Buttons/B", "`Button B`"), ("Buttons/X", "`Button X`"), ("Buttons/Y", "`Button Y`"),
+        // Where the GameCube's buttons are on its pad (the big A, B below-left of it, X at the right, Y above), put on the pad's four buttons by position.
+        ("Buttons/A", "`Button A`"), ("Buttons/B", "`Button X`"), ("Buttons/X", "`Button B`"), ("Buttons/Y", "`Button Y`"),
         ("Buttons/Z", "`Shoulder R`"), ("Buttons/Start", "`Start`"),
         ("Main Stick/Up", "`Left Y+`"), ("Main Stick/Down", "`Left Y-`"), ("Main Stick/Left", "`Left X-`"), ("Main Stick/Right", "`Left X+`"),
         ("Main Stick/Calibration", "100.00"),
@@ -55,6 +57,43 @@ public static class DolphinControls
         ("Rumble/Motor", "`Motor L` | `Motor R`"),
     ];
 
+    private static (string Slot, string[] Controls)[] DPadSlots(string group) =>
+        [("up", [group + "/Up"]), ("down", [group + "/Down"]), ("left", [group + "/Left"]), ("right", [group + "/Right"])];
+
+    /// <summary>The slots of the GameCube controller (see <see cref="Controllers.PlatformControllers"/>) and the Dolphin controls each drives.</summary>
+    internal static readonly (string Slot, string[] Controls)[] GameCubeSlots =
+    [
+        ("a", ["Buttons/A"]), ("b", ["Buttons/B"]), ("x", ["Buttons/X"]), ("y", ["Buttons/Y"]), ("z", ["Buttons/Z"]), ("start", ["Buttons/Start"]),
+        ("l", ["Triggers/L", "Triggers/L-Analog"]), ("r", ["Triggers/R", "Triggers/R-Analog"]),
+        .. DPadSlots("D-Pad"),
+        ("ls_up", ["Main Stick/Up"]), ("ls_down", ["Main Stick/Down"]), ("ls_left", ["Main Stick/Left"]), ("ls_right", ["Main Stick/Right"]),
+        ("rs_up", ["C-Stick/Up"]), ("rs_down", ["C-Stick/Down"]), ("rs_left", ["C-Stick/Left"]), ("rs_right", ["C-Stick/Right"]),
+    ];
+
+    /// <summary>The slots of the Wii Remote with a Nunchuk and the Dolphin controls each drives.</summary>
+    internal static readonly (string Slot, string[] Controls)[] WiiSlots =
+    [
+        ("a", ["Buttons/A"]), ("b", ["Buttons/B"]), ("one", ["Buttons/1"]), ("two", ["Buttons/2"]),
+        ("minus", ["Buttons/-"]), ("plus", ["Buttons/+"]), ("home", ["Buttons/Home"]),
+        ("shake", ["Shake/X", "Shake/Y", "Shake/Z"]), ("recenter", ["IR/Recenter"]),
+        ("c", ["Nunchuk/Buttons/C"]), ("z", ["Nunchuk/Buttons/Z"]), ("nshake", ["Nunchuk/Shake/X", "Nunchuk/Shake/Y", "Nunchuk/Shake/Z"]),
+        .. DPadSlots("D-Pad"),
+        ("ls_up", ["Nunchuk/Stick/Up"]), ("ls_down", ["Nunchuk/Stick/Down"]), ("ls_left", ["Nunchuk/Stick/Left"]), ("ls_right", ["Nunchuk/Stick/Right"]),
+        ("rs_up", ["IR/Up"]), ("rs_down", ["IR/Down"]), ("rs_left", ["IR/Left"]), ("rs_right", ["IR/Right"]),
+    ];
+
+    /// <summary>Writes the controls the player changed on the controller screen over the ones above; the rest stay as they were.</summary>
+    internal static void ApplyChoices(IniFile ini, string section, (string Slot, string[] Controls)[] slots, LaunchContext ctx, string platform)
+    {
+        if (!ctx.ControlsCustomised) return;
+        var controller = Controllers.PlatformControllers.For(platform);
+        foreach (var (slot, controls) in slots)
+        {
+            if (!ctx.Controls.TryGetValue(slot, out var chosen) || controller.Find(slot) is not { } standard || standard.Default == chosen) continue;
+            foreach (var control in controls) ini.Set(section, control, chosen.Dolphin());
+        }
+    }
+
     private static bool IsWii(LaunchContext ctx) => PlatformCatalog.Canonical(ctx.PlatformSlug) == "wii";
 
     /// <summary>Maps Wii Remote 1 (emulated, with a Nunchuk) to the connected controller, for Wii games only.</summary>
@@ -65,6 +104,7 @@ public static class DolphinControls
         ini.Set(WiimoteSection, "Source", "1");                         // 1 = an emulated Wii Remote (2 = a real one)
         ini.Set(WiimoteSection, "Device", DeviceFor(pad, ctx.Host));
         foreach (var (control, binding) in WiimoteBindings) ini.Set(WiimoteSection, control, binding);
+        ApplyChoices(ini, WiimoteSection, WiiSlots, ctx, "wii");
 
         // The pointer: Dolphin points with the pad's motion sensors whenever "IMUIR" is enabled (its default), and otherwise
         // with the right stick above. Which one is the player's choice for each game. Left and right are the gyroscope's yaw,
@@ -84,6 +124,7 @@ public static class DolphinControls
         var ini = new IniFile(Path.Combine(ctx.InstallDir, "User", "Config", "GCPadNew.ini"));
         ini.Set(Section, "Device", DeviceFor(pad, ctx.Host));
         foreach (var (control, binding) in Bindings) ini.Set(Section, control, binding);
+        if (!IsWii(ctx)) ApplyChoices(ini, Section, GameCubeSlots, ctx, "ngc");
         ini.Save();
     }
 }

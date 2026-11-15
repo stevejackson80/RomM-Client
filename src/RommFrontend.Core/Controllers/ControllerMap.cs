@@ -5,7 +5,7 @@ namespace RommFrontend.Core.Controllers;
 
 /// <summary>
 /// Which control of a gamepad drives each control of a platform's controller: what the player chose for this pad and platform,
-/// and for everything they did not choose, the platform's default.
+/// and for everything they did not choose, the platform's default: the control that sits where the platform's own control does.
 /// </summary>
 public static class ControllerMap
 {
