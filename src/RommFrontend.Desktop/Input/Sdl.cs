@@ -41,6 +41,8 @@ internal static partial class Sdl
     [LibraryImport(Lib)] private static partial int SDL_GetGamepadType(nint gamepad);
     [LibraryImport(Lib)] private static partial void SDL_UpdateGamepads();
     [LibraryImport(Lib)] private static partial nint SDL_GetGamepadName(nint gamepad);
+    [LibraryImport(Lib)] private static partial ushort SDL_GetGamepadVendor(nint gamepad);
+    [LibraryImport(Lib)] private static partial ushort SDL_GetGamepadProduct(nint gamepad);
 
     private static bool _resolverSet;
 
@@ -132,6 +134,10 @@ internal static partial class Sdl
     public static short Axis(nint gamepad, int axis) => SDL_GetGamepadAxis(gamepad, axis);
 
     public static int Type(nint gamepad) => SDL_GetGamepadType(gamepad);
+
+    public static int Vendor(nint gamepad) => SDL_GetGamepadVendor(gamepad);
+
+    public static int Product(nint gamepad) => SDL_GetGamepadProduct(gamepad);
 
     public static string Name(nint gamepad) => Marshal.PtrToStringUTF8(SDL_GetGamepadName(gamepad)) ?? "Controller";
 }

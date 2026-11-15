@@ -5,4 +5,6 @@ public enum GamepadFamily { Other, Xbox, PlayStation }
 
 /// <summary>The controller the player is using, so an emulator can be set up to read it.</summary>
 /// <param name="Name">The name the system reports for it (for example "Xbox Series X Controller").</param>
-public sealed record GamepadInfo(string Name, GamepadFamily Family);
+/// <param name="VendorId">The USB vendor id, or 0 if unknown.</param>
+/// <param name="ProductId">The USB product id, or 0 if unknown.</param>
+public sealed record GamepadInfo(string Name, GamepadFamily Family, int VendorId = 0, int ProductId = 0);

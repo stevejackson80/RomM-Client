@@ -35,8 +35,20 @@ public static class Rpcs3Controls
         ("LED battery indicator brightness", "10"), ("Player LED enabled", "true"),
     ];
 
-    /// <summary>How RPCS3's SDL handler names the first pad of that name.</summary>
-    public static string DeviceName(GamepadInfo pad) => pad.Name + " 1";
+    /// <summary>
+    /// How RPCS3's SDL handler names a pad: the pad's name and a number, counting pads of the same name from 1. The name must be
+    /// the one RPCS3's own copy of SDL gives; this app's copy can add " #1" for Xbox-style (XInput) pads ("XInput Controller #1"
+    /// where RPCS3 sees "XInput Controller"), which made RPCS3 report "Adding empty device" and ignore the pad. A "#n" suffix is the
+    /// pad's position, so it becomes the number.
+    /// </summary>
+    public static string DeviceName(GamepadInfo pad)
+    {
+        var name = pad.Name.Trim();
+        var hash = name.LastIndexOf(" #", StringComparison.Ordinal);
+        if (hash > 0 && int.TryParse(name.AsSpan(hash + 2), out var number) && number > 0)
+            return name[..hash] + " " + number;
+        return name + " 1";
+    }
 
     private static string Quote(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
 

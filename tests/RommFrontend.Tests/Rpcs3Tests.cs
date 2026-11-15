@@ -545,4 +545,12 @@ public sealed class Rpcs3Tests : IDisposable
         rpcs3.Configure!(without);
         Assert.False(File.Exists(Rpcs3Controls.ProfilePath(without)));                     // nothing is written without a controller
     }
+
+    [Theory]
+    [InlineData("XInput Controller #1", "XInput Controller 1")]   // this app's SDL adds the position; RPCS3's own SDL names it "XInput Controller"
+    [InlineData("XInput Controller #2", "XInput Controller 2")]
+    [InlineData("PS4 Controller", "PS4 Controller 1")]
+    [InlineData("Pad #x", "Pad #x 1")]
+    public void The_pad_is_named_the_way_RPCS3_names_it(string sdlName, string expected)
+        => Assert.Equal(expected, Rpcs3Controls.DeviceName(new GamepadInfo(sdlName, GamepadFamily.Xbox)));
 }
