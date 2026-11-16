@@ -399,6 +399,8 @@ All of it is stored in `settings.json` (`OptionsByPlatform`, `OptionsByGame`, `E
 
 ## Controller setup
 
+Which emulators use the screen, how, and what has been checked in a game is kept up to date in [docs/CONTROLLERS.md](docs/CONTROLLERS.md).
+
 Every pad is different, and the app can't know where you want each button. On the Platforms page, press Y / F4 / Triangle on a platform and
 choose **Controller** to see your pad drawn as an outline, above the platform's own controller (the NES pad, the PlayStation controller...),
 and a list of the platform's controls with the pad control that drives each.

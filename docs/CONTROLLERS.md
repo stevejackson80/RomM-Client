@@ -1,0 +1,74 @@
+# Controller remapping: what is covered
+
+The controller screen (Platforms page, Y / F4 / Triangle on a platform, then **Controller**) lets a player move each control of a
+platform's controller onto any control of their pad. This page records, emulator by emulator, how far that reaches and what has been
+checked in a real game. **Keep it up to date: change it in the same pull request as any change to how an emulator is configured from the
+screen.** The how-to-use description is in the README ("Controller setup").
+
+Last updated: 2026-11-16.
+
+## At a glance
+
+"Verified" means the owner has played a game with it and the controls did what the screen said. Everything else has unit tests (the right
+file is written) but has not been tried in the emulator.
+
+| Emulator | Platforms | Remappable | Not remappable | Verified in a game |
+|---|---|---|---|---|
+| **RetroArch** | every core | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, Windows) |
+| **RPCS3** | PlayStation 3 | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo) |
+| **xemu** | Xbox | buttons, D-pad, stick clicks, stick inversion (switches) | moving a stick or trigger to another axis | yes (8BitDo) |
+| **PPSSPP** | PSP | buttons, D-pad, analogue stick, triggers | Windows with an Xbox-style or PlayStation pad only | yes (8BitDo, DualShock 4) |
+| **melonDS** | DS | buttons, D-pad | triggers and sticks as DS buttons | yes (8BitDo) |
+| **Dolphin** | GameCube, Wii (Remote + Nunchuk) | buttons, D-pad, triggers, both sticks | the Wii pointer is chosen separately (the Wii pointer option) | no |
+| **DuckStation** | PlayStation | buttons, D-pad, triggers, both sticks | nothing | no |
+| **PCSX2** | PlayStation 2 | buttons, D-pad, triggers, both sticks | nothing | no |
+| **Azahar** | 3DS | buttons, D-pad, triggers (ZL/ZR) | one direction of a stick (a whole stick can be swapped) | no |
+| **Xenia Canary** | Xbox 360 | buttons, D-pad, triggers, both sticks | nothing | no |
+| **Cemu** | Wii U | nothing yet | everything | no |
+
+## How each one is done
+
+- **RetroArch** (Windows): the app writes an SDL3 controller profile for the exact pad (`autoconfig/sdl3/RomM controller.cfg`: its name
+  and USB ids, and the player's choices in RetroArch's numbering), so a profile made for another driver is not picked. On Linux RetroArch
+  keeps its own drivers and profiles, so nothing is written.
+- **RPCS3**: a profile called `romm` is written for the pad (named as RPCS3's own SDL names it) and used with `--input-config romm`.
+- **xemu**: the pad's entry in the inline `gamepad_mappings` array in `xemu.toml` is rewritten at every launch (only the values that differ
+  from xemu's defaults). The original Xbox controller has four switches (invert left/right stick X/Y) instead of axis rows. xemu's auto
+  bind is off and only the pad in use is bound to port 1.
+- **PPSSPP** (Windows): the pad in use's part of every PSP control is written into `controls.ini` at every launch, keeping other devices'
+  parts: device 20 for an Xbox-style pad (XInput), device 10 for a PlayStation pad. A binding that PPSSPP's own Pause, Fast-forward and
+  Analog speed share with a mapped control is taken off them. Linux and other pad types are left to PPSSPP. The codes are the ones
+  PPSSPP wrote itself for an 8BitDo and a DualShock 4 (the DualShock 4's right stick uses axes 11 and 12).
+- **melonDS**: DS buttons are given as raw joystick numbers for the kind of pad (Xbox-style, PlayStation on Windows or Linux), and
+  `JoystickID` is the pad's place in SDL's list of every joystick (flight sticks and virtual joysticks count). The DS owner's name,
+  language, colour and birthday are separate (emulator options and the login).
+- **Dolphin**: `GCPadNew.ini` / `WiimoteNew.ini` get the pad and the controls the player changed, using Dolphin's own control names.
+- **DuckStation / PCSX2**: the first two SDL pads are bound to each control; a control the player changed replaces the pad's binding (a
+  keyboard binding stays). When every choice is undone the defaults are written back.
+- **Azahar**: SDL controller bindings in `qt-config.ini`; a stick is an axis pair, so it can move to the other stick but not one
+  direction at a time.
+- **Xenia Canary**: it cannot remap itself. With a changed control it is switched to its SDL input and given SDL's mapping line for the
+  pad, rewritten to move the control (`SDL_GAMECONTROLLERCONFIG`). With nothing changed it keeps reading Xbox-style pads through XInput.
+- **Cemu**: not done. Cemu's profile (`controllerProfiles/controller0.xml`) needs every control mapped and how triggers are encoded is
+  not confirmed. Needed: a profile Cemu wrote itself after mapping a pad once in its own settings.
+
+## Platform controllers on the screen
+
+NES, SNES, Game Boy / Color / Advance, Nintendo 64, Mega Drive (also used for the 32X and Mega CD), Master System, Game Gear,
+Dreamcast, Atari Jaguar, PlayStation 1, 2 and 3, PSP, GameCube, Wii, DS, 3DS, Xbox and Xbox 360 each have their own drawing and list.
+Every other platform shows RetroArch's generic pad. Defaults put each platform control on the pad control at the same position (an Xbox
+pad's A at the bottom, a Nintendo pad's A at the right).
+
+## Known gaps
+
+- Cemu (above).
+- PPSSPP on Linux, and PPSSPP with a pad that is neither Xbox-style nor PlayStation.
+- melonDS cannot bind triggers or sticks, so a DS button chosen from one keeps its standard control.
+- Azahar sticks cannot be changed one direction at a time; xemu cannot move a stick or trigger to another axis.
+- Dolphin, DuckStation, PCSX2, Azahar and Xenia still need a game played through with a real pad.
+- DuckStation and PCSX2 bind the first two pads, so a choice applies to both.
+
+## Keeping this page right
+
+When an emulator changes: update its row in the table, its paragraph, and "Last updated". Move a row to "Verified" only after the owner has
+played a game with it. Pad-specific facts (codes, file formats) are worth recording here too, with the pad they were read from.
