@@ -66,19 +66,23 @@ public static class MelonDsControls
         return clean.Length > 10 ? clean[..10].Trim() : clean;
     }
 
-    /// <summary>Gives the DS profile the player's name, unless it has been changed from melonDS's default (then it is left alone).</summary>
+    /// <summary>Gives the DS profile the player's name and makes melonDS use it, unless the name has been changed from melonDS's default (then it is left alone).</summary>
     public static void ApplyUserName(LaunchContext ctx, IniFile ini)
     {
         var name = UserName(ctx.PlayerName);
         if (name.Length == 0) return;
         var current = ini.Get("Instance0.Firmware", "Username")?.Trim('"');
         if (current is null or "" or "melonDS") ini.Set("Instance0.Firmware", "Username", "\"" + name + "\"");
+        // melonDS (with no firmware file of its own) only uses the name in its settings when told to: otherwise the built-in firmware calls the
+        // player "melonDS" whatever the setting says.
+        if (ini.Get("Instance0.Firmware", "Username")?.Trim('"') == name) ini.Set("Instance0.Firmware", "OverrideSettings", "true");
     }
 
     public static void Apply(LaunchContext ctx, IniFile ini)
     {
         if (ctx.Gamepad is not { } pad) return;
-        ini.Set("Instance0", "JoystickID", "0");
+        // melonDS names its pad by its place in the list of every joystick, so the pad in use is not always the first.
+        ini.Set("Instance0", "JoystickID", Math.Max(pad.JoystickIndex, 0).ToString());
         foreach (var (button, value) in Buttons(pad, ctx.Host, ctx.Controls)) ini.Set(Section, button, value.ToString());
     }
 }

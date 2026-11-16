@@ -333,6 +333,12 @@ public static class EmulatorOptionCatalog
     private static OptionChoice MelonRenderer(string value, string label, string renderer, string useGl) =>
         new(value, label, "", Config: [new("3D", "Renderer", renderer), new("Screen", "UseGL", useGl)]);
 
+    private static readonly string[] Months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+    /// <summary>A DS owner setting (language, birthday, colour): written with the switch that makes melonDS use it instead of the built-in firmware's.</summary>
+    private static OptionChoice MelonFirmware(string value, string label, string key, string fileValue) =>
+        new(value, label, "", Config: [new("Instance0.Firmware", key, fileValue), new("Instance0.Firmware", "OverrideSettings", "true")]);
+
     /// <summary>melonDS: values in melonDS.toml.</summary>
     public static readonly IReadOnlyList<EmulatorOption> MelonDs =
     [
@@ -380,6 +386,24 @@ public static class EmulatorOptionCatalog
             "Instance0.Window0", "IntegerScaling", "true", "false", defaultValue: "off"),
         EmulatorOption.ConfigSwitch("swap", "Swap the screens", "Puts the touch screen on top and the upper screen below.",
             "Instance0.Window0", "ScreenSwap", "true", "false", defaultValue: "off"),
+        new("language", "Language", "The DS's own language, which games that follow it use. melonDS only uses this, and the birthday and colour below, when it is also told to (the app does that for you).",
+        [
+            MelonFirmware("japanese", "Japanese", "Language", "0"), MelonFirmware("english", "English", "Language", "1"), MelonFirmware("french", "French", "Language", "2"),
+            MelonFirmware("german", "German", "Language", "3"), MelonFirmware("italian", "Italian", "Language", "4"), MelonFirmware("spanish", "Spanish", "Language", "5"),
+        ], DefaultValue: "english"),
+        new("colour", "Favourite colour", "The colour the DS's menus and some games use for you.",
+        [
+            MelonFirmware("grey", "Grey", "FavouriteColour", "0"), MelonFirmware("brown", "Brown", "FavouriteColour", "1"), MelonFirmware("red", "Red", "FavouriteColour", "2"),
+            MelonFirmware("pink", "Pink", "FavouriteColour", "3"), MelonFirmware("orange", "Orange", "FavouriteColour", "4"), MelonFirmware("yellow", "Yellow", "FavouriteColour", "5"),
+            MelonFirmware("lime", "Lime", "FavouriteColour", "6"), MelonFirmware("light-green", "Light green", "FavouriteColour", "7"), MelonFirmware("green", "Green", "FavouriteColour", "8"),
+            MelonFirmware("turquoise", "Turquoise", "FavouriteColour", "9"), MelonFirmware("light-blue", "Light blue", "FavouriteColour", "10"), MelonFirmware("blue", "Blue", "FavouriteColour", "11"),
+            MelonFirmware("dark-blue", "Dark blue", "FavouriteColour", "12"), MelonFirmware("violet", "Violet", "FavouriteColour", "13"), MelonFirmware("purple", "Purple", "FavouriteColour", "14"),
+            MelonFirmware("magenta", "Magenta", "FavouriteColour", "15"),
+        ], DefaultValue: "grey"),
+        new("birthday-month", "Birthday month", "The month of the DS owner's birthday, which some games use.",
+            Months.Select((m, i) => MelonFirmware((i + 1).ToString(), m, "BirthdayMonth", (i + 1).ToString())).ToArray(), DefaultValue: "1"),
+        new("birthday-day", "Birthday day", "The day of the month of the DS owner's birthday.",
+            Enumerable.Range(1, 31).Select(d => MelonFirmware(d.ToString(), d.ToString(), "BirthdayDay", d.ToString())).ToArray(), DefaultValue: "1"),
     ];
 
     /// <summary>Cemu: elements in portable/settings.xml (an XML file; see ConfigFormat.Xml).</summary>

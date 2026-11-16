@@ -26,6 +26,46 @@ public sealed class EmulatorConfigTests : IDisposable
         File.WriteAllText(path, text);
     }
 
+
+    [Fact]
+    public void The_melonDS_owner_settings_are_written_with_the_switch_that_makes_melonDS_use_them()
+    {
+        Write("melonDS.toml", "[Instance0.Firmware]\nUsername = \"ijacks\"\nLanguage = 1\nFavouriteColour = 0\nBirthdayMonth = 1\nBirthdayDay = 1\n");
+        var s = new AppSettings();
+        s.SetOptionForPlatform("nds", "melonds", "language", "french");
+        s.SetOptionForPlatform("nds", "melonds", "colour", "magenta");
+        s.SetOptionForPlatform("nds", "melonds", "birthday-month", "11");
+        s.SetOptionForPlatform("nds", "melonds", "birthday-day", "29");
+
+        EmulatorConfigApplier.Apply(s, Emu("melonds"), Context("nds", 4));
+
+        var ini = new IniFile(Path.Combine(_root, "melonDS.toml"));
+        Assert.Equal("2", ini.Get("Instance0.Firmware", "Language"));
+        Assert.Equal("15", ini.Get("Instance0.Firmware", "FavouriteColour"));
+        Assert.Equal("11", ini.Get("Instance0.Firmware", "BirthdayMonth"));
+        Assert.Equal("29", ini.Get("Instance0.Firmware", "BirthdayDay"));
+        Assert.Equal("true", ini.Get("Instance0.Firmware", "OverrideSettings"));
+        Assert.Equal("\"ijacks\"", ini.Get("Instance0.Firmware", "Username"));      // the name is left as it was
+
+        // choosing nothing again puts melonDS's own defaults back
+        var back = new AppSettings { AppliedConfigOptions = s.AppliedConfigOptions };
+        EmulatorConfigApplier.Apply(back, Emu("melonds"), Context("nds", 4));
+        ini = new IniFile(Path.Combine(_root, "melonDS.toml"));
+        Assert.Equal("1", ini.Get("Instance0.Firmware", "Language"));
+        Assert.Equal("0", ini.Get("Instance0.Firmware", "FavouriteColour"));
+        Assert.Equal("1", ini.Get("Instance0.Firmware", "BirthdayMonth"));
+        Assert.Equal("1", ini.Get("Instance0.Firmware", "BirthdayDay"));
+    }
+
+    [Fact]
+    public void melonDS_offers_the_language_colour_and_birthday_with_the_right_number_of_choices()
+    {
+        var options = Emu("melonds").Options.ToDictionary(o => o.Id);
+        Assert.Equal(6, options["language"].ChoicesFor(EmulatorHost.Windows).Count);
+        Assert.Equal(16, options["colour"].ChoicesFor(EmulatorHost.Windows).Count);
+        Assert.Equal(12, options["birthday-month"].ChoicesFor(EmulatorHost.Windows).Count);
+        Assert.Equal(31, options["birthday-day"].ChoicesFor(EmulatorHost.Windows).Count);
+    }
     // ------------------------------------------------------------------ each file format
 
     [Fact]

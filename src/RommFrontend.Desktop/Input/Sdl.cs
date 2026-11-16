@@ -42,6 +42,8 @@ internal static partial class Sdl
     [LibraryImport(Lib)] private static partial void SDL_UpdateGamepads();
     [LibraryImport(Lib)] private static partial nint SDL_GetGamepadName(nint gamepad);
     [LibraryImport(Lib)] private static partial nint SDL_GetGamepadJoystick(nint gamepad);
+    [LibraryImport(Lib)] private static partial uint SDL_GetGamepadID(nint gamepad);
+    [LibraryImport(Lib)] private static partial nint SDL_GetJoysticks(out int count);
     [LibraryImport(Lib)] private static partial SdlGuid SDL_GetJoystickGUID(nint joystick);
     [LibraryImport(Lib)] private static partial nint SDL_GetGamepadMapping(nint gamepad);
     [LibraryImport(Lib)] private static partial ushort SDL_GetGamepadVendor(nint gamepad);
@@ -144,6 +146,23 @@ internal static partial class Sdl
 
     /// <summary>The pad's GUID as emulators write it (32 hex digits), or "" if SDL has none.</summary>
     public static string Guid(nint gamepad) => SDL_GetGamepadJoystick(gamepad) is var joystick and not 0 ? SDL_GetJoystickGUID(joystick).Text() : "";
+
+    /// <summary>
+    /// The pad's place in the list of every joystick (flight sticks and virtual joysticks too), which is how an emulator that reads
+    /// joysticks by number (melonDS) is told which one to use; -1 if it is not in the list.
+    /// </summary>
+    public static int JoystickIndex(nint gamepad)
+    {
+        var id = SDL_GetGamepadID(gamepad);
+        var list = SDL_GetJoysticks(out var count);
+        if (list == 0) return -1;
+        try
+        {
+            for (var i = 0; i < count; i++) if ((uint)Marshal.ReadInt32(list, i * sizeof(uint)) == id) return i;
+            return -1;
+        }
+        finally { SDL_free(list); }
+    }
 
     /// <summary>The mapping SDL uses to turn this pad's raw buttons into gamepad ones, as one line ("guid,name,a:b0,...").</summary>
     public static string Mapping(nint gamepad)
