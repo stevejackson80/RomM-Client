@@ -91,7 +91,6 @@ jobs:
           name: windows-installer
           path: installer-out/*.exe
           if-no-files-found: error
-          retention-days: 5
 
   linux:
     name: Linux AppImage
@@ -123,7 +122,6 @@ jobs:
           name: linux-appimage
           path: installer-out/*.AppImage
           if-no-files-found: error
-          retention-days: 5
 
   release:
     name: Publish release
