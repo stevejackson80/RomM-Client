@@ -1,0 +1,39 @@
+# How the buttons of a pad are labelled: xbox (A B X Y), playstation (Cross Circle Square Triangle) or nintendo (A B X Y in Nintendo's places).
+# Nothing in SDL or SDL_GameControllerDB says this, so it is worked out here, best rule first:
+#
+#   product <style> <vid:pid> ...         an exact USB vendor:product (hex)
+#   name <style> <scope> <word> ...       the pad's name (the controller database's name, and the system's) has any of the words.
+#                                         A word is whole (ps4) or a start (snes*). Hyphens are dropped (Joy-Con = joycon).
+#                                         The scope is * (any pad) or a vendor id (only that vendor's pads). First matching line wins.
+#   vendor <style> <vid> ...              what a vendor's pads are unless the name says otherwise
+#
+# A pad nothing matches is xbox, which is also what most generic pads copy. The rules are from the names in the database and the
+# makers' own pages, not from holding every pad: a wrong one is fixed by adding a line here. To check: the PadStyleTests run these
+# rules over every name in gamecontrollerdb.txt.
+
+# --- exact products ---
+# 8BitDo Ultimate 2 Wireless: Xbox-labelled (8BitDo's product page). 310b is its XInput mode, 6012 its DInput mode and 6013 the 2.4G
+# dongle on its own (the ids as reported on Linux and in the controller database).
+product xbox 2dc8:310b 2dc8:6012 2dc8:6013
+
+# --- the name says which console it is for (Xbox first, so "8BitDo Ultimate for Xbox" is not taken for a Nintendo-layout 8BitDo) ---
+name xbox * xbox* x360 xone 360
+name playstation * playstation dualshock dualsense sony ps1 ps2 ps3 ps4 ps5 psx raiju panthera
+name nintendo * nintendo switch joycon wii wiiu snes* nes* sfc* famicom* n64* gamecube gc ns 8bitdo
+
+# --- makers that name a pad by the console's generation: "Hori Pad 3" is for the PS3, "Real Arcade Pro 4" for the PS4 ---
+name nintendo 0f0d n3 n4 pokken split
+name playstation 0f0d 3 3p 3w 3tp v3 4 p4 v4
+name xbox 0c12 x*
+name playstation 0c12 p4
+name xbox 3285 x
+name playstation 3285 revolution
+name playstation 146b revolution
+
+# --- vendors ---
+vendor playstation 054c
+vendor nintendo 057e
+vendor xbox 045e
+# 8BitDo: older pads and the Ultimate/Pro lines are labelled like Nintendo's (A on the right). The Ultimate 2 Wireless and the Xbox
+# editions are labelled like Xbox's; the Xbox editions are caught by the name rule above, the Ultimate 2 Wireless has its own product line above.
+vendor nintendo 2dc8 1235 3820 05a0

@@ -14,7 +14,7 @@ public enum GamepadFamily { Other, Xbox, PlayStation }
 public sealed record GamepadInfo(string Name, GamepadFamily Family, int VendorId = 0, int ProductId = 0, string Guid = "", string Mapping = "", int JoystickIndex = -1, bool NintendoType = false)
 {
     /// <summary>How its buttons are labelled, for drawing them: Xbox, PlayStation or Nintendo (see <see cref="Controllers.PadGlyphs"/>).</summary>
-    public Input.InputSource Glyphs => Controllers.PadGlyphs.StyleOf(Family == GamepadFamily.PlayStation, NintendoType, VendorId, DisplayName);
+    public Input.InputSource Glyphs => Controllers.PadGlyphs.StyleOf(Family == GamepadFamily.PlayStation, NintendoType, VendorId, ProductId, DisplayName, Name);
 
     /// <summary>
     /// What identifies this model of pad when its controls are stored: its USB ids, or its name when it has none. The same model

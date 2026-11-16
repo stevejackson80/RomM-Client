@@ -61,13 +61,14 @@ public static class PadGlyphs
         _ => control.Caption(),
     };
 
-    /// <summary>The style a pad is drawn in: Nintendo for a Nintendo pad (and 8BitDo, whose pads use Nintendo's layout), PlayStation for a PlayStation pad, otherwise Xbox.</summary>
-    public static InputSource StyleOf(bool playStation, bool nintendoType, int vendorId, string name)
+    /// <summary>
+    /// The style a pad is drawn in: PlayStation for a PlayStation pad and Nintendo for a Nintendo pad (as SDL says), otherwise whatever
+    /// <see cref="PadStyles"/> says from its USB ids and names, otherwise Xbox.
+    /// </summary>
+    public static InputSource StyleOf(bool playStation, bool nintendoType, int vendorId, int productId, params string[] names)
     {
         if (playStation) return InputSource.PlayStation;
-        if (nintendoType || vendorId is 0x057E or 0x2DC8) return InputSource.Nintendo;
-        foreach (var word in new[] { "nintendo", "switch", "joy-con", "joycon", "8bitdo" })
-            if (name.Contains(word, StringComparison.OrdinalIgnoreCase)) return InputSource.Nintendo;
-        return InputSource.Xbox;
+        if (nintendoType) return InputSource.Nintendo;
+        return PadStyles.Default.Find(vendorId, productId, names) ?? InputSource.Xbox;
     }
 }

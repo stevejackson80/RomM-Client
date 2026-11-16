@@ -1,0 +1,79 @@
+using RommFrontend.Core.Input;
+
+namespace RommFrontend.Core.Controllers;
+
+/// <summary>
+/// Which way a pad's buttons are labelled (Xbox, PlayStation or Nintendo), from the rules in <c>Data/padstyles.txt</c>: an exact
+/// USB product, then words in the pad's name, then what the vendor makes. The controller database says which controls a pad has but
+/// not what is printed on them, so this is a table of knowledge rather than something read off the device.
+/// </summary>
+public sealed class PadStyles
+{
+    private sealed record NameRule(InputSource Style, string? Vendor, string[] Words);
+
+    private readonly Dictionary<(int Vendor, int Product), InputSource> _products = [];
+    private readonly List<NameRule> _names = [];
+    private readonly Dictionary<int, InputSource> _vendors = [];
+
+    public static PadStyles Default => _default.Value;
+
+    private static readonly Lazy<PadStyles> _default = new(() =>
+    {
+        using var stream = typeof(PadStyles).Assembly.GetManifestResourceStream("padstyles.txt");
+        if (stream is null) return new PadStyles();
+        using var reader = new StreamReader(stream);
+        return Parse(reader.ReadToEnd());
+    });
+
+    public static PadStyles Parse(string text)
+    {
+        var styles = new PadStyles();
+        foreach (var raw in text.Split('\n'))
+        {
+            var line = raw.Split('#')[0].Trim();
+            if (line.Length == 0) continue;
+            var part = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (part.Length < 3 || StyleOf(part[1]) is not { } style) continue;
+            switch (part[0])
+            {
+                case "product":
+                    foreach (var id in part.Skip(2))
+                        if (id.Split(':') is [var v, var p] && int.TryParse(v, System.Globalization.NumberStyles.HexNumber, null, out var vendor) && int.TryParse(p, System.Globalization.NumberStyles.HexNumber, null, out var product))
+                            styles._products[(vendor, product)] = style;
+                    break;
+                case "name" when part.Length >= 4:
+                    styles._names.Add(new NameRule(style, part[2] == "*" ? null : part[2].ToLowerInvariant(), [.. part.Skip(3).Select(w => w.ToLowerInvariant())]));
+                    break;
+                case "vendor":
+                    foreach (var id in part.Skip(2))
+                        if (int.TryParse(id, System.Globalization.NumberStyles.HexNumber, null, out var vendor)) styles._vendors[vendor] = style;
+                    break;
+            }
+        }
+        return styles;
+    }
+
+    private static InputSource? StyleOf(string text) => text switch
+    {
+        "xbox" => InputSource.Xbox, "playstation" => InputSource.PlayStation, "nintendo" => InputSource.Nintendo, _ => null,
+    };
+
+    /// <summary>The style for the pad, or null when no rule says (the caller then uses Xbox).</summary>
+    public InputSource? Find(int vendorId, int productId, params string[] names)
+    {
+        if (_products.TryGetValue((vendorId, productId), out var exact)) return exact;
+        var words = names.SelectMany(Words).ToHashSet();
+        var vendor = vendorId.ToString("x4");
+        foreach (var rule in _names)
+            if ((rule.Vendor is null || rule.Vendor == vendor) && rule.Words.Any(w => Matches(words, w))) return rule.Style;
+        return _vendors.TryGetValue(vendorId, out var made) ? made : null;
+    }
+
+    private static bool Matches(HashSet<string> words, string rule) =>
+        rule.EndsWith('*') ? words.Any(w => w.StartsWith(rule[..^1], StringComparison.Ordinal)) : words.Contains(rule);
+
+    /// <summary>The words of a name: lower case, hyphens and apostrophes dropped (Joy-Con is joycon), anything else not a letter or digit a break.</summary>
+    internal static IEnumerable<string> Words(string name) =>
+        new string([.. name.ToLowerInvariant().Where(c => c != '-' && c != '\'').Select(c => char.IsLetterOrDigit(c) ? c : ' ')])
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+}
