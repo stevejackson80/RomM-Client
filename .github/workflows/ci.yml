@@ -67,7 +67,7 @@ jobs:
           name: test-results
           path: TestResults
           if-no-files-found: ignore
-          retention-days: 5
+          retention-days: 1
 
   # The core library, the app and their tests are cross-platform; this runs them on Linux as well as the Windows job above.
   test-linux:
@@ -151,10 +151,12 @@ jobs:
           $p = Start-Process app-native/RommFrontend.exe -ArgumentList '--audio' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Sound output did not open (exit code $($p.ExitCode))" }
 
+      # Only when the run is started by hand (Actions > CI > Run workflow): each build is about 110 MB, and uploading them on every
+      # merge used up the account's artifact storage. Release builds come from release.yml.
       - name: Upload the native app
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
           name: RommFrontend-native-${{ matrix.rid }}
           path: app-native
-          retention-days: 5
+          retention-days: 1
