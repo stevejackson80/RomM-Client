@@ -20,6 +20,23 @@ public sealed class MelonDsDolphinFixTests : IDisposable
         };
     }
 
+
+    [Fact]
+    public void melonDS_is_told_which_joystick_the_pad_in_use_is_because_flight_sticks_and_other_pads_come_first()
+    {
+        // an 8BitDo that is the second joystick, with a PS4 pad before it (SDL lists every joystick, not just the pads)
+        var ctx = Context("nds", new GamepadInfo("XInput Controller", GamepadFamily.Xbox, 0x2DC8, 0x3106, JoystickIndex: 1));
+        EmulatorCatalog.ById("melonds")!.Configure!(ctx);
+        Assert.Equal("1", new IniFile(Path.Combine(ctx.InstallDir, "melonDS.toml")).Get("Instance0", "JoystickID"));
+    }
+
+    [Fact]
+    public void melonDS_uses_the_first_joystick_when_the_place_of_the_pad_is_not_known()
+    {
+        var ctx = Context("nds", new GamepadInfo("Pad", GamepadFamily.Xbox));
+        EmulatorCatalog.ById("melonds")!.Configure!(ctx);
+        Assert.Equal("0", new IniFile(Path.Combine(ctx.InstallDir, "melonDS.toml")).Get("Instance0", "JoystickID"));
+    }
     [Fact]
     public void melonDS_gets_every_ds_button_assigned_from_the_controller_in_use()
     {
@@ -106,6 +123,28 @@ public sealed class MelonDsDolphinFixTests : IDisposable
         ini.Set("Instance0.Firmware", "Username", "\"Mine\"");
         MelonDsControls.ApplyUserName(named, ini);
         Assert.Equal("\"Mine\"", ini.Get("Instance0.Firmware", "Username"));
+    }
+
+    [Fact]
+    public void melonDS_is_told_to_use_the_name_because_without_that_its_built_in_firmware_says_melonDS()
+    {
+        var ctx = Context("nds");
+        var named = new LaunchContext { RomPath = ctx.RomPath, InstallDir = ctx.InstallDir, ExePath = ctx.ExePath, PlatformSlug = "nds", RomId = 1, BiosFiles = [], Paths = ctx.Paths, PlayerName = "ijacks" };
+
+        var fresh = new IniFile(Path.Combine(ctx.InstallDir, "melonDS.toml"));
+        MelonDsControls.ApplyUserName(named, fresh);
+        Assert.Equal("true", fresh.Get("Instance0.Firmware", "OverrideSettings"));
+
+        // a file from an earlier launch has the name but not the override (which is how it went wrong)
+        var old = new IniFile(Path.Combine(_root, "old.toml"));
+        old.Set("Instance0.Firmware", "Username", "\"ijacks\"");
+        MelonDsControls.ApplyUserName(named, old);
+        Assert.Equal("true", old.Get("Instance0.Firmware", "OverrideSettings"));
+
+        var theirs = new IniFile(Path.Combine(_root, "theirs.toml"));
+        theirs.Set("Instance0.Firmware", "Username", "\"Mine\"");
+        MelonDsControls.ApplyUserName(named, theirs);
+        Assert.Null(theirs.Get("Instance0.Firmware", "OverrideSettings"));
     }
 
     [Fact]

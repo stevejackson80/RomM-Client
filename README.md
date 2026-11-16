@@ -379,7 +379,7 @@ wrote. Some are command-line switches; others are values the app writes into the
 | RPCS3 (PS3) | File: resolution scale, anisotropic filtering, multithreaded graphics |
 | RetroArch | Detailed log; file: vertical sync, smoothing, whole-number scaling, rewind, run-ahead |
 | PPSSPP (PSP) | File: rendering resolution, texture filtering, anisotropic filtering, vertical sync, frame skipping, sound |
-| melonDS (DS) | File: 3D renderer (software / OpenGL / OpenGL compute), OpenGL resolution, threaded software renderer, JIT, screen layout, screen sizes, rotation, whole-number scaling, swap the screens |
+| melonDS (DS) | File: 3D renderer (software / OpenGL / OpenGL compute), OpenGL resolution, threaded software renderer, JIT, screen layout, screen sizes, rotation, whole-number scaling, swap the screens, and the DS owner's language, favourite colour and birthday (month and day; written with the setting that makes melonDS use them, which also applies your name) |
 | Cemu (Wii U) | File (XML): graphics API, vertical sync, background shader building, upscaling filter, full-screen picture |
 | xemu (Xbox) | File: render resolution, aspect ratio, fit to the window, vertical sync |
 
