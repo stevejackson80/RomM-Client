@@ -67,6 +67,7 @@ jobs:
           name: test-results
           path: TestResults
           if-no-files-found: ignore
+          retention-days: 5
 
   # The core library, the app and their tests are cross-platform; this runs them on Linux as well as the Windows job above.
   test-linux:
@@ -156,4 +157,4 @@ jobs:
         with:
           name: RommFrontend-native-${{ matrix.rid }}
           path: app-native
-          retention-days: 14
+          retention-days: 5
