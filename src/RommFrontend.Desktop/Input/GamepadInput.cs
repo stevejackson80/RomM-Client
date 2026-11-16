@@ -86,7 +86,7 @@ internal sealed class GamepadInput : IDisposable, IPadProbe
             var type = Sdl.Type(pad);
             var family = Sdl.IsPlayStation(type) ? RommFrontend.Core.Emulators.GamepadFamily.PlayStation
                 : Sdl.IsXbox(type) ? RommFrontend.Core.Emulators.GamepadFamily.Xbox : RommFrontend.Core.Emulators.GamepadFamily.Other;
-            return new RommFrontend.Core.Emulators.GamepadInfo(Sdl.Name(pad), family, Sdl.Vendor(pad), Sdl.Product(pad));
+            return new RommFrontend.Core.Emulators.GamepadInfo(Sdl.Name(pad), family, Sdl.Vendor(pad), Sdl.Product(pad), Sdl.Guid(pad), Sdl.Mapping(pad));
         }
     }
 
@@ -99,7 +99,7 @@ internal sealed class GamepadInput : IDisposable, IPadProbe
         var type = Sdl.Type(pad);
         var family = Sdl.IsPlayStation(type) ? RommFrontend.Core.Emulators.GamepadFamily.PlayStation
             : Sdl.IsXbox(type) ? RommFrontend.Core.Emulators.GamepadFamily.Xbox : RommFrontend.Core.Emulators.GamepadFamily.Other;
-        return new RommFrontend.Core.Emulators.GamepadInfo(Sdl.Name(pad), family, Sdl.Vendor(pad), Sdl.Product(pad));
+        return new RommFrontend.Core.Emulators.GamepadInfo(Sdl.Name(pad), family, Sdl.Vendor(pad), Sdl.Product(pad), Sdl.Guid(pad), Sdl.Mapping(pad));
     }
 
     public IReadOnlyList<RommFrontend.Core.Emulators.GamepadInfo> Attached => _open.Values.Select(InfoOf).ToList();

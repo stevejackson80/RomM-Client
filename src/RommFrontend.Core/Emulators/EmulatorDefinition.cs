@@ -80,6 +80,8 @@ public sealed class LaunchContext
     public IReadOnlyDictionary<string, Controllers.PadControl> Controls { get; init; } = new Dictionary<string, Controllers.PadControl>();
     /// <summary>True when the player changed any of <see cref="Controls"/> from the default for this pad and platform.</summary>
     public bool ControlsCustomised { get; init; }
+    /// <summary>The switches of the platform's controller the player has turned on (see <c>ControllerToggle</c>), by id.</summary>
+    public IReadOnlySet<string> Toggles { get; init; } = new HashSet<string>();
     /// <summary>True when the last game for this emulator and platform was started with changed controls and this one has none: the emulator's own files still hold the old ones, so every control is written again.</summary>
     public bool ControlsRestore { get; init; }
     /// <summary>Whether this game keeps a resume point (loads one when it starts, saves one when it closes): the player's choice, when the emulator can do it.</summary>
@@ -175,6 +177,8 @@ public sealed class EmulatorDefinition
     public Func<LaunchContext, string, CancellationToken, Task>? InstallDlc { get; init; }
     /// <summary>Extra environment variables for the emulator process (e.g. to switch off a driver that hangs on some machines).</summary>
     public IReadOnlyDictionary<string, string>? Environment { get; init; }
+    /// <summary>Environment variables that depend on the launch (for example SDL's rewritten mapping for the pad in use).</summary>
+    public Func<LaunchContext, IReadOnlyDictionary<string, string>?>? LaunchEnvironment { get; init; }
     /// <summary>The emulator's settings file, for options that are values in it (see <see cref="OptionChoice.Config"/>); null when it has none.</summary>
     public Func<LaunchContext, string>? ConfigFile { get; init; }
     /// <summary>How <see cref="ConfigFile"/> is laid out.</summary>

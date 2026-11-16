@@ -102,7 +102,7 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
         }
         else
         {
-            for (var i = 0; i < _controller.Slots.Count + 2; i++) _rows.Children.Add(BuildRow(i));
+            for (var i = 0; i < _controller.Slots.Count + _controller.Toggles.Count + 2; i++) _rows.Children.Add(BuildRow(i));
             _scroll = new ScrollViewer
             {
                 Content = _rows, Margin = new Thickness(0, 14, 0, 0), Padding = new Thickness(0, 0, 14, 0),
@@ -164,6 +164,18 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
     private int SlotCount => _controller.Slots.Count;
 
     private ControllerSlot? SelectedSlot => _row >= 1 && _row <= SlotCount ? _controller.Slots[_row - 1] : null;
+
+    private ControllerToggle? SelectedToggle => _row > SlotCount && _row <= SlotCount + _controller.Toggles.Count ? _controller.Toggles[_row - SlotCount - 1] : null;
+
+    private bool ToggleOn(ControllerToggle toggle) => Pad is { } p && ControllerMap.ToggleOn(_svc.Settings, p.Info, _platform, toggle.Id);
+
+    private void FlipToggle(ControllerToggle toggle)
+    {
+        if (Pad is not { } p) return;
+        _svc.Settings.SetControllerToggle(p.Info.Key, p.Info.Name, _platform, toggle.Id, !ToggleOn(toggle));
+        _svc.SaveSettings();
+        Refresh();
+    }
 
 
     private PadControl ControlOf(ControllerSlot slot) => ControllerMap.Resolve(_svc.Settings, Pad?.Info, _platform, slot);
@@ -238,6 +250,12 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
                 label.Text = slot.Label;
                 value.Text = _listening && i == _row ? "Press a button…" : ValueText(slot, ControlOf(slot));
             }
+            else if (i <= SlotCount + _controller.Toggles.Count)
+            {
+                var toggle = _controller.Toggles[i - SlotCount - 1];
+                label.Text = toggle.Label;
+                value.Text = ToggleOn(toggle) ? "On" : "Off";
+            }
             else
             {
                 var changed = ControllerMap.Changed(_svc.Settings, pad.Info, _platform);
@@ -267,6 +285,7 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
             return pad.Connected
                 ? "Press Select, then the button you want on your controller. Left and Right also step through the choices."
                 : "This controller is not connected, so use Left and Right to choose a control.";
+        if (SelectedToggle is not null) return "Select, Left or Right turns it on or off. Y puts it back off.";
         return "Puts every control back to where this platform expects it, for this controller only.";
     }
 
@@ -353,11 +372,13 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
             case InputAction.Right: Step(1); break;
             case InputAction.Accept:
                 if (SelectedSlot is not null) StartListening();
+                else if (SelectedToggle is { } toggleToFlip) FlipToggle(toggleToFlip);
                 else if (_row == _lines.Count - 1 && _lines.Count > 0) Reset();
                 else Step(1);
                 break;
             case InputAction.Options:
                 if (SelectedSlot is { } slot) { Choose(slot, slot.Default); Refresh(); }
+                else if (SelectedToggle is { } toggleOff && ToggleOn(toggleOff)) FlipToggle(toggleOff);
                 break;
             case InputAction.Back or InputAction.Menu: Close(); break;
         }
@@ -373,6 +394,7 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
             if (_pads.Count > 1) { _pad = (_pad + by + _pads.Count) % _pads.Count; Refresh(); }
             return;
         }
+        if (SelectedToggle is { } toggle) { FlipToggle(toggle); return; }
         if (SelectedSlot is not { } slot) return;
         var all = PadControls.All;
         var next = all[(all.ToList().IndexOf(ControlOf(slot)) + by + all.Count) % all.Count];

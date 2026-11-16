@@ -247,6 +247,7 @@ public static class EmulatorCatalog
                 ini.Set("General", "CheckForNewVersion", "False");
                 ini.Set("Graphics", "FullScreen", "True");
                 ini.Save();
+                PpssppControls.Apply(ctx, Path.Combine(ctx.InstallDir, "memstick", "PSP", "SYSTEM", "controls.ini"));   // the player's own controls for an Xbox-style pad
             },
             SaveItems = EmulatorSaves.Ppsspp,
             RestoreSaves = EmulatorSaves.PpssppRestore,
@@ -383,6 +384,7 @@ public static class EmulatorCatalog
                 toml.Set("sys.files", "flashrom_path", TomlPath(Path.Combine(dir, Path.GetFileName(xbox.Bios!))));
                 toml.Set("sys.files", "hdd_path", TomlPath(hdd));
                 toml.Save();
+                XemuControls.Apply(ctx);   // and the player's own controls for the pad, when they have set some
             },
             BuildArguments = ctx => $"-full-screen -dvd_path {Q(ctx.RomPath)}",
         },
@@ -421,6 +423,7 @@ public static class EmulatorCatalog
             ClearSaves = EmulatorSaves.XeniaClear,
             CaptureSaves = EmulatorSaves.XeniaCapture,
             Prepare = (ctx, ct) => XeniaGameConfigs.EnsureAsync(Path.Combine(ctx.InstallDir, "config"), ct),
+            LaunchEnvironment = XeniaControls.Environment,
             BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen=true",
         },
         new()

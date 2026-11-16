@@ -41,6 +41,9 @@ internal static partial class Sdl
     [LibraryImport(Lib)] private static partial int SDL_GetGamepadType(nint gamepad);
     [LibraryImport(Lib)] private static partial void SDL_UpdateGamepads();
     [LibraryImport(Lib)] private static partial nint SDL_GetGamepadName(nint gamepad);
+    [LibraryImport(Lib)] private static partial nint SDL_GetGamepadJoystick(nint gamepad);
+    [LibraryImport(Lib)] private static partial SdlGuid SDL_GetJoystickGUID(nint joystick);
+    [LibraryImport(Lib)] private static partial nint SDL_GetGamepadMapping(nint gamepad);
     [LibraryImport(Lib)] private static partial ushort SDL_GetGamepadVendor(nint gamepad);
     [LibraryImport(Lib)] private static partial ushort SDL_GetGamepadProduct(nint gamepad);
 
@@ -139,5 +142,32 @@ internal static partial class Sdl
 
     public static int Product(nint gamepad) => SDL_GetGamepadProduct(gamepad);
 
+    /// <summary>The pad's GUID as emulators write it (32 hex digits), or "" if SDL has none.</summary>
+    public static string Guid(nint gamepad) => SDL_GetGamepadJoystick(gamepad) is var joystick and not 0 ? SDL_GetJoystickGUID(joystick).Text() : "";
+
+    /// <summary>The mapping SDL uses to turn this pad's raw buttons into gamepad ones, as one line ("guid,name,a:b0,...").</summary>
+    public static string Mapping(nint gamepad)
+    {
+        var text = SDL_GetGamepadMapping(gamepad);
+        if (text == 0) return "";
+        try { return Marshal.PtrToStringUTF8(text) ?? ""; } finally { SDL_free(text); }
+    }
+
     public static string Name(nint gamepad) => Marshal.PtrToStringUTF8(SDL_GetGamepadName(gamepad)) ?? "Controller";
+}
+
+/// <summary>SDL's 16-byte controller GUID.</summary>
+[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+internal unsafe struct SdlGuid
+{
+    public fixed byte Data[16];
+
+    /// <summary>The 32 lower-case hex digits SDL writes a GUID as (and emulators store it as).</summary>
+    public readonly string Text()
+    {
+        var chars = new char[32];
+        fixed (byte* d = Data)
+            for (var i = 0; i < 16; i++) { chars[i * 2] = "0123456789abcdef"[d[i] >> 4]; chars[i * 2 + 1] = "0123456789abcdef"[d[i] & 15]; }
+        return new string(chars);
+    }
 }

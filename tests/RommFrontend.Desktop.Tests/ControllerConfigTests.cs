@@ -235,7 +235,7 @@ public sealed class ControllerConfigTests
         if (Environment.GetEnvironmentVariable("ROMM_CONTROLLER_SCREENSHOT") is not { Length: > 0 } dir) return;
         Headless.Run(() =>
         {
-            foreach (var platform in new[] { "genesis", "sms", "gamegear", "dc", "jaguar", "xbox360", "xbox", "segacd" })
+            foreach (var platform in new[] { "psp" })
             {
                 var svc = NewServices();
                 svc.Settings.SetControllerChoice(EightBitDo.Key, EightBitDo.Name, platform, PlatformControllers.For(platform).Slots[0].Id, PadControl.RightTrigger);
@@ -255,7 +255,7 @@ public sealed class ControllerConfigTests
 
     [Theory]
     [InlineData("nes")] [InlineData("snes")] [InlineData("gb")] [InlineData("gbc")] [InlineData("gba")] [InlineData("n64")] [InlineData("genesis")]
-    [InlineData("psx")] [InlineData("ps2")] [InlineData("ps3")] [InlineData("ngc")] [InlineData("wii")] [InlineData("nds")] [InlineData("3ds")]
+    [InlineData("psx")] [InlineData("ps2")] [InlineData("ps3")] [InlineData("psp")] [InlineData("ngc")] [InlineData("wii")] [InlineData("nds")] [InlineData("3ds")]
     [InlineData("xbox")] [InlineData("xbox360")] [InlineData("atari2600")] [InlineData("sms")] [InlineData("gamegear")] [InlineData("sega32")] [InlineData("segacd")] [InlineData("dc")] [InlineData("jaguar")]
     public void Every_control_of_a_platforms_controller_is_drawn_on_it(string platform)
     {
@@ -280,5 +280,31 @@ public sealed class ControllerConfigTests
             Assert.Equal("B", controller.Find("xb")!.Label);
         }
         Assert.Equal(PadControl.East, PlatformControllers.For("snes").Find("a")!.Default);   // and a Nintendo pad's A is at the right
+    }
+
+    [Fact]
+    public void The_original_Xbox_screen_has_invert_switches_after_its_controls_and_no_axis_rows()
+    {
+        Headless.Run(() =>
+        {
+            var (d, svc, _) = Open("xbox", EightBitDo);
+            var slots = PlatformControllers.For("xbox").Slots.Count;
+            Assert.Equal(slots + 4 + 2, d.RowValues.Count);
+            Assert.DoesNotContain(d.RowValues, v => v.Contains("Left trigger"));    // no trigger or stick direction to move
+            Assert.Equal("Off", d.RowValues[slots + 1]);
+
+            for (var i = 0; i < slots + 2; i++) Press(d, InputAction.Down);          // onto "Invert left stick Y"
+            Press(d, InputAction.Accept);
+            Assert.True(svc.Settings.ControllerToggle(EightBitDo.Key, "xbox", "invert_left_y"));
+            Assert.Equal("On", d.RowValues[slots + 2]);
+            Assert.Contains("1 changed", d.RowValues[^1]);
+
+            Press(d, InputAction.Right);                                             // Left and Right turn it off again
+            Assert.False(svc.Settings.ControllerToggle(EightBitDo.Key, "xbox", "invert_left_y"));
+
+            Press(d, InputAction.Accept, InputAction.Down, InputAction.Down, InputAction.Down, InputAction.Down);   // on again, then to reset
+            Press(d, InputAction.Accept);
+            Assert.False(svc.Settings.ControllerToggle(EightBitDo.Key, "xbox", "invert_left_y"));
+        });
     }
 }
