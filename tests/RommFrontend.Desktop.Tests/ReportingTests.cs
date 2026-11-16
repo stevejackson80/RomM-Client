@@ -123,7 +123,7 @@ public sealed class ReportingTests : IDisposable
     {
         _ = w.ShowMainMenuAsync();
         Settle();
-        Down(w, 7);
+        Down(w, 8);   // (after Controller test)
         Press(w, InputAction.Accept);   // Send feedback
     }
 
@@ -190,7 +190,7 @@ public sealed class ReportingTests : IDisposable
         var (w, service) = Open();
         _ = w.ShowMainMenuAsync();
         Settle();
-        Down(w, 8);
+        Down(w, 9);   // (after Controller test and Send feedback)
         Press(w, InputAction.Accept);                  // Report a problem
 
         Assert.Contains("A short title for the problem", Texts(w));

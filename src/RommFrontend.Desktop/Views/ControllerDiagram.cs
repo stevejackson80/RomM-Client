@@ -8,7 +8,7 @@ using RommFrontend.Desktop.Ui;
 namespace RommFrontend.Desktop.Views;
 
 /// <summary>How a spot on a controller drawing is shown.</summary>
-internal enum SpotState { Idle, Assigned, Selected }
+internal enum SpotState { Idle, Assigned, Changed, Selected }
 
 /// <summary>
 /// An outline drawing of a controller with its buttons, sticks, bumpers and triggers. It is used twice on the controller screen: for
@@ -54,6 +54,7 @@ internal sealed class ControllerDiagram : Canvas
     };
 
     private readonly Dictionary<string, (Border Border, TextBlock Text, string? Color)> _spots = new();
+    private readonly Dictionary<string, SpotState> _states = new();
 
     /// <summary>A standard gamepad (every control placed with <see cref="ShowPlace"/> or <see cref="ShowAll"/>), or the drawing in <paramref name="art"/>.</summary>
     /// <param name="sticks">For a standard gamepad: whether to draw the ring each stick sits in (left, right).</param>
@@ -106,7 +107,7 @@ internal sealed class ControllerDiagram : Canvas
         if (_spots.ContainsKey(key)) return;
         var text = new TextBlock
         {
-            FontSize = round ? 17 : 15, Foreground = Palette.Fg, TextAlignment = TextAlignment.Center,
+            FontSize = Math.Clamp(Math.Min(rect.Width, rect.Height) * 0.4, 9, 13), Foreground = Palette.Fg, TextAlignment = TextAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         };
         var border = new Border
@@ -134,20 +135,35 @@ internal sealed class ControllerDiagram : Canvas
 
     public bool Has(PadControl place) => Has(place.ToString());
 
+    /// <summary>What is written on a spot, and how it is shown (for tests).</summary>
+    internal string Caption(string key) => _spots[key].Text.Text ?? "";
+
+    internal SpotState StateOf(string key) => _states.GetValueOrDefault(key);
+
     public void Set(PadControl place, string label, SpotState state) => Set(place.ToString(), label, state);
 
-    public void Set(string key, string label, SpotState state)
+    /// <summary>Writes <paramref name="label"/> on a spot, or draws <paramref name="glyph"/> (a button as printed on the player's pad) in its place.</summary>
+    public void Set(string key, string label, SpotState state, Control? glyph = null)
     {
         if (!_spots.TryGetValue(key, out var spot)) return;
         Color? tint = spot.Color is null ? null : Color.Parse(spot.Color);
         spot.Text.Text = label;
+        spot.Border.Child = glyph is null ? spot.Text : new Viewbox { Child = glyph, Margin = new Thickness(2) };
+        _states[key] = state;
         spot.Border.Background = state switch
         {
             SpotState.Selected => Palette.Accent,
+            SpotState.Changed => new SolidColorBrush(Color.FromArgb(0x66, 0xD2, 0x99, 0x22)),
             SpotState.Assigned => tint is { } t ? new SolidColorBrush(Color.FromArgb(0x55, t.R, t.G, t.B)) : AssignedFill,
             _ => Brushes.Transparent,
         };
-        spot.Border.BorderBrush = state == SpotState.Idle ? Outline : tint is { } c && state == SpotState.Assigned ? new SolidColorBrush(c) : Palette.Accent;
+        spot.Border.BorderBrush = state switch
+        {
+            SpotState.Idle => Outline,
+            SpotState.Changed => Palette.Hex("#D29922"),
+            SpotState.Assigned when tint is { } c => new SolidColorBrush(c),
+            _ => Palette.Accent,
+        };
         spot.Text.Foreground = state == SpotState.Selected ? Brushes.Black : Palette.Fg;
     }
 

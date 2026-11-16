@@ -226,6 +226,42 @@ public sealed class ReportServiceTests : IDisposable
         Assert.Equal(3, service.NewFeedback(3, "x", null).Rating);
     }
 
+
+    [Fact]
+    public void A_controller_report_names_the_device_in_its_title_and_carries_the_test_as_its_details_cleaned_like_the_rest()
+    {
+        var service = Service(new Recording(_ => Created(Guid.NewGuid())));
+        var report = service.NewControllerIssue("XInput Controller", "2dc8:3106", "The right stick is stuck, see romm.example.org", "UID (SDL GUID): 0300fa67\nName: XInput Controller\nraw button 3 pressed", "me@example.com");
+
+        Assert.Equal("Controller: XInput Controller (2dc8:3106)", report.Title);
+        Assert.Contains("The right stick is stuck", report.Description);
+        Assert.DoesNotContain("romm.example.org", report.Description);
+        Assert.Contains("UID (SDL GUID): 0300fa67", report.Details);
+        Assert.Equal("me@example.com", report.Contact);
+        Assert.Null(report.StepsToReproduce);
+    }
+
+    [Fact]
+    public void A_controller_test_too_long_for_a_report_is_cut_at_the_limit_keeping_the_end()
+    {
+        var service = Service(new Recording(_ => Created(Guid.NewGuid())));
+        var long_ = string.Join('\n', Enumerable.Range(0, 5000).Select(i => $"+{i}.00s raw button {i % 16} pressed"));
+        var details = service.NewControllerIssue("Pad", "0000:0000", "x", long_, null).Details!;
+        Assert.True(details.Length <= ReportLimits.Details);
+        Assert.EndsWith("pressed", details);
+    }
+
+    [Fact]
+    public void The_review_of_a_controller_report_says_what_the_details_are()
+    {
+        var service = Service(new Recording(_ => Created(Guid.NewGuid())));
+        var report = service.NewControllerIssue("Pad", "0000:0000", "stuck", "UID (SDL GUID): abc", null);
+        var text = string.Join('\n', ReportPreview.For(report, controller: true).Select(b => b.Text));
+        Assert.Contains("Controller report", text);
+        Assert.Contains("What is wrong with it", text);
+        Assert.Contains("The device and what the test saw", text);
+        Assert.DoesNotContain("What the app has been doing recently", text);
+    }
     [Fact]
     public void Recent_activity_is_only_attached_when_asked_and_is_cleaned_too()
     {

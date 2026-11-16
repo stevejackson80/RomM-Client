@@ -34,13 +34,14 @@ public static class ReportPreview
         return blocks;
     }
 
-    public static IReadOnlyList<NoteBlock> For(IssueReport r)
+    /// <param name="controller">The report is a controller test: its details are what the test saw, not the app's recent events.</param>
+    public static IReadOnlyList<NoteBlock> For(IssueReport r, bool controller = false)
     {
-        var blocks = Start("Problem report", r.Client);
+        var blocks = Start(controller ? "Controller report" : "Problem report", r.Client);
         Field(blocks, "Title", r.Title);
-        Field(blocks, "What happened", r.Description);
+        Field(blocks, controller ? "What is wrong with it" : "What happened", r.Description);
         Field(blocks, "Steps to repeat it", r.StepsToReproduce);
-        Field(blocks, "What the app has been doing recently", r.Details);
+        Field(blocks, controller ? "The device and what the test saw" : "What the app has been doing recently", r.Details);
         Field(blocks, "Email, so we can reply (kept private, not put in the issue)", r.Contact);
         blocks.Add(new(NoteKind.Paragraph, "A problem report is also opened as an issue in the project's private issue tracker."));
         return blocks;

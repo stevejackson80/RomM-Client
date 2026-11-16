@@ -10,11 +10,17 @@ public enum GamepadFamily { Other, Xbox, PlayStation }
 /// <param name="Guid">SDL's GUID for the pad (32 hex digits), which some emulators key a pad's settings by; empty if unknown.</param>
 /// <param name="Mapping">SDL's mapping line for the pad, which can be rewritten to move its controls (see <c>SdlMappingRemap</c>); empty if unknown.</param>
 /// <param name="JoystickIndex">The pad's place in the list of all joysticks (virtual ones and flight sticks count), which melonDS identifies a pad by; -1 if unknown.</param>
-public sealed record GamepadInfo(string Name, GamepadFamily Family, int VendorId = 0, int ProductId = 0, string Guid = "", string Mapping = "", int JoystickIndex = -1)
+/// <param name="NintendoType">Whether SDL says it is a Nintendo pad (Switch Pro, Joy-Con).</param>
+public sealed record GamepadInfo(string Name, GamepadFamily Family, int VendorId = 0, int ProductId = 0, string Guid = "", string Mapping = "", int JoystickIndex = -1, bool NintendoType = false)
 {
+    /// <summary>How its buttons are labelled, for drawing them: Xbox, PlayStation or Nintendo (see <see cref="Controllers.PadGlyphs"/>).</summary>
+    public Input.InputSource Glyphs => Controllers.PadGlyphs.StyleOf(Family == GamepadFamily.PlayStation, NintendoType, VendorId, DisplayName);
+
     /// <summary>
     /// What identifies this model of pad when its controls are stored: its USB ids, or its name when it has none. The same model
     /// shares one set of choices, and unplugging it or using another port does not lose them.
     /// </summary>
+    public string DisplayName => Controllers.ControllerDb.DisplayName(Name, Guid);
+
     public string Key => VendorId != 0 || ProductId != 0 ? $"{VendorId:x4}:{ProductId:x4}" : Name;
 }

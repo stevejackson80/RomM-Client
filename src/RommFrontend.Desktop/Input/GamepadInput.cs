@@ -7,7 +7,7 @@ namespace RommFrontend.Desktop.Input;
 /// Reads every connected controller and turns presses into the same actions the keyboard produces, with auto-repeat.
 /// Whichever kind of pad was used last decides whether the screen shows Xbox or PlayStation button names.
 /// </summary>
-internal sealed class GamepadInput : IDisposable, IPadProbe
+internal sealed class GamepadInput : IDisposable, IPadProbe, IJoystickSource
 {
     private static readonly TimeSpan Rescan = TimeSpan.FromSeconds(2);
 
@@ -69,7 +69,7 @@ internal sealed class GamepadInput : IDisposable, IPadProbe
             if (Sdl.Open(id) is var pad && pad != 0) _open[id] = pad;
 
         Connected = _open.Count == 0 ? null
-            : _open.Values.Any(p => Sdl.IsPlayStation(Sdl.Type(p))) ? InputSource.PlayStation : InputSource.Xbox;
+            : SourceOf(_open.Values.FirstOrDefault(p => Sdl.IsPlayStation(Sdl.Type(p)), _open.Values.First()));
     }
 
     /// <summary>
@@ -86,7 +86,7 @@ internal sealed class GamepadInput : IDisposable, IPadProbe
             var type = Sdl.Type(pad);
             var family = Sdl.IsPlayStation(type) ? RommFrontend.Core.Emulators.GamepadFamily.PlayStation
                 : Sdl.IsXbox(type) ? RommFrontend.Core.Emulators.GamepadFamily.Xbox : RommFrontend.Core.Emulators.GamepadFamily.Other;
-            return new RommFrontend.Core.Emulators.GamepadInfo(Sdl.Name(pad), family, Sdl.Vendor(pad), Sdl.Product(pad), Sdl.Guid(pad), Sdl.Mapping(pad), Sdl.JoystickIndex(pad));
+            return new RommFrontend.Core.Emulators.GamepadInfo(Sdl.Name(pad), family, Sdl.Vendor(pad), Sdl.Product(pad), Sdl.Guid(pad), Sdl.Mapping(pad), Sdl.JoystickIndex(pad), Sdl.IsNintendo(type));
         }
     }
 
@@ -99,8 +99,10 @@ internal sealed class GamepadInput : IDisposable, IPadProbe
         var type = Sdl.Type(pad);
         var family = Sdl.IsPlayStation(type) ? RommFrontend.Core.Emulators.GamepadFamily.PlayStation
             : Sdl.IsXbox(type) ? RommFrontend.Core.Emulators.GamepadFamily.Xbox : RommFrontend.Core.Emulators.GamepadFamily.Other;
-        return new RommFrontend.Core.Emulators.GamepadInfo(Sdl.Name(pad), family, Sdl.Vendor(pad), Sdl.Product(pad), Sdl.Guid(pad), Sdl.Mapping(pad), Sdl.JoystickIndex(pad));
+        return new RommFrontend.Core.Emulators.GamepadInfo(Sdl.Name(pad), family, Sdl.Vendor(pad), Sdl.Product(pad), Sdl.Guid(pad), Sdl.Mapping(pad), Sdl.JoystickIndex(pad), Sdl.IsNintendo(type));
     }
+
+    private static InputSource SourceOf(nint pad) => InfoOf(pad).Glyphs;
 
     public IReadOnlyList<RommFrontend.Core.Emulators.GamepadInfo> Attached => _open.Values.Select(InfoOf).ToList();
 
@@ -134,6 +136,15 @@ internal sealed class GamepadInput : IDisposable, IPadProbe
     }
 
     public bool NavigationEnabled { set => Enabled = value; }
+
+    // ------------------------------------------------------------------ every joystick, for the controller test
+
+    public IReadOnlyList<JoystickEntry> Joysticks() =>
+        Sdl.Joysticks().Select((id, index) => new JoystickEntry(id, index, Sdl.JoystickName(id), Sdl.JoystickGuid(id), Sdl.JoystickVendor(id), Sdl.JoystickProduct(id), Sdl.IsGamepad(id))).ToList();
+
+    public IJoystickReader? Open(JoystickEntry joystick) => SdlJoystickReader.Open(joystick);
+
+    public string? ActiveGuid => Primary?.Guid;
 
     private static PadState Read(nint pad) => new(
         Up: Sdl.Button(pad, Sdl.ButtonDpadUp), Down: Sdl.Button(pad, Sdl.ButtonDpadDown),
@@ -170,7 +181,7 @@ internal sealed class GamepadInput : IDisposable, IPadProbe
             PadMapper.Map(Read(pad), held);
             if (held.Count > before)
             {
-                used = Sdl.IsPlayStation(Sdl.Type(pad)) ? InputSource.PlayStation : InputSource.Xbox;
+                used = SourceOf(pad);
                 _lastUsed = id;
             }
         }

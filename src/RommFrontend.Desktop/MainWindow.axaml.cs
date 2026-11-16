@@ -1,3 +1,4 @@
+using RommFrontend.Core.Controllers;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -460,6 +461,33 @@ public partial class MainWindow : Window
     }
 
     /// <summary>The controller screen for a platform: how the pad in use (or another) maps onto the platform's controller.</summary>
+    /// <summary>The controllers the controller test can look at (none when controller support could not be started).</summary>
+    internal IJoystickSource Joysticks => (IJoystickSource?)_pads ?? new NoJoysticks();
+
+    /// <summary>
+    /// Shows the controller test for one device and returns what it saw when the player finishes. While it is open the controller's
+    /// presses are not commands, so every button can be tested.
+    /// </summary>
+    internal async Task<ControllerCapture?> ShowControllerTestAsync(IJoystickSource source, JoystickEntry entry)
+    {
+        var reader = source.Open(entry);
+        if (reader is null)
+        {
+            await ChoiceAsync("Couldn't open the controller", "The system would not let this app read it. Another program may be using it exclusively.", "OK");
+            return null;
+        }
+        var dialog = new ControllerTestDialog(reader, entry.Title, _device);
+        source.NavigationEnabled = false;
+        PushDialog(dialog);
+        try { return await dialog.Result; }
+        finally
+        {
+            PopDialog();
+            source.NavigationEnabled = true;
+            reader.Dispose();
+        }
+    }
+
     public async Task ShowControllerConfigAsync(string platformSlug, string platformTitle, string? emulatorName = null, bool emulatorUses = true)
     {
         var dialog = new ControllerConfigDialog(_svc, platformSlug, platformTitle, (IPadProbe?)_pads ?? new NoPads(), _device, emulatorName, emulatorUses);
@@ -628,6 +656,8 @@ public partial class MainWindow : Window
                 new("download", "Check for updates", "Version " + Core.Updates.UpdateService.CurrentVersion),
             };
             // Only when the app knows where to send them: nothing is sent unless the player asks, and they review it first.
+            var controllerRow = items.Count;
+            items.Add(new("platforms", "Controller test", "Check a controller, report a problem"));
             var feedbackRow = -1;
             var problemRow = -1;
             if (_svc.Reports.IsAvailable)
@@ -654,7 +684,8 @@ public partial class MainWindow : Window
                 case 5: await ToggleDiscordAsync(); break;
                 case 6: await Updates.CheckAsync(askedByUser: true); break;
                 case >= 0:   // (-1 is Back: nothing to do; the rows that may be missing are -1 too, so they are checked for)
-                    if (feedbackRow >= 0 && pick == feedbackRow) await new ReportingFlow(_svc, this).FeedbackAsync();
+                    if (pick == controllerRow) await new ControllerTestFlow(_svc, this, Joysticks).RunAsync();
+                    else if (feedbackRow >= 0 && pick == feedbackRow) await new ReportingFlow(_svc, this).FeedbackAsync();
                     else if (problemRow >= 0 && pick == problemRow) await new ReportingFlow(_svc, this).ProblemAsync();
                     else if (pick == quitRow) await ConfirmQuitAsync();
                     break;

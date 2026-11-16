@@ -5,7 +5,7 @@ platform's controller onto any control of their pad. This page records, emulator
 checked in a real game. **Keep it up to date: change it in the same pull request as any change to how an emulator is configured from the
 screen.** The how-to-use description is in the README ("Controller setup").
 
-Last updated: 2026-11-16.
+Last updated: 2026-11-16 (the mapping screen now shows only the platform's controller; the controller test was added; it now looks pads up in the controller database; Nintendo button style).
 
 ## At a glance
 
@@ -51,6 +51,22 @@ file is written) but has not been tried in the emulator.
   pad, rewritten to move the control (`SDL_GAMECONTROLLERCONFIG`). With nothing changed it keeps reading Xbox-style pads through XInput.
 - **Cemu**: not done. Cemu's profile (`controllerProfiles/controller0.xml`) needs every control mapped and how triggers are encoded is
   not confirmed. Needed: a profile Cemu wrote itself after mapping a pad once in its own settings.
+
+## The controller screen and the controller test
+
+The mapping screen shows only the platform's controller: each control on it shows the button of the player's pad it uses, drawn the
+way it is printed on that pad (the red B on an Xbox pad, the red A on a Nintendo pad, the red circle on a PlayStation pad; changed controls
+are yellow), and the list on the right changes them. Only the controller being used (the one that last gave a command) is set up, and only while
+it is connected; each pad keeps its own choices, which come back when it is next the one in use. A pad is drawn in Nintendo style when SDL says it is a Nintendo pad, it has
+Nintendo's or 8BitDo's USB vendor id, or its name says Switch / Nintendo / Joy-Con / 8BitDo; PlayStation style for a PlayStation pad;
+otherwise Xbox. The app's button hints (Confirm, Back...) use the same three styles. Pads are named from the controller database
+when it knows them exactly (so "8BitDo Ultimate", not "XInput Controller #1").
+
+The main menu's **Controller test** is separate. It records a whole pad (identity by SDL GUID and name, every gamepad control, raw
+button, axis and hat seen) and sends that with a description as a problem report, so an unknown or misbehaving pad can be worked out from
+the report. It also looks the pad up in the built-in controller database (SDL_GameControllerDB, zlib licence, a snapshot in
+`src/RommFrontend.Core/Controllers/Data`; refresh it with `tools/update-controller-db.ps1`): the name, and which controls the pad has, so
+a control the pad lacks is dimmed and not counted as missing. It is not exhaustive and gives positions, not printed labels. See the README ("Controller test") and `ControllerCapture` (Core) / `ControllerTestDialog` (Desktop).
 
 ## Platform controllers on the screen
 

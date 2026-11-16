@@ -16,8 +16,8 @@ namespace RommFrontend.Desktop.Views;
 /// Sets up a gamepad for one platform: the pad in the player's hands on the left, drawn as an outline, above the platform's own
 /// controller; and a list of the platform's controls, each with the control of the pad that drives it. With nothing chosen every
 /// control is the platform's default, a best guess at where it belongs. A control is changed by choosing it and pressing the button
-/// on the pad (or with Left and Right), and every change is saved at once. There is one set of choices for each pad, so a pad that
-/// is not connected can still be set up.
+/// on the pad (or with Left and Right), and every change is saved at once. Only the controller the player is using (the one that
+/// last gave a command) is set up; each pad keeps its own choices.
 /// </summary>
 internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
 {
@@ -34,16 +34,16 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
     private readonly List<PadEntry> _pads = [];
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(30) };
 
-    private readonly ControllerDiagram _yours = new();
+
     private readonly ControllerDiagram _theirs;
     private readonly Art? _art;
     private readonly TextBlock _yourName = new() { FontSize = 18, Foreground = Palette.Muted };
+    private readonly TextBlock _readout = new() { FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = Palette.Fg, MinHeight = 34, Margin = new Thickness(0, 14, 0, 6) };
     private readonly StackPanel _rows = new();
     private ScrollViewer? _scroll;
     private readonly TextBlock _note = new() { FontSize = 16, Foreground = Palette.Muted, TextWrapping = TextWrapping.Wrap, MinHeight = 44 };
-    private readonly List<(Border Row, TextBlock Label, TextBlock Value)> _lines = [];
+    private readonly List<(Border Row, TextBlock Label, TextBlock Value, ContentControl Icon)> _lines = [];
 
-    private int _pad;          // which of _pads
     private int _row;          // 0 = the pad chooser, 1..n = the platform's controls, n + 1 = reset
     private bool _listening;
     private DateTime _listenUntil;
@@ -62,21 +62,23 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
         _probe = probe;
         _timer.Tick += (_, _) => Listen();
 
-        foreach (var info in probe.Attached) if (_pads.All(p => p.Info.Key != info.Key)) _pads.Add(new(info, true));
-        foreach (var (key, name) in svc.Settings.KnownControllers)
-            if (_pads.All(p => p.Info.Key != key)) _pads.Add(new(ControllerMap.PadFromKey(key, name), false));
-        if (probe.Active is { } active && _pads.FindIndex(p => p.Info.Key == active.Key) is var at and >= 0) _pad = at;
+        // Only the controller in the player's hands (the one that last gave a command) is set up, and only while it is connected.
+        if ((probe.Active ?? probe.Attached.FirstOrDefault()) is { } inUse) _pads.Add(new(inUse, true));
 
-        _yours.ShowAll();
+
         if (_art is null) foreach (var slot in _controller.Slots) _theirs.ShowPlace(slot.Id, slot.Default);   // drawn where the control sits on the standard layout
 
-        // ----- left: the two drawings
-        var left = new StackPanel { Width = 470, Margin = new Thickness(0, 0, 36, 0) };
-        left.Children.Add(Title("Your controller"));
+        // ----- left: the platform's controller, with what each control of it uses
+        var left = new StackPanel { Width = 540, Margin = new Thickness(0, 0, 36, 0) };
+        left.Children.Add(Title(_controller.Name));
         left.Children.Add(_yourName);
-        left.Children.Add(Fit(_yours));
-        left.Children.Add(Title(_controller.Name, 14));
-        left.Children.Add(Fit(_theirs));
+        left.Children.Add(new Viewbox { Width = 540, Height = 353, Child = _theirs, Margin = new Thickness(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left });
+        left.Children.Add(_readout);
+        left.Children.Add(new TextBlock
+        {
+            Text = "Each control shows the button of your pad it uses, drawn the way it is printed on your pad (Xbox, PlayStation or Nintendo style). D, L and R with an arrow are the D-pad and the sticks. Changed controls are yellow.",
+            FontSize = 15, Foreground = Palette.Muted, TextWrapping = TextWrapping.Wrap,
+        });
 
         // ----- right: the list
         var right = new Grid { Width = 560, Height = 690, RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto") };
@@ -94,7 +96,7 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
         {
             var none = new TextBlock
             {
-                Text = "No controller is connected. Connect one to set it up for this platform. Until then every control is where the platform expects it.",
+                Text = "No controller is connected. Connect one, press a button on it and open this screen again to set it up for this platform. Until then every control is where the platform expects it.",
                 FontSize = 20, Foreground = Palette.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 24, 0, 0),
             };
             Grid.SetRow(none, 1);
@@ -147,20 +149,22 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
         {
             FontSize = 17, Foreground = Palette.Muted, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Right, Margin = new Thickness(16, 0, 0, 0),
         };
+        var icon = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
         var line = new DockPanel();
-        DockPanel.SetDock(value, Dock.Right);
-        line.Children.Add(value);
+        var valueSide = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, value } };   // the picture of the button, then its name
+        DockPanel.SetDock(valueSide, Dock.Right);
+        line.Children.Add(valueSide);
         line.Children.Add(label);
         var row = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(16, 9), Margin = new Thickness(0, 2), Child = line, Background = Brushes.Transparent }.Hand();
         row.PointerMoved += (_, _) => { if (_row != index && !_listening) { _row = index; Refresh(); } };
         row.PointerReleased += (_, _) => { _row = index; Refresh(); Handle(InputAction.Accept); };
-        _lines.Add((row, label, value));
+        _lines.Add((row, label, value, icon));
         return row;
     }
 
     // ------------------------------------------------------------------ state
 
-    private PadEntry? Pad => _pads.Count == 0 ? null : _pads[_pad];
+    private PadEntry? Pad => _pads.Count == 0 ? null : _pads[0];
     private int SlotCount => _controller.Slots.Count;
 
     private ControllerSlot? SelectedSlot => _row >= 1 && _row <= SlotCount ? _controller.Slots[_row - 1] : null;
@@ -197,7 +201,11 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
         changed > 0 ? $"{changed} changed" : padConnected ? "Defaults" : "No controller connected";
 
     /// <summary>The value written beside a control in the list.</summary>
-    internal static string ValueText(ControllerSlot slot, PadControl control) => control == slot.Default ? control.Label() + " · default" : control.Label();
+    internal static string ValueText(ControllerSlot slot, PadControl control, InputSource style = InputSource.Xbox) =>
+        control == slot.Default ? PadGlyphs.Name(style, control) + " · default" : PadGlyphs.Name(style, control);
+
+    /// <summary>The style the pad being set up is drawn in (its buttons are called A, Circle, B... accordingly).</summary>
+    private InputSource Style => Pad?.Info.Glyphs ?? InputSource.Xbox;
 
     // ------------------------------------------------------------------ drawing
 
@@ -205,50 +213,43 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
     {
         if (Pad is not { } pad)
         {
-            _yourName.Text = "None connected";
-            foreach (var place in PadControls.All) _yours.Set(place, "", SpotState.Idle);
-            foreach (var slot in _controller.Slots) _theirs.Set(slot.Id, ControllerDiagram.ShortLabel(slot), SpotState.Assigned);
+            _yourName.Text = "No controller connected";
+            foreach (var slot in _controller.Slots) _theirs.Set(slot.Id, PadGlyphs.Caption(InputSource.Xbox, slot.Default), SpotState.Assigned, HintBar.PadVisual(InputSource.Xbox, slot.Default));
+            _readout.Text = "";
             _note.Text = "";
             return;
         }
 
-        _yourName.Text = pad.Info.Name + (pad.Connected ? "" : " (not connected)");
+        _yourName.Text = "Set up for " + pad.Info.DisplayName;
 
-        // your pad: what each control drives, with the selected control lit
-        var byControl = new Dictionary<PadControl, List<string>>();
+        // the platform's controller: each control shows the control of the pad that drives it; the selected one is lit, changed ones are yellow
+        var selected = SelectedSlot;
+        var style = Style;
         foreach (var slot in _controller.Slots)
         {
             var control = ControlOf(slot);
-            if (!byControl.TryGetValue(control, out var names)) byControl[control] = names = [];
-            names.Add(ControllerDiagram.ShortLabel(slot));
+            _theirs.Set(slot.Id, PadGlyphs.Caption(style, control), slot == selected ? SpotState.Selected : control != slot.Default ? SpotState.Changed : SpotState.Assigned, HintBar.PadVisual(style, control));
         }
-        var selected = SelectedSlot;
-        var selectedControl = selected is null ? (PadControl?)null : ControlOf(selected);
-        foreach (var place in PadControls.All)
-        {
-            var names = byControl.TryGetValue(place, out var n) ? n : [];
-            var state = place == selectedControl ? SpotState.Selected : names.Count > 0 ? SpotState.Assigned : SpotState.Idle;
-            _yours.Set(place, ControllerDiagram.Join(names), state);
-        }
-
-        // the platform's controller: the selected control lit
-        foreach (var slot in _controller.Slots)
-            _theirs.Set(slot.Id, ControllerDiagram.ShortLabel(slot), slot == selected ? SpotState.Selected : SpotState.Assigned);
+        _readout.Text = selected is { } s
+            ? $"{s.Label}  →  {PadGlyphs.Name(style, ControlOf(s))}" + (ControlOf(s) != s.Default ? "  (changed)" : "")
+            : SelectedToggle is { } t ? $"{t.Label}: {(ToggleOn(t) ? "on" : "off")}" : "";
 
         // the list
         for (var i = 0; i < _lines.Count; i++)
         {
-            var (row, label, value) = _lines[i];
+            var (row, label, value, icon) = _lines[i];
+            icon.Content = null;
             if (i == 0)
             {
                 label.Text = "Controller";
-                value.Text = (_pads.Count > 1 ? "‹  " : "") + pad.Info.Name + (pad.Connected ? "" : " (not connected)") + (_pads.Count > 1 ? "  ›" : "");
+                value.Text = pad.Info.DisplayName;
             }
             else if (i <= SlotCount)
             {
                 var slot = _controller.Slots[i - 1];
                 label.Text = slot.Label;
-                value.Text = _listening && i == _row ? "Press a button…" : ValueText(slot, ControlOf(slot));
+                value.Text = _listening && i == _row ? "Press a button…" : ValueText(slot, ControlOf(slot), style);
+                if (!(_listening && i == _row)) icon.Content = HintBar.PadVisual(style, ControlOf(slot));
             }
             else if (i <= SlotCount + _controller.Toggles.Count)
             {
@@ -280,7 +281,7 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
     private string NoteText(PadEntry pad)
     {
         if (_listening) return $"Press the button, trigger or stick on your controller you want for {SelectedSlot?.Label}. Esc to cancel.";
-        if (_row == 0) return _pads.Count > 1 ? "Left and Right choose which controller to set up. Each one keeps its own choices." : "Each controller keeps its own choices for every platform.";
+        if (_row == 0) return "This is the controller you are using. Each controller keeps its own choices for every platform.";
         if (SelectedSlot is not null)
             return pad.Connected
                 ? "Press Select, then the button you want on your controller. Left and Right also step through the choices."
@@ -389,11 +390,7 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
     private void Step(int by)
     {
         if (_lines.Count == 0) return;
-        if (_row == 0)
-        {
-            if (_pads.Count > 1) { _pad = (_pad + by + _pads.Count) % _pads.Count; Refresh(); }
-            return;
-        }
+        if (_row == 0) return;
         if (SelectedToggle is { } toggle) { FlipToggle(toggle); return; }
         if (SelectedSlot is not { } slot) return;
         var all = PadControls.All;
@@ -423,6 +420,6 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
     internal bool Listening => _listening;
     internal string Note => _note.Text ?? "";
     internal IReadOnlyList<string> RowValues => _lines.Select(l => l.Value.Text ?? "").ToList();
-    internal ControllerDiagram Yours => _yours;
     internal ControllerDiagram Theirs => _theirs;
+    internal string Readout => _readout.Text ?? "";
 }

@@ -1,4 +1,5 @@
 using RommClient.Contracts;
+using RommFrontend.Core.Controllers;
 using RommFrontend.Core;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Reports;
@@ -81,6 +82,19 @@ internal sealed class ReportingFlow(AppServices services, MainWindow ui)
         var report = Reports.NewIssue(title, description, steps, attachActivity: recent == 0, email);
         var choice = await ui.ShowNotesChoiceAsync("Send problem report?", "Review before sending", ReportPreview.For(report), ["Send", "Cancel"]);
         if (choice == 0) await SendAsync(ct => Reports.SendAsync(report, ct), "Thank you for telling us.");
+    }
+
+    // ---------------------------------------------------------------- controller report (from the controller test)
+
+    /// <summary>Sends what the controller test saw, with what the player says is wrong. They see everything that goes first.</summary>
+    public async Task ControllerAsync(ControllerCapture capture, string description)
+    {
+        var (go, email) = await AskContactAsync();
+        if (!go) return;
+        var d = capture.Details;
+        var report = Reports.NewControllerIssue(d.DisplayName, $"{d.VendorId:x4}:{d.ProductId:x4}", description, capture.ReportText(), email);
+        var choice = await ui.ShowNotesChoiceAsync("Send controller report?", "Review before sending", ReportPreview.For(report, controller: true), ["Send", "Cancel"]);
+        if (choice == 0) await SendAsync(ct => Reports.SendAsync(report, ct), "Thank you for the report.");
     }
 
     // ---------------------------------------------------------------- error report (from a failure dialog)

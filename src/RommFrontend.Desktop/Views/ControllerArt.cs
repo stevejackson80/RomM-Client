@@ -137,7 +137,7 @@ internal static class ControllerArt
     // The Xbox 360 pad: sticks top-left and bottom-right, a disc D-pad, coloured A B X Y and the lit Xbox button.
     private static Art Xbox360() => Make([new(60, 50, 400, 215, 95), new(40, 170, 140, 150, 70), new(340, 170, 140, 150, 70)],
         [new(238, 56, 44, 44, 22), new(160, 195, 60, 60, 30)], [(150, 120, 30), (330, 225, 30)],
-        DPad(190, 225), Stick("ls", 150, 120, 50), Stick("rs", 330, 225, 50),
+        DPad(190, 225), Stick("ls", 150, 120, 40), Stick("rs", 330, 225, 40),   // reach 40 keeps the left stick's up spot clear of the bumper above it
         [B("lt", 90, 6, 100, 26), B("rt", 330, 6, 100, 26), B("lb", 85, 38, 110, 24), B("rb", 325, 38, 110, 24),
          C("lsc", 150, 120, 15), C("rsc", 330, 225, 15), B("back", 212, 109, 54, 24, Grey), B("start", 276, 109, 54, 24, Grey), C("guide", 260, 78, 14, Green),
          C("xy", 385, 88, 16, Yellow), C("xx", 353, 120, 16, Blue), C("xb", 417, 120, 16, Red), C("xa", 385, 152, 16, Green)]);
