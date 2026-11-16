@@ -153,7 +153,7 @@ public sealed class PlayingDialog : ContentControl, IInputHandler, IDisposable
 
     /// <summary>The two buttons that close a game on this kind of controller.</summary>
     public static (string First, string Second) KeyNames(InputSource device) =>
-        device == InputSource.PlayStation ? ("Share", "Options") : ("Back", "Start");
+        device switch { InputSource.PlayStation => ("Share", "Options"), InputSource.Nintendo => ("Minus", "Plus"), _ => ("Back", "Start") };
 
     /// <summary>One of the three stages: a mark, then its words.</summary>
     private sealed class StagePart

@@ -44,6 +44,10 @@ public sealed class HintBar : ContentControl
     /// <summary>The icon (Xbox/PlayStation button or keycap) for a control on the given device.</summary>
     public static Control ButtonVisual(InputSource device, Glyph glyph) => Visual(ButtonLabels.Token(device, glyph));
 
+    /// <summary>The picture for a face button of the player's pad in its own style (the red B, A or circle...), or null for a control drawn as text.</summary>
+    public static Control? PadVisual(InputSource style, RommFrontend.Core.Controllers.PadControl control) =>
+        RommFrontend.Core.Controllers.PadGlyphs.FaceToken(style, control) is { } token ? Visual(token) : null;
+
     /// <summary>Button/label content such as "Play [Enter]" with the real glyph instead of text in brackets.</summary>
     public static StackPanel Caption(string text, Glyph glyph, InputSource device, string? icon = null, double fontSize = 22, IBrush? foreground = null, Control? iconControl = null)
     {
@@ -76,6 +80,10 @@ public sealed class HintBar : ContentControl
         "B" => Face("B", "#E8463C"),
         "X" => Face("X", "#3E86E6"),
         "Y" => Face("Y", "#F4BC1C"),
+        "NA" => Face("A", "#E8463C"),       // a Nintendo pad: A is on the right, B at the bottom, X at the top, Y on the left
+        "NB" => Face("B", "#F4BC1C"),
+        "NX" => Face("X", "#3E86E6"),
+        "NY" => Face("Y", "#7DBE3F"),
         "Cross" => PlayStation(c =>
         {
             c.Children.Add(Stroke(8.5, 8.5, 17.5, 17.5, "#6FA8FF"));
@@ -88,7 +96,9 @@ public sealed class HintBar : ContentControl
             Points = [new Point(13, 6.5), new Point(19.5, 18), new Point(6.5, 18)],
             Stroke = Palette.Hex("#4CC38A"), StrokeThickness = 2.4, StrokeJoin = PenLineJoin.Round,
         })),
-        "LB" or "RB" or "L1" or "R1" or "RT" or "R2" => Pill(token, 36),
+        "LB" or "RB" or "L1" or "R1" or "RT" or "R2" or "L" or "R" or "ZL" or "ZR" => Pill(token, 36),
+        "Plus" => Round("+"),
+        "Minus" => Round("−"),
         "Menu" => Round("≡"),
         "Options" => Pill("OPTIONS", 66, fontSize: 10.5),
         "DPad" => DPad(),

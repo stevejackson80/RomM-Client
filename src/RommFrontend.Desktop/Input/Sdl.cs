@@ -24,6 +24,9 @@ internal static partial class Sdl
     // SDL_GamepadType: the PlayStation family (PS3, PS4, PS5)
     public static bool IsPlayStation(int type) => type is 4 or 5 or 6;
 
+    // SDL_GamepadType: Nintendo Switch Pro, Joy-Con left, right and pair
+    public static bool IsNintendo(int type) => type is 7 or 8 or 9 or 10;
+
     // SDL_GamepadType: Xbox 360 and Xbox One style pads
     public static bool IsXbox(int type) => type is 2 or 3;
 
@@ -43,6 +46,23 @@ internal static partial class Sdl
     [LibraryImport(Lib)] private static partial nint SDL_GetGamepadName(nint gamepad);
     [LibraryImport(Lib)] private static partial nint SDL_GetGamepadJoystick(nint gamepad);
     [LibraryImport(Lib)] private static partial uint SDL_GetGamepadID(nint gamepad);
+    [LibraryImport(Lib)] private static partial nint SDL_GetJoystickNameForID(uint id);
+    [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] private static partial bool SDL_IsGamepad(uint id);
+    [LibraryImport(Lib)] private static partial SdlGuid SDL_GetJoystickGUIDForID(uint id);
+    [LibraryImport(Lib)] private static partial ushort SDL_GetJoystickVendorForID(uint id);
+    [LibraryImport(Lib)] private static partial ushort SDL_GetJoystickProductForID(uint id);
+    [LibraryImport(Lib)] private static partial nint SDL_GetGamepadMappingForID(uint id);
+    [LibraryImport(Lib)] private static partial int SDL_GetGamepadTypeForID(uint id);
+    [LibraryImport(Lib)] private static partial nint SDL_OpenJoystick(uint id);
+    [LibraryImport(Lib)] private static partial void SDL_CloseJoystick(nint joystick);
+    [LibraryImport(Lib)] private static partial int SDL_GetNumJoystickButtons(nint joystick);
+    [LibraryImport(Lib)] private static partial int SDL_GetNumJoystickAxes(nint joystick);
+    [LibraryImport(Lib)] private static partial int SDL_GetNumJoystickHats(nint joystick);
+    [LibraryImport(Lib)] [return: MarshalAs(UnmanagedType.U1)] private static partial bool SDL_GetJoystickButton(nint joystick, int button);
+    [LibraryImport(Lib)] private static partial short SDL_GetJoystickAxis(nint joystick, int axis);
+    [LibraryImport(Lib)] private static partial byte SDL_GetJoystickHat(nint joystick, int hat);
+    [LibraryImport(Lib)] private static partial ushort SDL_GetJoystickProductVersion(nint joystick);
+    [LibraryImport(Lib)] private static partial int SDL_GetVersion();
     [LibraryImport(Lib)] private static partial nint SDL_GetJoysticks(out int count);
     [LibraryImport(Lib)] private static partial SdlGuid SDL_GetJoystickGUID(nint joystick);
     [LibraryImport(Lib)] private static partial nint SDL_GetGamepadMapping(nint gamepad);
@@ -139,6 +159,58 @@ internal static partial class Sdl
     public static short Axis(nint gamepad, int axis) => SDL_GetGamepadAxis(gamepad, axis);
 
     public static int Type(nint gamepad) => SDL_GetGamepadType(gamepad);
+
+    // ------------------------------------------------------------------ every joystick, as SDL sees it (for the controller test)
+
+    /// <summary>The ids of every joystick connected (flight sticks and virtual joysticks too, and devices SDL does not know as gamepads), in SDL's order.</summary>
+    public static List<uint> Joysticks()
+    {
+        var ids = new List<uint>();
+        var list = SDL_GetJoysticks(out var count);
+        if (list == 0) return ids;
+        try { for (var i = 0; i < count; i++) ids.Add((uint)Marshal.ReadInt32(list, i * sizeof(uint))); }
+        finally { SDL_free(list); }
+        return ids;
+    }
+
+    public static string JoystickName(uint id) => Marshal.PtrToStringUTF8(SDL_GetJoystickNameForID(id)) ?? "Unknown device";
+    public static bool IsGamepad(uint id) => SDL_IsGamepad(id);
+    public static string JoystickGuid(uint id) => SDL_GetJoystickGUIDForID(id).Text();
+    public static int JoystickVendor(uint id) => SDL_GetJoystickVendorForID(id);
+    public static int JoystickProduct(uint id) => SDL_GetJoystickProductForID(id);
+    public static int GamepadTypeFor(uint id) => SDL_GetGamepadTypeForID(id);
+
+    public static string MappingFor(uint id)
+    {
+        var text = SDL_GetGamepadMappingForID(id);
+        if (text == 0) return "";
+        try { return Marshal.PtrToStringUTF8(text) ?? ""; } finally { SDL_free(text); }
+    }
+
+    public static nint OpenJoystick(uint id) => SDL_OpenJoystick(id);
+    public static void CloseJoystick(nint joystick) => SDL_CloseJoystick(joystick);
+    public static int JoystickButtons(nint joystick) => Math.Max(SDL_GetNumJoystickButtons(joystick), 0);
+    public static int JoystickAxes(nint joystick) => Math.Max(SDL_GetNumJoystickAxes(joystick), 0);
+    public static int JoystickHats(nint joystick) => Math.Max(SDL_GetNumJoystickHats(joystick), 0);
+    public static bool JoystickButton(nint joystick, int index) => SDL_GetJoystickButton(joystick, index);
+    public static short JoystickAxis(nint joystick, int index) => SDL_GetJoystickAxis(joystick, index);
+    public static byte JoystickHat(nint joystick, int index) => SDL_GetJoystickHat(joystick, index);
+    public static int JoystickVersion(nint joystick) => SDL_GetJoystickProductVersion(joystick);
+
+    /// <summary>The version of SDL in use, such as "SDL 3.4.0".</summary>
+    public static string Version()
+    {
+        var v = SDL_GetVersion();
+        return $"SDL {v / 1_000_000}.{v / 1000 % 1000}.{v % 1000}";
+    }
+
+    /// <summary>What SDL calls the kind of gamepad (its SDL_GamepadType).</summary>
+    public static string GamepadTypeName(int type) => type switch
+    {
+        1 => "standard", 2 => "Xbox 360", 3 => "Xbox One", 4 => "PS3", 5 => "PS4", 6 => "PS5", 7 => "Switch Pro",
+        8 => "Joy-Con (left)", 9 => "Joy-Con (right)", 10 => "Joy-Con pair", 11 => "GameCube",
+        _ => "unknown (" + type + ")",
+    };
 
     public static int Vendor(nint gamepad) => SDL_GetGamepadVendor(gamepad);
 

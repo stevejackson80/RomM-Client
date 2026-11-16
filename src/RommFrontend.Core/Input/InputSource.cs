@@ -1,7 +1,7 @@
 namespace RommFrontend.Core.Input;
 
 /// <summary>Which kind of input the player is currently using; drives which button names/icons we show.</summary>
-public enum InputSource { KeyboardMouse, Xbox, PlayStation }
+public enum InputSource { KeyboardMouse, Xbox, PlayStation, Nintendo }
 
 /// <summary>Logical controls the UI refers to in its hint bar, independent of the physical device.</summary>
 public enum Glyph { Move, Confirm, Back, Search, Options, PageLeft, PageRight, Menu, Soundtrack }
@@ -38,6 +38,17 @@ public static class ButtonLabels
         (InputSource.PlayStation, Glyph.Menu) => "Options",
         (InputSource.PlayStation, Glyph.Soundtrack) => "R2",
         (InputSource.PlayStation, Glyph.Move) => "DPad",
+
+        // Nintendo pads: the controls are by position (confirm is the bottom button), and what is printed on them is different
+        (InputSource.Nintendo, Glyph.Confirm) => "NB",
+        (InputSource.Nintendo, Glyph.Back) => "NA",
+        (InputSource.Nintendo, Glyph.Search) => "NY",
+        (InputSource.Nintendo, Glyph.Options) => "NX",
+        (InputSource.Nintendo, Glyph.PageLeft) => "L",
+        (InputSource.Nintendo, Glyph.PageRight) => "R",
+        (InputSource.Nintendo, Glyph.Menu) => "Plus",
+        (InputSource.Nintendo, Glyph.Soundtrack) => "ZR",
+        (InputSource.Nintendo, Glyph.Move) => "DPad",
 
         (_, Glyph.Confirm) => "Enter",
         (_, Glyph.Back) => "Esc",

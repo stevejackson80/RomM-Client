@@ -49,7 +49,7 @@ public sealed class ControllerConfigTests
             var (d, _, _) = Open("snes", EightBitDo);
             Assert.Equal(0, d.Row);
             Assert.Contains("XInput Controller", d.RowValues[0]);
-            Assert.Equal("Right button · default", d.RowValues[1]);   // SNES A
+            Assert.Equal("A · default", d.RowValues[1]);   // SNES A
             Assert.Equal("Nothing changed", d.RowValues[^1]);
         });
     }
@@ -62,10 +62,10 @@ public sealed class ControllerConfigTests
             var (d, svc, _) = Open("snes", EightBitDo);
             Press(d, InputAction.Down, InputAction.Right);   // SNES A: east -> west
             Assert.Equal(PadControl.West, svc.Settings.ControllerChoice(EightBitDo.Key, "snes", "a"));
-            Assert.Equal("Left button", d.RowValues[1]);
+            Assert.Equal("Y", d.RowValues[1]);
             Press(d, InputAction.Left);                       // back to the default
             Assert.Null(svc.Settings.ControllerChoice(EightBitDo.Key, "snes", "a"));   // the default is stored as no choice
-            Assert.Equal("Right button · default", d.RowValues[1]);
+            Assert.Equal("A · default", d.RowValues[1]);
         });
     }
 
@@ -91,7 +91,7 @@ public sealed class ControllerConfigTests
             d.Listen();
             Assert.True(pads.Navigation);
             Assert.Equal(PadControl.RightTrigger, svc.Settings.ControllerChoice(EightBitDo.Key, "snes", "a"));
-            Assert.Equal("Right trigger", d.RowValues[1]);
+            Assert.Equal("ZR", d.RowValues[1]);
         });
     }
 
@@ -163,31 +163,30 @@ public sealed class ControllerConfigTests
     }
 
     [Fact]
-    public void Each_pad_keeps_its_own_choices_and_Left_Right_on_the_first_row_switches_pad()
+    public void Only_the_pad_in_use_is_set_up_even_with_others_connected_and_Left_Right_on_the_first_row_does_nothing()
     {
         Headless.Run(() =>
         {
-            var (d, svc, _) = Open("snes", EightBitDo, Dualshock);
-            Press(d, InputAction.Down, InputAction.Right);   // the first pad's A
-            Press(d, InputAction.Up, InputAction.Right);     // on to the second pad
+            var (d, svc, _) = Open("snes", Dualshock, EightBitDo);   // the first is the one in use
             Assert.Contains("PS4 Controller", d.RowValues[0]);
-            Assert.Equal("Right button · default", d.RowValues[1]);   // its own, untouched
-            Assert.Equal(PadControl.West, svc.Settings.ControllerChoice(EightBitDo.Key, "snes", "a"));
+            Press(d, InputAction.Right, InputAction.Left);           // on the pad row: no other pad to switch to
+            Assert.Contains("PS4 Controller", d.RowValues[0]);
+            Press(d, InputAction.Down, InputAction.Right);           // the PS4's A is changed
+            Assert.Equal(PadControl.West, svc.Settings.ControllerChoice(Dualshock.Key, "snes", "a"));
+            Assert.Null(svc.Settings.ControllerChoice(EightBitDo.Key, "snes", "a"));
         });
     }
 
     [Fact]
-    public void A_pad_that_was_set_up_before_is_still_listed_when_it_is_not_connected()
+    public void A_pad_that_was_set_up_before_is_not_offered_when_it_is_not_connected()
     {
         Headless.Run(() =>
         {
             var svc = NewServices();
             svc.Settings.SetControllerChoice(EightBitDo.Key, EightBitDo.Name, "snes", "a", PadControl.North);
             var d = new ControllerConfigDialog(svc, "snes", "Super Nintendo", new FakePads(), InputSource.Xbox);
-            Assert.Contains("(not connected)", d.RowValues[0]);
-            Assert.Equal("Top button", d.RowValues[1]);
-            Press(d, InputAction.Down, InputAction.Accept);   // cannot listen without the pad
-            Assert.False(d.Listening);
+            Assert.Empty(d.RowValues);
+            Assert.Equal(PadControl.North, svc.Settings.ControllerChoice(EightBitDo.Key, "snes", "a"));   // still remembered for when it is connected
         });
     }
 
@@ -212,7 +211,6 @@ public sealed class ControllerConfigTests
             Assert.True(d.Theirs.Has("up"));
             Assert.True(d.Theirs.Has("a"));
             Assert.False(d.Theirs.Has("l2"));   // an NES pad has no triggers
-            Assert.True(d.Yours.Has(PadControl.LeftTrigger));     // a gamepad has everything
         });
     }
 
@@ -235,7 +233,7 @@ public sealed class ControllerConfigTests
         if (Environment.GetEnvironmentVariable("ROMM_CONTROLLER_SCREENSHOT") is not { Length: > 0 } dir) return;
         Headless.Run(() =>
         {
-            foreach (var platform in new[] { "psp" })
+            foreach (var platform in new[] { "snes", "ps3", "n64" })
             {
                 var svc = NewServices();
                 svc.Settings.SetControllerChoice(EightBitDo.Key, EightBitDo.Name, platform, PlatformControllers.For(platform).Slots[0].Id, PadControl.RightTrigger);
@@ -305,6 +303,26 @@ public sealed class ControllerConfigTests
             Press(d, InputAction.Accept, InputAction.Down, InputAction.Down, InputAction.Down, InputAction.Down);   // on again, then to reset
             Press(d, InputAction.Accept);
             Assert.False(svc.Settings.ControllerToggle(EightBitDo.Key, "xbox", "invert_left_y"));
+        });
+    }
+
+    [Fact]
+    public void The_platforms_controller_shows_what_each_control_uses_and_marks_the_changed_ones()
+    {
+        Headless.Run(() =>
+        {
+            var (d, svc, _) = Open("snes", EightBitDo);
+            Assert.Equal("A", d.Theirs.Caption("a"));                          // SNES A is on the 8BitDo's right button, which is printed A
+            Assert.Equal("B", d.Theirs.Caption("b"));
+            Assert.Equal(SpotState.Assigned, d.Theirs.StateOf("a"));
+
+            Press(d, InputAction.Down, InputAction.Right);                       // A: on to the next control of the pad (the left button)
+            Assert.Equal("Y", d.Theirs.Caption("a"));
+            Assert.Equal(SpotState.Selected, d.Theirs.StateOf("a"));
+            Assert.Contains("Y", d.Readout);
+            Press(d, InputAction.Down);
+            Assert.Equal(SpotState.Changed, d.Theirs.StateOf("a"));              // left behind, yellow
+            Assert.Equal(SpotState.Selected, d.Theirs.StateOf("b"));
         });
     }
 }

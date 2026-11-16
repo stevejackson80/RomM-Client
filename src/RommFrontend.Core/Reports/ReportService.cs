@@ -142,6 +142,23 @@ public sealed class ReportService
         };
     }
 
+    /// <summary>
+    /// A report about a controller: what the player says is wrong with it, and what the test saw (the device's name and UID, and every
+    /// button, axis and hat that was or was not seen). It is sent as a problem report, with the test as the details.
+    /// </summary>
+    public IssueReport NewControllerIssue(string deviceName, string vendorProduct, string description, string testText, string? contact)
+    {
+        var redact = CreateRedactor();
+        return new IssueReport
+        {
+            Client = Client(),
+            Title = Fit(redact.Clean($"Controller: {deviceName} ({vendorProduct})"), ReportLimits.Title) ?? "Controller problem",
+            Description = Fit(redact.Clean(description), ReportLimits.Description) ?? "",
+            Details = Tail(redact.Clean(testText), ReportLimits.Details),
+            Contact = Fit(contact?.Trim(), ReportLimits.Contact),
+        };
+    }
+
     internal static string? Fit(string? text, int max)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;

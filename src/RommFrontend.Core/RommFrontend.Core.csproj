@@ -16,6 +16,10 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Controllers\Data\gamecontrollerdb.txt" LogicalName="gamecontrollerdb.txt" />
+    <None Include="Controllers\Data\SDL_GameControllerDB-LICENSE.txt" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\RommClient.Contracts\RommClient.Contracts.csproj" />
   </ItemGroup>
 </Project>

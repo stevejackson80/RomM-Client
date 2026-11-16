@@ -57,14 +57,20 @@ public static class PadControls
         _ => c.ToString(),
     };
 
-    /// <summary>A short name for drawing on the pad.</summary>
-    public static string Short(this PadControl c) => c switch
+    /// <summary>
+    /// A few characters to write on the platform's controller to say which control of the pad it uses: Btm, Rgt, Lft and Top are the
+    /// pad's bottom, right, left and top buttons (named by where they are, because what is printed on them differs from pad to pad).
+    /// </summary>
+    public static string Caption(this PadControl c) => c switch
     {
-        PadControl.South => "S", PadControl.East => "E", PadControl.West => "W", PadControl.North => "N",
+        PadControl.South => "Btm", PadControl.East => "Rgt", PadControl.West => "Lft", PadControl.North => "Top",
         PadControl.Back => "Back", PadControl.Guide => "Home", PadControl.Start => "Start",
         PadControl.LeftStick => "L3", PadControl.RightStick => "R3",
         PadControl.LeftShoulder => "LB", PadControl.RightShoulder => "RB",
         PadControl.LeftTrigger => "LT", PadControl.RightTrigger => "RT",
+        PadControl.DPadUp => "D↑", PadControl.DPadDown => "D↓", PadControl.DPadLeft => "D←", PadControl.DPadRight => "D→",
+        PadControl.LeftStickUp => "L↑", PadControl.LeftStickDown => "L↓", PadControl.LeftStickLeft => "L←", PadControl.LeftStickRight => "L→",
+        PadControl.RightStickUp => "R↑", PadControl.RightStickDown => "R↓", PadControl.RightStickLeft => "R←", PadControl.RightStickRight => "R→",
         _ => c.Label(),
     };
 

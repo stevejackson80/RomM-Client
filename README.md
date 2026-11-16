@@ -402,15 +402,16 @@ All of it is stored in `settings.json` (`OptionsByPlatform`, `OptionsByGame`, `E
 Which emulators use the screen, how, and what has been checked in a game is kept up to date in [docs/CONTROLLERS.md](docs/CONTROLLERS.md).
 
 Every pad is different, and the app can't know where you want each button. On the Platforms page, press Y / F4 / Triangle on a platform and
-choose **Controller** to see your pad drawn as an outline, above the platform's own controller (the NES pad, the PlayStation controller...),
-and a list of the platform's controls with the pad control that drives each.
+choose **Controller** to see the platform's own controller (the NES pad, the PlayStation controller...) with the button of your pad that
+drives each control (drawn as printed on your pad: Xbox, PlayStation or Nintendo style), and a list of the platform's controls.
 
 - With nothing changed every control is the platform's **default**, a best guess at where it belongs.
 - Choose a control and press Select, then press the button, trigger or stick on your pad you want for it (it waits eight seconds), or use
   Left / Right to step through the choices. Y / F4 / Triangle puts one control back; the last row resets the platform for that pad.
 - Each pad has its own choices for each platform, saved at once. Pads are told apart by their USB ids (their name when they have none), so
-  unplugging a pad doesn't lose them, and a pad that isn't connected can still be set up. They belong to the computer, not to an account.
-- Left / Right on the first row switches to another pad. Defaults put each platform control on the pad control that sits where it does on the platform's controller (an Xbox pad's A at the bottom, a Nintendo pad's A at the right), whatever is printed on your pad's buttons.
+  unplugging a pad doesn't lose them. Only the pad you are using (the one that last gave a command) is set up, so open the screen with
+  the pad you want to set up. They belong to the computer, not to an account.
+- Defaults put each platform control on the pad control that sits where it does on the platform's controller (an Xbox pad's A at the bottom, a Nintendo pad's A at the right), whatever is printed on your pad's buttons.
 
 Choices are used by **RetroArch** (every core), **DuckStation** (PlayStation), **PCSX2** (PlayStation 2), **RPCS3** (PlayStation 3),
 **Dolphin** (GameCube, and the Wii Remote with Nunchuk), **Azahar** (3DS), **melonDS** (DS), **xemu** (Xbox), **PPSSPP** (PSP) and
@@ -431,6 +432,25 @@ changes for Wii U are kept until it does.
   button is ignored. DuckStation and PCSX2 bind the first two pads, so a choice applies to both.
 - Controls the player did not change keep the emulator's usual default; putting everything back restores them in the emulator's files too.
 - Stored in `settings.json` as `ControllerChoices` and `KnownControllers` (the global file).
+
+## Controller test (reporting a controller problem)
+
+The main menu has a **Controller test**. It lists every joystick the computer has (including ones SDL does not recognise as a gamepad) and
+opens the one you choose, with the one you are using first. The page shows its identity (name, SDL **UID** (GUID), USB vendor:product and
+version, what SDL thinks it is, and how many raw buttons, axes and hats it has) and lights up every control as it is pressed or moved: the
+gamepad controls (buttons, D-pad, sticks and triggers as the app sees them), and the raw buttons, axes (with how far each has gone) and hats.
+While it is open the pad's presses are not commands, so every button, Back included, can be tested. To finish, hold any button for four
+seconds (the count shows), or press Enter / Esc, or click Done.
+
+The pad's UID is also looked up in the built-in controller database ([SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB),
+zlib licence: a snapshot in `src/RommFrontend.Core/Controllers/Data`, refreshed with `tools/update-controller-db.ps1`). When it is known the
+page shows its database name and dims the controls it does not have (they are not counted as missing); the report says what the database
+lists and flags any difference. A pad that is not in the database is shown as such and expects every control.
+
+Then **Describe the problem** (type what is wrong), and **Send a report** to send it as a problem report. As with every report you see
+exactly what will be sent first (the device, a list of the controls and raw inputs that were or were not seen, what happened in order, and
+your description) and nothing is sent unless you choose Send. It shows up as an issue titled "Controller: name (vendor:product)".
+**Test again** and **Choose another controller** are there too. Without a reporting address the test still runs but cannot be sent.
 
 ## Resume points
 
