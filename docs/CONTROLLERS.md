@@ -5,7 +5,7 @@ platform's controller onto any control of their pad. This page records, emulator
 checked in a real game. **Keep it up to date: change it in the same pull request as any change to how an emulator is configured from the
 screen.** The how-to-use description is in the README ("Controller setup").
 
-Last updated: 2026-11-16 (the mapping screen now shows only the platform's controller; the controller test was added; it now looks pads up in the controller database; Nintendo button style).
+Last updated: 2026-11-16 (the mapping screen now shows only the platform's controller; the controller test was added; it now looks pads up in the controller database; Nintendo button style; pad button styles from padstyles.txt).
 
 ## At a glance
 
@@ -57,9 +57,11 @@ file is written) but has not been tried in the emulator.
 The mapping screen shows only the platform's controller: each control on it shows the button of the player's pad it uses, drawn the
 way it is printed on that pad (the red B on an Xbox pad, the red A on a Nintendo pad, the red circle on a PlayStation pad; changed controls
 are yellow), and the list on the right changes them. Only the controller being used (the one that last gave a command) is set up, and only while
-it is connected; each pad keeps its own choices, which come back when it is next the one in use. A pad is drawn in Nintendo style when SDL says it is a Nintendo pad, it has
-Nintendo's or 8BitDo's USB vendor id, or its name says Switch / Nintendo / Joy-Con / 8BitDo; PlayStation style for a PlayStation pad;
-otherwise Xbox. The app's button hints (Confirm, Back...) use the same three styles. Pads are named from the controller database
+it is connected; each pad keeps its own choices, which come back when it is next the one in use. A pad is drawn in PlayStation or Nintendo style when SDL says it is one, otherwise by the rules in
+`src/RommFrontend.Core/Controllers/Data/padstyles.txt` (an exact USB product, then words in its name such as PS4, Switch or Xbox, then what
+its maker makes), otherwise Xbox style. Nothing in SDL or the controller database says what is printed on a pad's buttons, so these
+rules are our own knowledge: add a line when a pad is wrong. The 8BitDo Ultimate 2 Wireless (Xbox-labelled) has its own product lines;
+the other 8BitDo Ultimates are Nintendo-labelled. The app's button hints (Confirm, Back...) use the same three styles. Pads are named from the controller database
 when it knows them exactly (so "8BitDo Ultimate", not "XInput Controller #1").
 
 The main menu's **Controller test** is separate. It records a whole pad (identity by SDL GUID and name, every gamepad control, raw

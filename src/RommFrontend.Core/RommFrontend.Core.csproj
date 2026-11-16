@@ -17,6 +17,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Controllers\Data\gamecontrollerdb.txt" LogicalName="gamecontrollerdb.txt" />
+    <EmbeddedResource Include="Controllers\Data\padstyles.txt" LogicalName="padstyles.txt" />
     <None Include="Controllers\Data\SDL_GameControllerDB-LICENSE.txt" />
   </ItemGroup>
   <ItemGroup>
