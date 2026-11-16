@@ -16,9 +16,17 @@ public static class ControllerMap
     public static IReadOnlyDictionary<string, PadControl> For(AppSettings settings, GamepadInfo? pad, string platformSlug) =>
         PlatformControllers.For(platformSlug).Slots.ToDictionary(s => s.Id, s => Resolve(settings, pad, platformSlug, s));
 
-    /// <summary>How many controls the player has changed from the default for this pad and platform.</summary>
+    /// <summary>Whether the player has turned a switch of the platform's controller on (an inverted stick) for this pad.</summary>
+    public static bool ToggleOn(AppSettings settings, GamepadInfo? pad, string platformSlug, string toggleId) =>
+        pad is not null && settings.ControllerToggle(pad.Key, platformSlug, toggleId);
+
+    /// <summary>The switches turned on for this pad and platform.</summary>
+    public static IReadOnlySet<string> Toggles(AppSettings settings, GamepadInfo? pad, string platformSlug) =>
+        PlatformControllers.For(platformSlug).Toggles.Where(t => ToggleOn(settings, pad, platformSlug, t.Id)).Select(t => t.Id).ToHashSet();
+
+    /// <summary>How many controls the player has changed from the default for this pad and platform, and how many switches they have turned on.</summary>
     public static int Changed(AppSettings settings, GamepadInfo? pad, string platformSlug) =>
-        pad is null ? 0 : PlatformControllers.For(platformSlug).Slots.Count(s => Resolve(settings, pad, platformSlug, s) != s.Default);
+        pad is null ? 0 : PlatformControllers.For(platformSlug).Slots.Count(s => Resolve(settings, pad, platformSlug, s) != s.Default) + Toggles(settings, pad, platformSlug).Count;
 
     /// <summary>A pad that is remembered but not connected, rebuilt from the key and name it was stored under.</summary>
     public static GamepadInfo PadFromKey(string key, string name)

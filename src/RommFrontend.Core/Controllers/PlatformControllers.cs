@@ -8,9 +8,14 @@ namespace RommFrontend.Core.Controllers;
 /// <param name="Default">The gamepad control used with no choice made: a best guess at where it sits on the pad.</param>
 public sealed record ControllerSlot(string Id, string Label, PadControl Default);
 
-/// <summary>A platform's controller: what it has on it, in the order the screen lists it.</summary>
+/// <summary>A setting of a platform's controller that is on or off rather than a control (for example an inverted stick).</summary>
+public sealed record ControllerToggle(string Id, string Label);
+
+/// <summary>A platform's controller: what it has on it, in the order the screen lists it, and any switches it has.</summary>
 public sealed record PlatformController(string Name, IReadOnlyList<ControllerSlot> Slots)
 {
+    public IReadOnlyList<ControllerToggle> Toggles { get; init; } = [];
+
     public ControllerSlot? Find(string id) => Slots.FirstOrDefault(s => s.Id == id);
 }
 
@@ -52,14 +57,27 @@ public static class PlatformControllers
          S("l3", "L3", PadControl.LeftStick), S("r3", "R3", PadControl.RightStick), Select, Start],
         Dpad(), LeftStick("Left stick "), RightStick("Right stick "));
 
+    /// <summary>
+    /// The Xbox pads. The 360's controller has every control (Xenia can move any of them). The original Xbox's has none that are an
+    /// axis (xemu can't move a stick or a trigger, only invert a stick), so those are not listed and the sticks have switches instead.
+    /// </summary>
     private static PlatformController Xbox(string name, bool guide) => Make(name,
         [S("xa", "A", PadControl.South), S("xb", "B", PadControl.East), S("xx", "X", PadControl.West), S("xy", "Y", PadControl.North),
-         S("lb", guide ? "LB" : "Black", PadControl.LeftShoulder), S("rb", guide ? "RB" : "White", PadControl.RightShoulder),
-         S("lt", "LT", PadControl.LeftTrigger), S("rt", "RT", PadControl.RightTrigger),
-         S("lsc", "Left stick (press)", PadControl.LeftStick), S("rsc", "Right stick (press)", PadControl.RightStick),
+         S("lb", guide ? "LB" : "Black", PadControl.LeftShoulder), S("rb", guide ? "RB" : "White", PadControl.RightShoulder)],
+        guide ? [S("lt", "LT", PadControl.LeftTrigger), S("rt", "RT", PadControl.RightTrigger)] : [],
+        [S("lsc", "Left stick (press)", PadControl.LeftStick), S("rsc", "Right stick (press)", PadControl.RightStick),
          S("back", "Back", PadControl.Back), S("start", "Start", PadControl.Start)],
         guide ? [S("guide", "Xbox button", PadControl.Guide)] : [],
-        Dpad(), LeftStick("Left stick "), RightStick("Right stick "));
+        Dpad(), guide ? LeftStick("Left stick ") : [], guide ? RightStick("Right stick ") : [])
+        with
+        {
+            Toggles = guide ? [] :
+            [
+                new("invert_left_x", "Invert left stick X"), new("invert_left_y", "Invert left stick Y"),
+                new("invert_right_x", "Invert right stick X"), new("invert_right_y", "Invert right stick Y"),
+            ],
+        };
+
 
     // Genesis Plus GX: A, B and C are RetroPad Y, B and A; X, Y and Z are L, X and R; Mode is Select.
     private static PlatformController MegaDrive() => Make("Mega Drive / Genesis 6-button pad",
@@ -126,6 +144,10 @@ public static class PlatformControllers
         // The Xbox pads' own names: A at the bottom, B at the right (the reverse of a Nintendo pad's A and B).
         ["xbox360"] = Xbox("Xbox 360 controller", guide: true),
         ["xbox"] = Xbox("Xbox controller", guide: false),
+        ["psp"] = Make("PSP",
+            [S("cross", "Cross", PadControl.South), S("circle", "Circle", PadControl.East), S("square", "Square", PadControl.West), S("triangle", "Triangle", PadControl.North),
+             S("l1", "L", PadControl.LeftShoulder), S("r1", "R", PadControl.RightShoulder), Select, Start],
+            Dpad(), LeftStick("Analog stick ")),
         ["psx"] = PlayStation("PlayStation controller (DualShock)"),
         ["ps2"] = PlayStation("PlayStation 2 controller (DualShock 2)"),
         ["ps3"] = PlayStation("PlayStation 3 controller (DualShock 3)"),

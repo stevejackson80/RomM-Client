@@ -75,6 +75,7 @@ internal static class ControllerArt
             [C("a", 420, 165, 18, Pink), C("b", 382, 192, 18, Pink), B("l", 75, 76, 80, 22), B("r", 365, 76, 80, 22),
              B("select", 200, 240, 44, 18, Grey), B("start", 276, 240, 44, 18, Grey)]),
 
+        ["psp"] = Psp(),
         ["psx"] = DualShock(),
         ["ps2"] = DualShock(),
         ["ps3"] = DualShock(),
@@ -143,11 +144,17 @@ internal static class ControllerArt
 
     // The original Xbox pad: big, with the Xbox logo in the middle and Black and White buttons under the face buttons.
     private static Art XboxOriginal() => Make([new(50, 70, 420, 200, 90), new(30, 170, 130, 150, 55), new(360, 170, 130, 150, 55)], [new(222, 90, 76, 76, 38)], [(130, 125, 30), (340, 235, 30)],
-        DPad(185, 225), Stick("ls", 130, 125, 48), Stick("rs", 340, 235, 48),
-        [B("lt", 80, 10, 100, 26), B("rt", 340, 10, 100, 26), C("lsc", 130, 125, 15), C("rsc", 340, 235, 15),
+        DPad(185, 225),
+        [C("lsc", 130, 125, 15), C("rsc", 340, 235, 15),
          C("lb", 405, 205, 13, Grey), C("rb", 450, 205, 13, Grey),
          B("back", 205, 245, 50, 20, Grey), B("start", 265, 245, 50, 20, Grey),
          C("xy", 395, 92, 16, Yellow), C("xx", 363, 125, 16, Blue), C("xb", 427, 125, 16, Red), C("xa", 395, 158, 16, Green)]);
+
+    // The PSP: a wide body around the screen, the D-pad and the analogue nub on the left, the four symbol buttons on the right.
+    private static Art Psp() => Make([new(40, 90, 440, 190, 50)], [new(150, 108, 220, 130, 6)], [(95, 248, 22)],
+        DPad(95, 158), Stick("ls", 95, 248, 32),
+        [C("triangle", 425, 140, 16, Green), C("square", 393, 172, 16, Pink), C("circle", 457, 172, 16, Red), C("cross", 425, 204, 16, Blue),
+         B("select", 320, 252, 56, 20, Grey), B("start", 384, 252, 56, 20, Grey), B("l1", 50, 62, 110, 22), B("r1", 360, 62, 110, 22)]);
 
     private static Art GameBoy() => Make([new(170, 10, 180, 320, 22)], [new(190, 30, 140, 110, 6)], [],
         DPad(225, 215),

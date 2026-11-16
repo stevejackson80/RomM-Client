@@ -216,6 +216,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
             Host = Host,
             Gamepad = gamepad,
             Controls = Controllers.ControllerMap.For(settings, gamepad, req.PlatformSlug),
+            Toggles = Controllers.ControllerMap.Toggles(settings, gamepad, req.PlatformSlug),
             ControlsCustomised = Controllers.ControllerMap.Changed(settings, gamepad, req.PlatformSlug) > 0,
             ControlsRestore = Controllers.ControllerMap.Changed(settings, gamepad, req.PlatformSlug) == 0 && settings.AppliedConfigOptions.ContainsKey(ControlsRecord(e.Id, req.PlatformSlug)),
             WiiPointer = settings.WiiPointerFor(romId),
@@ -483,6 +484,8 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         foreach (var (key, value) in ctx.ProcessEnvironment) psi.Environment[key] = value;
         if (e.Environment is { } vars)
             foreach (var (key, value) in vars) psi.Environment[key] = value;
+        if (e.LaunchEnvironment?.Invoke(ctx) is { } launchVars)
+            foreach (var (key, value) in launchVars) psi.Environment[key] = value;
         // RetroArch's Linux package ships its own home folder (menu assets and so on); use it so nothing lands in the player's real home.
         if (Host.IsLinux && e.Linux?.AppImage is not null && PortableHome(ctx.InstallDir) is { } home) psi.Environment["HOME"] = home;
         return psi;

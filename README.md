@@ -411,8 +411,16 @@ and a list of the platform's controls with the pad control that drives each.
 - Left / Right on the first row switches to another pad. Defaults put each platform control on the pad control that sits where it does on the platform's controller (an Xbox pad's A at the bottom, a Nintendo pad's A at the right), whatever is printed on your pad's buttons.
 
 Choices are used by **RetroArch** (every core), **DuckStation** (PlayStation), **PCSX2** (PlayStation 2), **RPCS3** (PlayStation 3),
-**Dolphin** (GameCube, and the Wii Remote with Nunchuk), **Azahar** (3DS) and **melonDS** (DS). The screen says under its title whether the
-emulator that plays the platform uses them; **xemu, PPSSPP and Cemu** don't yet, so changes for their platforms are kept until they do.
+**Dolphin** (GameCube, and the Wii Remote with Nunchuk), **Azahar** (3DS), **melonDS** (DS), **xemu** (Xbox), **PPSSPP** (PSP) and
+**Xenia Canary** (Xbox 360). The screen says under its title whether the emulator that plays the platform uses them; **Cemu** doesn't yet, so
+changes for Wii U are kept until it does.
+
+- **xemu**, **PPSSPP** and **Xenia** are only touched when you change a control (and put back when you undo them all), so they behave as before otherwise.
+  xemu gets a per-pad mapping in `xemu.toml` (by the pad's SDL GUID) with your buttons; its sticks and triggers can't be moved, so the Xbox controller
+  has no rows for them but four switches that **invert** the left and right stick X / Y. xemu's "auto bind" is switched off and only the pad in use is
+  bound to port 1, and the pad's mapping in `xemu.toml` is rewritten from the controller screen on every launch (so a layout set by hand in xemu is replaced). PPSSPP keeps every pad in one `controls.ini`, one part per device on each line (`Cross = 20-96,10-189`: an Xbox-style pad is device 20, a PlayStation pad device 10). Every launch the app writes the pad in use's part of every control (buttons, the analogue stick, triggers) from the controller screen and keeps the other devices' parts; no other file is used. A binding that PPSSPP's own controls (Pause, Fast-forward, Analog speed) share with a control you mapped (for example the triggers) is taken off them, because PPSSPP ignores both when they conflict.
+  Xenia has no remapping of its own, so with a changed control it is
+  switched to its SDL input and given SDL's mapping for the pad rewritten to move the control (`SDL_GAMECONTROLLERCONFIG`).
 
 - Platforms with a controller of their own on the screen: NES, SNES, Game Boy / Color / Advance, Nintendo 64, Mega Drive (also used for the 32X and Mega CD),
   Master System, Game Gear, Dreamcast, Atari Jaguar, PlayStation 1, 2 and 3, Xbox, Xbox 360,

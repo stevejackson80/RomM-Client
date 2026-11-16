@@ -129,6 +129,20 @@ public sealed class AppSettings
     public Dictionary<string, string> KnownControllers { get; set; } = new();
 
 
+    /// <summary>"pad|platform|switch" -> "On": the switches of a platform's controller that the player has turned on (an inverted stick). Missing = off.</summary>
+    public Dictionary<string, string> ControllerToggles { get; set; } = new();
+
+    public bool ControllerToggle(string padKey, string platformSlug, string toggleId) =>
+        ControllerToggles.ContainsKey(ControllerKey(padKey, platformSlug, toggleId));
+
+    public void SetControllerToggle(string padKey, string padName, string platformSlug, string toggleId, bool on)
+    {
+        var key = ControllerKey(padKey, platformSlug, toggleId);
+        if (!on) { ControllerToggles.Remove(key); return; }
+        ControllerToggles[key] = "On";
+        KnownControllers[padKey] = padName;
+    }
+
     private static string ControllerKey(string padKey, string platformSlug, string slotId) => $"{padKey}|{PlatformKey(platformSlug)}|{slotId}";
 
     public Controllers.PadControl? ControllerChoice(string padKey, string platformSlug, string slotId) =>
@@ -148,6 +162,7 @@ public sealed class AppSettings
     {
         var prefix = $"{padKey}|{PlatformKey(platformSlug)}|";
         foreach (var key in ControllerChoices.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList()) ControllerChoices.Remove(key);
+        foreach (var key in ControllerToggles.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList()) ControllerToggles.Remove(key);
     }
 
     /// <summary>Platform slug -> the emulator chosen for every game there ("dolphin", or "retroarch/picodrive_libretro" for a RetroArch core).</summary>
@@ -229,6 +244,7 @@ public sealed class GlobalSettings
     /// <summary>How each gamepad is set up for each platform: the pad belongs to the computer, so every account shares it.</summary>
     public Dictionary<string, string> ControllerChoices { get; set; } = new();
     public Dictionary<string, string> KnownControllers { get; set; } = new();
+    public Dictionary<string, string> ControllerToggles { get; set; } = new();
 }
 
 public sealed class SettingsStore
@@ -268,6 +284,7 @@ public sealed class SettingsStore
                 settings.AppliedConfigOptions = g.AppliedConfigOptions;
                 settings.ControllerChoices = g.ControllerChoices;
                 settings.KnownControllers = g.KnownControllers;
+                settings.ControllerToggles = g.ControllerToggles;
             }
         }
         catch (JsonException) { }
@@ -288,6 +305,7 @@ public sealed class SettingsStore
             AppliedConfigOptions = settings.AppliedConfigOptions,
             ControllerChoices = settings.ControllerChoices,
             KnownControllers = settings.KnownControllers,
+            ControllerToggles = settings.ControllerToggles,
         }));
     }
 

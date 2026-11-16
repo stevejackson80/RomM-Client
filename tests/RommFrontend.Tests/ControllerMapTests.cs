@@ -285,7 +285,7 @@ public sealed class ControllerMapTests : IDisposable
     [Theory]
     [InlineData("retroarch", true)] [InlineData("dolphin", true)] [InlineData("azahar", true)] [InlineData("melonds", true)]
     [InlineData("pcsx2", true)] [InlineData("duckstation", true)] [InlineData("rpcs3", true)]
-    [InlineData("xemu", false)] [InlineData("ppsspp", false)] [InlineData("cemu", false)] [InlineData("xenia", false)]
+    [InlineData("xemu", true)] [InlineData("ppsspp", true)] [InlineData("xenia", true)] [InlineData("cemu", false)]
     public void The_screen_knows_which_emulators_use_the_choices(string emulator, bool uses) => Assert.Equal(uses, ControllerSupport.Uses(emulator));
 
     [Fact]
