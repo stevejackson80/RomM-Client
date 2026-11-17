@@ -1,4 +1,5 @@
 ﻿@inherits LayoutComponentBase
+@inject NavigationManager Nav
 
 <header class="site-header">
     <div class="wrap bar">
@@ -7,11 +8,11 @@
             <span>RomM Client</span>
         </a>
         <nav class="nav" aria-label="Main">
-            <a href="/features">Features</a>
-            <a href="/platforms">Platforms</a>
-            <a href="/getting-started">Getting started</a>
-            <a href="/feedback">Feedback</a>
-            <a class="cta" href="/download">Download</a>
+            <a href="/features" class="@Class("/features")" aria-current="@Current("/features")">Features</a>
+            <a href="/platforms" class="@Class("/platforms")" aria-current="@Current("/platforms")">Platforms</a>
+            <a href="/getting-started" class="@Class("/getting-started")" aria-current="@Current("/getting-started")">Getting started</a>
+            <a href="/feedback" class="@Class("/feedback")" aria-current="@Current("/feedback")">Feedback</a>
+            <a href="/download" class="@Class("/download")" aria-current="@Current("/download")">Download</a>
             <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Colour theme: automatic (follows your device). Click for light." title="Colour theme">
                 <span class="when-system">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>
@@ -74,3 +75,13 @@
         </p>
     </div>
 </footer>
+
+@code {
+    /// <summary>Whether this is the page being shown, so its link in the top bar can be highlighted.</summary>
+    private bool On(string path) =>
+        string.Equals("/" + Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Trim('/'), path, StringComparison.OrdinalIgnoreCase);
+
+    private string? Class(string path) => On(path) ? "current" : null;
+
+    private string? Current(string path) => On(path) ? "page" : null;
+}

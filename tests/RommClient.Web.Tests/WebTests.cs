@@ -129,6 +129,33 @@ public sealed class PageTests : IDisposable
     }
 
     [Theory]
+    [InlineData("/features", "Features")]
+    [InlineData("/platforms", "Platforms")]
+    [InlineData("/getting-started", "Getting started")]
+    [InlineData("/feedback", "Feedback")]
+    [InlineData("/download", "Download")]
+    public async Task The_page_being_shown_is_the_highlighted_link_in_the_navigation_and_no_other_is(string path, string label)
+    {
+        var html = await Page(path);
+        var nav = Regex.Match(html, "<nav class=\"nav\".*?</nav>", RegexOptions.Singleline).Value;
+        var current = Regex.Matches(nav, "<a [^>]*aria-current=\"page\"[^>]*>([^<]*)</a>").Select(m => m.Groups[1].Value).ToList();
+        Assert.Equal([label], current);
+        Assert.Single(Regex.Matches(nav, "class=\"current\""));
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/privacy")]
+    [InlineData("/features?ref=x")]
+    public async Task A_page_without_a_link_in_the_navigation_highlights_nothing_and_a_query_does_not_matter(string path)
+    {
+        var html = await Page(path);
+        var nav = Regex.Match(html, "<nav class=\"nav\".*?</nav>", RegexOptions.Singleline).Value;
+        Assert.Equal(path.StartsWith("/features") ? 1 : 0, Regex.Matches(nav, "aria-current=\"page\"").Count);
+        Assert.DoesNotContain("class=\"cta\"", nav);   // the Download link is no longer always highlighted
+    }
+
+    [Theory]
     [MemberData(nameof(AllPages))]
     public async Task Every_picture_script_and_stylesheet_a_page_points_at_exists(string path)
     {
