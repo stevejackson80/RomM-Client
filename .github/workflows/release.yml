@@ -1,7 +1,10 @@
 name: Release
 
 # Push a tag such as v1.0.0 to build the installers and publish them as a GitHub Release.
-# "Run workflow" builds them for a given version without publishing (they are attached to the run).
+# "Run workflow" builds them for a given version without publishing (they are attached to the run for a day).
+#
+# The build jobs attach their installer straight to the release, so nothing depends on Actions artifact storage (which is a
+# monthly allowance and, once used up, blocks uploads for the rest of the billing cycle even after artifacts are deleted).
 on:
   push:
     tags: ['v*']
@@ -21,10 +24,36 @@ env:
   VERSION: ${{ github.event_name == 'push' && github.ref_name || format('v{0}', inputs.version) }}
 
 jobs:
+  # Makes the pre-release the installers are added to (if you wrote one yourself it is left alone, keeping your notes). It is created
+  # before the builds so that both can add to it; a failed build leaves it without files here, and it only reaches the public
+  # releases repository (where the app looks for updates) at the end, once everything has been built and checked.
+  prepare:
+    name: Create the release
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create the pre-release if there is none
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! command -v gh >/dev/null 2>&1; then
+            echo "::error::The GitHub CLI (gh) is not installed on this runner. Install it (https://cli.github.com) and re-run this job."
+            exit 1
+          fi
+          if ! gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --title "RomM Client $VERSION" --generate-notes --prerelease
+          fi
+
   windows:
     name: Windows installer
+    needs: prepare
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
 
@@ -86,16 +115,34 @@ jobs:
           if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; throw 'The installed app did not finish its controller check within a minute.' }
           if ($p.ExitCode -ne 0) { throw "The installed app did not start properly (exit code $($p.ExitCode))" }
 
+      - name: Add the installer to the release
+        if: github.event_name == 'push'
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          foreach ($file in Get-ChildItem installer-out -Filter *.exe) {
+            gh release upload $env:VERSION $file.FullName --clobber --repo $env:GITHUB_REPOSITORY
+            if ($LASTEXITCODE -ne 0) { throw "Adding $($file.Name) to the release failed ($LASTEXITCODE)" }
+          }
+
+      # A manual run has no release to add to: keep the installer on the run for a day (a full artifact allowance must not fail it).
       - uses: actions/upload-artifact@v7
+        if: github.event_name != 'push'
+        continue-on-error: true
         with:
           name: windows-installer
           path: installer-out/*.exe
           if-no-files-found: error
+          retention-days: 1
 
   linux:
     name: Linux AppImage
+    needs: prepare
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
 
@@ -117,52 +164,60 @@ jobs:
           test -x "$APPIMAGE_FILE"
           "$APPIMAGE_FILE" --appimage-extract-and-run --controllers
 
+      - name: Add the AppImage to the release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! command -v gh >/dev/null 2>&1; then
+            echo "::error::The GitHub CLI (gh) is not installed on this runner. Install it (https://cli.github.com) and re-run this job."
+            exit 1
+          fi
+          gh release upload "$VERSION" installer-out/*.AppImage --clobber --repo "$GITHUB_REPOSITORY"
+
       - uses: actions/upload-artifact@v7
+        if: github.event_name != 'push'
+        continue-on-error: true
         with:
           name: linux-appimage
           path: installer-out/*.AppImage
           if-no-files-found: error
+          retention-days: 1
 
   release:
     name: Publish release
-    needs: [windows, linux]
+    needs: [prepare, windows, linux]
     if: github.event_name == 'push'
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
-        with:
-          path: dist
-          merge-multiple: true
+      - name: Get the installers back from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! command -v gh >/dev/null 2>&1; then
+            echo "::error::The GitHub CLI (gh) is not installed on this runner. Install it (https://cli.github.com) and re-run this job."
+            exit 1
+          fi
+          rm -rf dist && mkdir dist
+          gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --dir dist --pattern '*.exe' --pattern '*.AppImage'
+          ls dist
 
       - name: Checksums
         run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
 
-      # Adds the files to the release for this tag: to the one you already wrote (keeping your notes) or, if there is none, a new one.
-      # The release goes to this repository and to the public releases repository, which is where the app looks for updates.
-      # Writing to another repository needs a token of its own: the repository secret RELEASES_TOKEN (a fine-grained token with
-      # "Contents: read and write" on RomM-Client-Releases only).
+      # Adds the checksums to the release here, then copies the release to the public releases repository, which is where the app
+      # looks for updates. Writing to another repository needs a token of its own: the repository secret RELEASES_TOKEN (a
+      # fine-grained token with "Contents: read and write" on RomM-Client-Releases only).
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           RELEASES_REPO: stevejackson80/RomM-Client-Releases
         run: |
-          if ! command -v gh >/dev/null 2>&1; then
-            echo "::error::The GitHub CLI (gh) is not installed on this runner. Install it (https://cli.github.com) and re-run this job."
-            exit 1
-          fi
-          publish() {   # publish <repo> <token>
-            local repo="$1"
-            if GH_TOKEN="$2" gh release view "$VERSION" --repo "$repo" >/dev/null 2>&1; then
-              GH_TOKEN="$2" gh release upload "$VERSION" dist/* --clobber --repo "$repo"
-            else
-              GH_TOKEN="$2" gh release create "$VERSION" dist/* --repo "$repo" --title "RomM Client $VERSION" --generate-notes --prerelease
-            fi
-          }
-          publish "$GITHUB_REPOSITORY" "$GH_TOKEN"
+          gh release upload "$VERSION" dist/SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
           if [ -z "$RELEASES_TOKEN" ]; then
             echo "::error::The secret RELEASES_TOKEN is not set, so the release was not copied to $RELEASES_REPO. Add it and re-run this job."
             exit 1

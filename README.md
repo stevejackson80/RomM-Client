@@ -310,11 +310,12 @@ the Linux runner needs clang, zlib headers and the GitHub CLI (`gh`):
 
 - **CI** (`ci.yml`): on pushes to `main` and every pull request it restores, builds Release with warnings treated as
   errors, runs the tests (summary on the run page, `.trx` attached) on Windows, and runs them on Linux too. It also
-  compiles the app natively for `win-x64` and `linux-x64`, checks that controller and sound support load, and on `main`
-  uploads those builds as `RommFrontend-native-<rid>` artifacts.
+  compiles the app natively for `win-x64` and `linux-x64`, checks that controller and sound support load, and, only when
+  started by hand ("Run workflow"), keeps those builds for a day as `RommFrontend-native-<rid>` artifacts.
 - **Release** (`release.yml`): pushing a tag such as `v1.0.0` builds the Windows installer (Inno Setup) and the Linux
-  tarball, checks each one installs, and attaches them with checksums to a GitHub Release. "Run workflow" builds them
-  without publishing.
+  tarball, checks each one installs, and attaches them with checksums to a GitHub Release (each build job adds its own
+  file to the release, so nothing depends on Actions artifact storage, whose monthly allowance blocks uploads once used up).
+  "Run workflow" builds them without publishing.
 - **Emulator sources** (`emulator-sources.yml`): weekly and on demand, checks that every emulator download and
   libretro core still resolves, so an upstream rename is noticed before it breaks an install.
 - **Dependabot** keeps NuGet packages and the actions themselves up to date.
