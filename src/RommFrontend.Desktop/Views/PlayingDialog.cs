@@ -113,10 +113,9 @@ public sealed class PlayingDialog : ContentControl, IInputHandler, IDisposable
         _stop.Margin = new Thickness(0);
         var hint = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         hint.Children.Add(Muted("To close the game from your controller, hold"));
-        var pair = KeyNames(device);
-        hint.Children.Add(Keycap(pair.First));
+        hint.Children.Add(HintBar.QuitButton(device, second: false));
         hint.Children.Add(Muted("and"));
-        hint.Children.Add(Keycap(pair.Second));
+        hint.Children.Add(HintBar.QuitButton(device, second: true));
         hint.Children.Add(Muted("together."));
         var bottom = new DockPanel { LastChildFill = true };
         DockPanel.SetDock(_stop, Dock.Right);
@@ -145,13 +144,7 @@ public sealed class PlayingDialog : ContentControl, IInputHandler, IDisposable
 
     private static TextBlock Muted(string text) => new() { Text = text, FontSize = 15, Foreground = Palette.Muted, VerticalAlignment = VerticalAlignment.Center };
 
-    private static Border Keycap(string text) => new()
-    {
-        BorderBrush = Palette.Muted, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 2),
-        Child = new TextBlock { Text = text, FontSize = 14, Foreground = Palette.Fg, FontWeight = FontWeight.SemiBold },
-    };
-
-    /// <summary>The two buttons that close a game on this kind of controller.</summary>
+    /// <summary>The names of the two buttons that close a game on this kind of controller (the dialog draws them as <see cref="HintBar.QuitButton"/>).</summary>
     public static (string First, string Second) KeyNames(InputSource device) =>
         device switch { InputSource.PlayStation => ("Share", "Options"), InputSource.Nintendo => ("Minus", "Plus"), _ => ("Back", "Start") };
 
