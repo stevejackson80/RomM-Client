@@ -69,7 +69,16 @@ public sealed class IssueReport
 
     public string? StepsToReproduce { get; set; }
 
-    /// <summary>The end of the app's log, only if the player agreed to attach it.</summary>
+    /// <summary>The part of the app the problem is in, as the player chose it ("Emulator", "Controller or input"...).</summary>
+    public string? Area { get; set; }
+
+    /// <summary>The platform involved, if any (for example "PlayStation 3").</summary>
+    public string? Platform { get; set; }
+
+    /// <summary>The emulator involved, if any.</summary>
+    public string? Emulator { get; set; }
+
+    /// <summary>What the player agreed to attach: what the app has been doing, the emulator's log and the controller's details.</summary>
     public string? Details { get; set; }
 
     /// <summary>An email address, only if the player wants a reply. Kept on the server and never put in the GitHub issue.</summary>
@@ -79,7 +88,12 @@ public sealed class IssueReport
 /// <summary>The answer to a report that was stored.</summary>
 /// <param name="Id">The report's reference, to quote if the player writes in about it.</param>
 /// <param name="IssueUrl">Where the issue is on GitHub, when one was opened (only for an <see cref="IssueReport"/>, and only once GitHub has taken it).</param>
-public sealed record ReportReceipt(Guid Id, string? IssueUrl);
+/// <param name="Reference">The short reference (see <see cref="ReportReference"/>); an older service does not send one.</param>
+public sealed record ReportReceipt(Guid Id, string? IssueUrl, string? Reference = null)
+{
+    /// <summary>The reference to show the player: the service's, or one worked out from the id.</summary>
+    public string ReferenceText => Reference ?? ReportReference.FromId(Id);
+}
 
 /// <summary>A refusal that says what is wrong with the report, field by field.</summary>
 public sealed record ReportProblem(string Title, IReadOnlyDictionary<string, string[]> Errors);
@@ -91,6 +105,9 @@ public static class ReportLimits
     public const int Os = 120;
     public const int Architecture = 16;
     public const int Title = 120;
+
+    /// <summary>How long the app lets a player's short description of a problem be.</summary>
+    public const int BriefTitle = 60;
     public const int Message = 4_000;
     public const int Description = 8_000;
     public const int Steps = 4_000;

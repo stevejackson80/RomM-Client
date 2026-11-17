@@ -274,11 +274,23 @@ Every typed word must appear in the title, so "mario 3" finds "Super Mario Bros.
 
 Menu → **Send feedback** and **Report a problem**, and a **Send error report** button on the failure dialogs (a download that failed, an
 emulator that closed unexpectedly, a sync or update that failed), send a report to the project's reports service. Nothing is ever sent by
-itself: each one asks for the details, then shows **everything that will be sent** and only goes when you choose Send (closing it sends
-nothing). Your server address, user names, passwords, computer name and folder names are taken out of the text first, and a report never
-includes your library or saves. Every report carries the app version, your operating system and processor type. A problem report can
-include a short list of what the app has been doing lately (kept in memory only, never in a file), and an email address if you want a
-reply (kept private, and not put in the issue tracker). The privacy page of the website says the same.
+itself, and your server address, user names, passwords, computer name and folder names are taken out of the text first. A report never
+includes your library or saves, and always carries the app version, your operating system and processor type.
+
+**Report a problem** is a short wizard with the step shown at the top ("Step 2 of 5"); Back goes to the step before, and backing out of the
+first step sends nothing:
+
+1. **What is it about?** A list of areas of the app (an emulator, controller or input, connecting to your server, games and downloads, saves,
+   installing or updating, sound, screens, something else). For an emulator you then choose which one.
+2. **A short title** of up to 60 characters.
+3. **How to make it happen again**, over several lines (optional: press Done with nothing typed to skip).
+4. **An email address**, only if you want a reply (optional; kept private and never put in the issue tracker).
+5. **Review and send.** The app gathers what helps (your controller's details, the chosen emulator's last output and log files, and a short
+   list of what the app has been doing lately, kept in memory only) and shows **everything that will be sent**. It only goes when you choose
+   Send; Back or Cancel sends nothing.
+
+A **Send error report** from a failure dialog runs the same steps with the area, platform, emulator, title and what the app showed filled in.
+When it is sent you get a short **reference** in two groups of four, such as `K7QM-2XDF`: quote it if you write in about the report.
 
 Reports go to the project's reports service (`https://api-romm-client.ijacks.co.uk`). To send them somewhere else, or not at all, set
 `ReportsUrl` in `app.json` in the data folder: another address (`https`; `http` is accepted only for this computer, such as

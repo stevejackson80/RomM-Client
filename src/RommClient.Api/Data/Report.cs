@@ -23,6 +23,12 @@ public sealed class Report
 {
     public Guid Id { get; set; }
 
+    /// <summary>The short reference the player quotes (see <see cref="ReportReference"/>); empty for a report stored before references existed.</summary>
+    public string? Reference { get; set; }
+
+    /// <summary>Issues: the part of the app the player chose.</summary>
+    public string? Area { get; set; }
+
     public ReportKind Kind { get; set; }
 
     public DateTime CreatedAt { get; set; }

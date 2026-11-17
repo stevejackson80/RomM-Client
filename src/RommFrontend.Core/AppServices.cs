@@ -33,6 +33,8 @@ public sealed class AppServices
     public DiscordPresence Presence { get; }
     /// <summary>What the app has been doing lately, in memory only: attached to a problem report if the player chooses to.</summary>
     public ActivityLog Activity { get; } = new();
+    /// <summary>What each emulator last printed, and its log files: attached to a problem report if the player chooses to.</summary>
+    public EmulatorLogs EmulatorLogs { get; } = new();
     /// <summary>Error reports, feedback and problem reports, sent only when the player asks.</summary>
     public ReportService Reports { get; internal set; }
     public RommApiClient? Client { get; private set; }

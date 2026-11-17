@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using RommClient.Api.Data;
 using RommClient.Api.GitHub;
 using RommClient.Contracts;
@@ -37,6 +38,11 @@ public static class ReportEndpoints
         if (result.Report is not { } report)
             return Results.ValidationProblem(result.Errors.ToDictionary(e => e.Key, e => e.Value), title: "The report could not be accepted.");
 
+        // A reference is one of about a trillion, so a clash is very unlikely; if one happens it is made again. This comes before the
+        // GitHub issue is opened, since the issue quotes the reference.
+        for (var attempt = 0; attempt < 5 && await db.Reports.AnyAsync(r => r.Reference == report.Reference, ct); attempt++)
+            report.Reference = ReportReference.New();
+
         if (report.Forward == ForwardStatus.Pending)
         {
             // Open the GitHub issue now if it is quick, so the answer can say where it is; if not, a background job keeps trying.
@@ -47,6 +53,6 @@ public static class ReportEndpoints
 
         db.Reports.Add(report);
         await db.SaveChangesAsync(ct);
-        return Results.Json(new ReportReceipt(report.Id, report.IssueUrl), ReportJson.Default.ReportReceipt, statusCode: StatusCodes.Status201Created);
+        return Results.Json(new ReportReceipt(report.Id, report.IssueUrl, report.Reference), ReportJson.Default.ReportReceipt, statusCode: StatusCodes.Status201Created);
     }
 }

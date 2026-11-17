@@ -73,13 +73,13 @@
     protected override void OnInitialized() => Model ??= new();
 
     private bool Done;
-    private Guid? Reference;
+    private string? Reference;
     private string? Problem;
 
     private async Task SubmitAsync()
     {
         // The hidden field is for programs that fill in every box: a person never sees it. They are told it worked and nothing is sent.
-        if (!string.IsNullOrEmpty(Model!.Website)) { Done = true; Reference = Guid.NewGuid(); return; }
+        if (!string.IsNullOrEmpty(Model!.Website)) { Done = true; Reference = ReportReference.New(); return; }
 
         var visitor = Http?.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         if (!Throttle.Allow(visitor))

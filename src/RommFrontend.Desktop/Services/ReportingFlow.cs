@@ -24,7 +24,7 @@ internal sealed record ProblemInfo(string? Platform, string? Emulator, string? D
 /// The screens for sending feedback, a problem report or an error report. Each one shows the player exactly what will be sent
 /// and sends it only when they choose Send; closing at any point sends nothing.
 /// </summary>
-internal sealed class ReportingFlow(AppServices services, MainWindow ui)
+internal sealed partial class ReportingFlow(AppServices services, MainWindow ui)
 {
     private ReportService Reports => services.Reports;
 
@@ -57,32 +57,7 @@ internal sealed class ReportingFlow(AppServices services, MainWindow ui)
         if (choice == 0) await SendAsync(ct => Reports.SendAsync(report, ct), "Thank you for the feedback.");
     }
 
-    // ---------------------------------------------------------------- problem report
-
-    public async Task ProblemAsync()
-    {
-        var title = await AskAsync("A short title for the problem");
-        if (title is null) return;
-        var description = await AskAsync("What happened? What did you expect?");
-        if (description is null) return;
-
-        string? steps = null;
-        var addSteps = await ui.ChoiceAsync("Steps to repeat it", "If you know how to make the problem happen again, the steps help a lot.", 1, ["Add the steps", "Skip", "Cancel"]);
-        if (addSteps is < 0 or 2) return;
-        if (addSteps == 0) steps = await AskAsync("The steps, one after another");
-
-        var recent = await ui.ChoiceAsync("Include what the app has been doing?",
-            "This is a short list of recent events such as a game starting, a sync, or an error, kept in memory only. " +
-            "It is not sent unless you choose to, and you see it before anything is sent.", 0, ["Include it", "Don't include it", "Cancel"]);
-        if (recent is < 0 or 2) return;
-
-        var (go, email) = await AskContactAsync();
-        if (!go) return;
-
-        var report = Reports.NewIssue(title, description, steps, attachActivity: recent == 0, email);
-        var choice = await ui.ShowNotesChoiceAsync("Send problem report?", "Review before sending", ReportPreview.For(report), ["Send", "Cancel"]);
-        if (choice == 0) await SendAsync(ct => Reports.SendAsync(report, ct), "Thank you for telling us.");
-    }
+    // The problem report and the error report are a step-by-step wizard: see ReportingWizard.cs.
 
     // ---------------------------------------------------------------- controller report (from the controller test)
 
@@ -95,22 +70,6 @@ internal sealed class ReportingFlow(AppServices services, MainWindow ui)
         var report = Reports.NewControllerIssue(d.DisplayName, $"{d.VendorId:x4}:{d.ProductId:x4}", description, capture.ReportText(), email);
         var choice = await ui.ShowNotesChoiceAsync("Send controller report?", "Review before sending", ReportPreview.For(report, controller: true), ["Send", "Cancel"]);
         if (choice == 0) await SendAsync(ct => Reports.SendAsync(report, ct), "Thank you for the report.");
-    }
-
-    // ---------------------------------------------------------------- error report (from a failure dialog)
-
-    public async Task ErrorAsync(string title, string message, ProblemInfo? info)
-    {
-        string? note = null;
-        while (true)
-        {
-            var report = Reports.NewError(title, message, info?.Details, info?.Platform, info?.Emulator, note);
-            var choice = await ui.ShowNotesChoiceAsync("Send error report?", "Review before sending", ReportPreview.For(report),
-                ["Send", note is null ? "Add a note" : "Change the note", "Cancel"]);
-            if (choice == 0) { await SendAsync(ct => Reports.SendAsync(report, ct), "Thank you for the report."); return; }
-            if (choice != 1) return;
-            note = await AskAsync("A note: what were you doing?", note ?? "") ?? note;
-        }
     }
 
     // ---------------------------------------------------------------- shared steps

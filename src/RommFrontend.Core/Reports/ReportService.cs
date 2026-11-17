@@ -10,11 +10,11 @@ namespace RommFrontend.Core.Reports;
 
 /// <summary>What happened when a report was sent.</summary>
 /// <param name="Ok">The service stored it.</param>
-/// <param name="Reference">Its reference, for the player to quote if they write in about it.</param>
+/// <param name="Reference">Its short reference (such as K7QM-2XDF), for the player to quote if they write in about it.</param>
 /// <param name="Problem">When it was not sent: what to tell the player.</param>
-public sealed record ReportResult(bool Ok, Guid? Reference, string? Problem)
+public sealed record ReportResult(bool Ok, string? Reference, string? Problem)
 {
-    public static ReportResult Sent(Guid? reference) => new(true, reference, null);
+    public static ReportResult Sent(string? reference) => new(true, reference, null);
 
     public static ReportResult Failed(string problem) => new(false, null, problem);
 }
@@ -143,6 +143,33 @@ public sealed class ReportService
     }
 
     /// <summary>
+    /// A problem report made with the reporting wizard: where it is (the area, and the platform and emulator when they apply), a
+    /// short title, the steps to repeat it, and the attachments the player agreed to. Everything is cleaned of what is personal and
+    /// cut to the limits the service enforces.
+    /// </summary>
+    public IssueReport NewProblem(string area, string? platform, string? emulator, string title, string? steps, string? contact, IReadOnlyList<ReportSection> attachments)
+    {
+        var redact = CreateRedactor();
+        var where = string.Join(" · ", new[] { area, emulator, platform }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        var details = string.Join("\n\n", attachments
+            .Select(s => (s.Heading, Text: Tail(redact.Clean(s.Text), s.MaxChars)))
+            .Where(s => s.Text is not null)
+            .Select(s => $"== {s.Heading} ==\n{s.Text}"));
+        return new IssueReport
+        {
+            Client = Client(),
+            Title = Fit(redact.Clean(title), ReportLimits.Title) ?? "A problem",
+            Description = $"Problem area: {where}",
+            StepsToReproduce = Fit(redact.Clean(steps), ReportLimits.Steps),
+            Area = Fit(area, ReportLimits.Name),
+            Platform = Fit(platform, ReportLimits.Name),
+            Emulator = Fit(emulator, ReportLimits.Name),
+            Details = Tail(details, ReportLimits.Details),
+            Contact = Fit(contact?.Trim(), ReportLimits.Contact),
+        };
+    }
+
+    /// <summary>
     /// A report about a controller: what the player says is wrong with it, and what the test saw (the device's name and UID, and every
     /// button, axis and hat that was or was not seen). It is sent as a problem report, with the test as the details.
     /// </summary>
@@ -195,7 +222,7 @@ public sealed class ReportService
             {
                 case HttpStatusCode.Created:
                     var receipt = await ReadAsync(response, ReportJson.Default.ReportReceipt, ct);
-                    return ReportResult.Sent(receipt?.Id);
+                    return ReportResult.Sent(receipt?.ReferenceText);
                 case HttpStatusCode.TooManyRequests:
                     return ReportResult.Failed("You have sent a few reports just now. Please try again in a few minutes.");
                 case HttpStatusCode.BadRequest:

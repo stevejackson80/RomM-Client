@@ -19,7 +19,14 @@ public static partial class IssueBody
         var sb = new StringBuilder();
         sb.AppendLine($"Reported from the RomM Client app, version **{Safe(report.AppVersion)}** on {Safe(report.Os)} ({Safe(report.Architecture)}).");
         sb.AppendLine();
-        sb.AppendLine($"Report reference: `{report.Id}`");
+        sb.AppendLine($"Report reference: `{report.Reference ?? report.Id.ToString()}`");
+        if (!string.IsNullOrWhiteSpace(report.Area) || !string.IsNullOrWhiteSpace(report.Emulator) || !string.IsNullOrWhiteSpace(report.Platform))
+        {
+            sb.AppendLine();
+            if (!string.IsNullOrWhiteSpace(report.Area)) sb.AppendLine($"- Area: {Safe(report.Area)}");
+            if (!string.IsNullOrWhiteSpace(report.Emulator)) sb.AppendLine($"- Emulator: {Safe(report.Emulator)}");
+            if (!string.IsNullOrWhiteSpace(report.Platform)) sb.AppendLine($"- Platform: {Safe(report.Platform)}");
+        }
         sb.AppendLine();
         sb.AppendLine("## Description");
         sb.AppendLine();
@@ -36,7 +43,7 @@ public static partial class IssueBody
         if (!string.IsNullOrWhiteSpace(report.Details))
         {
             sb.AppendLine();
-            sb.AppendLine("<details><summary>Log sent with the report</summary>");
+            sb.AppendLine("<details><summary>Logs and details sent with the report</summary>");
             sb.AppendLine();
             sb.AppendLine(Fenced(report.Details));
             sb.AppendLine();

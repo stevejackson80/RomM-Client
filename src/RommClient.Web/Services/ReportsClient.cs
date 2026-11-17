@@ -5,9 +5,9 @@ using RommClient.Contracts;
 namespace RommClient.Web.Services;
 
 /// <summary>What happened when the website sent a report to the API.</summary>
-public sealed record SendResult(bool Ok, Guid? Reference, string? Problem)
+public sealed record SendResult(bool Ok, string? Reference, string? Problem)
 {
-    public static SendResult Sent(Guid reference) => new(true, reference, null);
+    public static SendResult Sent(string reference) => new(true, reference, null);
 
     public static SendResult Failed(string problem) => new(false, null, problem);
 }
@@ -28,7 +28,7 @@ public sealed class ReportsClient(HttpClient http) : IReportsClient
             if (response.StatusCode == HttpStatusCode.Created)
             {
                 var receipt = await response.Content.ReadFromJsonAsync(ReportJson.Default.ReportReceipt, ct);
-                return receipt is null ? SendResult.Failed("The server's answer could not be read.") : SendResult.Sent(receipt.Id);
+                return receipt is null ? SendResult.Failed("The server's answer could not be read.") : SendResult.Sent(receipt.ReferenceText);
             }
             if (response.StatusCode == HttpStatusCode.TooManyRequests) return SendResult.Failed("Too many messages were sent just now. Please try again in a few minutes.");
             if (response.StatusCode == HttpStatusCode.BadRequest) return SendResult.Failed("The message could not be accepted. Check it and try again.");
