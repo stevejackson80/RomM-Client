@@ -102,7 +102,7 @@ public sealed class PlayTests
         Assert.Contains("RetroArch \u00b7 Genesis Plus GX started", running);
         Assert.Contains("Playing", running);
         Assert.Contains("0:00", running);                                           // the session clock has started
-        Assert.Contains(running, t => t == "Back" || t == "Start");
+        Assert.Contains("To close the game from your controller, hold", running);   // with the two buttons drawn beside it
         Assert.Contains("Stop game", running);
         Shot(w, "playing-playing");
 
@@ -142,6 +142,29 @@ public sealed class PlayTests
     });
 
     [Fact]
+    public void The_two_buttons_that_close_a_game_are_drawn_as_the_pads_buttons_not_as_keycaps_with_their_names() => Headless.Run(() =>
+    {
+        foreach (var device in new[] { InputSource.KeyboardMouse, InputSource.Xbox, InputSource.PlayStation, InputSource.Nintendo })
+        {
+            var first = RommFrontend.Desktop.Ui.HintBar.QuitButton(device, second: false);
+            var second = RommFrontend.Desktop.Ui.HintBar.QuitButton(device, second: true);
+            Assert.NotNull(first);
+            Assert.NotNull(second);
+            Assert.NotSame(first, second);
+        }
+
+        var w = Open();
+        w.SetDevice(InputSource.Xbox);
+        var playing = w.BeginPlaying(Info(), () => { });
+        Settle();
+        var texts = Texts(w);
+        Assert.Contains("To close the game from your controller, hold", texts);
+        Assert.DoesNotContain("Back", texts);      // no keycap saying "Back" or "Start": the buttons are pictures
+        Assert.DoesNotContain("Start", texts);
+        playing.Dispose();
+    });
+
+    [Fact]
     public void The_playing_screen_fills_the_window_and_swallows_every_input_and_its_button_stops_the_game() => Headless.Run(() =>
     {
         var w = Open();
@@ -172,8 +195,8 @@ public sealed class PlayTests
         var playing = w.BeginPlaying(Info(), () => { });
         Settle();
         var texts = Texts(w);
-        Assert.Contains("Share", texts);
-        Assert.Contains("Options", texts);
+        Assert.Contains("SHARE", texts);        // drawn as the pad's Share and Options buttons
+        Assert.Contains("OPTIONS", texts);
         Assert.DoesNotContain("Start", texts);
         playing.Dispose();
     });

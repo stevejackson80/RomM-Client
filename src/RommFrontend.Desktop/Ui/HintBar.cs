@@ -48,6 +48,18 @@ public sealed class HintBar : ContentControl
     public static Control? PadVisual(InputSource style, RommFrontend.Core.Controllers.PadControl control) =>
         RommFrontend.Core.Controllers.PadGlyphs.FaceToken(style, control) is { } token ? Visual(token) : null;
 
+    /// <summary>
+    /// One of the two buttons held together to close a game from the pad (Xbox: View and Menu; PlayStation: Share and Options; Nintendo:
+    /// minus and plus), drawn as the button looks. With the keyboard or mouse in use the pad is shown as an Xbox one.
+    /// </summary>
+    public static Control QuitButton(InputSource device, bool second) =>
+        Visual((device == InputSource.KeyboardMouse ? InputSource.Xbox : device, second) switch
+        {
+            (InputSource.PlayStation, false) => "Share", (InputSource.PlayStation, true) => "Options",
+            (InputSource.Nintendo, false) => "Minus", (InputSource.Nintendo, true) => "Plus",
+            (_, false) => "View", _ => "Menu",
+        });
+
     /// <summary>Button/label content such as "Play [Enter]" with the real glyph instead of text in brackets.</summary>
     public static StackPanel Caption(string text, Glyph glyph, InputSource device, string? icon = null, double fontSize = 22, IBrush? foreground = null, Control? iconControl = null)
     {
@@ -97,6 +109,8 @@ public sealed class HintBar : ContentControl
             Stroke = Palette.Hex("#4CC38A"), StrokeThickness = 2.4, StrokeJoin = PenLineJoin.Round,
         })),
         "LB" or "RB" or "L1" or "R1" or "RT" or "R2" or "L" or "R" or "ZL" or "ZR" => Pill(token, 36),
+        "View" => RoundPath("M8,9 H18 V17 H8 Z M6,13 V7 H16"),   // an Xbox pad's View button: two overlapping screens
+        "Share" => Pill("SHARE", 60, fontSize: 10.5),
         "Plus" => Round("+"),
         "Minus" => Round("−"),
         "Menu" => Round("≡"),
@@ -152,6 +166,16 @@ public sealed class HintBar : ContentControl
         {
             new Ellipse { Fill = Palette.PanelHi, Stroke = Palette.Muted, StrokeThickness = 1 },
             new TextBlock { Text = text, FontSize = 16, Foreground = Palette.Fg, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+        },
+    };
+
+    private static Control RoundPath(string data) => new Grid
+    {
+        Width = Size, Height = Size,
+        Children =
+        {
+            new Ellipse { Fill = Palette.PanelHi, Stroke = Palette.Muted, StrokeThickness = 1 },
+            new Path { Data = Geometry.Parse(data), Stroke = Palette.Fg, StrokeThickness = 1.6, StrokeJoin = PenLineJoin.Round, Width = 14, Height = 14, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         },
     };
 
