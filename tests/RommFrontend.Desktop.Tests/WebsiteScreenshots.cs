@@ -29,6 +29,7 @@ public sealed class WebsiteScreenshots
         var svc = Demo.Value;
         var window = new MainWindow(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1600, Height = height, AskWhoIsPlaying = askWhoIsPlaying };
         window.Show();
+        window.SetDevice(InputSource.Xbox);   // the pictures show an Xbox pad's buttons (A, B, X, Y...), not keyboard keys
         if (!askWhoIsPlaying) window.ShowMainPages(0);
         Pause();
         return window;

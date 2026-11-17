@@ -57,11 +57,12 @@ the top of `wwwroot/app.css`.
 ```
 
 **Screenshots.** The pictures in `wwwroot/img/screens` are the real app drawn headlessly on a made-up library
-(`tests/RommFrontend.Desktop.Tests/DemoLibrary.cs`: invented games, covers and people, so nothing real is shown). Remake them after the
-app's screens change:
+(`tests/RommFrontend.Desktop.Tests/DemoLibrary.cs`: invented games, covers and people, so nothing real is shown), shown as with an Xbox pad
+(A, B, X, Y and the shoulder buttons in the hints, not keyboard keys). Remake them after the app's screens change; use an absolute path, since the
+tests run from their own output folder:
 
 ```powershell
-$env:ROMM_WEBSITE_SCREENSHOTS = "src/RommClient.Web/wwwroot/img/screens"
+$env:ROMM_WEBSITE_SCREENSHOTS = "$PWD\src\RommClient.Web\wwwroot\img\screens"
 dotnet test tests/RommFrontend.Desktop.Tests --filter WebsiteScreenshots
 ```
 
