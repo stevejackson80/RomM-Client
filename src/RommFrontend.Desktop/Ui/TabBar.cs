@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using RommFrontend.Core.Input;
 
 namespace RommFrontend.Desktop.Ui;
@@ -34,6 +35,33 @@ public sealed class TabBar : Border
     /// <summary>The player clicked the signed-in account at the right of the bar.</summary>
     public event Action? AccountClicked;
 
+    /// <summary>The player clicked the "Syncing" sign (to stop the sync).</summary>
+    public event Action? SyncClicked;
+
+    private readonly Border _sync;
+    private readonly TextBlock _syncLabel = new() { Text = "Syncing", FontSize = 17, Foreground = Palette.Muted, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Control _syncIcon = Icons.Make("sync", 22, Palette.Accent, 2);
+    private readonly RotateTransform _spin = new();
+    private readonly DispatcherTimer _spinTimer = new() { Interval = TimeSpan.FromMilliseconds(40) };
+
+    /// <summary>Whether the "Syncing" sign is showing.</summary>
+    public bool IsSyncing => _sync.IsVisible;
+
+    /// <summary>What the "Syncing" sign says now (for tests).</summary>
+    internal string SyncText => _syncLabel.Text ?? "";
+
+    /// <summary>
+    /// Shows or hides a turning icon and the word "Syncing" beside the account, so the library can sync in the background without
+    /// a message covering the screen. <paramref name="stage"/> (what it is doing now) is the sign's tooltip.
+    /// </summary>
+    public void SetSyncing(bool on, string? stage = null)
+    {
+        _sync.IsVisible = on;
+        ToolTip.SetTip(_sync, on ? (string.IsNullOrWhiteSpace(stage) ? "Syncing your library. Click to stop." : stage + "\nClick to stop.") : null);
+        if (on) _spinTimer.Start();
+        else { _spinTimer.Stop(); _spin.Angle = 0; }
+    }
+
     private string _accountLabel = "";
     private string? _accountPicture;
 
@@ -48,6 +76,14 @@ public sealed class TabBar : Border
     public TabBar()
     {
         Padding = new Thickness(48, 16, 48, 4);
+        _syncIcon.RenderTransform = _spin;
+        _spinTimer.Tick += (_, _) => _spin.Angle = (_spin.Angle + 15) % 360;
+        _sync = new Border
+        {
+            Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false,
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _syncIcon, _syncLabel } },
+        }.Hand();
+        _sync.PointerReleased += (_, _) => SyncClicked?.Invoke();
         Render();
     }
 
@@ -62,6 +98,7 @@ public sealed class TabBar : Border
 
     private void Render()
     {
+        (_sync.Parent as Panel)?.Children.Remove(_sync);   // it lives on across redraws
         var row = new DockPanel();
 
         var menu = new Border
@@ -94,6 +131,9 @@ public sealed class TabBar : Border
             DockPanel.SetDock(who, Dock.Right);
             row.Children.Add(who);
         }
+
+        DockPanel.SetDock(_sync, Dock.Right);   // after the account, so it sits to its left
+        row.Children.Add(_sync);
 
         var tabs = new StackPanel { Orientation = Orientation.Horizontal };
         if (_device != InputSource.KeyboardMouse) tabs.Children.Add(Shoulder(Glyph.PageLeft, new Thickness(0, 0, 14, 0)));

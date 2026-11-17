@@ -68,7 +68,8 @@ public partial class MainWindow : Window
         NowPlaying.PointerReleased += (_, _) => Soundtrack.TogglePause();
         Tabs.PageClicked += i => { if (_dialogs.Count == 0 && _stack.Count <= 1) ShowTab(i); };
         Tabs.MenuClicked += () => { if (_dialogs.Count == 0) _ = ShowMainMenuAsync(); };
-        Tabs.AccountClicked += () => { if (_dialogs.Count == 0 && _stack.Count <= 1) _ = new AccountsMenu(_svc, this).ShowAsync(); };
+        Tabs.SyncClicked += () => _ = StopSyncAsync();
+        Tabs.AccountClicked +=() => { if (_dialogs.Count == 0 && _stack.Count <= 1) _ = new AccountsMenu(_svc, this).ShowAsync(); };
         _profileChanged = () => Avalonia.Threading.Dispatcher.UIThread.Post(UpdateAccountChip);
         svc.ProfileChanged += _profileChanged;
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
@@ -584,34 +585,67 @@ public partial class MainWindow : Window
         SwitchAccount(entry.Id);
     }
 
-    public async Task SyncAsync(bool silentOnFailure)
+    private Task? _syncTask;
+    private CancellationTokenSource? _syncCts;
+
+    /// <summary>True while the library is syncing in the background (a turning icon and "Syncing" show in the top bar).</summary>
+    public bool IsSyncing => _syncing;
+
+    private bool _syncing;
+
+    /// <summary>
+    /// Syncs the library with the server. It runs in the background: a turning icon and the word "Syncing" show beside the account at
+    /// the top, and nothing covers the screen, so the app can be used meanwhile. Asking again while it is running joins the sync that is
+    /// already going. A failure the player asked for (not the one at start-up) is still reported in a message.
+    /// </summary>
+    public Task SyncAsync(bool silentOnFailure)
     {
-        if (_svc.Client is null) return;
-        using var progress = BeginProgress("Syncing library");
+        if (_svc.Client is null) return Task.CompletedTask;
+        return _syncing && _syncTask is not null ? _syncTask : _syncTask = RunSyncAsync(silentOnFailure);
+    }
+
+    /// <summary>Stops the sync that is running, if there is one (its icon is clicked, after asking).</summary>
+    internal async Task StopSyncAsync()
+    {
+        if (!IsSyncing || _dialogs.Count > 0) return;
+        var pick = await ChoiceAsync("Stop syncing?", "The library stays as it was until a sync finishes.", 0, ["Keep syncing", "Stop"]);
+        if (pick == 1) _syncCts?.Cancel();
+    }
+
+    private async Task RunSyncAsync(bool silentOnFailure)
+    {
+        using var cts = _syncCts = new CancellationTokenSource();
+        var ct = cts.Token;
+        _syncing = true;
+        Tabs.SetSyncing(true);
+        if (_svc.Library.Current?.Roms.Count is null or 0) ReloadPages();   // an empty library says it is syncing rather than asking for a sync
         try
         {
-            var status = new Progress<string>(s => progress.Report((s, double.NaN)));
-            await _svc.RefreshUserNameAsync(_svc.Client);
-            await _svc.RefreshProfileAsync(_svc.Client, progress.Token);
-            await _svc.EnsureDeviceAsync(_svc.Client);
-            await _svc.Stats.FlushAsync(_svc.Client, progress.Token);   // send any play sessions saved while offline first
-            await _svc.Library.SyncAsync(_svc.Client, status, progress.Token);
+            var status = new Progress<string>(s => Tabs.SetSyncing(true, s));
+            await _svc.RefreshUserNameAsync(_svc.Client!).WaitAsync(ct);   // (these two take no token, so stopping stops waiting for them)
+            await _svc.RefreshProfileAsync(_svc.Client!, ct);
+            await _svc.EnsureDeviceAsync(_svc.Client!).WaitAsync(ct);
+            await _svc.Stats.FlushAsync(_svc.Client!, ct);   // send any play sessions saved while offline first
+            await _svc.Library.SyncAsync(_svc.Client!, status, ct);
             _svc.Cache.RemoveGamesNotIn(_svc.Library.Current!.AllRoms.Select(r => r.Id).ToList());   // games deleted from the server
-            try { await _svc.Saves.PushPendingAsync(progress.Token); } catch (Exception ex) when (ex is not OperationCanceledException) { /* saves are retried next time */ }
+            try { await _svc.Saves.PushPendingAsync(ct); } catch (Exception ex) when (ex is not OperationCanceledException) { /* saves are retried next time */ }
             StatusText.Text = $"Synced {_svc.Library.Current!.Roms.Count} games";
             _svc.Activity.Add($"Synced the library: {_svc.Library.Current.Roms.Count} games");
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { _svc.Activity.Add("Stopped syncing the library"); }
         catch (Exception ex)
         {
             StatusText.Text = "Offline – showing cached library";
-            if (!silentOnFailure)
-            {
-                progress.Dispose();
-                await ShowProblemAsync("Sync failed", ex.Message);
-            }
+            Tabs.SetSyncing(false);
+            if (!silentOnFailure) await ShowProblemAsync("Sync failed", ex.Message);
         }
-        finally { ReloadPages(); }
+        finally
+        {
+            _syncCts = null;
+            _syncing = false;
+            Tabs.SetSyncing(false);
+            ReloadPages();
+        }
     }
 
     /// <summary>Redraws every main page from the freshly synced library.</summary>
@@ -721,6 +755,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _svc.ProfileChanged -= _profileChanged;
+        try { _syncCts?.Cancel(); } catch (ObjectDisposedException) { }   // a sync still running has nothing to report to
         _svc.Presence.Dispose();   // takes the status off Discord
         Soundtrack.Dispose();      // before the controllers let go of SDL: sound streams must not outlive it
         _pads?.Dispose();

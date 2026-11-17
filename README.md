@@ -83,6 +83,10 @@ then, the menu says so and when to try again, rather than blaming your connectio
 | LB / RB, PgUp / PgDn | Jump to previous / next letter |
 | R2 / RT / F6 | Play / pause the selected game's soundtrack (pause or resume from any screen) |
 | Start / F10 | Menu panel: sync library, server settings, fullscreen, quit |
+
+Syncing the library (at start-up, after connecting, or from the menu) runs in the background: a turning icon and the word *Syncing* appear
+at the top, left of your account, and nothing covers the screen, so you can carry on. Click the icon to stop it. A sync you asked for that
+fails says so in a message; one at start-up fails quietly and keeps the library you had.
 | B / Esc on the library screen | Quit (asks only "Quit or Stay", defaulting to Stay) |
 | F11 | Toggle fullscreen |
 

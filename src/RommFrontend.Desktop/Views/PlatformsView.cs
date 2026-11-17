@@ -237,7 +237,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
     public void OnDeviceChanged(InputSource device)
     {
         _device = device;
-        _emptyText.Text = $"No games yet. Press {ButtonLabels.Name(device, Glyph.Menu)}, then choose Sync library.";
+        _emptyText.Text = EmptyLibraryText.Games(device, _host.IsSyncing);
         _heroHint.Render([new("Browse", Glyph.Confirm)], device);
     }
 
@@ -289,6 +289,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
         SelectTile(_items.Count == 0 ? -1 : keep >= 0 ? keep : Math.Clamp(_tileIndex, 0, _items.Count - 1));
 
         var any = _items.Count > 0;
+        _emptyText.Text = EmptyLibraryText.Games(_device, _host.IsSyncing);
         _emptyText.IsVisible = !any;
         _hero.IsVisible = any;
         _scroller.IsVisible = any;

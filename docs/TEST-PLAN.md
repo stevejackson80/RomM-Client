@@ -82,7 +82,7 @@ Details, right-click the emulator's process → *Properties* does not show it; u
 If any of these fail, stop and report before going further.
 
 - [x] 1.1 The app starts, shows the library, no error dialog.
-- [x] 1.2 Menu (Start / F10) → *Sync library* works and the "last synced" time updates.
+- [x] 1.2 Menu (Start / F10) → *Sync library* works and the "last synced" time updates. While it runs a turning icon and *Syncing* show at the top, left of your account (no message covers the screen, and you can browse meanwhile); clicking it asks *Stop syncing?*. With an empty library the pages say *Syncing your library…*. A failed sync you asked for shows *Sync failed* (the icon is already gone); a failed start-up sync is silent.
 - [x] 1.3 Open a platform, open a game, the page shows cover, details and the soundtrack button if it has one.
 - [x] 1.4 Search (X / F3) finds a game by typing; the on-screen keyboard works with a controller.
 - [x] 1.5 Start a RetroArch game (an already-installed one): the Playing dialog appears (section 2), the game runs, closing it returns to the app.
