@@ -27,6 +27,10 @@ public sealed class AccountMenuTests : IDisposable
         var svc = AppServices.CreateAt(_root, file, null);
         var bob = second ? svc.AddAccount("http://127.0.0.1:9", "bob", "pw2", isToken: false) : null;
         svc = AppServices.CreateAt(_root, file, svc.Accounts.Original!.Id);   // alice again (adding made bob the active one)
+        // Adding bob wrote the shared settings with their defaults, which turn the update check back on: it would ask the real releases
+        // list and, whenever a newer release is out, cover the screen with its question part-way through a test.
+        svc.Settings.CheckForUpdates = false;
+        svc.Settings.AutoSyncOnStart = false;
 
         var window = new MainWindow(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1440, Height = 900, AskWhoIsPlaying = ask };
         window.Show();

@@ -160,8 +160,13 @@ public sealed class HomeView : UserControl, IView, IReloadable
         return root;
     }
 
-    public void OnDeviceChanged(InputSource device) =>
-        _emptyText.Text = $"No games yet. Press {ButtonLabels.Name(device, Glyph.Menu)}, then choose Sync library.";
+    private InputSource _device = InputSource.KeyboardMouse;
+
+    public void OnDeviceChanged(InputSource device)
+    {
+        _device = device;
+        _emptyText.Text = EmptyLibraryText.Games(device, _host.IsSyncing);
+    }
 
     public void OnShown() => Reload();
 
@@ -196,6 +201,7 @@ public sealed class HomeView : UserControl, IView, IReloadable
 
         BuildStats(snap);
         var empty = snap is null || snap.Roms.Count == 0;
+        _emptyText.Text = EmptyLibraryText.Games(_device, _host.IsSyncing);
         _emptyText.IsVisible = empty;
         _scroller.IsVisible = !empty;
 

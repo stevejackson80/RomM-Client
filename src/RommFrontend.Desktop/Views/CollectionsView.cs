@@ -32,6 +32,7 @@ public sealed class CollectionsView : UserControl, IView, IReloadable
 {
     private readonly AppServices _svc;
     private readonly MainWindow _host;
+    private InputSource _device = InputSource.KeyboardMouse;
     private readonly ListBox _list = new() { Classes = { "plain" }, SelectionMode = SelectionMode.Single };
     private readonly Border _hero = new() { CornerRadius = new CornerRadius(24), Margin = new Thickness(0, 8, 0, 8), ClipToBounds = true, Background = Palette.HeroFill(Palette.AccentColor, 0x80) };
     private readonly TextBlock _heroKind = new() { FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = Palette.Accent };
@@ -115,7 +116,8 @@ public sealed class CollectionsView : UserControl, IView, IReloadable
     public void OnDeviceChanged(InputSource device)
     {
         _heroHint.Render([new("Browse", Glyph.Confirm)], device);
-        _emptyText.Text = $"No collections yet.\nSync the library ({ButtonLabels.Name(device, Glyph.Menu)} menu) to load them from the server.";
+        _device = device;
+        _emptyText.Text = EmptyLibraryText.Collections(device, _host.IsSyncing);
     }
 
     public void OnShown() => Reload();
@@ -139,6 +141,7 @@ public sealed class CollectionsView : UserControl, IView, IReloadable
 
         _list.ItemsSource = rows;
         var any = rows.Count > 0;
+        _emptyText.Text = EmptyLibraryText.Collections(_device, _host.IsSyncing);
         _emptyText.IsVisible = !any;
         _list.IsVisible = _hero.IsVisible = any;
         if (!any) return;
