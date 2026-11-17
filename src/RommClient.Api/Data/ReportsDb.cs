@@ -19,11 +19,14 @@ public sealed class ReportsDb(DbContextOptions<ReportsDb> options) : DbContext(o
             e.Property(r => r.Os).HasMaxLength(ReportLimits.Os);
             e.Property(r => r.Architecture).HasMaxLength(ReportLimits.Architecture);
             e.Property(r => r.Title).HasMaxLength(ReportLimits.Title);
+            e.Property(r => r.Reference).HasMaxLength(9);
+            e.Property(r => r.Area).HasMaxLength(ReportLimits.Name);
             e.Property(r => r.Platform).HasMaxLength(ReportLimits.Name);
             e.Property(r => r.Emulator).HasMaxLength(ReportLimits.Name);
             e.Property(r => r.Contact).HasMaxLength(ReportLimits.Contact);
             e.Property(r => r.IssueUrl).HasMaxLength(300);
             e.Property(r => r.ForwardError).HasMaxLength(500);
+            e.HasIndex(r => r.Reference).IsUnique();
             e.HasIndex(r => new { r.Kind, r.CreatedAt });
             e.HasIndex(r => new { r.Forward, r.NextForwardAt });
         });

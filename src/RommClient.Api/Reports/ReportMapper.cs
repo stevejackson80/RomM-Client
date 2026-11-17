@@ -52,6 +52,9 @@ public sealed class ReportMapper(TimeProvider clock)
         report.Title = errors.Required("title", body.Title, ReportLimits.Title);
         report.Message = errors.Required("description", body.Description, ReportLimits.Description) ?? "";
         report.Steps = errors.Optional("stepsToReproduce", body.StepsToReproduce, ReportLimits.Steps);
+        report.Area = errors.Optional("area", body.Area, ReportLimits.Name);
+        report.Platform = errors.Optional("platform", body.Platform, ReportLimits.Name);
+        report.Emulator = errors.Optional("emulator", body.Emulator, ReportLimits.Name);
         report.Details = ReportText.Tail(body.Details, ReportLimits.Details);
         report.Contact = errors.Contact(body.Contact);
         report.Forward = ForwardStatus.Pending;   // an issue is also opened on GitHub
@@ -64,6 +67,7 @@ public sealed class ReportMapper(TimeProvider clock)
         return new Report
         {
             Id = Guid.NewGuid(),
+            Reference = ReportReference.New(),
             Kind = kind,
             CreatedAt = clock.GetUtcNow().UtcDateTime,
             AppVersion = errors.Required("client.appVersion", client.AppVersion, ReportLimits.AppVersion) ?? "",

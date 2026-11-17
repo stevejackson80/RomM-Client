@@ -43,6 +43,7 @@ public sealed class ReportEndpointTests : IDisposable
         var receipt = await Json(response);
         var stored = Assert.Single(await Stored());
         Assert.Equal(stored.Id, receipt.GetProperty("id").GetGuid());
+        Assert.Equal(stored.Reference, receipt.GetProperty("reference").GetString());
         Assert.False(receipt.TryGetProperty("issueUrl", out _));   // an error is not opened on GitHub
         Assert.Equal(ReportKind.Error, stored.Kind);
         Assert.Equal("PCSX2 closed unexpectedly", stored.Title);
@@ -115,6 +116,30 @@ public sealed class ReportEndpointTests : IDisposable
     // ---- issues
 
     [Fact]
+    public async Task An_issue_from_the_reporting_wizard_keeps_its_area_emulator_and_platform_and_each_report_gets_its_own_short_reference()
+    {
+        var first = await Json(await Post("issues", new IssueReport
+        {
+            Client = Client, Title = "Game closes", Description = "Problem area: An emulator · Dolphin",
+            Area = "An emulator", Emulator = "Dolphin", Platform = "GameCube", Details = "== Controller ==\nName: Pad",
+        }));
+        var second = await Json(await Post("issues", new IssueReport { Client = Client, Title = "Another", Description = "Problem area: Something else", Area = "Something else" }));
+
+        var reports = await Stored();
+        var stored = reports.Single(r => r.Title == "Game closes");
+        Assert.Equal(("An emulator", "Dolphin", "GameCube"), (stored.Area, stored.Emulator, stored.Platform));
+        Assert.Matches("^[A-Z2-9]{4}-[A-Z2-9]{4}$", first.GetProperty("reference").GetString()!);
+        Assert.NotEqual(first.GetProperty("reference").GetString(), second.GetProperty("reference").GetString());
+        Assert.Equal(first.GetProperty("reference").GetString(), stored.Reference);
+
+        var (_, body) = _api.GitHub.Created.First();
+        Assert.Contains("- Area: An emulator", body);
+        Assert.Contains("- Emulator: Dolphin", body);
+        Assert.Contains("- Platform: GameCube", body);
+        Assert.Contains($"Report reference: `{stored.Reference}`", body);
+    }
+
+    [Fact]
     public async Task An_issue_report_is_opened_on_GitHub_without_the_contact_address_and_the_answer_says_where()
     {
         var response = await Post("issues", new IssueReport
@@ -136,7 +161,9 @@ public sealed class ReportEndpointTests : IDisposable
         Assert.DoesNotContain("@someone", body, StringComparison.Ordinal);                      // cannot mention anyone
         Assert.Contains("@​someone", body, StringComparison.Ordinal);
         Assert.Contains("#​12", body, StringComparison.Ordinal);
-        Assert.Contains(stored.Id.ToString(), body);
+        Assert.Contains(stored.Reference!, body);                    // the short reference, not the long id
+        Assert.DoesNotContain(stored.Id.ToString(), body);
+        Assert.Matches("^[A-Z2-9]{4}-[A-Z2-9]{4}$", stored.Reference!);
         Assert.Contains("1. Open the game", body);
     }
 

@@ -39,9 +39,21 @@ public static class ReportPreview
     {
         var blocks = Start(controller ? "Controller report" : "Problem report", r.Client);
         Field(blocks, "Title", r.Title);
-        Field(blocks, controller ? "What is wrong with it" : "What happened", r.Description);
-        Field(blocks, "Steps to repeat it", r.StepsToReproduce);
-        Field(blocks, controller ? "The device and what the test saw" : "What the app has been doing recently", r.Details);
+        if (r.Area is not null)
+        {
+            // made with the reporting wizard: where it is, and what was gathered
+            Field(blocks, "Problem area", r.Area);
+            Field(blocks, "Emulator", r.Emulator);
+            Field(blocks, "Platform", r.Platform);
+            Field(blocks, "Steps to repeat it", r.StepsToReproduce);
+            Field(blocks, "Logs and details (your controller, the emulator's log, what the app has been doing)", r.Details);
+        }
+        else
+        {
+            Field(blocks, controller ? "What is wrong with it" : "What happened", r.Description);
+            Field(blocks, "Steps to repeat it", r.StepsToReproduce);
+            Field(blocks, controller ? "The device and what the test saw" : "What the app has been doing recently", r.Details);
+        }
         Field(blocks, "Email, so we can reply (kept private, not put in the issue)", r.Contact);
         blocks.Add(new(NoteKind.Paragraph, "A problem report is also opened as an issue in the project's private issue tracker."));
         return blocks;

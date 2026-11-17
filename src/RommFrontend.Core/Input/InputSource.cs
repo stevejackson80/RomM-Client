@@ -11,7 +11,14 @@ public static class ButtonLabels
 {
     /// <summary>Human-readable name for use in sentences and button captions ("Cross", "A", "Enter", "D-pad").</summary>
     public static string Name(InputSource device, Glyph glyph) =>
-        glyph == Glyph.Move ? (device == InputSource.KeyboardMouse ? "Arrow keys" : "D-pad") : Token(device, glyph);
+        glyph == Glyph.Move ? (device == InputSource.KeyboardMouse ? "Arrow keys" : "D-pad") : Printed(Token(device, glyph));
+
+    /// <summary>The token as printed on the button or written in a sentence: a Nintendo pad's NA token is the button marked A.</summary>
+    private static string Printed(string token) => token switch
+    {
+        "NA" => "A", "NB" => "B", "NX" => "X", "NY" => "Y", "Plus" => "+", "Minus" => "−",
+        _ => token,
+    };
 
     /// <summary>
     /// Stable token for the button: "A", "Cross", "Enter"... The UI turns tokens into icons or keycaps.

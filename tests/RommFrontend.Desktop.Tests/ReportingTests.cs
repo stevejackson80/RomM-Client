@@ -23,9 +23,10 @@ public sealed class ReportingTests : IDisposable
         }
     }
 
-    private static readonly Guid Reference = Guid.Parse("12345678-1234-1234-1234-123456789abc");
+    private const string Reference = "K7QM-2XDF";
+    private static readonly Guid ReferenceId = Guid.Parse("12345678-1234-1234-1234-123456789abc");
 
-    private static HttpResponseMessage Created() => new(HttpStatusCode.Created) { Content = new StringContent($$"""{"id":"{{Reference}}"}""", Encoding.UTF8, "application/json") };
+    private static HttpResponseMessage Created() => new(HttpStatusCode.Created) { Content = new StringContent($$"""{"id":"{{ReferenceId}}","reference":"{{Reference}}"}""", Encoding.UTF8, "application/json") };
 
     private readonly ReportService _original = Fixture.Services.Reports;
     private readonly string _originalUrl = Fixture.Services.Settings.ReportsUrl;
@@ -152,7 +153,7 @@ public sealed class ReportingTests : IDisposable
         Assert.Equal("http://localhost:5080/api/reports/feedback", request.Url);
         Assert.Contains("A lovely app.", request.Body);
         Assert.Contains("Sent", Texts(w));
-        Assert.True(Shows(w, Reference.ToString()), "the reference is shown");
+        Assert.True(Shows(w, Reference), "the reference is shown");
     });
 
     [Fact]
@@ -182,83 +183,7 @@ public sealed class ReportingTests : IDisposable
         Assert.Empty(service.Requests);
     });
 
-    // ---- a problem report
-
-    [Fact]
-    public void A_problem_report_asks_for_each_part_shows_the_review_and_sends() => Headless.Run(() =>
-    {
-        var (w, service) = Open();
-        _ = w.ShowMainMenuAsync();
-        Settle();
-        Down(w, 9);   // (after Controller test and Send feedback)
-        Press(w, InputAction.Accept);                  // Report a problem
-
-        Assert.Contains("A short title for the problem", Texts(w));
-        TypeAndDone(w, "Crash at start-up");
-        Assert.Contains("What happened? What did you expect?", Texts(w));
-        TypeAndDone(w, "The app closes straight away.");
-        Assert.Contains("Steps to repeat it", Texts(w));
-        Press(w, InputAction.Accept);                  // Skip
-        Assert.Contains("Include what the app has been doing?", Texts(w));
-        Press(w, InputAction.Accept);                  // Include it
-        Press(w, InputAction.Accept);                  // No reply wanted
-
-        Assert.Contains("Send problem report?", Texts(w));
-        Assert.Contains("Crash at start-up", Texts(w));
-        Assert.Contains(Texts(w), t => t.Contains("private issue tracker"));
-        Assert.Empty(service.Requests);
-
-        Press(w, InputAction.Accept);                  // Send
-        WaitFor(w, "Sent");
-
-        var request = Assert.Single(service.Requests);
-        Assert.Equal("http://localhost:5080/api/reports/issues", request.Url);
-        Assert.Contains("Crash at start-up", request.Body);
-        Assert.Contains("\"details\"", request.Body);   // the recent activity was included, as chosen
-    });
-
-    // ---- an error dialog
-
-    [Fact]
-    public void A_failure_offers_a_report_whose_review_has_the_personal_details_taken_out() => Headless.Run(() =>
-    {
-        var (w, service) = Open();
-        _ = w.ShowProblemAsync("Couldn't download the game", "Could not reach http://127.0.0.1:9 for the game.", new ProblemInfo("PlayStation 3", "RPCS3"));
-        Settle();
-        Assert.Contains("Send error report", Texts(w));
-
-        Press(w, InputAction.Down, InputAction.Accept);   // Send error report
-        Assert.Contains("Send error report?", Texts(w));
-        var texts = Texts(w);
-        Assert.Contains(texts, t => t.Contains("Could not reach [server] for the game."));   // the server address is gone
-        Assert.DoesNotContain(texts, t => t.Contains("127.0.0.1"));
-        Assert.Contains("PlayStation 3", texts);
-        Assert.Contains("RPCS3", texts);
-        Assert.Empty(service.Requests);
-
-        Press(w, InputAction.Accept);                     // Send
-        WaitFor(w, "Sent");
-        var request = Assert.Single(service.Requests);
-        Assert.Equal("http://localhost:5080/api/reports/errors", request.Url);
-        Assert.DoesNotContain("127.0.0.1", request.Body);
-        Assert.Contains("RPCS3", request.Body);
-    });
-
-    [Fact]
-    public void A_note_can_be_added_before_sending() => Headless.Run(() =>
-    {
-        var (w, service) = Open();
-        _ = w.ShowProblemAsync("Sync failed", "It did not work.");
-        Settle();
-        Press(w, InputAction.Down, InputAction.Accept);   // Send error report
-        Press(w, InputAction.Right, InputAction.Accept);  // Add a note (the review's buttons are side by side; Down would scroll it)
-        TypeAndDone(w, "Happened after waking the PC.");
-
-        Assert.Contains(Texts(w), t => t.Contains("Happened after waking the PC."));   // back at the review, now with the note
-        Press(w, InputAction.Accept);                      // Send
-        WaitFor(w, "Sent");
-        Assert.Contains("Happened after waking the PC.", Assert.Single(service.Requests).Body);
-    });
+    // ---- a problem report and an error report are in ReportWizardTests
 
     [Fact]
     public void Closing_a_failure_with_OK_sends_nothing_and_is_remembered_for_a_later_report() => Headless.Run(() =>
@@ -270,24 +195,5 @@ public sealed class ReportingTests : IDisposable
         Assert.False(w.HasDialogOpen);
         Assert.Empty(service.Requests);
         Assert.Contains(Fixture.Services.Activity.Recent(), l => l.Contains("Update failed: It did not work."));
-    });
-
-    [Fact]
-    public void When_sending_fails_the_player_is_told_why_and_can_try_again() => Headless.Run(() =>
-    {
-        var calls = 0;
-        var (w, service) = Open(answer: _ => ++calls == 1 ? new HttpResponseMessage(HttpStatusCode.TooManyRequests) : Created());
-        _ = w.ShowProblemAsync("Sync failed", "It did not work.");
-        Settle();
-        Press(w, InputAction.Down, InputAction.Accept);   // Send error report
-        Press(w, InputAction.Accept);                     // Send
-        WaitFor(w, "The report wasn't sent");
-        Assert.Contains("The report wasn't sent", Texts(w));
-        Assert.Contains(Texts(w), t => t.Contains("a few reports just now"));
-
-        Press(w, InputAction.Accept);                     // Try again
-        WaitFor(w, "Sent");
-        Assert.Equal(2, service.Requests.Count);
-        Assert.Contains("Sent", Texts(w));
     });
 }

@@ -99,8 +99,10 @@ long log keeps its end); the address is used only for the limit and never stored
 (`Reports:RetentionDays`, 0 keeps everything). Behind a reverse proxy set `Reports__TrustForwardedHeaders=true` so the limit sees the real
 sender, but only when the API can be reached through the proxy alone.
 
+**References.** Every report is given a short reference of two groups of four capital letters and digits (such as `K7QM-2XDF`; no I, O, 0 or 1) when it is stored, a unique column on the `reports` table. The player is shown it, and the GitHub issue quotes it. Reports stored before references existed have none (the app and the website work one out from the report's id when the service does not send one).
+
 **GitHub issues.** A problem report is opened as an issue in `GitHub:Repository` (default `stevejackson80/RomM-Client`) labelled
-`reported-from-client`. What the player typed cannot mention anyone, link to other issues or add markup, a log goes in a code block, and
+`reported-from-client`, and lists the area, emulator and platform the player chose. What the player typed cannot mention anyone, link to other issues or add markup, a log goes in a code block, and
 the contact email is never put in the issue. If GitHub is down or no token is set the report is stored and a background job retries
 (2, 4, 8... minutes, up to 6 hours between tries, 12 tries); a refusal that will not change (a bad token) marks it failed and the report
 stays in the database. The token needs **Issues: read and write** on that one repository.

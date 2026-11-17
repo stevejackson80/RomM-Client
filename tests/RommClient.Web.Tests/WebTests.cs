@@ -26,7 +26,7 @@ internal sealed class FakeReports : IReportsClient
 {
     public List<FeedbackReport> Sent { get; } = [];
 
-    public SendResult Result { get; set; } = SendResult.Sent(Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"));
+    public SendResult Result { get; set; } = SendResult.Sent("ABCD-2345");
 
     public Task<SendResult> SendFeedbackAsync(FeedbackReport report, CancellationToken ct = default)
     {
@@ -244,7 +244,7 @@ public sealed partial class FeedbackFormTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("Thank you", html);
-        Assert.Contains("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", html);
+        Assert.Contains("ABCD-2345", html);
         var sent = Assert.Single(_web.Reports.Sent);
         Assert.Equal(("It is great.", 5, "me@example.com", "website"), (sent.Message, sent.Rating, sent.Contact, sent.Client.AppVersion));
     }

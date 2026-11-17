@@ -97,7 +97,7 @@ try
     // A report: built (with the player's details taken out), written as source-generated JSON, sent, and the reference read back.
     var reports = new ReportService(new AppSettings { ServerUrl = "http://example", Username = "me", ReportsUrl = url.TrimEnd('/') }, new ActivityLog());
     var sent = await reports.SendAsync(reports.NewFeedback(5, "hello from http://example", null));
-    Check("a report is sent and its reference read back", sent.Ok && sent.Reference == Guid.Parse("12345678-1234-1234-1234-123456789abc"));
+    Check("a report is sent and its reference read back", sent.Ok && sent.Reference == RommClient.Contracts.ReportReference.FromId(Guid.Parse("12345678-1234-1234-1234-123456789abc")));
     Check("a report has the personal details taken out", lastReport is not null && lastReport.Contains("[server]") && !lastReport.Contains("http://example"));
     listener.Stop();
 }

@@ -271,6 +271,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                 _ = WindowFocus.BringToFrontAsync(proc); // this window is still up, so make sure the emulator opens in front of it
                 try { await proc.WaitForExitAsync(); }
                 finally { _running = null; }
+                services.EmulatorLogs.Remember(req.Emulator.Id, OutputTail.Of(proc));   // kept in memory for a problem report, if the player sends one
                 failure = EmulatorExit.Describe(req.Emulator.Name, proc.ExitCode, DateTime.UtcNow - started, _stopRequested, OutputTail.Of(proc));
             }
             finally

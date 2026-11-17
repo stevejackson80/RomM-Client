@@ -13,12 +13,25 @@ namespace RommFrontend.Desktop.Views;
 /// <summary>One dropdown/side-list entry offered while typing.</summary>
 public sealed record Suggestion(string Title, string? Detail, object? Tag);
 
-public sealed record KeyboardResult(string Text, Suggestion? Picked);
+/// <param name="Cancelled">The player backed out (Esc, or the Back button) instead of choosing Done. Callers that do not care still get the text typed so far.</param>
+public sealed record KeyboardResult(string Text, Suggestion? Picked, bool Cancelled = false);
 
 public sealed class KeyboardOptions
 {
     public string Title { get; init; } = "";
     public string Initial { get; init; } = "";
+
+    /// <summary>A line or two under the title saying what is wanted (wraps).</summary>
+    public string Subtitle { get; init; } = "";
+
+    /// <summary>The most characters that can be typed.</summary>
+    public int MaxLength { get; init; } = 200;
+
+    /// <summary>Show how many characters have been typed out of <see cref="MaxLength"/>.</summary>
+    public bool ShowCount { get; init; }
+
+    /// <summary>Several lines: a key adds a new line (for text such as steps to repeat a problem).</summary>
+    public bool Multiline { get; init; }
 
     /// <summary>Show dots instead of characters (passwords / tokens).</summary>
     public bool Masked { get; init; }
@@ -43,7 +56,7 @@ public interface ITextSink
 /// </summary>
 public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
 {
-    private enum Kind { Char, Space, Backspace, Clear, Shift, Done }
+    private enum Kind { Char, Space, Newline, Backspace, Clear, Shift, Done }
     private enum Zone { Keys, Suggestions }
 
     private sealed class Key
@@ -58,14 +71,13 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
         public TextBlock Text = null!;
     }
 
-    private const int MaxLength = 200;
-
     private readonly KeyboardOptions _options;
     private readonly TaskCompletionSource<KeyboardResult> _tcs = new();
     private readonly List<Key[]> _rows;
     private readonly double[][] _centers;
     private readonly TextBlock _query = new() { FontSize = 26, TextWrapping = TextWrapping.Wrap, Foreground = Palette.Fg };   // long text (such as command-line arguments) wraps instead of being cut off
     private readonly StackPanel _suggestionPanel = new();
+    private readonly TextBlock _count = new() { FontSize = 14, Foreground = Palette.Muted, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, -6, 6, 8) };
     private string _text;
     private bool _shift;
     private Zone _zone = Zone.Keys;
@@ -101,7 +113,8 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
             SymbolRow(),
             [
                 new Key { Label = "⇧ Shift", Kind = Kind.Shift, Weight = 1.5 },
-                new Key { Label = "Space", Kind = Kind.Space, Weight = 3.5 },
+                new Key { Label = "Space", Kind = Kind.Space, Weight = options.Multiline ? 2.5 : 3.5 },
+                .. (options.Multiline ? [new Key { Label = "↵ New line", Kind = Kind.Newline, Weight = 1.6 }] : Array.Empty<Key>()),
                 new Key { Label = "⌫", Kind = Kind.Backspace, Weight = 1.5 },
                 new Key { Label = "Clear", Kind = Kind.Clear, Weight = 1.5 },
                 new Key { Label = "Done", Kind = Kind.Done, Weight = 2 },
@@ -165,18 +178,18 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
 
         var hints = new HintBar { Margin = new Thickness(3, 8, 0, 0) };
         hints.Render(device == InputSource.KeyboardMouse
-            ? [new("Done", Glyph.Menu), new("Close", Glyph.Back)]
-            : [new("Type", Glyph.Confirm), new("Backspace", Glyph.Search), new("Space", Glyph.Options), new("Shift", Glyph.PageLeft), new("Done", Glyph.Menu)],
+            ? [new("Done", Glyph.Menu), new("Back", Glyph.Back)]
+            : [new("Type", Glyph.Confirm), new("Backspace", Glyph.Search), new("Space", Glyph.Options), new("Shift", Glyph.PageLeft), new("Done", Glyph.Menu), new("Back", Glyph.Back)],
             device);
 
-        var left = new StackPanel
-        {
-            Children =
-            {
-                new TextBlock { Text = _options.Title, FontSize = 22, FontWeight = FontWeight.SemiBold, Margin = new Thickness(3, 0, 0, 10), Foreground = Palette.Fg },
-                queryBox, keys, hints,
-            },
-        };
+        var left = new StackPanel();
+        left.Children.Add(new TextBlock { Text = _options.Title, FontSize = 22, FontWeight = FontWeight.SemiBold, Margin = new Thickness(3, 0, 0, _options.Subtitle.Length > 0 ? 4 : 10), Foreground = Palette.Fg, TextWrapping = TextWrapping.Wrap, MaxWidth = 700 });
+        if (_options.Subtitle.Length > 0)
+            left.Children.Add(new TextBlock { Text = _options.Subtitle, FontSize = 15, Foreground = Palette.Muted, Margin = new Thickness(3, 0, 0, 10), TextWrapping = TextWrapping.Wrap, MaxWidth = 700 });
+        left.Children.Add(queryBox);
+        if (_options.ShowCount) left.Children.Add(_count);
+        left.Children.Add(keys);
+        left.Children.Add(hints);
 
         var root = new Grid();
         root.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
@@ -233,6 +246,7 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
 
     private void RefreshQuery()
     {
+        _count.Text = $"{_text.Length} / {_options.MaxLength}";
         _query.Inlines!.Clear();
         if (_text.Length == 0)
         {
@@ -293,7 +307,9 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
 
     private void Append(string s)
     {
-        if (_text.Length + s.Length > MaxLength) return;
+        var room = _options.MaxLength - _text.Length;   // what does not fit is dropped (a long paste is cut, not refused)
+        if (room <= 0) return;
+        if (s.Length > room) s = s[..room];
         _text += s;
         Changed();
         Refresh();
@@ -301,7 +317,7 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
 
     public void TypeText(string text)
     {
-        var printable = new string(text.Where(c => !char.IsControl(c)).ToArray());
+        var printable = new string(text.Replace("\r\n", "\n").Where(c => !char.IsControl(c) || (c == '\n' && _options.Multiline)).ToArray());
         if (printable.Length > 0) Append(printable);
     }
 
@@ -325,6 +341,7 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
                 _shift = false;   // one-shot shift, like a phone keyboard
                 break;
             case Kind.Space: Append(" "); break;
+            case Kind.Newline: Append("\n"); break;
             case Kind.Backspace: Backspace(); break;
             case Kind.Clear: _text = ""; Changed(); break;
             case Kind.Shift: _shift = !_shift; break;
@@ -332,7 +349,7 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
         }
     }
 
-    private void Complete(Suggestion? picked) => _tcs.TrySetResult(new KeyboardResult(_text, picked));
+    private void Complete(Suggestion? picked, bool cancelled = false) => _tcs.TrySetResult(new KeyboardResult(_text, picked, cancelled));
 
     // ------------------------------------------------------------------ navigation
 
@@ -379,7 +396,8 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
             case InputAction.Search: Backspace(); break;          // X / Square
             case InputAction.Options: Append(" "); break;         // Y / Triangle
             case InputAction.PageLeft: _shift = !_shift; break;   // LB / L1
-            case InputAction.Menu or InputAction.Back: Complete(null); break;
+            case InputAction.Menu: Complete(null); break;
+            case InputAction.Back: Complete(null, cancelled: true); break;
         }
         Refresh();
         return true;   // modal

@@ -287,7 +287,7 @@ public sealed class ReportServiceTests : IDisposable
         var error = await service.SendAsync(service.NewError("t", "m", null, "SNES", "RetroArch"));
         var issue = await service.SendAsync(service.NewIssue("t", "d", "1. x", false, "me@example.com"));
 
-        Assert.All(new[] { feedback, error, issue }, r => { Assert.True(r.Ok); Assert.Equal(id, r.Reference); });
+        Assert.All(new[] { feedback, error, issue }, r => { Assert.True(r.Ok); Assert.Equal(RommClient.Contracts.ReportReference.FromId(id), r.Reference); });   // this service sends no reference of its own, so one is worked out from the id
         Assert.Equal(["https://reports.example.test/api/reports/feedback", "https://reports.example.test/api/reports/errors", "https://reports.example.test/api/reports/issues"],
             handler.Requests.Select(r => r.Url));
 
