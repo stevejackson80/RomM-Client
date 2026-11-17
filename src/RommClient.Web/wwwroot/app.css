@@ -109,8 +109,8 @@ p { margin: 0 0 1em; }
 .nav { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
 .nav a { color: var(--muted); padding: 0.4rem 0.75rem; border-radius: 8px; font-weight: 500; }
 .nav a:hover { color: var(--text); background: var(--panel-hi); text-decoration: none; }
-.nav a.cta { background: var(--accent); color: var(--accent-ink); }
-.nav a.cta:hover { filter: brightness(1.08); }
+.nav a.current { background: var(--accent); color: var(--accent-ink); }   /* the page being shown */
+.nav a.current:hover { background: var(--accent); color: var(--accent-ink); filter: brightness(1.08); }
 
 .theme-toggle { display: inline-flex; align-items: center; gap: 0.4rem; border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 0.3rem 0.7rem; font: inherit; font-size: 0.85rem; cursor: pointer; }
 .theme-toggle:hover { color: var(--text); background: var(--panel-hi); }
