@@ -143,6 +143,21 @@ public sealed class PageTests : IDisposable
         Assert.Single(Regex.Matches(nav, "class=\"current\""));
     }
 
+    [Fact]
+    public async Task Every_jump_link_on_the_features_page_leads_to_a_section_of_that_page()
+    {
+        // The pages have <base href="/">, so a bare "#browse" would go to the home page: the links must name the page.
+        var html = await Page("/features");
+        var links = Regex.Matches(Regex.Match(html, "<ul class=\"toc\".*?</ul>", RegexOptions.Singleline).Value, "href=\"([^\"]*)\"").Select(m => m.Groups[1].Value).ToList();
+        Assert.True(links.Count >= 10);
+        foreach (var link in links)
+        {
+            Assert.StartsWith("/features#", link);
+            Assert.Contains($"id=\"{link["/features#".Length..]}\"", html);
+        }
+        Assert.DoesNotContain("href=\"#", html);   // nowhere on the page
+    }
+
     [Theory]
     [InlineData("/")]
     [InlineData("/privacy")]
