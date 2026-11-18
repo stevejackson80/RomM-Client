@@ -11,7 +11,8 @@ public enum GamepadFamily { Other, Xbox, PlayStation }
 /// <param name="Mapping">SDL's mapping line for the pad, which can be rewritten to move its controls (see <c>SdlMappingRemap</c>); empty if unknown.</param>
 /// <param name="JoystickIndex">The pad's place in the list of all joysticks (virtual ones and flight sticks count), which melonDS identifies a pad by; -1 if unknown.</param>
 /// <param name="NintendoType">Whether SDL says it is a Nintendo pad (Switch Pro, Joy-Con).</param>
-public sealed record GamepadInfo(string Name, GamepadFamily Family, int VendorId = 0, int ProductId = 0, string Guid = "", string Mapping = "", int JoystickIndex = -1, bool NintendoType = false)
+/// <param name="FromDatabase">SDL did not know this pad as a gamepad: the app gave it its mapping from the controller database (the emulators it starts are told too).</param>
+public sealed record GamepadInfo(string Name, GamepadFamily Family, int VendorId = 0, int ProductId = 0, string Guid = "", string Mapping = "", int JoystickIndex = -1, bool NintendoType = false, bool FromDatabase = false)
 {
     /// <summary>How its buttons are labelled, for drawing them: Xbox, PlayStation or Nintendo (see <see cref="Controllers.PadGlyphs"/>).</summary>
     public Input.InputSource Glyphs => Controllers.PadGlyphs.StyleOf(Family == GamepadFamily.PlayStation, NintendoType, VendorId, ProductId, DisplayName, Name);

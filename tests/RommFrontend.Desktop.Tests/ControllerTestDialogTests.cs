@@ -266,4 +266,33 @@ public sealed class ControllerTestDialogTests
         }
         File.WriteAllText(Path.Combine(Path.GetTempPath(), "romm-real-pads.txt"), report.ToString());
     }
+
+    [Fact]
+    public void A_joystick_SDL_did_not_know_but_the_database_lists_is_a_gamepad_once_the_pads_start_and_is_marked_so()
+    {
+        if (Environment.GetEnvironmentVariable("ROMM_REAL_PADS") is not { Length: > 0 }) return;
+        using var pads = new GamepadInput(() => true);
+        if (!pads.Start()) return;
+        var fromDatabase = pads.Attached.Where(p => p.FromDatabase).ToList();
+        foreach (var pad in fromDatabase)
+        {
+            Assert.NotEmpty(pad.Mapping);                                                                  // SDL has it as a gamepad now
+            Assert.NotNull(RommFrontend.Core.Controllers.ControllerDb.Default.SdlMappingFor(pad.Guid));    // and the database really lists this very device
+        }
+        File.WriteAllText(Path.Combine(Path.GetTempPath(), "romm-real-pads-db.txt"), string.Join("\n", fromDatabase.Select(p => $"{p.Name} ({p.VendorId:x4}:{p.ProductId:x4})")));
+    }
+
+    [Fact]
+    public void A_mapping_line_given_to_SDL_turns_a_joystick_it_did_not_know_into_a_gamepad()
+    {
+        if (Environment.GetEnvironmentVariable("ROMM_REAL_PADS") is not { Length: > 0 }) return;
+        using var pads = new GamepadInput(() => true);
+        if (!pads.Start()) return;
+        var unknown = Sdl.Joysticks().Where(id => !Sdl.IsGamepad(id)).Select(id => (uint?)id).FirstOrDefault();
+        if (unknown is not { } device) return;                                   // every joystick connected is already a gamepad: nothing to turn into one
+
+        var line = $"{Sdl.JoystickGuid(device)},Test device,a:b0,b:b1,platform:Windows,";
+        Assert.True(Sdl.AddMapping(line) >= 0);
+        Assert.True(Sdl.IsGamepad(device));
+    }
 }

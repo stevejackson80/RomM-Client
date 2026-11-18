@@ -115,6 +115,14 @@ public sealed class ControllerDb
     }
 
     /// <summary>
+    /// The mapping line to give SDL for a pad it does not know as a gamepad: the pad's own GUID (so SDL matches this very device), the
+    /// database's name and its mapping. Null unless the database has an entry for this very device (a guess from the USB ids alone is not
+    /// used: a wrong mapping would be worse than none).
+    /// </summary>
+    public string? SdlMappingFor(string guid, string? platform = null) =>
+        Find(guid, platform) is { Exact: true } known ? $"{guid.Trim().ToLowerInvariant()},{known.Name},{known.Mapping}" : null;
+
+    /// <summary>
     /// The name to show for a pad: the database's name when the database knows this very device (the system's name, such as "XInput
     /// Controller #1", often says little and carries a number). Otherwise the system's name.
     /// </summary>
