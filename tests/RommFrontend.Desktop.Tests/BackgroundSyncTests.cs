@@ -50,16 +50,55 @@ public sealed class BackgroundSyncTests : IDisposable
         public void Dispose() { _release.TrySetResult(); try { _listener.Close(); } catch { } }
     }
 
+    /// <summary>A server with an empty library that answers every sync request properly, so a sync can run to the end.</summary>
+    private sealed class EmptyLibraryServer : IDisposable
+    {
+        private readonly HttpListener _listener = new();
+        public string Url { get; }
+
+        public EmptyLibraryServer()
+        {
+            var port = new Random().Next(40000, 60000);
+            while (true)
+            {
+                try { _listener.Prefixes.Clear(); _listener.Prefixes.Add($"http://127.0.0.1:{port}/"); _listener.Start(); break; }
+                catch (HttpListenerException) { port++; }
+            }
+            Url = $"http://127.0.0.1:{port}";
+            _ = Task.Run(async () =>
+            {
+                while (_listener.IsListening)
+                {
+                    HttpListenerContext context;
+                    try { context = await _listener.GetContextAsync(); } catch { return; }
+                    var path = context.Request.Url!.AbsolutePath;
+                    var body = path.StartsWith("/api/token") ? """{"access_token":"tok","token_type":"bearer"}"""
+                        : path.StartsWith("/api/roms") ? """{"items":[],"total":0,"limit":50,"offset":0}"""
+                        : path.StartsWith("/api/users/me") ? """{"id":1,"username":"alice"}"""
+                        : path.StartsWith("/api/stats") ? "{}"
+                        : path.StartsWith("/api/devices") ? """{"device_id":"device-1","id":"device-1"}"""
+                        : "[]";
+                    var bytes = System.Text.Encoding.UTF8.GetBytes(body);
+                    context.Response.ContentType = "application/json";
+                    context.Response.OutputStream.Write(bytes);
+                    context.Response.Close();
+                }
+            });
+        }
+
+        public void Dispose() { try { _listener.Close(); } catch { } }
+    }
+
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-sync-ui-" + Guid.NewGuid().ToString("N"));
     private readonly HoldingServer _server = new();
 
     public void Dispose() { _server.Dispose(); try { Directory.Delete(_root, true); } catch { } }
 
-    private MainWindow Open()
+    private MainWindow Open(string? serverUrl = null)
     {
         Directory.CreateDirectory(_root);
         var file = Path.Combine(_root, "settings.json");
-        var settings = new AppSettings { ServerUrl = _server.Url, Username = "alice", AutoSyncOnStart = false, CheckForUpdates = false, Fullscreen = false, ReportsUrl = "off" };
+        var settings = new AppSettings { ServerUrl = serverUrl ?? _server.Url, Username = "alice", AutoSyncOnStart = false, CheckForUpdates = false, Fullscreen = false, ReportsUrl = "off" };
         settings.SetSecret("pw");
         new SettingsStore(file).Save(settings);
         var svc = AppServices.CreateAt(_root, file, null);
@@ -111,6 +150,42 @@ public sealed class BackgroundSyncTests : IDisposable
         Assert.False(w.IsSyncing);
         Assert.False(BarOf(w).IsSyncing);                    // a failure at start-up is quiet
         Assert.False(w.HasDialogOpen);
+    });
+
+    [Fact]
+    public void A_sync_that_finishes_leaves_no_Syncing_sign_even_though_its_last_progress_report_arrives_afterwards() => Headless.Run(() =>
+    {
+        using var ok = new EmptyLibraryServer();
+        var w = Open(ok.Url);
+        var sync = w.SyncAsync(silentOnFailure: false);
+        WaitUntil(() => sync.IsCompleted);
+        Assert.Contains(w.Services.Activity.Recent(), l => l.Contains("Synced the library"));   // it really ran to the end
+
+        // Progress reports are delivered to the screen after they are made: let the last ones arrive (they once switched the sign back on for good).
+        for (var i = 0; i < 20; i++) { Thread.Sleep(20); Settle(); }
+        Assert.False(w.IsSyncing);
+        Assert.False(BarOf(w).IsSyncing);
+        Assert.DoesNotContain("Syncing", Texts(BarOf(w)));
+
+        w.OnSyncStatus("Synced 0 platforms, 0 games.");           // a report that arrives later still
+        Settle();
+        Assert.False(BarOf(w).IsSyncing);
+        Assert.False(w.HasDialogOpen);
+    });
+
+    [Fact]
+    public void A_progress_report_only_changes_the_tooltip_and_never_shows_the_sign() => Headless.Run(() =>
+    {
+        var bar = new TabBar();
+        bar.SetSyncStage("Fetching games… 10/20");
+        Assert.False(bar.IsSyncing);                              // not syncing: a late report does nothing
+
+        bar.SetSyncing(true);
+        bar.SetSyncStage("Fetching games… 10/20");
+        Assert.True(bar.IsSyncing);
+        bar.SetSyncing(false);
+        bar.SetSyncStage("Synced 3 platforms, 40 games.");
+        Assert.False(bar.IsSyncing);
     });
 
     [Fact]

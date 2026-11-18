@@ -14,9 +14,19 @@ internal sealed class SlowFileServer : IDisposable
     private readonly int _delayMs;
     private readonly CancellationTokenSource _stop = new();
 
+    private readonly TaskCompletionSource _lastChunk = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public string Url { get; }
     public volatile bool Finished;
     public int Requests;
+
+    /// <summary>
+    /// Holds back the last chunk until <see cref="ReleaseLastChunk"/>, so a test can be sure the download is still going without racing
+    /// the server's own speed (a loaded machine can run through a few short delays before the test looks).
+    /// </summary>
+    public bool HoldLastChunk { get; init; }
+
+    public void ReleaseLastChunk() => _lastChunk.TrySetResult();
 
     public SlowFileServer(byte[] file, int delayMs = 40, int status = 200)
     {
@@ -57,6 +67,7 @@ internal sealed class SlowFileServer : IDisposable
             for (var offset = 0; offset < _file.Length; offset += 1500)
             {
                 var n = Math.Min(1500, _file.Length - offset);
+                if (HoldLastChunk && offset + n >= _file.Length) await _lastChunk.Task.WaitAsync(_stop.Token);
                 await ctx.Response.OutputStream.WriteAsync(_file.AsMemory(offset, n), _stop.Token);
                 await ctx.Response.OutputStream.FlushAsync(_stop.Token);
                 await Task.Delay(_delayMs, _stop.Token);
@@ -105,7 +116,7 @@ public sealed class StreamingTests
     [Fact]
     public void An_mp3_starts_playing_while_it_is_still_downloading_and_is_saved_when_done() => Headless.Run(() =>
     {
-        using var server = new SlowFileServer(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tone.mp3")));
+        using var server = new SlowFileServer(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tone.mp3"))) { HoldLastChunk = true };
         using var connected = ConnectedTo(server.Url);
         var rom = Track(7001);
         var track = rom.Files[0];
@@ -117,9 +128,10 @@ public sealed class StreamingTests
         player.Play(rom);
 
         Assert.True(WaitFor(() => player.State == SoundtrackState.Playing));
-        Assert.False(server.Finished);                                  // sound started before the last byte arrived
+        Assert.False(server.Finished);                                  // sound started before the last byte arrived (the last chunk is held back, so this is not a race)
         Assert.Equal("Streaming", player.Source);
         Assert.InRange(player.Duration.TotalSeconds, 0.9, 1.1);         // length known from the file's header
+        server.ReleaseLastChunk();                                      // now let the download finish
 
         Assert.True(WaitFor(() => player.State == SoundtrackState.Stopped));
         Assert.Null(player.Error);

@@ -57,10 +57,21 @@ public sealed class TabBar : Border
     public void SetSyncing(bool on, string? stage = null)
     {
         _sync.IsVisible = on;
-        ToolTip.SetTip(_sync, on ? (string.IsNullOrWhiteSpace(stage) ? "Syncing your library. Click to stop." : stage + "\nClick to stop.") : null);
+        ToolTip.SetTip(_sync, on ? Tip(stage) : null);
         if (on) _spinTimer.Start();
         else { _spinTimer.Stop(); _spin.Angle = 0; }
     }
+
+    /// <summary>
+    /// Says what the sync is doing now (the sign's tooltip). It never shows or hides the sign: progress reports reach the screen a
+    /// moment after they are made, so one can arrive after the sync is over and must not bring the sign back.
+    /// </summary>
+    public void SetSyncStage(string stage)
+    {
+        if (_sync.IsVisible) ToolTip.SetTip(_sync, Tip(stage));
+    }
+
+    private static string Tip(string? stage) => string.IsNullOrWhiteSpace(stage) ? "Syncing your library. Click to stop." : stage + "\nClick to stop.";
 
     private string _accountLabel = "";
     private string? _accountPicture;
