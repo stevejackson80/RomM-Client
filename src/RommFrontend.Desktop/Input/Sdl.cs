@@ -35,6 +35,7 @@ internal static partial class Sdl
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] [return: MarshalAs(UnmanagedType.U1)]
     private static partial bool SDL_SetHint(string name, string value);
     [LibraryImport(Lib)] private static partial nint SDL_GetGamepads(out int count);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)] private static partial int SDL_AddGamepadMapping(string mapping);
     [LibraryImport(Lib)] private static partial void SDL_free(nint memory);
     [LibraryImport(Lib)] private static partial nint SDL_OpenGamepad(uint id);
     [LibraryImport(Lib)] private static partial void SDL_CloseGamepad(nint gamepad);
@@ -175,6 +176,9 @@ internal static partial class Sdl
 
     public static string JoystickName(uint id) => Marshal.PtrToStringUTF8(SDL_GetJoystickNameForID(id)) ?? "Unknown device";
     public static bool IsGamepad(uint id) => SDL_IsGamepad(id);
+
+    /// <summary>Gives SDL a mapping line, so a device it did not know becomes a gamepad (1 added, 0 changed, -1 failed).</summary>
+    public static int AddMapping(string mappingLine) => SDL_AddGamepadMapping(mappingLine);
     public static string JoystickGuid(uint id) => SDL_GetJoystickGUIDForID(id).Text();
     public static int JoystickVendor(uint id) => SDL_GetJoystickVendorForID(id);
     public static int JoystickProduct(uint id) => SDL_GetJoystickProductForID(id);

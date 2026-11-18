@@ -57,8 +57,26 @@ internal sealed class GamepadInput : IDisposable, IPadProbe, IJoystickSource
         return _started;
     }
 
+    private readonly HashSet<string> _triedDatabase = [];
+    private readonly HashSet<string> _fromDatabase = [];
+
+    /// <summary>
+    /// A joystick SDL does not know as a gamepad but the controller database lists exactly gets its mapping from there, so the app (and the
+    /// emulators it starts) can use it. A pad SDL already knows is never touched: its behaviour must not change. Each device is tried once.
+    /// </summary>
+    private void AddDatabaseMappings()
+    {
+        foreach (var id in Sdl.Joysticks().Where(i => !Sdl.IsGamepad(i)))
+        {
+            var guid = Sdl.JoystickGuid(id);
+            if (!_triedDatabase.Add(guid)) continue;
+            if (RommFrontend.Core.Controllers.ControllerDb.Default.SdlMappingFor(guid) is { } line && Sdl.AddMapping(line) >= 0) _fromDatabase.Add(guid);
+        }
+    }
+
     private void Rescan_()
     {
+        AddDatabaseMappings();
         var ids = Sdl.Gamepads();
         foreach (var gone in _open.Keys.Where(id => !ids.Contains(id)).ToList())
         {
@@ -86,7 +104,7 @@ internal sealed class GamepadInput : IDisposable, IPadProbe, IJoystickSource
             var type = Sdl.Type(pad);
             var family = Sdl.IsPlayStation(type) ? RommFrontend.Core.Emulators.GamepadFamily.PlayStation
                 : Sdl.IsXbox(type) ? RommFrontend.Core.Emulators.GamepadFamily.Xbox : RommFrontend.Core.Emulators.GamepadFamily.Other;
-            return new RommFrontend.Core.Emulators.GamepadInfo(Sdl.Name(pad), family, Sdl.Vendor(pad), Sdl.Product(pad), Sdl.Guid(pad), Sdl.Mapping(pad), Sdl.JoystickIndex(pad), Sdl.IsNintendo(type));
+            return new RommFrontend.Core.Emulators.GamepadInfo(Sdl.Name(pad), family, Sdl.Vendor(pad), Sdl.Product(pad), Sdl.Guid(pad), Sdl.Mapping(pad), Sdl.JoystickIndex(pad), Sdl.IsNintendo(type), _fromDatabase.Contains(Sdl.Guid(pad)));
         }
     }
 
@@ -94,15 +112,15 @@ internal sealed class GamepadInput : IDisposable, IPadProbe, IJoystickSource
 
     // ------------------------------------------------------------------ the controller screen's view of the pads
 
-    private static RommFrontend.Core.Emulators.GamepadInfo InfoOf(nint pad)
+    private RommFrontend.Core.Emulators.GamepadInfo InfoOf(nint pad)
     {
         var type = Sdl.Type(pad);
         var family = Sdl.IsPlayStation(type) ? RommFrontend.Core.Emulators.GamepadFamily.PlayStation
             : Sdl.IsXbox(type) ? RommFrontend.Core.Emulators.GamepadFamily.Xbox : RommFrontend.Core.Emulators.GamepadFamily.Other;
-        return new RommFrontend.Core.Emulators.GamepadInfo(Sdl.Name(pad), family, Sdl.Vendor(pad), Sdl.Product(pad), Sdl.Guid(pad), Sdl.Mapping(pad), Sdl.JoystickIndex(pad), Sdl.IsNintendo(type));
+        return new RommFrontend.Core.Emulators.GamepadInfo(Sdl.Name(pad), family, Sdl.Vendor(pad), Sdl.Product(pad), Sdl.Guid(pad), Sdl.Mapping(pad), Sdl.JoystickIndex(pad), Sdl.IsNintendo(type), _fromDatabase.Contains(Sdl.Guid(pad)));
     }
 
-    private static InputSource SourceOf(nint pad) => InfoOf(pad).Glyphs;
+    private InputSource SourceOf(nint pad) => InfoOf(pad).Glyphs;
 
     public IReadOnlyList<RommFrontend.Core.Emulators.GamepadInfo> Attached => _open.Values.Select(InfoOf).ToList();
 

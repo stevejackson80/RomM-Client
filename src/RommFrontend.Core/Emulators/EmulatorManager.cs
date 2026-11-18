@@ -221,11 +221,29 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
             ControlsRestore = Controllers.ControllerMap.Changed(settings, gamepad, req.PlatformSlug) == 0 && settings.AppliedConfigOptions.ContainsKey(ControlsRecord(e.Id, req.PlatformSlug)),
             WiiPointer = settings.WiiPointerFor(romId),
             ResumeEnabled = ResumePolicy.Resolve(settings, e, Host, req.PlatformSlug, romId).Enabled,
-            ProcessEnvironment = LinuxEnvironment(e, Path.GetDirectoryName(exe)!),
+            ProcessEnvironment = WithPadMapping(LinuxEnvironment(e, Path.GetDirectoryName(exe)!), gamepad),
             PlayerName = settings.PlayerName,
             BiosFiles = biosFiles,
             Paths = paths,
         };
+    }
+
+    /// <summary>
+    /// A pad SDL did not know, which the app gave a mapping from the controller database, is unknown to the emulators too (they use SDL as well).
+    /// Its one mapping line is written to a file and named by SDL_GAMECONTROLLERCONFIG_FILE, which SDL reads in every emulator the app starts. A pad
+    /// SDL already knows gets nothing: its behaviour must not change.
+    /// </summary>
+    internal IReadOnlyDictionary<string, string> WithPadMapping(IReadOnlyDictionary<string, string> environment, GamepadInfo? pad)
+    {
+        if (pad is not { FromDatabase: true, Mapping.Length: > 0 }) return environment;
+        var file = Path.Combine(paths.SharedRoot, "controller-mapping.txt");
+        try
+        {
+            Directory.CreateDirectory(paths.SharedRoot);
+            File.WriteAllText(file, pad.Mapping + "\n");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return environment; }
+        return new Dictionary<string, string>(environment) { ["SDL_GAMECONTROLLERCONFIG_FILE"] = file };
     }
 
     /// <summary>Gets the game file ready for this emulator (e.g. decrypting a 3DS game). A no-op for most emulators.</summary>

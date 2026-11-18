@@ -74,6 +74,17 @@ public sealed class ControllerDbTests
     }
 
     [Fact]
+    public void The_mapping_given_to_SDL_carries_the_pads_own_guid_and_only_comes_from_an_exact_match()
+    {
+        var line = Db.SdlMappingFor("0300fa674c050000c405000000016800", "Windows");        // a PS4 pad with a real CRC and driver bytes
+        Assert.NotNull(line);
+        Assert.StartsWith("0300fa674c050000c405000000016800,PS4 Controller,a:b1,", line);   // its GUID, not the entry's
+        Assert.EndsWith("platform:Windows,", line);
+        Assert.Null(Db.SdlMappingFor("0500fa67c82d00000631000014010000", "Windows"));        // the same USB ids over another bus is only a guess: not used
+        Assert.Null(Db.SdlMappingFor("03000000123400005678000000000000", "Windows"));        // not in the database
+    }
+
+    [Fact]
     public void An_unknown_pad_and_a_bad_guid_find_nothing()
     {
         Assert.Null(Db.Find("03000000123400005678000000000000", "Windows"));
