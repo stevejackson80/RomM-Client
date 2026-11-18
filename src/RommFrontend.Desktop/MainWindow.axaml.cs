@@ -612,6 +612,15 @@ public partial class MainWindow : Window
         if (pick == 1) _syncCts?.Cancel();
     }
 
+    /// <summary>
+    /// What the sync is doing now. Progress reports are delivered to the screen a moment after they are made, so the last one often
+    /// arrives after the sync has finished: it is dropped then (and never brings the "Syncing" sign back).
+    /// </summary>
+    internal void OnSyncStatus(string stage)
+    {
+        if (_syncing) Tabs.SetSyncStage(stage);
+    }
+
     private async Task RunSyncAsync(bool silentOnFailure)
     {
         using var cts = _syncCts = new CancellationTokenSource();
@@ -621,7 +630,7 @@ public partial class MainWindow : Window
         if (_svc.Library.Current?.Roms.Count is null or 0) ReloadPages();   // an empty library says it is syncing rather than asking for a sync
         try
         {
-            var status = new Progress<string>(s => Tabs.SetSyncing(true, s));
+            var status = new Progress<string>(OnSyncStatus);
             await _svc.RefreshUserNameAsync(_svc.Client!).WaitAsync(ct);   // (these two take no token, so stopping stops waiting for them)
             await _svc.RefreshProfileAsync(_svc.Client!, ct);
             await _svc.EnsureDeviceAsync(_svc.Client!).WaitAsync(ct);
