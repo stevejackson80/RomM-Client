@@ -15,6 +15,12 @@ internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<Cance
 
     internal static bool IsLinux => OperatingSystem.IsLinux();
 
+    /// <summary>
+    /// What checks for an update when none was given: null (the app) means GitHub is asked. The tests set it, so that no window a test opens ever
+    /// asks the real releases list (a release newer than the test build then covered screens with its question part-way through tests).
+    /// </summary>
+    internal static Func<CancellationToken, Task<UpdateInfo?>>? DefaultCheck { get; set; }
+
     /// <summary>What to tell the player when GitHub is limiting requests from their network, and when it will answer again if it said.</summary>
     internal static string RateLimitMessage(DateTimeOffset? resetsAt) =>
         "GitHub is limiting how often update checks can be made from your network right now. Your internet connection is fine; " +
@@ -31,7 +37,8 @@ internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<Cance
             try
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-                update = check is null ? await UpdateService.CheckAsync(Http, UpdateService.CurrentVersion, IsLinux, cts.Token) : await check(cts.Token);
+                var fetch = check ?? DefaultCheck;
+                update = fetch is null ? await UpdateService.CheckAsync(Http, UpdateService.CurrentVersion, IsLinux, cts.Token) : await fetch(cts.Token);
             }
             catch (UpdateRateLimitedException limited)
             {

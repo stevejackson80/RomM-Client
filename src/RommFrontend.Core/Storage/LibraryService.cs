@@ -96,6 +96,7 @@ public sealed class LibraryService(AppPaths paths)
         var previous = Current.Collections;
         var collections = new List<RommCollection>();
         var anyKind = false;
+        var failed = new List<(string Kind, int? Status)>();
         async Task Add(string kind, Func<Task<List<RommCollection>>> get)
         {
             try
@@ -108,6 +109,7 @@ public sealed class LibraryService(AppPaths paths)
             catch (Exception ex) when (ex is RommApiException or System.Text.Json.JsonException)
             {
                 collections.AddRange(previous.Where(c => c.Kind == kind));
+                failed.Add((kind, (ex as RommApiException)?.StatusCode is { } status ? (int)status : null));
                 Notes?.Invoke($"Could not read the {kind} collections: {ex.Message}");
             }
         }
@@ -115,9 +117,22 @@ public sealed class LibraryService(AppPaths paths)
         await Add(CollectionKind.Smart, () => client.GetSmartCollectionsAsync(ct));
         foreach (var type in CollectionKind.Virtual) await Add(type, () => client.GetVirtualCollectionsAsync(type, ct));
         if (anyKind) { Current.Collections = collections; any = true; }
+        Current.CollectionsProblem = DescribeCollectionProblem(failed);
 
         if (any && save) await SaveAsync(ct);
         return any;
+    }
+
+    /// <summary>The words for what went wrong reading collections (null when nothing did).</summary>
+    internal static string? DescribeCollectionProblem(IReadOnlyList<(string Kind, int? Status)> failed)
+    {
+        if (failed.Count == 0) return null;
+        if (failed.All(f => f.Status == 403))
+            return "RomM refused to share collections (403 Forbidden). The account, or the API token it signs in with, may not have the collections.read permission.";
+        var kinds = string.Join(", ", failed.Select(f => f.Kind));
+        return failed.Count == CollectionKind.All.Count
+            ? "RomM would not give any collections (" + string.Join(", ", failed.Select(f => f.Status?.ToString() ?? "no answer").Distinct()) + ")."
+            : $"Some collections could not be read ({kinds}).";
     }
 
     /// <summary>

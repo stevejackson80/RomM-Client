@@ -240,6 +240,32 @@ public sealed class HomeDataTests : IDisposable
     }
 
     [Fact]
+    public async Task A_refusal_of_every_collection_is_explained_as_a_missing_permission_and_kept_with_the_library()
+    {
+        _server.CollectionsNeedScope = true;
+        _server.RejectCollectionsScope = true;                                            // every collections request is answered 403
+        var snap = await new LibraryService(_paths).SyncAsync(_client, null, default);
+
+        Assert.Empty(snap.Collections);
+        Assert.Contains("403", snap.CollectionsProblem);
+        Assert.Contains("collections.read", snap.CollectionsProblem);
+        Assert.Equal(snap.CollectionsProblem, new LibraryService(_paths).LoadCached()!.CollectionsProblem);   // still there when the app is reopened offline
+    }
+
+    [Fact]
+    public async Task One_kind_that_fails_is_named_and_a_healthy_sync_has_no_problem()
+    {
+        _server.FranchisesUnavailable = true;
+        var partial = await new LibraryService(_paths).SyncAsync(_client, null, default);
+        Assert.Contains("franchise", partial.CollectionsProblem);
+        Assert.NotEmpty(partial.Collections);                                              // the rest are still shown
+
+        _server.FranchisesUnavailable = false;
+        var healthy = await new LibraryService(_paths).SyncAsync(_client, null, default);
+        Assert.Null(healthy.CollectionsProblem);
+    }
+
+    [Fact]
     public async Task A_server_without_these_endpoints_still_syncs_the_library()
     {
         _server.StatsUnavailable = true;

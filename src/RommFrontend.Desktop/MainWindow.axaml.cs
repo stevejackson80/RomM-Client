@@ -638,7 +638,7 @@ public partial class MainWindow : Window
             await _svc.Library.SyncAsync(_svc.Client!, status, ct);
             _svc.Cache.RemoveGamesNotIn(_svc.Library.Current!.AllRoms.Select(r => r.Id).ToList());   // games deleted from the server
             try { await _svc.Saves.PushPendingAsync(ct); } catch (Exception ex) when (ex is not OperationCanceledException) { /* saves are retried next time */ }
-            StatusText.Text = $"Synced {_svc.Library.Current!.Roms.Count} games";
+            StatusText.Text = $"Synced {_svc.Library.Current!.Roms.Count} games" + (_svc.Library.Current.CollectionsProblem is null ? "" : " · couldn't read the collections");
             _svc.Activity.Add($"Synced the library: {_svc.Library.Current.Roms.Count} games");
         }
         catch (OperationCanceledException) { _svc.Activity.Add("Stopped syncing the library"); }

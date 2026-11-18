@@ -126,6 +126,12 @@ public sealed class LibrarySnapshot
     /// <summary>Collections from the server: the player's own, smart ones, and the automatic genre / franchise / company ones.</summary>
     public List<RommCollection> Collections { get; set; } = new();
 
+    /// <summary>
+    /// Why the last sync could not read some or all of the collections (null when it read them all): shown instead of a bare "no collections",
+    /// so a refusal by the server (such as a missing permission) is not mistaken for there being none.
+    /// </summary>
+    public string? CollectionsProblem { get; set; }
+
     /// <summary>The server's library totals (games, saves, states, size), when it could be asked.</summary>
     public RommStats? Stats { get; set; }
 
