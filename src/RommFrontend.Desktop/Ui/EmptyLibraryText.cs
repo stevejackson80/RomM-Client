@@ -9,7 +9,10 @@ internal static class EmptyLibraryText
         ? "Syncing your library…\nYour games will appear here."
         : $"No games yet. Press {ButtonLabels.Name(device, Glyph.Menu)}, then choose Sync library.";
 
-    public static string Collections(InputSource device, bool syncing) => syncing
+    /// <param name="problem">Why the last sync could not read the collections, when it could not (see <c>LibrarySnapshot.CollectionsProblem</c>).</param>
+    public static string Collections(InputSource device, bool syncing, string? problem = null) => syncing
         ? "Syncing your library…\nYour collections will appear here."
-        : $"No collections yet.\nSync the library ({ButtonLabels.Name(device, Glyph.Menu)} menu) to load them from the server.";
+        : problem is { Length: > 0 }
+            ? "Collections could not be loaded.\n" + problem
+            : $"No collections yet.\nSync the library ({ButtonLabels.Name(device, Glyph.Menu)} menu) to load them from the server.";
 }

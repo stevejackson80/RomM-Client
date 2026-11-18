@@ -117,7 +117,7 @@ public sealed class CollectionsView : UserControl, IView, IReloadable
     {
         _heroHint.Render([new("Browse", Glyph.Confirm)], device);
         _device = device;
-        _emptyText.Text = EmptyLibraryText.Collections(device, _host.IsSyncing);
+        _emptyText.Text = EmptyLibraryText.Collections(device, _host.IsSyncing, _svc.Library.Current?.CollectionsProblem);
     }
 
     public void OnShown() => Reload();
@@ -141,7 +141,7 @@ public sealed class CollectionsView : UserControl, IView, IReloadable
 
         _list.ItemsSource = rows;
         var any = rows.Count > 0;
-        _emptyText.Text = EmptyLibraryText.Collections(_device, _host.IsSyncing);
+        _emptyText.Text = EmptyLibraryText.Collections(_device, _host.IsSyncing, _svc.Library.Current?.CollectionsProblem);
         _emptyText.IsVisible = !any;
         _list.IsVisible = _hero.IsVisible = any;
         if (!any) return;

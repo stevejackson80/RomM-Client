@@ -1,0 +1,42 @@
+# To do
+
+Things worth doing that are not done yet. Move a line to "Done" (with the pull request) when it is finished.
+
+## Before the final 1.0.1 release
+
+- [ ] **Record the controller test results.** `docs/CONTROLLERS.md` moves an emulator to "Verified" only after a game has been played with it.
+  When the Xbox, PlayStation 4 and 8BitDo testing on Windows is finished, update its table, paragraphs and "Last updated" line from the results.
+- [ ] **Check the release notes mention what changed since rc.1:** the controller test and controller database, the report wizard (with a short
+  reference), background sync, the pad button styles (Xbox, PlayStation, Nintendo) and the collections fix.
+- [ ] **Say plainly that the controller work has only been tested on Windows** (the Linux build is made, but pad handling there is untried).
+
+## Good additions (not blocking the release)
+
+- [ ] **A "Button style" row on the mapping screen** (Auto, Xbox, PlayStation, Nintendo), stored per pad, to fix a pad the rules in
+  `Controllers/Data/padstyles.txt` get wrong (for example an Xbox-labelled 8BitDo Ultimate 2C). Held back for now.
+- [ ] **Refresh the website's Features page** for the controller test, the report wizard, background sync and collections, with a picture of the
+  controller mapping screen.
+- [ ] **Show when the last sync finished** (the "Syncing" sign's tooltip, or the menu's "Sync library" row).
+
+## Known gaps (from `docs/CONTROLLERS.md`)
+
+- [ ] PPSSPP on Linux, and PPSSPP with a pad that is neither Xbox-style nor PlayStation.
+- [ ] melonDS cannot bind triggers or sticks as DS buttons.
+- [ ] Azahar sticks cannot be changed one direction at a time; xemu cannot move a stick or trigger to another axis.
+- [ ] Dolphin, DuckStation, PCSX2, Azahar and Xenia still need a game played through with a real pad.
+
+## In progress
+
+- [ ] **Controller database for the emulators.** First version done: a pad SDL does not know as a gamepad, but the bundled SDL_GameControllerDB lists
+  exactly, is given that mapping in the app and in every emulator it starts (`SDL_GAMECONTROLLERCONFIG_FILE`). Pads SDL already knows are never
+  touched. Still to do: try it in the emulators with a real unmapped pad (so far only checked in the app, with a virtual joystick), and decide whether
+  to go further (the database's mapping for pads SDL already knows would change how every emulator reads them, so it is left alone for now).
+- [ ] **Cemu (Wii U) controller mapping.** Not started: needs a profile Cemu wrote itself after a pad was mapped once in its own settings
+  (`controllerProfiles/controller0.xml`, from the Cemu folder), with the pad's type noted.
+
+## Done
+
+- [x] Collections never loaded: the sign-in lacked `collections.read` (#109).
+- [x] A visible notice when part of a sync fails: the Collections page and the status line say why, and the reason is kept with the library.
+- [x] Unknown pads get their mapping from the controller database, in the app and in the emulators (first version).
+- [x] Tests never reach the real internet: a window opened by a test cannot ask GitHub for updates.
