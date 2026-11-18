@@ -20,6 +20,8 @@ public sealed class FakeRommServer : IDisposable
     public const string Token = "tok123";
     /// <summary>The token handed out when a sign-in also asks for permission to add files (roms.write).</summary>
     public const string WriteToken = "wtok456";
+    /// <summary>The token handed out to a sign-in that did not ask for collections.read when <see cref="CollectionsNeedScope"/> is on.</summary>
+    public const string LimitedToken = "tokNoCollections";
     public bool DenyWriteScope;   // the account may not add files: asking for roms.write is refused
 
     /// <summary>Files added to a game's folder through the chunked upload endpoints.</summary>
@@ -58,6 +60,9 @@ public sealed class FakeRommServer : IDisposable
     public string? LastPropsQuery;
     public int? LastPropsRomId;
     public bool StatsUnavailable;
+    public bool CollectionsNeedScope;   // as a real RomM: a token only reads collections if the sign-in asked for collections.read (otherwise 403)
+    public bool RejectCollectionsScope;   // an older server that does not know collections.read: a sign-in that asks for it is refused
+    public bool MalformedFranchises;   // the automatic franchise collections answer with an object instead of a list
     public bool FranchisesUnavailable;   // the automatic franchise collections fail, to test a half-failed refresh // simulates an old server / missing scope: stats endpoints answer 403
     private readonly object _statsGate = new();
 
@@ -163,11 +168,14 @@ public sealed class FakeRommServer : IDisposable
                     Json(new { access_token = WriteToken, token_type = "bearer" });
                     return;
                 }
-                Json(new { access_token = Token, token_type = "bearer" });
+                var asksForCollections = body.Contains("collections.read");
+                if (asksForCollections && RejectCollectionsScope) { res.StatusCode = 400; return; }
+                Json(new { access_token = CollectionsNeedScope && !asksForCollections ? LimitedToken : Token, token_type = "bearer" });
                 return;
             }
             var auth = ctx.Request.Headers["Authorization"];
-            if (auth != "Bearer " + Token && auth != "Bearer " + WriteToken) { res.StatusCode = 401; return; }
+            if (auth != "Bearer " + Token && auth != "Bearer " + WriteToken && auth != "Bearer " + LimitedToken) { res.StatusCode = 401; return; }
+            if (path.StartsWith("/api/collections") && auth == "Bearer " + LimitedToken) { res.StatusCode = 403; return; }
             if (path.StartsWith("/api/roms/upload")) { HandleUpload(ctx, path, auth == "Bearer " + WriteToken); return; }
 
             if (path == "/api/platforms")
@@ -226,6 +234,7 @@ public sealed class FakeRommServer : IDisposable
             {
                 var type = System.Web.HttpUtility.ParseQueryString(ctx.Request.Url!.Query)["type"];
                 if (type == "franchise" && FranchisesUnavailable) { res.StatusCode = 500; return; }
+                if (type == "franchise" && MalformedFranchises) { Json(new { items = Array.Empty<object>() }); return; }
                 if (type == "genre")
                     Json(new object[]
                     {

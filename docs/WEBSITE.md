@@ -66,6 +66,20 @@ $env:ROMM_WEBSITE_SCREENSHOTS = "$PWD\src\RommClient.Web\wwwroot\img\screens"
 dotnet test tests/RommFrontend.Desktop.Tests --filter WebsiteScreenshots
 ```
 
+To use a real library instead of the made-up one, also set `ROMM_WEBSITE_REAL_DATA` to the data folder of an install that has synced
+(the folder with `library.json` and `covers`, for example `...\data` next to a portable build, or `%LOCALAPPDATA%\RomM-Client`):
+
+```powershell
+$env:ROMM_WEBSITE_REAL_DATA = "C:\path\to\data"
+```
+
+The pictures then show that library's real platforms, games, descriptions, covers and progress. Only `library.json`, the cached covers, which
+games are downloaded and the play history are read (nothing is sent anywhere, and no login is needed). The people ("Alex", "Sam",
+"Jordan"), the server address (`romm.example.org`) and every setting stay the made-up ones, so nothing that names the real server or its owner
+is shown. Only cover pictures are ever copied, and with a real library the invented people get no picture at all (the app shows its own
+initial-letter circles), so a real profile picture can never appear. The platform and game pictured are chosen from the library: PlayStation 3 when it has games (its options include game updates),
+otherwise the platform with the most covers. The Collections picture is made only when the library has collections; otherwise it is left as it was.
+
 The tests check that every picture, script and stylesheet a page points at exists.
 
 ## The Download page

@@ -76,8 +76,20 @@ public sealed class RommApiClient : IDisposable
         finally { _authLock.Release(); }
     }
 
-    private async Task LoginWithTokenAsync(CancellationToken ct) =>
-        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await RequestTokenAsync(Scopes, ct));
+    /// <summary>
+    /// Permission to read collections (the player's own, smart and automatic ones). Without it RomM answers every collections request with
+    /// 403 Forbidden, so the Collections page stayed empty. A server that does not know the permission refuses a sign-in that asks for it,
+    /// so the sign-in then asks again without it (such a server has no use for it either).
+    /// </summary>
+    private const string CollectionsScope = " collections.read";
+
+    private async Task LoginWithTokenAsync(CancellationToken ct)
+    {
+        string token;
+        try { token = await RequestTokenAsync(Scopes + CollectionsScope, ct); }
+        catch (RommApiException) { token = await RequestTokenAsync(Scopes, ct); }
+        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+    }
 
     private async Task<string> RequestTokenAsync(string scope, CancellationToken ct)
     {

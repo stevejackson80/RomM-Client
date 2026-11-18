@@ -46,7 +46,7 @@ public sealed class AppServices
         ActiveAccount = active;
         Settings = settings;
         Paths = paths;
-        Library = new LibraryService(paths);
+        Library = new LibraryService(paths) { Notes = line => Activity.Add(line) };
         History = new PlayHistory(paths.HistoryFile);
         Stats = new StatsService(paths.StatsOutboxFile, () => string.IsNullOrEmpty(Settings.DeviceId) ? null : Settings.DeviceId);
         Presence = new DiscordPresence(() => Settings);
