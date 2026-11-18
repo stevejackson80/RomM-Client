@@ -150,6 +150,96 @@ public sealed class HomeDataTests : IDisposable
     }
 
     [Fact]
+    public async Task A_first_sync_where_one_kind_of_collection_fails_still_keeps_all_the_others_and_says_which_failed()
+    {
+        // (A sync starts from a fresh library, so there is no earlier list to fall back on: all or nothing used to lose every collection.)
+        _server.FranchisesUnavailable = true;
+        var notes = new List<string>();
+        var lib = new LibraryService(_paths) { Notes = notes.Add };
+
+        var snap = await lib.SyncAsync(_client, null, default);
+
+        Assert.Contains(snap.Collections, c => c.Kind == CollectionKind.Mine && c.Name == "Favourites");   // the player's own are not lost
+        Assert.Contains(snap.Collections, c => c.Kind == CollectionKind.Genre && c.Name == "Platform");
+        Assert.DoesNotContain(snap.Collections, c => c.Kind == CollectionKind.Franchise);                  // the one that failed has nothing to keep
+        var note = Assert.Single(notes);
+        Assert.Contains("franchise", note);
+        Assert.Contains("500", note);
+        Assert.Equal(snap.Collections.Count, new LibraryService(_paths).LoadCached()!.Collections.Count);    // and it is saved
+    }
+
+    [Fact]
+    public async Task A_kind_that_fails_in_a_later_sync_keeps_what_the_library_had_for_it_while_the_rest_are_refreshed()
+    {
+        var lib = new LibraryService(_paths);
+        var first = await lib.SyncAsync(_client, null, default);
+        Assert.Contains(first.Collections, c => c.Name == "Sonic");
+
+        _server.FranchisesUnavailable = true;
+        var second = await lib.SyncAsync(_client, null, default);
+
+        Assert.Contains(second.Collections, c => c.Name == "Sonic");                                       // carried over from the earlier sync
+        Assert.Contains(second.Collections, c => c.Name == "Favourites");
+        Assert.Equal(first.Collections.Count, second.Collections.Count);
+    }
+
+    [Fact]
+    public async Task A_kind_the_app_cannot_read_is_treated_like_one_that_failed_and_does_not_fail_the_sync()
+    {
+        _server.MalformedFranchises = true;                                                                // answers with something that is not a list
+        var notes = new List<string>();
+        var lib = new LibraryService(_paths) { Notes = notes.Add };
+
+        var snap = await lib.SyncAsync(_client, null, default);
+
+        Assert.Contains(snap.Collections, c => c.Name == "Favourites");
+        Assert.Contains(notes, n => n.Contains("franchise"));
+    }
+
+    [Fact]
+    public async Task The_sign_in_asks_for_permission_to_read_collections_so_a_server_that_requires_it_gives_them()
+    {
+        // As on a real RomM: without collections.read in the sign-in every collections request is answered 403, and the page stayed empty.
+        _server.CollectionsNeedScope = true;
+        var notes = new List<string>();
+        var lib = new LibraryService(_paths) { Notes = notes.Add };
+
+        var snap = await lib.SyncAsync(_client, null, default);
+
+        Assert.Contains(snap.Collections, c => c.Kind == CollectionKind.Mine && c.Name == "Favourites");
+        Assert.Contains(snap.Collections, c => c.Kind == CollectionKind.Franchise && c.Name == "Sonic");
+        Assert.Empty(notes);
+    }
+
+    [Fact]
+    public async Task A_server_that_does_not_know_the_collections_permission_still_signs_in_and_syncs()
+    {
+        _server.RejectCollectionsScope = true;
+        var lib = new LibraryService(_paths);
+
+        var snap = await lib.SyncAsync(_client, null, default);
+
+        Assert.NotEmpty(snap.Roms);                                                       // signed in after asking again without it
+        Assert.Contains(snap.Collections, c => c.Name == "Favourites");
+    }
+
+    [Fact]
+    public async Task A_sign_in_that_lacks_the_permission_is_noted_for_every_kind_rather_than_silently_empty()
+    {
+        _server.CollectionsNeedScope = true;
+        _server.RejectCollectionsScope = true;                                            // it needs the permission but will not give it: the worst case
+        var notes = new List<string>();
+        var lib = new LibraryService(_paths) { Notes = notes.Add };
+
+        var snap = await lib.SyncAsync(_client, null, default);
+
+        Assert.NotEmpty(snap.Roms);
+        Assert.Empty(snap.Collections);
+        Assert.Equal(CollectionKind.All.Count, notes.Count);
+        Assert.All(notes, n => Assert.Contains("403", n));
+    }
+
+    [Fact]
     public async Task A_server_without_these_endpoints_still_syncs_the_library()
     {
         _server.StatsUnavailable = true;

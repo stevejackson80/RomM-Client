@@ -9,6 +9,8 @@ namespace RommFrontend.Core.Storage;
 /// <summary>Syncs platforms/games from the server into a local snapshot used for offline browsing.</summary>
 public sealed class LibraryService(AppPaths paths)
 {
+    /// <summary>Told about something a sync could not read but carried on without (the app notes it in its activity log).</summary>
+    public Action<string>? Notes { get; set; }
 
     public LibrarySnapshot? Current { get; private set; }
 
@@ -52,6 +54,8 @@ public sealed class LibraryService(AppPaths paths)
             Roms = roms,
         };
 
+        // The collections of the library before this sync, for a kind the server will not give this time (see RefreshHomeDataAsync).
+        if (Current is { } before && string.Equals(before.ServerUrl, snap.ServerUrl, StringComparison.OrdinalIgnoreCase)) snap.Collections = [.. before.Collections];
         Current = snap;
         await RefreshPlaytimeAsync(client, ct, save: false);
         await RefreshHomeDataAsync(client, ct, save: false);
@@ -86,8 +90,12 @@ public sealed class LibraryService(AppPaths paths)
         await ReadSaveCountsAsync(client, ct);
         try { Current.Recommendations = await client.GetRecommendationsAsync(24, ct); any = true; } catch (RommApiException) { }
 
+        // Each kind (the player's own, smart, and each automatic kind) is read on its own: one the server will not give (an error, or
+        // an answer this app cannot read) keeps what the library had for that kind, and the rest are still taken. (All or nothing lost
+        // every collection when a single kind failed, and a new sync starts with none to fall back on.)
+        var previous = Current.Collections;
         var collections = new List<RommCollection>();
-        var complete = true;
+        var anyKind = false;
         async Task Add(string kind, Func<Task<List<RommCollection>>> get)
         {
             try
@@ -95,13 +103,18 @@ public sealed class LibraryService(AppPaths paths)
                 var list = await get();
                 foreach (var c in list) c.Kind = kind;
                 collections.AddRange(list);
+                anyKind = true;
             }
-            catch (RommApiException) { complete = false; }
+            catch (Exception ex) when (ex is RommApiException or System.Text.Json.JsonException)
+            {
+                collections.AddRange(previous.Where(c => c.Kind == kind));
+                Notes?.Invoke($"Could not read the {kind} collections: {ex.Message}");
+            }
         }
         await Add(CollectionKind.Mine, () => client.GetCollectionsAsync(ct));
         await Add(CollectionKind.Smart, () => client.GetSmartCollectionsAsync(ct));
         foreach (var type in CollectionKind.Virtual) await Add(type, () => client.GetVirtualCollectionsAsync(type, ct));
-        if (complete) { Current.Collections = collections; any = true; }   // never replace a good list with a half-failed one
+        if (anyKind) { Current.Collections = collections; any = true; }
 
         if (any && save) await SaveAsync(ct);
         return any;

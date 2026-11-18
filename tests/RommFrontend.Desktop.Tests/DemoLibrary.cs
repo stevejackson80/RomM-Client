@@ -82,8 +82,12 @@ internal static class DemoLibrary
 
     private static readonly string[] Collections = ["Weekend co-op", "Racing", "Cosy games", "Soundtracks worth hearing"];
 
-    /// <summary>Makes a data folder for "Alex" (with two more people on the same computer), and opens the app's services on it.</summary>
-    public static AppServices Build(string root)
+    /// <summary>
+    /// Makes a data folder for "Alex" (with two more people on the same computer), and opens the app's services on it. With
+    /// <paramref name="realDataDir"/> (the data folder of a real install) the library is a copy of that install's, with the real
+    /// platforms, games, descriptions and covers; the people, the server address and the settings are still the invented ones.
+    /// </summary>
+    public static AppServices Build(string root, string? realDataDir = null)
     {
         Directory.CreateDirectory(root);
         var file = Path.Combine(root, "settings.json");
@@ -104,6 +108,7 @@ internal static class DemoLibrary
         foreach (var (entry, name, hue) in people)
         {
             entry.DisplayName = name;
+            if (realDataDir is not null) continue;   // with a real library the people have no picture at all: the app shows its own initial-letter circle
             var file2 = svc.Accounts.PathsFor(entry).AvatarFile;
             Directory.CreateDirectory(Path.GetDirectoryName(file2)!);
             File.WriteAllBytes(file2, Avatar(hue));
@@ -111,9 +116,52 @@ internal static class DemoLibrary
         }
         svc.Accounts.Save();
         svc = AppServices.CreateAt(root, file, original.Id);   // Alex again (adding people made someone else the active one)
+        // Adding people wrote the shared settings with their defaults, which turn the update check back on: a newer release than the
+        // version the tests report would then cover a picture with its question (as happened with 1.0.1-rc.4).
+        svc.Settings.CheckForUpdates = false;
+        svc.Settings.AutoSyncOnStart = false;
 
-        WriteLibrary(svc);
+        if (realDataDir is null) WriteLibrary(svc);
+        else WriteRealLibrary(svc, realDataDir);
         return svc;
+    }
+
+    /// <summary>
+    /// Copies a real install's cached library into the demo: its platforms, games (names, descriptions, progress), collections, the
+    /// covers it has downloaded, which games are downloaded, and what was played lately. Nothing that names the server or the person
+    /// comes with it: the server address is replaced, and the settings, accounts and pictures of people are the demo's own.
+    /// </summary>
+    private static void WriteRealLibrary(AppServices svc, string realDir)
+    {
+        var snapshot = CoreJson.Deserialize<LibrarySnapshot>(File.ReadAllText(Path.Combine(realDir, "library.json")))
+            ?? throw new InvalidOperationException("The real library could not be read.");
+        snapshot.ServerUrl = svc.Settings.ServerUrl;
+        snapshot.SyncedAt = DateTimeOffset.UtcNow.AddMinutes(-12);
+        Directory.CreateDirectory(Path.GetDirectoryName(svc.Paths.LibraryFile)!);
+        File.WriteAllText(svc.Paths.LibraryFile, CoreJson.Serialize(snapshot));
+
+        Directory.CreateDirectory(svc.Paths.Covers);
+        var covers = Path.Combine(realDir, "covers");
+        // Only cover pictures (<game id>.<ext> and platform-<slug>.<ext>) are taken: nothing else in a real install's folders, such as a
+        // profile picture, is ever loaded; the demo people keep their own.
+        if (Directory.Exists(covers))
+            foreach (var file in Directory.GetFiles(covers).Where(f => System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(f), @"^(\d+|platform-[a-z0-9\-]+)\.[A-Za-z0-9]+$")))
+                File.Copy(file, Path.Combine(svc.Paths.Covers, Path.GetFileName(file)), overwrite: true);
+
+        svc.Library.LoadCached();
+        // Downloaded games show as downloaded (the files are not copied, only the marker that says they are there).
+        foreach (var rom in svc.Library.Current!.Roms)
+        {
+            var real = Path.Combine(realDir, "cache", "roms", Path.GetRelativePath(svc.Paths.Roms, svc.Cache.RomDirectory(rom)));
+            if (!File.Exists(Path.Combine(real, ".complete"))) continue;
+            var dir = svc.Cache.RomDirectory(rom);
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, ".complete"), "demo");
+            File.WriteAllText(Path.Combine(dir, ".launch"), rom.FsName);
+        }
+
+        var history = Path.Combine(realDir, "history.json");
+        if (File.Exists(history)) File.Copy(history, svc.Paths.HistoryFile, overwrite: true);
     }
 
     private static void WriteLibrary(AppServices svc)

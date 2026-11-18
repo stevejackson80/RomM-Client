@@ -4,6 +4,10 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using RommFrontend.Core;
+using RommFrontend.Core.Api;
+using RommFrontend.Core.Library;
+using RommFrontend.Core.Stats;
+using RommFrontend.Core.Storage;
 using RommFrontend.Core.Input;
 using RommFrontend.Core.Reports;
 using RommFrontend.Core.Updates;
@@ -17,12 +21,56 @@ namespace RommFrontend.Desktop.Tests;
 /// in them. It does nothing unless ROMM_WEBSITE_SCREENSHOTS names a folder to write the pictures to:
 ///
 ///   ROMM_WEBSITE_SCREENSHOTS=src/RommClient.Web/wwwroot/img/screens dotnet test tests/RommFrontend.Desktop.Tests --filter WebsiteScreenshots
+///
+/// With ROMM_WEBSITE_REAL_DATA as well, naming the data folder of a real install, the library in the pictures is a copy of that
+/// install's (its real platforms, games, descriptions and covers) instead of the made-up one; the people, server address and
+/// settings are still the made-up ones, so nothing that names the server or the owner is shown.
 /// </summary>
 public sealed class WebsiteScreenshots
 {
     private static string? OutDir => Environment.GetEnvironmentVariable("ROMM_WEBSITE_SCREENSHOTS") is { Length: > 0 } dir ? dir : null;
 
-    private static readonly Lazy<AppServices> Demo = new(() => DemoLibrary.Build(Path.Combine(Path.GetTempPath(), "romm-demo-" + Guid.NewGuid().ToString("N"))));
+    private static string? RealDataDir => Environment.GetEnvironmentVariable("ROMM_WEBSITE_REAL_DATA") is { Length: > 0 } dir ? dir : null;
+
+    private static readonly Lazy<AppServices> Demo = new(() => DemoLibrary.Build(Path.Combine(Path.GetTempPath(), "romm-demo-" + Guid.NewGuid().ToString("N")), RealDataDir));
+
+    private static LibrarySnapshot Snapshot => Demo.Value.Library.Current!;
+
+    private static bool HasCover(RommRom rom) => Directory.GetFiles(Demo.Value.Paths.Covers, rom.Id + ".*").Length > 0;
+
+    private static List<RommRom> RomsOf(RommPlatform platform) =>
+        [.. Snapshot.Roms.Where(r => r.PlatformId == platform.Id).OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>The platform with the most games that have a cover (so its pictures are full).</summary>
+    private static RommPlatform FullestPlatform() =>
+        Snapshot.Platforms.OrderByDescending(p => RomsOf(p).Count(HasCover)).ThenBy(p => p.DisplayName, StringComparer.OrdinalIgnoreCase).First();
+
+    /// <summary>
+    /// The platform shown on the Platforms page: the NES in the made-up library, otherwise the fullest of the first few (so the page is
+    /// not scrolled and its top tiles are not cut off).
+    /// </summary>
+    private static RommPlatform PlatformsShowcase() =>
+        (RealDataDir is null ? Snapshot.Platforms.FirstOrDefault(p => p.Slug == "nes") : null)
+        ?? Snapshot.Platforms.Where(p => TileOf(p) is >= 0 and < 8).OrderByDescending(p => RomsOf(p).Count(HasCover)).FirstOrDefault()
+        ?? FullestPlatform();
+
+    /// <summary>The platform whose game list is shown: PlayStation 3 when there is one (its options include game updates), otherwise the fullest.</summary>
+    private static RommPlatform GamesPlatform() =>
+        Snapshot.Platforms.FirstOrDefault(p => p.Slug == "ps3" && RomsOf(p).Count > 0) ?? FullestPlatform();
+
+    /// <summary>The game highlighted in the list, played and described on the other pictures: Neon Drift Fury in the made-up library, otherwise the first with a cover and a real description.</summary>
+    private static RommRom FeaturedGame()
+    {
+        var roms = RomsOf(GamesPlatform());
+        return roms.FirstOrDefault(r => r.Name == "Neon Drift Fury")
+            ?? roms.FirstOrDefault(r => HasCover(r) && (r.Summary?.Length ?? 0) >= 80 && Snapshot.Playtime.GetValueOrDefault(r.Id)?.TotalMs > 0)
+            ?? roms.FirstOrDefault(r => HasCover(r) && (r.Summary?.Length ?? 0) >= 80)
+            ?? roms.FirstOrDefault(HasCover) ?? roms[0];
+    }
+
+    /// <summary>Where a platform's tile is on the Platforms page (the page shows them grouped by maker).</summary>
+    private static int TileOf(RommPlatform platform) =>
+        PlatformGrouping.Group(Snapshot.Platforms).SelectMany(g => g.Platforms).ToList().FindIndex(p => p.Id == platform.Id);
 
     private static MainWindow Open(bool askWhoIsPlaying = false, int height = 900)
     {
@@ -73,7 +121,7 @@ public sealed class WebsiteScreenshots
         Press(w, InputAction.Menu);
     }
 
-    /// <summary>The Platforms page with the highlight moved on by <paramref name="tiles"/> (Xbox 360, NES, SNES, N64, GBA, GameCube, Wii, Genesis, Dreamcast, PS1, PS2, PS3, PSP).</summary>
+    /// <summary>The Platforms page with the highlight moved on by <paramref name="tiles"/> tiles (see <see cref="TileOf"/>).</summary>
     private static MainWindow PlatformsPage(int tiles, int height = 900)
     {
         var w = Open(height: height);
@@ -83,41 +131,44 @@ public sealed class WebsiteScreenshots
         return w;
     }
 
-    private const int Ps3 = 11;
-
-    /// <summary>PlayStation 3's game list with Neon Drift Fury highlighted.</summary>
-    private static MainWindow GamesOnNeonDrift(int height = 900)
+    /// <summary>The game list of <see cref="GamesPlatform"/> with <see cref="FeaturedGame"/> highlighted.</summary>
+    private static MainWindow GamesOnFeatured(int height = 900)
     {
-        var w = PlatformsPage(Ps3, height);
-        Press(w, InputAction.Accept);
+        // Opened as the Platforms page does when a tile is chosen (pressing Right to reach a tile that is below the window does not get there).
+        var w = Open(height: height);
+        w.ShowMainPages(1);
         Pause();
-        Repeat(w, InputAction.Down, 4);
+        w.Navigate(new GamesView(Demo.Value, w, GameListSource.ForPlatform(Snapshot, GamesPlatform(), FeaturedGame().Id)));
+        Pause();
         return w;
     }
 
     [Fact] public void Home() => Headless.Run(() => { if (OutDir is null) return; var w = Open(); Shot(w, "home"); });
 
-    [Fact] public void Platforms() => Headless.Run(() => { if (OutDir is null) return; Shot(PlatformsPage(tiles: 2), "platforms"); });
+    [Fact] public void Platforms() => Headless.Run(() => { if (OutDir is null) return; Shot(PlatformsPage(TileOf(PlatformsShowcase())), "platforms"); });
 
     [Fact] public void Collections() => Headless.Run(() =>
     {
         if (OutDir is null) return;
+        if (Snapshot.Collections.Count == 0) return;   // a real library with no collections would make an empty page: the picture is left as it was
         var w = Open();
         w.ShowMainPages(2);
         Pause();
         Shot(w, "collections");
     });
 
-    [Fact] public void Games() => Headless.Run(() => { if (OutDir is null) return; Shot(GamesOnNeonDrift(), "games"); });
+    [Fact] public void Games() => Headless.Run(() => { if (OutDir is null) return; Shot(GamesOnFeatured(), "games"); });
 
     [Fact]
     public void Options() => Headless.Run(() =>
     {
         if (OutDir is null) return;
-        var w = GamesOnNeonDrift(height: 1080);   // tall enough for the whole list
+        var w = GamesOnFeatured(height: 1080);   // tall enough for the whole list
         Press(w, InputAction.Options);
         Shot(w, "options");
 
+        // The next two are for a PlayStation 3 game (its options end with "Game updates"): without one they are left as they were.
+        if (GamesPlatform().Slug != "ps3") return;
         Repeat(w, InputAction.Down, 12);   // down to "Game updates"
         Shot(w, "options-updates");
 
@@ -132,8 +183,15 @@ public sealed class WebsiteScreenshots
     {
         if (OutDir is null) return;
         var w = Open();
-        var playing = w.BeginPlaying(new PlayingInfo("Neon Drift Fury", "RPCS3",
-            ["PlayStation 3", "RPCS3", "Resuming where you left off", "Saves sync to your server"], "25h 50m", "Yesterday"), () => { });
+        var game = FeaturedGame();
+        var platform = GamesPlatform();
+        var emulator = Demo.Value.Emulators.GetRequirement(platform.Slug, game.Id)?.Emulator.Name ?? "RetroArch";
+        var stat = Snapshot.Playtime.GetValueOrDefault(game.Id);
+        var played = stat is { TotalMs: > 0 } ? StatsFormat.Duration(stat.TotalMs) : "25h 50m";
+        var last = stat is { TotalMs: > 0 } ? StatsFormat.Ago(stat.LastEnd, DateTimeOffset.Now) : "Yesterday";
+        var playing = w.BeginPlaying(new PlayingInfo(game.Name ?? "", emulator,
+            [platform.DisplayName ?? platform.Name ?? "", emulator, "Resuming where you left off", "Saves sync to your server"], played, last), () => { });
+        if (Demo.Value.Cache.GetCoverAsync(game, CancellationToken.None).GetAwaiter().GetResult() is { } cover && RommFrontend.Desktop.Ui.Images.Load(cover, 400) is { } bitmap) playing.SetCover(bitmap);
         playing.Set(PlayingStage.Playing);
         Pause(1500);
         Shot(w, "playing");
