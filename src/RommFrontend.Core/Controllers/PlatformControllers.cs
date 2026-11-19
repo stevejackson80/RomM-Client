@@ -141,6 +141,13 @@ public static class PlatformControllers
              S("shake", "Shake Remote", PadControl.RightShoulder), S("recenter", "Recentre the pointer", PadControl.RightStick),
              S("c", "Nunchuk C", PadControl.LeftShoulder), S("z", "Nunchuk Z", PadControl.LeftTrigger), S("nshake", "Shake Nunchuk", PadControl.LeftStick)],
             Dpad(), LeftStick("Nunchuk stick "), RightStick("Pointer ")),
+        // Cemu's emulated Wii U Pro Controller: its buttons sit where a Nintendo pad's do (A at the right).
+        ["wiiu"] = Make("Wii U Pro Controller",
+            [S("a", "A", PadControl.East), S("b", "B", PadControl.South), S("x", "X", PadControl.North), S("y", "Y", PadControl.West),
+             S("l", "L", PadControl.LeftShoulder), S("r", "R", PadControl.RightShoulder), S("zl", "ZL", PadControl.LeftTrigger), S("zr", "ZR", PadControl.RightTrigger),
+             S("minus", "−", PadControl.Back), S("plus", "+", PadControl.Start), S("home", "Home", PadControl.Guide),
+             S("lsc", "Left stick (press)", PadControl.LeftStick), S("rsc", "Right stick (press)", PadControl.RightStick)],
+            Dpad(), LeftStick("Left stick "), RightStick("Right stick ")),
         // The Xbox pads' own names: A at the bottom, B at the right (the reverse of a Nintendo pad's A and B).
         ["xbox360"] = Xbox("Xbox 360 controller", guide: true),
         ["xbox"] = Xbox("Xbox controller", guide: false),

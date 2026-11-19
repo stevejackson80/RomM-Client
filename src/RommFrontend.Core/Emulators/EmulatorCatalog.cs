@@ -338,7 +338,13 @@ public static class EmulatorCatalog
             Platforms = ["wiiu"],
             Resume = ResumeSupport.No("Cemu has no save states (a Wii U state would be over 1 GB and its developers don't plan to add them)."),
             // A settings file before the first start spares a controller player Cemu's "Getting started" window (see CemuSetup).
-            Configure = ctx => CemuSetup.EnsureSettings(Path.Combine(ctx.InstallDir, "portable")),
+            Configure = ctx =>
+            {
+                var portable = Path.Combine(ctx.InstallDir, "portable");
+                CemuSetup.EnsureSettings(portable);                      // settings (with sound on the default device) before the first start
+                CemuSetup.InstallKeys(ctx.BiosFiles, portable);          // the server's keys.txt, which decrypts disc images
+                CemuControls.Apply(ctx, portable);                       // player 1's Wii U Pro Controller on the pad in use
+            },
             // Saves live in the emulated Wii U storage shared by every game: staged into a per-game store and synced as one zip.
             SaveItems = CemuSaves.Items,
             RestoreSaves = CemuSaves.Restore,
