@@ -60,7 +60,7 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
         var dir = Path.Combine(svc.Paths.Emulators, id);
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, exe), "old");
-        Directory.SetCreationTimeUtc(dir, Nov1);
+        svc.Emulators.RecordInstalled(id, new DateTimeOffset(Nov1));
     }
 
     private MainWindow Open(out AppServices svc)

@@ -49,7 +49,7 @@ public sealed class EmulatorUpdatesTests : IDisposable
         var dir = Path.Combine(_root, "emulators", id);
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, exe), "old");
-        Directory.SetCreationTimeUtc(dir, installedUtc);
+        Manager().RecordInstalled(id, new DateTimeOffset(installedUtc));   // (a folder's creation date cannot be set on Linux, so it is recorded)
     }
 
     private const string DuckExe = "duckstation-qt-x64-ReleaseLTCG.exe";
@@ -68,7 +68,22 @@ public sealed class EmulatorUpdatesTests : IDisposable
         Assert.Contains("DuckStation", update.Name);
         Assert.Equal((1, 0), (result.Checked, result.Failed));
 
-        Directory.SetCreationTimeUtc(Path.Combine(_root, "emulators", "duckstation"), new DateTime(2026, 11, 12, 0, 0, 0, DateTimeKind.Utc));   // installed after that release
+        Manager().RecordInstalled("duckstation", new DateTimeOffset(2026, 11, 12, 0, 0, 0, TimeSpan.Zero));   // installed after that release
+        Assert.Empty((await Manager().CheckAllAsync(default)).Updates);
+    }
+
+    [Fact]
+    public async Task An_emulator_with_no_record_is_dated_by_when_its_folder_was_made()
+    {
+        if (!OperatingSystem.IsWindows()) return;   // a folder's creation date can only be set on Windows (it is the real one elsewhere)
+        var dir = Path.Combine(_root, "emulators", "duckstation");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, DuckExe), "old");
+        Directory.SetCreationTimeUtc(dir, Nov1);
+        GitHub("stenzek/duckstation", Release("v0.2", "2026-11-10T12:00:00Z", "duckstation-windows-x64-release.zip", "https://dl/duck.zip"));
+        Assert.Single((await Manager().CheckAllAsync(default)).Updates);
+
+        Directory.SetCreationTimeUtc(dir, new DateTime(2026, 11, 12, 0, 0, 0, DateTimeKind.Utc));
         Assert.Empty((await Manager().CheckAllAsync(default)).Updates);
     }
 
@@ -99,7 +114,7 @@ public sealed class EmulatorUpdatesTests : IDisposable
         var cores = Path.Combine(_root, "emulators", "retroarch", "cores");
         Directory.CreateDirectory(cores);
         File.WriteAllText(Path.Combine(cores, "gambatte_libretro.dll"), "old");
-        File.SetCreationTimeUtc(Path.Combine(cores, "gambatte_libretro.dll"), new DateTime(2026, 11, 2, 0, 0, 0, DateTimeKind.Utc));
+        Manager().RecordInstalled("retroarch/gambatte_libretro", new DateTimeOffset(2026, 11, 2, 0, 0, 0, TimeSpan.Zero));
         static HttpResponseMessage Dated(string when)
         {
             var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([]) };
