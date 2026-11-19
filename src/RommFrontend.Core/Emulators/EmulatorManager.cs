@@ -8,12 +8,15 @@ namespace RommFrontend.Core.Emulators;
 public sealed record EmulatorRequirement(EmulatorDefinition Emulator, string PlatformSlug, string? Core, bool Installed);
 
 /// <summary>Resolves, installs, configures and launches emulators.</summary>
-public sealed class EmulatorManager(AppPaths paths, AppSettings settings, EmulatorHost? hostOverride = null, Action? settingsChanged = null)
+public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings, EmulatorHost? hostOverride = null, Action? settingsChanged = null, HttpClient? httpOverride = null)
 {
     /// <summary>The system emulators are set up for (this one, unless a test says otherwise).</summary>
     public EmulatorHost Host => hostOverride ?? EmulatorHost.Current;
 
-    private static readonly HttpClient Http = CreateHttp();
+    private static readonly HttpClient SharedHttp = CreateHttp();
+
+    /// <summary>The client downloads and update checks use (a test can give its own, so none of them reaches the internet).</summary>
+    private HttpClient Http => httpOverride ?? SharedHttp;
 
     private static HttpClient CreateHttp()
     {
@@ -89,6 +92,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
             if (FindExe(e) is not { } installed)
                 throw new InvalidOperationException($"{e.Name} was installed but {e.ExeNameFor(Host)} was not found in the package.");
             MakeExecutable(installed);
+            RecordInstalled(e.Id);
 
             if (e.IsRetroArch)
                 await DownloadAndExtractAsync("https://buildbot.libretro.com/assets/frontend/info.zip", "info.zip",
@@ -99,6 +103,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         {
             var file = core + "." + Host.LibraryExtension + ".zip";
             await DownloadAndExtractAsync(CoreDownloadUrl(Host, core), file, Path.Combine(dir, "cores"), $"Downloading core {core}", progress, ct, flatten: false);
+            RecordInstalled(CoreKey(e, core));
         }
     }
 
@@ -110,7 +115,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
     /// Unpacks an AppImage into the install folder (its own "--appimage-extract" does this without needing FUSE) and removes
     /// the image, so the program inside can be started directly.
     /// </summary>
-    private async Task UnpackAppImageAsync(string installDir, string imageName, IProgress<(string, double)>? progress, CancellationToken ct)
+    private async Task UnpackAppImageAsync(string installDir, string imageName, IProgress<(string, double)>? progress, CancellationToken ct, bool merge = false)
     {
         var image = Directory.EnumerateFiles(installDir, imageName, SearchOption.AllDirectories).FirstOrDefault()
             ?? throw new InvalidOperationException($"{imageName} was not found in the package.");
@@ -128,9 +133,18 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
 
         var unpacked = Path.Combine(root, "squashfs-root");
         if (!Directory.Exists(unpacked)) throw new InvalidOperationException($"Unpacking {imageName} produced nothing.");
-        foreach (var entry in Directory.GetFileSystemEntries(unpacked))
-            Directory.Move(entry, Path.Combine(root, Path.GetFileName(entry)));
-        Directory.Delete(unpacked);
+        if (merge)
+        {
+            // An update: the new files go over the old ones (settings files and everything else already there are kept).
+            CopyDirectory(unpacked, root, keepSettings: true);
+            Directory.Delete(unpacked, true);
+        }
+        else
+        {
+            foreach (var entry in Directory.GetFileSystemEntries(unpacked))
+                Directory.Move(entry, Path.Combine(root, Path.GetFileName(entry)));
+            Directory.Delete(unpacked);
+        }
         File.Delete(image);
     }
 
@@ -146,7 +160,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
     }
 
     private async Task DownloadAndExtractAsync(string url, string fileName, string destDir, string label,
-        IProgress<(string, double)>? progress, CancellationToken ct, bool flatten = true)
+        IProgress<(string, double)>? progress, CancellationToken ct, bool flatten = true, bool update = false)
     {
         // Stage inside the data folder (same volume as the destination) so the final step is a cheap move.
         var tmpDir = Path.Combine(paths.Downloads, "install-" + Guid.NewGuid().ToString("N"));
@@ -180,7 +194,7 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
                 var dirs = Directory.GetDirectories(root);
                 if (Directory.GetFiles(root).Length == 0 && dirs.Length == 1) root = dirs[0]; else break;
             }
-            if (Directory.Exists(destDir)) CopyDirectory(root, destDir); // merging (e.g. adding a core)
+            if (Directory.Exists(destDir)) CopyDirectory(root, destDir, keepSettings: update); // merging (adding a core, or updating in place)
             else
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(destDir)!);
@@ -190,12 +204,17 @@ public sealed class EmulatorManager(AppPaths paths, AppSettings settings, Emulat
         finally { try { Directory.Delete(tmpDir, true); } catch { } }
     }
 
-    private static void CopyDirectory(string src, string dst)
+    /// <summary>The files an emulator keeps its settings in: an update never replaces one that already exists, so nothing the player or the app set is lost.</summary>
+    internal static bool IsSettingsFile(string path) =>
+        Path.GetExtension(path).ToLowerInvariant() is ".ini" or ".toml" or ".yml" or ".yaml" or ".xml" or ".cfg" or ".conf" or ".json" or ".txt";
+
+    private static void CopyDirectory(string src, string dst, bool keepSettings = false)
     {
         Directory.CreateDirectory(dst);
         foreach (var f in Directory.GetFiles(src, "*", SearchOption.AllDirectories))
         {
             var target = Path.Combine(dst, Path.GetRelativePath(src, f));
+            if (keepSettings && File.Exists(target) && IsSettingsFile(target)) continue;
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Copy(f, target, overwrite: true);
         }

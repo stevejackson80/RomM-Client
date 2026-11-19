@@ -155,6 +155,7 @@ public static class EmulatorCatalog
                 var ini = new IniFile(Path.Combine(ctx.InstallDir, "settings.ini"));
                 ini.Set("Main", "SetupWizardIncomplete", "false");
                 ini.Set("Main", "StartFullscreen", "true");
+                ini.Set("AutoUpdater", "CheckAtStartup", "false");   // the app checks for emulator updates itself
                 ini.Set("BIOS", "SearchDirectory", "bios");
                 // One memory card per game (named after the game file) so each RomM game has its own save to sync,
                 // and a resume state saved when the game closes.
@@ -221,6 +222,7 @@ public static class EmulatorCatalog
                 ini.Set("Display", "Fullscreen", "True");
                 ini.Set("Interface", "ConfirmStop", "False");
                 ini.Set("Interface", "UsePanicHandlers", "False");
+                ini.Set("AutoUpdate", "UpdateTrack", "");   // no update track: Dolphin does not look for updates (the app does)
                 DolphinSaves.Configure(ctx, ini);   // a memory card of its own for each GameCube game
                 ini.Save();
                 DolphinControls.Apply(ctx);       // a fresh Dolphin has no controller mapped
@@ -300,6 +302,9 @@ public static class EmulatorCatalog
                 // Gamepad controls and no exit confirmation, which a fresh Azahar lacks.
                 var config = new IniFile(Path.Combine(ctx.InstallDir, "user", "config", "qt-config.ini"));
                 AzaharControls.Apply(config, ctx);
+                // The app checks for emulator updates itself; Azahar's own start-up check is off.
+                config.Set("UI", @"Updater\check_for_update_on_start\default", "false");
+                config.Set("UI", @"Updater\check_for_update_on_start", "false");
                 config.Save();
             },
             // Azahar refuses any game whose header says "encrypted" (it opens, finds nothing to run, and shows no error).
@@ -384,6 +389,7 @@ public static class EmulatorCatalog
                 Touch(Path.Combine(ctx.InstallDir, "xemu.toml")); // an xemu.toml beside the exe turns on portable mode
                 var toml = new IniFile(Path.Combine(ctx.InstallDir, "xemu.toml"));
                 toml.Set("general", "show_welcome", "false");
+                toml.Set("general.updates", "check", "false");   // the app checks for emulator updates itself
                 toml.Set("general", "skip_boot_anim", "true");
                 toml.Set("display.window", "fullscreen_on_startup", "true");
                 toml.Set("sys.files", "bootrom_path", TomlPath(Path.Combine(dir, Path.GetFileName(xbox.Mcpx!))));

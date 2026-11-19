@@ -376,6 +376,20 @@ By default reports go to `https://api-romm-client.ijacks.co.uk`, which needs the
 - [ ] 15.5 Stop the reports service and try to send: the app says it can't be reached and offers **Try again** / **Close**; start it again and **Try again** sends. Sending more than 10 reports in 10 minutes says *You have sent a few reports just now*.
 - [ ] 15.6 Nothing is sent without choosing Send: watch the service's logs (or the `reports` table) while using the app normally, including after errors. It stays empty until you send something.
 
+
+## 16. Emulator updates
+
+Needs a few emulators installed. To make one look old without waiting for a release, set the date it was installed back: delete its line in `emulators/installed.txt`, and set its folder's *Created* date to last month.
+
+- [ ] 16.1 At start-up (with `"CheckForUpdates": true`), a turning sign reading **Checking emulators** shows beside the account while the check runs, and nothing covers the screen. Hover shows "Checking emulators. Click to stop."; clicking it asks, and **Stop** ends the check without changing anything.
+- [ ] 16.2 When something is newer, a screen **Emulator updates are available** lists each (name, version, date), all ticked. Accept ticks or unticks a row; Options ticks or unticks all; the button says *Update all*, *Update 2*, and so on, and does nothing with nothing ticked. **Not now** (or Back) changes nothing and the same check next start offers it again.
+- [ ] 16.3 **Update** downloads the ticked ones side by side, each line with its own bar; Back stops them and the screen says which were stopped. When done each line says *Updated* or why it could not be, and one failing does not stop the others. The emulator starts afterwards with its settings, saves and BIOS as they were.
+- [ ] 16.4 Menu → **Check for emulator updates** shows a progress box, then either the same screen, "Emulators are up to date", or "Couldn't check for updates" when offline.
+- [ ] 16.5 A platform's **Options** has **Check for emulator update** only when its emulator is installed. With a newer one it asks (*Download and install* / *Not now*), then installs with the same progress box as a first install, and says **Emulator updated**. For a RetroArch platform the core is checked too.
+- [ ] 16.6 RetroArch cores update too: with a newer core, the list names it (*RetroArch core: gambatte*) and updating replaces only that core.
+- [ ] 16.7 While a game is running the checks say "A game is running" and change nothing.
+- [ ] 16.8 The emulators no longer ask about updates themselves: DuckStation, PCSX2, Dolphin, RPCS3, Azahar, xemu, PPSSPP and Cemu show no "update available" box at start (melonDS, Xenia and RetroArch do not check by themselves).
+
 ---
 
 ## Reporting

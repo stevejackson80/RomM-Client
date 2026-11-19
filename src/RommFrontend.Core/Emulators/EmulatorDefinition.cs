@@ -17,7 +17,25 @@ public abstract record DownloadSource
     }
 
     public abstract Task<(string Url, string FileName)> ResolveAsync(HttpClient http, CancellationToken ct);
+
+    /// <summary>The latest build and when it was published (for the update check). By default the date is the file's own "Last-Modified".</summary>
+    public virtual async Task<LatestBuild> ResolveBuildAsync(HttpClient http, CancellationToken ct)
+    {
+        var (url, name) = await ResolveAsync(http, ct);
+        return new LatestBuild(url, name, await LastModifiedAsync(http, url, ct), null);
+    }
+
+    /// <summary>When the server says a file was last changed, or null if it does not say.</summary>
+    protected static async Task<DateTimeOffset?> LastModifiedAsync(HttpClient http, string url, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Head, url);
+        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        return response.IsSuccessStatusCode ? response.Content.Headers.LastModified : null;
+    }
 }
+
+/// <summary>A build ready to download: where from, its file name, when it came out (null if unknown) and a name for it ("v2.1") if it has one.</summary>
+public sealed record LatestBuild(string Url, string FileName, DateTimeOffset? Published, string? Label);
 
 public sealed record DirectUrl(string Url) : DownloadSource
 {
@@ -30,12 +48,23 @@ public sealed record GitHubAsset(string Repo, string AssetPattern) : DownloadSou
 {
     public override async Task<(string, string)> ResolveAsync(HttpClient http, CancellationToken ct)
     {
+        var build = await ResolveBuildAsync(http, ct);
+        return (build.Url, build.FileName);
+    }
+
+    public override async Task<LatestBuild> ResolveBuildAsync(HttpClient http, CancellationToken ct)
+    {
         using var doc = await GetDocumentAsync(http, $"https://api.github.com/repos/{Repo}/releases/latest", ct);
         var rx = new Regex(AssetPattern, RegexOptions.IgnoreCase);
+        var published = doc.RootElement.TryGetProperty("published_at", out var at) && at.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(at.GetString(), out var when) ? when : (DateTimeOffset?)null;
+        var tag = doc.RootElement.TryGetProperty("tag_name", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
         foreach (var a in doc.RootElement.GetProperty("assets").EnumerateArray())
         {
             var name = a.GetProperty("name").GetString()!;
-            if (rx.IsMatch(name)) return (a.GetProperty("browser_download_url").GetString()!, name);
+            if (!rx.IsMatch(name)) continue;
+            // An asset uploaded later than the release was published (builds that are replaced in place) is the better date.
+            var uploaded = a.TryGetProperty("updated_at", out var up) && up.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(up.GetString(), out var w) ? w : (DateTimeOffset?)null;
+            return new LatestBuild(a.GetProperty("browser_download_url").GetString()!, name, uploaded > published ? uploaded : published, tag);
         }
         throw new InvalidOperationException($"No asset matching /{AssetPattern}/ in latest release of {Repo}");
     }

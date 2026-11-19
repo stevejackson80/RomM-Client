@@ -23,7 +23,7 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 - [ ] PPSSPP on Linux, and PPSSPP with a pad that is neither Xbox-style nor PlayStation.
 - [ ] melonDS cannot bind triggers or sticks as DS buttons.
 - [ ] Azahar sticks cannot be changed one direction at a time; xemu cannot move a stick or trigger to another axis.
-- [ ] Dolphin, DuckStation, PCSX2, Azahar and Xenia still need a game played through with a real pad.
+- [ ] DuckStation, PCSX2, Azahar and Xenia still need a game played through with a real pad.
 
 ## In progress
 
@@ -33,6 +33,8 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
   to go further (the database's mapping for pads SDL already knows would change how every emulator reads them, so it is left alone for now).
 
 ## Done
+
+- [x] Emulator updates: a check at start-up (background), in the main menu and in a platform's options, a screen to update several at once, RetroArch cores included; the emulators' own update boxes are off.
 
 - [x] Cemu (Wii U): server keys, the pad profile (SDL by Cemu's own GUID, XInput as fallback), sound, rumble, Discord off and extra options (#112); played with an 8BitDo and a DualShock 4.
 

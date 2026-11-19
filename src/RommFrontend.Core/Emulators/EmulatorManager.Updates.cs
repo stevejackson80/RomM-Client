@@ -1,0 +1,210 @@
+using System.Globalization;
+
+namespace RommFrontend.Core.Emulators;
+
+/// <summary>An installed emulator (or RetroArch core) that has a newer build than the one installed.</summary>
+/// <param name="Key">The emulator's id, or "retroarch/&lt;core&gt;" for a core: what its install is recorded under.</param>
+/// <param name="Core">The RetroArch core, or null for the emulator itself.</param>
+/// <param name="Build">The newer build to download.</param>
+/// <param name="InstalledAt">When the installed one was put there.</param>
+public sealed record EmulatorUpdate(string Key, EmulatorDefinition Emulator, string? Core, LatestBuild Build, DateTimeOffset InstalledAt)
+{
+    /// <summary>What the player calls it: "DuckStation", or "RetroArch core: gambatte".</summary>
+    public string Name => Core is null ? Emulator.Name : $"{Emulator.Name} core: {CoreName(Core)}";
+
+    /// <summary>The newer build in words: its name and date.</summary>
+    public string Detail => string.Join(" · ", new[]
+    {
+        Build.Label,
+        Build.Published is { } p ? p.LocalDateTime.ToString("d MMM yyyy", CultureInfo.CurrentCulture) : null,
+    }.Where(s => !string.IsNullOrEmpty(s)));
+
+    /// <summary>"gambatte_libretro" as "gambatte".</summary>
+    public static string CoreName(string core) => core.EndsWith("_libretro", StringComparison.Ordinal) ? core[..^"_libretro".Length] : core;
+}
+
+/// <summary>What looking for updates found: the ones that are newer, how many things were looked at, and how many could not be reached.</summary>
+public sealed record UpdateCheckResult(IReadOnlyList<EmulatorUpdate> Updates, int Checked, int Failed);
+
+/// <summary>How updating one emulator went: <see cref="Error"/> is null when it worked.</summary>
+public sealed record UpdateOutcome(EmulatorUpdate Update, Exception? Error);
+
+/// <summary>
+/// Looking for newer builds of the emulators that are installed (and RetroArch's cores), and updating them in place. Nothing records which
+/// version is installed: what is kept is when each was installed, and an update exists when the latest build came out after that. An
+/// emulator installed before this was kept is dated by when its folder was made.
+/// </summary>
+public sealed partial class EmulatorManager
+{
+    private static readonly object RecordsLock = new();
+
+    private string RecordsFile => Path.Combine(paths.Emulators, "installed.txt");
+
+    internal static string CoreKey(EmulatorDefinition e, string core) => e.Id + "/" + core;
+
+    private Dictionary<string, DateTimeOffset> ReadRecords()
+    {
+        var map = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
+        try
+        {
+            if (!File.Exists(RecordsFile)) return map;
+            foreach (var line in File.ReadAllLines(RecordsFile))
+            {
+                var tab = line.IndexOf('\t');
+                if (tab > 0 && DateTimeOffset.TryParse(line[(tab + 1)..], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var when))
+                    map[line[..tab]] = when;
+            }
+        }
+        catch (IOException) { }
+        return map;
+    }
+
+    /// <summary>Notes that this emulator (or core) was installed or updated just now.</summary>
+    internal void RecordInstalled(string key, DateTimeOffset? at = null)
+    {
+        lock (RecordsLock)
+        {
+            try
+            {
+                var map = ReadRecords();
+                map[key] = at ?? DateTimeOffset.UtcNow;
+                Directory.CreateDirectory(paths.Emulators);
+                File.WriteAllLines(RecordsFile, map.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "\t" + p.Value.ToString("o", CultureInfo.InvariantCulture)));
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    /// <summary>When the installed emulator or core was put there: what was recorded, else when its folder or file was made.</summary>
+    private DateTimeOffset InstalledAt(EmulatorDefinition e, string? core)
+    {
+        var key = core is null ? e.Id : CoreKey(e, core);
+        lock (RecordsLock) { if (ReadRecords().TryGetValue(key, out var recorded)) return recorded; }
+        return core is null
+            ? new DateTimeOffset(Directory.GetCreationTimeUtc(InstallDir(e)), TimeSpan.Zero)
+            : new DateTimeOffset(File.GetCreationTimeUtc(CorePath(e, core)!), TimeSpan.Zero);
+    }
+
+    /// <summary>The installed RetroArch cores: "gambatte_libretro" and so on.</summary>
+    private IEnumerable<string> InstalledCores(EmulatorDefinition e)
+    {
+        var dir = Path.Combine(InstallDir(e), "cores");
+        return Directory.Exists(dir)
+            ? Directory.EnumerateFiles(dir, "*_libretro." + Host.LibraryExtension).Select(f => Path.GetFileNameWithoutExtension(f)).OrderBy(c => c, StringComparer.Ordinal)
+            : [];
+    }
+
+    /// <summary>Every emulator that is installed, with every RetroArch core that is.</summary>
+    public IReadOnlyList<(EmulatorDefinition Emulator, string? Core)> InstalledTargets()
+    {
+        var targets = new List<(EmulatorDefinition, string?)>();
+        foreach (var e in EmulatorCatalog.All.Where(x => x.IsAvailableOn(Host)))
+        {
+            if (FindExe(e) is null) continue;
+            targets.Add((e, null));
+            if (e.IsRetroArch) targets.AddRange(InstalledCores(e).Select(c => (e, (string?)c)));
+        }
+        return targets;
+    }
+
+    /// <summary>What plays a platform: its emulator and, for RetroArch, its core, whichever of them are installed.</summary>
+    public IReadOnlyList<(EmulatorDefinition Emulator, string? Core)> TargetsFor(EmulatorRequirement req)
+    {
+        var targets = new List<(EmulatorDefinition, string?)>();
+        if (FindExe(req.Emulator) is null) return targets;
+        targets.Add((req.Emulator, null));
+        if (req.Core is { } core && File.Exists(CorePath(req.Emulator, core))) targets.Add((req.Emulator, core));
+        return targets;
+    }
+
+    /// <summary>Looks for newer builds of everything installed.</summary>
+    public Task<UpdateCheckResult> CheckAllAsync(CancellationToken ct) => CheckAsync(InstalledTargets(), ct);
+
+    /// <summary>Looks for a newer build of what plays one platform (its emulator, and its core for RetroArch).</summary>
+    public Task<UpdateCheckResult> CheckAsync(EmulatorRequirement req, CancellationToken ct) => CheckAsync(TargetsFor(req), ct);
+
+    public async Task<UpdateCheckResult> CheckAsync(IReadOnlyList<(EmulatorDefinition Emulator, string? Core)> targets, CancellationToken ct)
+    {
+        using var gate = new SemaphoreSlim(4);   // a few at a time: GitHub and the build servers are polite to a few questions, not a flood
+        var found = new List<EmulatorUpdate>();
+        var failed = 0;
+        await Task.WhenAll(targets.Select(async target =>
+        {
+            await gate.WaitAsync(ct);
+            try
+            {
+                var (e, core) = target;
+                DownloadSource source = core is null ? e.SourceFor(Host) : new DirectUrl(CoreDownloadUrl(Host, core));
+                var build = await source.ResolveBuildAsync(Http, ct);
+                var installed = InstalledAt(e, core);
+                if (build.Published is { } published && published > installed)
+                    lock (found) found.Add(new EmulatorUpdate(core is null ? e.Id : CoreKey(e, core), e, core, build, installed));
+            }
+            catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException or IOException or TaskCanceledException && !ct.IsCancellationRequested)
+            {
+                Interlocked.Increment(ref failed);   // offline, rate limited, or the page changed: not an update, and not worth stopping for
+            }
+            finally { gate.Release(); }
+        }));
+        ct.ThrowIfCancellationRequested();
+        return new UpdateCheckResult(found.OrderBy(u => u.Emulator.Name, StringComparer.OrdinalIgnoreCase).ThenBy(u => u.Core, StringComparer.Ordinal).ToList(), targets.Count, failed);
+    }
+
+    /// <summary>
+    /// Installs the newer build over the one installed, the way a first install does: downloaded and unpacked into the same folder. Files
+    /// that are the emulator's or the player's settings (and everything else the package does not contain: saves, games, BIOS) are kept.
+    /// </summary>
+    public async Task UpdateAsync(EmulatorUpdate update, IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
+    {
+        var e = update.Emulator;
+        var dir = InstallDir(e);
+        var build = update.Build;
+        if (update.Core is { } core)
+        {
+            await DownloadAndExtractAsync(build.Url, build.FileName, Path.Combine(dir, "cores"), $"Downloading core {EmulatorUpdate.CoreName(core)}", progress, ct, flatten: false, update: true);
+        }
+        else
+        {
+            await DownloadAndExtractAsync(build.Url, build.FileName, dir, $"Downloading {e.Name}", progress, ct, update: true);
+            if (Host.IsLinux && e.Linux?.AppImage is { } image)
+                await UnpackAppImageAsync(dir, image, progress, ct, merge: true);
+            if (FindExe(e) is not { } exe)
+                throw new InvalidOperationException($"{e.Name} was updated but {e.ExeNameFor(Host)} was not found in the package.");
+            MakeExecutable(exe);
+        }
+        RecordInstalled(update.Key);
+    }
+
+    /// <summary>
+    /// Updates several at once. Two things of the same emulator (RetroArch and its cores) go one after the other, since they share a folder;
+    /// everything else downloads side by side. One failing does not stop the others: each outcome says how it went.
+    /// </summary>
+    public async Task<IReadOnlyList<UpdateOutcome>> UpdateAllAsync(IEnumerable<EmulatorUpdate> updates, Action<EmulatorUpdate, (string stage, double fraction)>? report, CancellationToken ct)
+    {
+        var list = updates.ToList();
+        var locks = list.Select(u => u.Emulator.Id).Distinct().ToDictionary(id => id, _ => new SemaphoreSlim(1));
+        try
+        {
+            // Stopping (the token) ends each outcome as cancelled rather than throwing, so what had finished is still reported.
+            return await Task.WhenAll(list.Select(async u =>
+            {
+                var gate = locks[u.Emulator.Id];
+                var entered = false;
+                try
+                {
+                    await gate.WaitAsync(ct);
+                    entered = true;
+                    await UpdateAsync(u, new Progress<(string, double)>(p => report?.Invoke(u, p)), ct);
+                    return new UpdateOutcome(u, null);
+                }
+                catch (Exception ex)
+                {
+                    return new UpdateOutcome(u, ex);
+                }
+                finally { if (entered) gate.Release(); }
+            }));
+        }
+        finally { foreach (var l in locks.Values) l.Dispose(); }
+    }
+}

@@ -40,6 +40,7 @@ public partial class MainWindow : Window
     /// <summary>Starts games in their emulators.</summary>
     internal PlayService Play { get; }
     internal UpdateFlow Updates { get; set; }
+    internal EmulatorUpdateFlow EmulatorUpdates { get; }
     private Point? _lastPointer;
     private IReadOnlyList<Hint> _hints = [];
 
@@ -64,6 +65,7 @@ public partial class MainWindow : Window
         Soundtrack = soundtrack;
         Play = new PlayService(svc, this);
         Updates = new UpdateFlow(svc, this);
+        EmulatorUpdates = new EmulatorUpdateFlow(svc, this);
         Soundtrack.Changed += UpdateNowPlaying;
         NowPlaying.PointerReleased += (_, _) => Soundtrack.TogglePause();
         Tabs.PageClicked += i => { if (_dialogs.Count == 0 && _stack.Count <= 1) ShowTab(i); };
@@ -220,7 +222,7 @@ public partial class MainWindow : Window
         }
         await StartCoreAsync();
         // In the background, once the library is up: a newer version is offered only if the player hasn't ignored it or asked to wait.
-        if (_svc.Settings.CheckForUpdates) _ = Updates.CheckAsync(askedByUser: false);
+        if (_svc.Settings.CheckForUpdates) _ = StartupChecksAsync();
     }
 
     /// <summary>Someone was chosen on the start-up screen: carry on as them (reopening as another account if it is not the last one used).</summary>
@@ -228,7 +230,7 @@ public partial class MainWindow : Window
     {
         if (account.Id != _svc.ActiveAccount?.Id) { SwitchAccount(account.Id); return; }
         await StartCoreAsync();
-        if (_svc.Settings.CheckForUpdates) _ = Updates.CheckAsync(askedByUser: false);
+        if (_svc.Settings.CheckForUpdates) _ = StartupChecksAsync();
     }
 
     private async Task StartCoreAsync()
@@ -520,6 +522,7 @@ public partial class MainWindow : Window
     /// </summary>
     public void SetGameRunning(bool running)
     {
+        GameRunning = running;
         if (_pads is { } pads) pads.Enabled = !running;
         if (running) Soundtrack.Stop();   // the emulator owns the audio now
         else Activate();                  // take the focus back from the emulator that has just closed
@@ -604,12 +607,69 @@ public partial class MainWindow : Window
         return _syncing && _syncTask is not null ? _syncTask : _syncTask = RunSyncAsync(silentOnFailure);
     }
 
-    /// <summary>Stops the sync that is running, if there is one (its icon is clicked, after asking).</summary>
+    /// <summary>Stops the sync (or the look for emulator updates) that is running, if there is one (its icon is clicked, after asking).</summary>
     internal async Task StopSyncAsync()
     {
-        if (!IsSyncing || _dialogs.Count > 0) return;
-        var pick = await ChoiceAsync("Stop syncing?", "The library stays as it was until a sync finishes.", 0, ["Keep syncing", "Stop"]);
-        if (pick == 1) _syncCts?.Cancel();
+        if (_dialogs.Count > 0) return;
+        if (IsSyncing)
+        {
+            var pick = await ChoiceAsync("Stop syncing?", "The library stays as it was until a sync finishes.", 0, ["Keep syncing", "Stop"]);
+            if (pick == 1) _syncCts?.Cancel();
+        }
+        else if (_checkingEmulators)
+        {
+            var pick = await ChoiceAsync("Stop looking for emulator updates?", "Nothing is changed. You can look again from the menu.", 0, ["Keep looking", "Stop"]);
+            if (pick == 1) _emulatorCheckCts?.Cancel();
+        }
+    }
+
+    private bool _checkingEmulators;
+    private CancellationTokenSource? _emulatorCheckCts;
+
+    /// <summary>
+    /// The turning sign beside the account: "Syncing" while the library syncs, else "Checking emulators" while the emulators are being looked
+    /// at for updates (the same icon, so the top bar keeps one sign for background work).
+    /// </summary>
+    private void RefreshSign(bool? syncing = null)
+    {
+        var sync = syncing ?? _syncing;
+        Tabs.SetSyncing(sync || _checkingEmulators, null, sync ? "Syncing" : "Checking emulators");
+    }
+
+    /// <summary>Shows the "Checking emulators" sign and gives the token that stops the check; null if one is already running.</summary>
+    internal CancellationTokenSource? BeginEmulatorCheck()
+    {
+        if (_checkingEmulators) return null;
+        _checkingEmulators = true;
+        _emulatorCheckCts = new CancellationTokenSource();
+        RefreshSign();
+        return _emulatorCheckCts;
+    }
+
+    internal void EndEmulatorCheck()
+    {
+        _checkingEmulators = false;
+        _emulatorCheckCts?.Dispose();
+        _emulatorCheckCts = null;
+        RefreshSign();
+    }
+
+    /// <summary>True while an emulator is running a game: its files are in use, so it cannot be updated.</summary>
+    internal bool GameRunning { get; private set; }
+
+    /// <summary>After start-up, one after the other so two questions never meet: the app's own update, then the emulators'.</summary>
+    private async Task StartupChecksAsync()
+    {
+        await Updates.CheckAsync(askedByUser: false);
+        await EmulatorUpdates.BackgroundAsync();
+    }
+
+    /// <summary>The emulator updates screen (see <see cref="EmulatorUpdatesDialog"/>); dispose it to close it.</summary>
+    internal EmulatorUpdatesDialog BeginEmulatorUpdates(IReadOnlyList<RommFrontend.Core.Emulators.EmulatorUpdate> updates)
+    {
+        var dialog = new EmulatorUpdatesDialog(updates, PopDialog, _device);
+        PushDialog(dialog);
+        return dialog;
     }
 
     /// <summary>
@@ -626,7 +686,7 @@ public partial class MainWindow : Window
         using var cts = _syncCts = new CancellationTokenSource();
         var ct = cts.Token;
         _syncing = true;
-        Tabs.SetSyncing(true);
+        RefreshSign();
         if (_svc.Library.Current?.Roms.Count is null or 0) ReloadPages();   // an empty library says it is syncing rather than asking for a sync
         try
         {
@@ -645,14 +705,14 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             StatusText.Text = "Offline – showing cached library";
-            Tabs.SetSyncing(false);
+            RefreshSign(syncing: false);
             if (!silentOnFailure) await ShowProblemAsync("Sync failed", ex.Message);
         }
         finally
         {
             _syncCts = null;
             _syncing = false;
-            Tabs.SetSyncing(false);
+            RefreshSign();
             ReloadPages();
         }
     }
@@ -697,6 +757,7 @@ public partial class MainWindow : Window
                 new("music", "Autoplay soundtracks", _svc.Settings.AutoplaySoundtrack ? "On" : "Off"),
                 new("user", "Discord status", !_svc.Presence.IsAvailable ? "Not set up" : _svc.Settings.DiscordPresence ? "On" : "Off"),
                 new("download", "Check for updates", "Version " + Core.Updates.UpdateService.CurrentVersion),
+                new("download", "Check for emulator updates", "Newer emulators and cores"),
             };
             // Only when the app knows where to send them: nothing is sent unless the player asks, and they review it first.
             var controllerRow = items.Count;
@@ -726,6 +787,7 @@ public partial class MainWindow : Window
                     break;
                 case 5: await ToggleDiscordAsync(); break;
                 case 6: await Updates.CheckAsync(askedByUser: true); break;
+                case 7: await EmulatorUpdates.CheckAllAsync(); break;
                 case >= 0:   // (-1 is Back: nothing to do; the rows that may be missing are -1 too, so they are checked for)
                     if (pick == controllerRow) await new ControllerTestFlow(_svc, this, Joysticks).RunAsync();
                     else if (feedbackRow >= 0 && pick == feedbackRow) await new ReportingFlow(_svc, this).FeedbackAsync();

@@ -124,7 +124,7 @@ public sealed class ReportingTests : IDisposable
     {
         _ = w.ShowMainMenuAsync();
         Settle();
-        Down(w, 8);   // (after Controller test)
+        Down(w, 9);   // (after the emulator updates and the Controller test)
         Press(w, InputAction.Accept);   // Send feedback
     }
 
