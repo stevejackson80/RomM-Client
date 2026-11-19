@@ -286,6 +286,19 @@ public sealed class EmulatorConfigTests : IDisposable
     }
 
     [Fact]
+    public void Xemu_can_use_Vulkan_instead_of_OpenGL()
+    {
+        Write("xemu.toml", "[display]\nrenderer = 'OPENGL'\n");
+        var s = new AppSettings();
+        s.SetOptionForPlatform("xbox", "xemu", "renderer", "vulkan");
+
+        EmulatorConfigApplier.Apply(s, Emu("xemu"), Context("xbox", 3));
+
+        Assert.Equal("'VULKAN'", new IniFile(Path.Combine(_root, "xemu.toml")).Get("display", "renderer"));
+        Assert.Equal("opengl", Emu("xemu").Options.Single(o => o.Id == "renderer").DefaultValue);
+    }
+
+    [Fact]
     public void The_values_for_the_newer_emulators_use_the_numbers_their_sources_define()
     {
         var melon = Emu("melonds").Options.ToDictionary(o => o.Id);
