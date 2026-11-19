@@ -202,6 +202,31 @@ public sealed class PageTests : IDisposable
     }
 
     [Fact]
+    public async Task The_features_page_covers_the_controller_setup_emulator_updates_and_the_report_wizard_with_their_pictures()
+    {
+        var html = await Page("/features");
+        foreach (var id in new[] { "controllers", "emulator-updates" }) Assert.Contains($"id=\"{id}\"", html);
+        foreach (var picture in new[] { "controller", "emulator-updates", "checking", "report" }) Assert.Matches($"img/screens/{picture}[^\"]*\\.png", html);   // (the file names carry a fingerprint)
+        Assert.Contains("Checking emulators", html);
+        Assert.Contains("Check for emulator updates", html);
+        Assert.Contains("Controller test", html);
+        Assert.Contains("ABCD-EFGH", html);                 // the short reference a report is given
+        Assert.Contains("Nintendo button names", html);     // Xbox, PlayStation and Nintendo
+    }
+
+    [Theory]
+    [InlineData("/download")]
+    [InlineData("/getting-started")]
+    [InlineData("/features")]
+    public async Task The_pages_that_tell_you_how_to_install_say_plainly_that_Linux_has_had_far_less_testing_and_the_controller_setup_only_Windows(string path)
+    {
+        var html = await Page(path);
+        Assert.Contains("far less testing than Windows", html);
+        Assert.Contains("controller setup", html);
+        Assert.Contains("only been tried on Windows", html);
+    }
+
+    [Fact]
     public async Task The_platforms_and_getting_started_pages_explain_the_emulators_and_the_first_steps()
     {
         var platforms = await Page("/platforms");

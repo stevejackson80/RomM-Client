@@ -8,14 +8,11 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
   When the Xbox, PlayStation 4 and 8BitDo testing on Windows is finished, update its table, paragraphs and "Last updated" line from the results.
 - [ ] **Check the release notes mention what changed since rc.1:** the controller test and controller database, the report wizard (with a short
   reference), background sync, the pad button styles (Xbox, PlayStation, Nintendo) and the collections fix.
-- [ ] **Say plainly that the controller work has only been tested on Windows** (the Linux build is made, but pad handling there is untried).
 
 ## Good additions (not blocking the release)
 
 - [ ] **A "Button style" row on the mapping screen** (Auto, Xbox, PlayStation, Nintendo), stored per pad, to fix a pad the rules in
   `Controllers/Data/padstyles.txt` get wrong (for example an Xbox-labelled 8BitDo Ultimate 2C). Held back for now.
-- [ ] **Refresh the website's Features page** for the controller test, the report wizard, background sync and collections, with a picture of the
-  controller mapping screen.
 - [ ] **Show when the last sync finished** (the "Syncing" sign's tooltip, or the menu's "Sync library" row).
 
 ## Known gaps (from `docs/CONTROLLERS.md`)
@@ -33,6 +30,9 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
   to go further (the database's mapping for pads SDL already knows would change how every emulator reads them, so it is left alone for now).
 
 ## Done
+
+- [x] The website says plainly that Linux has had far less testing (the controller setup only on Windows) on the Download, Getting started and Features pages, and the README does too.
+- [x] The Features page covers the controller screen and test, emulator updates, background sync and the problem report wizard, with new pictures.
 
 - [x] Emulator updates: a check at start-up (background), in the main menu and in a platform's options, a screen to update several at once, RetroArch cores included; the emulators' own update boxes are off.
 

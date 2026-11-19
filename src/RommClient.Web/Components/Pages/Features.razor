@@ -9,8 +9,10 @@
     <ul class="toc">
         <li><a href="/features#browse">Browse</a></li>
         <li><a href="/features#couch">Controller and keyboard</a></li>
+        <li><a href="/features#controllers">Your controller, set up</a></li>
         <li><a href="/features#play">Playing</a></li>
         <li><a href="/features#emulators">Emulators</a></li>
+        <li><a href="/features#emulator-updates">Emulator updates</a></li>
         <li><a href="/features#saves">Saves</a></li>
         <li><a href="/features#profiles">Profiles</a></li>
         <li><a href="/features#options">Game options</a></li>
@@ -34,6 +36,7 @@
                     <li>Cover art, play time, status and your rating, in step with your RomM server.</li>
                     <li><strong>Collections</strong> from RomM, including the ones you made there.</li>
                     <li>The last sync is kept, so you can still browse when the server is off.</li>
+                    <li><strong>Syncs in the background:</strong> a turning sign beside your name shows it is working, the app stays usable, and clicking the sign stops it. If part of a sync fails, the app says why.</li>
                 </ul>
             </div>
             <Shot Name="platforms" Alt="The Platforms page with consoles grouped by manufacturer." Caption="Platforms, grouped by manufacturer." />
@@ -48,7 +51,7 @@
         <div class="split reverse">
             <div class="split-text">
                 <h2>Made for a controller</h2>
-                <p>Every screen works from the sofa. The hints along the bottom change to match the controller you are holding, with Xbox or PlayStation button names, and the keyboard works just as well.</p>
+                <p>Every screen works from the sofa. The hints along the bottom change to match the controller you are holding, with Xbox, PlayStation or Nintendo button names, and the keyboard works just as well.</p>
                 <div class="table-wrap">
                     <table>
                         <thead><tr><th>Controller</th><th>Keyboard</th><th>Does</th></tr></thead>
@@ -67,6 +70,25 @@
                 </div>
             </div>
             <Shot Name="menu" Alt="The main menu opened over the home page." Caption="The menu: users, settings, updates, feedback and exit." />
+        </div>
+    </section>
+
+    <section id="controllers" class="feature">
+        <div class="split">
+            <div class="split-text">
+                <h2>Your controller, set up for each console</h2>
+                <p>Emulators are set up for the controller you are holding, so a game starts with it working. If you want a button somewhere else, the <strong>Controller</strong> screen in a platform's options shows that console's own controller on one side and your pad's buttons on the other, drawn the way they are printed on your pad: Xbox, PlayStation or Nintendo.</p>
+                <ul class="checks">
+                    <li><strong>One pad at a time:</strong> the screen shows the pad you are using, and your choices are remembered for that model of pad.</li>
+                    <li><strong>Controller test:</strong> from the menu, press every button and move every stick on any connected device and see that each one registers, then send the result with a report if something is wrong.</li>
+                    <li><strong>Pads it has not met:</strong> a controller list built into the app names pads correctly and fills in the layout for ones the system does not know.</li>
+                    <li>Works with emulators including RetroArch, Dolphin, DuckStation, PCSX2, Cemu, Azahar, PPSSPP, RPCS3, xemu, melonDS and Xenia. A few of them cannot move every control; the screen says so.</li>
+                </ul>
+                <div class="callout">
+                    <p><strong>Linux:</strong> the Linux version is built and runs, but it has had far less testing than Windows. The controller setup in particular has only been tried on Windows, with Xbox-style and PlayStation pads. If you try it on Linux, please tell us how it goes from <strong>Menu &rarr; Send feedback</strong>.</p>
+                </div>
+            </div>
+            <Shot Name="controller" Alt="The controller screen for the Super Nintendo: its controller on the left and the list of controls with the Xbox button chosen for each on the right." Caption="The controller screen: the console's controller, and the button of your pad each control uses." />
         </div>
     </section>
 
@@ -95,6 +117,26 @@
                 <p><a class="more" href="/platforms">Which emulator plays what &rarr;</a></p>
             </div>
             <Shot Name="emulator-options" Alt="The emulator options list for a PlayStation 3 game." Caption="A few settings for the emulator, chosen per system." />
+        </div>
+    </section>
+
+    <section id="emulator-updates" class="feature">
+        <div class="split">
+            <div class="split-text">
+                <h2>Emulators that stay current</h2>
+                <p>RomM Client looks for newer builds of the emulators you have, and of RetroArch's cores, so you do not have to visit each project's website. The emulators' own "an update is available" boxes are switched off, so nothing interrupts a game from the couch.</p>
+                <ul class="checks">
+                    <li><strong>At start-up, in the background:</strong> the same turning sign as a sync reads <em>Checking emulators</em>, and nothing covers the screen. A screen opens only when something is newer.</li>
+                    <li><strong>From the menu:</strong> <em>Check for emulator updates</em> looks at everything installed.</li>
+                    <li><strong>From a platform's options:</strong> <em>Check for emulator update</em> looks at what plays that platform, asks, then downloads and installs it the same way as the first time.</li>
+                    <li><strong>Choose what to update:</strong> every update is ticked; untick the ones you want to leave, then update them all at once, downloading side by side.</li>
+                    <li>An update goes over the old install and keeps your emulator settings, saves and BIOS files.</li>
+                </ul>
+            </div>
+            <Shot Name="emulator-updates" Alt="The emulator updates screen listing DuckStation, Dolphin, a RetroArch core and Cemu, each ticked, with an Update all button." Caption="Tick what to update, then update it all in one go." />
+        </div>
+        <div class="gallery">
+            <Shot Name="checking" Alt="The home page with a turning sign reading Checking emulators beside the account." Caption="The sign beside your name while the emulators are checked." />
         </div>
     </section>
 
@@ -186,9 +228,13 @@
             <div class="split-text">
                 <h2>Feedback and problem reports, on your terms</h2>
                 <p>If something goes wrong, or you just want to say something nice, you can send feedback or report a problem from the menu. You see exactly what will be sent before you choose to send it, and nothing is ever sent automatically.</p>
+                <p><strong>Report a problem</strong> is a short guided form: what it is about (and which emulator, if it is one), a one-line summary, the steps that make it happen, and an email address only if you want a reply. The app can add its log, the emulator's log and details of your controller, and shows you all of it first. When it is sent you get a short reference, such as <code>ABCD-EFGH</code>, to quote if you get in touch.</p>
                 <p><a class="more" href="/privacy">How reports are handled &rarr;</a></p>
             </div>
             <Shot Name="feedback" Alt="The feedback review screen showing the message and the information that will be sent." Caption="Review exactly what is sent, then choose." />
+        </div>
+        <div class="gallery">
+            <Shot Name="report" Alt="The first step of Report a problem: a list of what the problem is about." Caption="Report a problem, one step at a time." />
         </div>
     </section>
 </div>
