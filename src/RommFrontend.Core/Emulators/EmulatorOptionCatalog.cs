@@ -430,6 +430,27 @@ public static class EmulatorOptionCatalog
             F("keep", "Keep the aspect ratio", "Graphic", "FullscreenScaling", "0"),
             F("stretch", "Stretch to fill the screen", "Graphic", "FullscreenScaling", "1"),
         ], DefaultValue: "keep"),
+        new("volume", "Volume", "How loud the game is. Cemu's own level is low (20%); the app starts it at 100%, and the system's volume still applies.",
+        [
+            F("100", "100%", "Audio", "TVVolume", "100"), F("75", "75%", "Audio", "TVVolume", "75"),
+            F("50", "50%", "Audio", "TVVolume", "50"), F("25", "25%", "Audio", "TVVolume", "25"),
+        ], DefaultValue: "100"),
+        new("downscale", "Downscaling filter", "How the picture is made smaller when the window is smaller than the game.",
+        [
+            F("linear", "Bilinear", "Graphic", "DownscaleFilter", "0"),
+            F("bicubic", "Bicubic", "Graphic", "DownscaleFilter", "1"),
+            F("hermite", "Bicubic (Hermite)", "Graphic", "DownscaleFilter", "2"),
+            F("nearest", "Nearest (sharp pixels)", "Graphic", "DownscaleFilter", "3"),
+        ], DefaultValue: "linear"),
+        EmulatorOption.ConfigSwitch("fps", "Show the frame rate", "Shows how many pictures a second Cemu draws, in a corner of the screen.",
+            "Graphic/Overlay", "FPS", "true", "false", defaultValue: "on"),
+        new("language", "Wii U language", "The language the Wii U itself uses, which games follow when they have it.",
+        [
+            F("en", "English", "", "console_language", "1"), F("ja", "Japanese", "", "console_language", "0"), F("fr", "French", "", "console_language", "2"),
+            F("de", "German", "", "console_language", "3"), F("it", "Italian", "", "console_language", "4"), F("es", "Spanish", "", "console_language", "5"),
+            F("zh", "Chinese (simplified)", "", "console_language", "6"), F("ko", "Korean", "", "console_language", "7"), F("nl", "Dutch", "", "console_language", "8"),
+            F("pt", "Portuguese", "", "console_language", "9"), F("ru", "Russian", "", "console_language", "10"), F("zht", "Chinese (traditional)", "", "console_language", "11"),
+        ], DefaultValue: "en"),
     ];
 
     /// <summary>xemu: values in xemu.toml (strings are single-quoted, as TOML wants).</summary>

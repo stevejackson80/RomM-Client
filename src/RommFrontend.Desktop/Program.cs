@@ -14,6 +14,10 @@ internal static class Program
         // "RommFrontend --audio" opens the sound device and plays a moment of silence (a quick way to check sound support).
         if (args.Contains("--audio")) return CheckAudio();
 
+        // "RommFrontend --sdl-guids" lists the controllers with XInput off, as Cemu's SDL sees them (run by the app itself, see CemuGuidProbe).
+        if (args.Contains("--sdl-guids")) return CemuGuidProbe.Print();
+        RommFrontend.Core.Emulators.CemuControls.GuidsSeenByCemu = CemuGuidProbe.Guids;
+
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;
     }

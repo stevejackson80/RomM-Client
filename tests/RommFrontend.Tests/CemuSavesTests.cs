@@ -179,7 +179,7 @@ public sealed class CemuSavesTests : IDisposable
     }
 
     [Fact]
-    public void An_existing_settings_file_is_never_changed()
+    public void An_existing_settings_file_keeps_everything_but_a_missing_sound_device()
     {
         var ctx = Context();
         var portable = Path.Combine(ctx.InstallDir, "portable");
@@ -189,6 +189,9 @@ public sealed class CemuSavesTests : IDisposable
         EmulatorCatalog.ById("cemu")!.Configure!(ctx);
         EmulatorCatalog.ById("cemu")!.Configure!(ctx);
 
-        Assert.Equal("<content><check_update>true</check_update><language>1</language></content>", File.ReadAllText(CemuSetup.SettingsFile(portable)));
+        var root = System.Xml.Linq.XDocument.Load(CemuSetup.SettingsFile(portable)).Root!;
+        Assert.Equal("true", root.Element("check_update")!.Value);   // the player's own settings stay
+        Assert.Equal("1", root.Element("language")!.Value);
+        Assert.Equal("default", root.Element("Audio")!.Element("TVDevice")!.Value);
     }
 }

@@ -31,8 +31,8 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
   exactly, is given that mapping in the app and in every emulator it starts (`SDL_GAMECONTROLLERCONFIG_FILE`). Pads SDL already knows are never
   touched. Still to do: try it in the emulators with a real unmapped pad (so far only checked in the app, with a virtual joystick), and decide whether
   to go further (the database's mapping for pads SDL already knows would change how every emulator reads them, so it is left alone for now).
-- [ ] **Cemu (Wii U) controller mapping.** Not started: needs a profile Cemu wrote itself after a pad was mapped once in its own settings
-  (`controllerProfiles/controller0.xml`, from the Cemu folder), with the pad's type noted.
+- [ ] **Cemu (Wii U)**: the keys, the pad profile (rewritten for the pad in use at every launch), sound on the default device and extra options are
+  written (on branch `fix/cemu-keys-from-server`). Still to do: play a game through with a real pad and check the sound, and try a pad that is not a PS4.
 
 ## Done
 

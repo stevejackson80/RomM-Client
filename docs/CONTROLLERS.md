@@ -24,7 +24,7 @@ file is written) but has not been tried in the emulator.
 | **PCSX2** | PlayStation 2 | buttons, D-pad, triggers, both sticks | nothing | no |
 | **Azahar** | 3DS | buttons, D-pad, triggers (ZL/ZR) | one direction of a stick (a whole stick can be swapped) | no |
 | **Xenia Canary** | Xbox 360 | buttons, D-pad, triggers, both sticks | nothing | no |
-| **Cemu** | Wii U | nothing yet | everything | no |
+| **Cemu** | Wii U | buttons, D-pad, triggers, both sticks | nothing known (not yet played) | no |
 
 ## How each one is done
 
@@ -49,8 +49,7 @@ file is written) but has not been tried in the emulator.
   direction at a time.
 - **Xenia Canary**: it cannot remap itself. With a changed control it is switched to its SDL input and given SDL's mapping line for the
   pad, rewritten to move the control (`SDL_GAMECONTROLLERCONFIG`). With nothing changed it keeps reading Xbox-style pads through XInput.
-- **Cemu**: not done. Cemu's profile (`controllerProfiles/controller0.xml`) needs every control mapped and how triggers are encoded is
-  not confirmed. Needed: a profile Cemu wrote itself after mapping a pad once in its own settings.
+- **Cemu**: player 1's profile (`controllerProfiles/controller0.xml`) is rewritten at every launch for the pad in use, as a Wii U Pro Controller, rumble on. Cemu's SDL input names a pad by an exact GUID, and Cemu's SDL makes a different one from this app's for an Xbox-style pad (an 8BitDo Ultimate: `0300f53e…7200` in Cemu, `0300fa67…7801` here: Cemu reads it through the raw HID driver, the app through XInput). So the app runs itself with `SDL_XINPUT_ENABLED=0` (`RommFrontend --sdl-guids`) to see the GUID the HID driver gives, and the profile lists every GUID the pad may have (the driver tag `7200` is added where the HID GUID has none), each as its own `<controller>` (the ones not connected are ignored). An Xbox-style pad on Windows also gets Cemu's XInput input (no GUID; its Y axis is the opposite way to SDL's). Cemu's own Discord presence is switched off. Not yet played with a real game.
 
 ## The controller screen and the controller test
 
