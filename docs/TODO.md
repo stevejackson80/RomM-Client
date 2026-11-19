@@ -19,7 +19,7 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 - [ ] PPSSPP on Linux, and PPSSPP with a pad that is neither Xbox-style nor PlayStation.
 - [ ] melonDS cannot bind triggers or sticks as DS buttons.
 - [ ] Azahar sticks cannot be changed one direction at a time; xemu cannot move a stick or trigger to another axis.
-- [ ] DuckStation, PCSX2, Azahar and Xenia still need a game played through with a real pad.
+- [ ] PCSX2, Azahar and Xenia still need a game played through with a real pad.
 
 ## In progress
 
