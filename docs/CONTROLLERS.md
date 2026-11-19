@@ -5,7 +5,7 @@ platform's controller onto any control of their pad. This page records, emulator
 checked in a real game. **Keep it up to date: change it in the same pull request as any change to how an emulator is configured from the
 screen.** The how-to-use description is in the README ("Controller setup").
 
-Last updated: 2026-11-16 (the mapping screen now shows only the platform's controller; the controller test was added; it now looks pads up in the controller database; Nintendo button style; pad button styles from padstyles.txt).
+Last updated: 2026-11-19 (Cemu done and played with an 8BitDo and a DualShock 4; the mapping screen now shows only the platform's controller; the controller test was added; it now looks pads up in the controller database; Nintendo button style; pad button styles from padstyles.txt).
 
 ## At a glance
 
@@ -24,7 +24,7 @@ file is written) but has not been tried in the emulator.
 | **PCSX2** | PlayStation 2 | buttons, D-pad, triggers, both sticks | nothing | no |
 | **Azahar** | 3DS | buttons, D-pad, triggers (ZL/ZR) | one direction of a stick (a whole stick can be swapped) | no |
 | **Xenia Canary** | Xbox 360 | buttons, D-pad, triggers, both sticks | nothing | no |
-| **Cemu** | Wii U | buttons, D-pad, triggers, both sticks | nothing known (not yet played) | no |
+| **Cemu** | Wii U | buttons, D-pad, triggers, both sticks, rumble | nothing | yes (8BitDo, DualShock 4) |
 
 ## How each one is done
 
@@ -49,7 +49,7 @@ file is written) but has not been tried in the emulator.
   direction at a time.
 - **Xenia Canary**: it cannot remap itself. With a changed control it is switched to its SDL input and given SDL's mapping line for the
   pad, rewritten to move the control (`SDL_GAMECONTROLLERCONFIG`). With nothing changed it keeps reading Xbox-style pads through XInput.
-- **Cemu**: player 1's profile (`controllerProfiles/controller0.xml`) is rewritten at every launch for the pad in use, as a Wii U Pro Controller, rumble on. Cemu's SDL input names a pad by an exact GUID, and Cemu's SDL makes a different one from this app's for an Xbox-style pad (an 8BitDo Ultimate: `0300f53e…7200` in Cemu, `0300fa67…7801` here: Cemu reads it through the raw HID driver, the app through XInput). So the app runs itself with `SDL_XINPUT_ENABLED=0` (`RommFrontend --sdl-guids`) to see the GUID the HID driver gives, and the profile lists every GUID the pad may have (the driver tag `7200` is added where the HID GUID has none), each as its own `<controller>` (the ones not connected are ignored). When that GUID cannot be found, an Xbox-style pad on Windows gets Cemu's XInput input instead (no GUID; its Y axis is the opposite way to SDL's); with it found, only SDL is used, so a pad that fails to connect shows at once. Cemu's own Discord presence is switched off. Not yet played with a real game.
+- **Cemu**: player 1's profile (`controllerProfiles/controller0.xml`) is rewritten at every launch for the pad in use, as a Wii U Pro Controller, rumble on. Cemu's SDL input names a pad by an exact GUID, and Cemu's SDL makes a different one from this app's for an Xbox-style pad (an 8BitDo Ultimate: `0300f53e…7200` in Cemu, `0300fa67…7801` here: Cemu reads it through the raw HID driver, the app through XInput). So the app runs itself with `SDL_XINPUT_ENABLED=0` (`RommFrontend --sdl-guids`) to see the GUID the HID driver gives, and the profile lists every GUID the pad may have (the driver tag `7200` is added where the HID GUID has none), each as its own `<controller>` (the ones not connected are ignored). When that GUID cannot be found, an Xbox-style pad on Windows gets Cemu's XInput input instead (no GUID; its Y axis is the opposite way to SDL's); with it found, only SDL is used, so a pad that fails to connect shows at once. Cemu's own Discord presence is switched off.
 
 ## The controller screen and the controller test
 
@@ -78,7 +78,6 @@ pad's A at the bottom, a Nintendo pad's A at the right).
 
 ## Known gaps
 
-- Cemu (above).
 - PPSSPP on Linux, and PPSSPP with a pad that is neither Xbox-style nor PlayStation.
 - melonDS cannot bind triggers or sticks, so a DS button chosen from one keeps its standard control.
 - Azahar sticks cannot be changed one direction at a time; xemu cannot move a stick or trigger to another axis.

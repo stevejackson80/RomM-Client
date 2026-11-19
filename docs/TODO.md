@@ -31,10 +31,10 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
   exactly, is given that mapping in the app and in every emulator it starts (`SDL_GAMECONTROLLERCONFIG_FILE`). Pads SDL already knows are never
   touched. Still to do: try it in the emulators with a real unmapped pad (so far only checked in the app, with a virtual joystick), and decide whether
   to go further (the database's mapping for pads SDL already knows would change how every emulator reads them, so it is left alone for now).
-- [ ] **Cemu (Wii U)**: the keys, the pad profile (rewritten for the pad in use at every launch), sound on the default device and extra options are
-  written (on branch `fix/cemu-keys-from-server`). Still to do: play a game through with a real pad and check the sound, and try a pad that is not a PS4.
 
 ## Done
+
+- [x] Cemu (Wii U): server keys, the pad profile (SDL by Cemu's own GUID, XInput as fallback), sound, rumble, Discord off and extra options (#112); played with an 8BitDo and a DualShock 4.
 
 - [x] Collections never loaded: the sign-in lacked `collections.read` (#109).
 - [x] A visible notice when part of a sync fails: the Collections page and the status line say why, and the reason is kept with the library.
