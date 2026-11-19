@@ -6,8 +6,7 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 
 - [ ] **Record the controller test results.** `docs/CONTROLLERS.md` moves an emulator to "Verified" only after a game has been played with it.
   When the Xbox, PlayStation 4 and 8BitDo testing on Windows is finished, update its table, paragraphs and "Last updated" line from the results.
-- [ ] **Check the release notes mention what changed since rc.1:** the controller test and controller database, the report wizard (with a short
-  reference), background sync, the pad button styles (Xbox, PlayStation, Nintendo) and the collections fix.
+- [ ] **Publish the 1.0.1 release with the hand-written notes** in `docs/RELEASE-NOTES-1.0.1.md` (the generated list is every pull request title, including CI and website chores, and is what the update box would show). Before cutting it, update its Linux paragraph with whichever of PCSX2, Azahar and Xenia have been played by then; create the release first with `gh release create v1.0.1 --title "RomM Client v1.0.1" --notes-file docs/RELEASE-NOTES-1.0.1.md --prerelease` (drop `--prerelease` only if told it is stable). Creating the release also creates the tag on `main`, which starts the release run, and that run keeps notes that are already there.
 
 ## Good additions (not blocking the release)
 
