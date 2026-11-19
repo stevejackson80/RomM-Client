@@ -112,7 +112,10 @@ public static class CemuControls
     internal static string Profile(GamepadInfo pad, IReadOnlyDictionary<string, PadControl> controls, EmulatorHost host, IReadOnlyList<string>? sdlGuids = null)
     {
         var sb = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<emulated_controller>\n\t<type>Wii U Pro Controller</type>\n");
-        if (UsesXInput(pad, host))
+        // XInput is the fallback for when the GUID Cemu's SDL gives the pad could not be found (only the app's own is listed): with it found,
+        // the SDL input does the work, so a pad that does not connect through SDL shows up at once instead of being covered by XInput.
+        var sdlKnown = sdlGuids is { Count: > 1 };
+        if (UsesXInput(pad, host) && !sdlKnown)
             Controller(sb, "XInput", XInputSlot(pad).ToString(), pad.DisplayName, controls, xinput: true);
         foreach (var guid in sdlGuids ?? [pad.Guid.Trim().ToLowerInvariant()])
             if (guid.Length > 0) Controller(sb, "SDLController", "0_" + guid, pad.DisplayName, controls, xinput: false);

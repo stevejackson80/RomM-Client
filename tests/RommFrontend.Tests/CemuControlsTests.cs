@@ -172,7 +172,8 @@ public sealed class CemuGuidTests
     {
         var guids = CemuControls.CemuGuids(Ultimate, [(0x2dc8, 0x3106, "0300f53ec82d00000631000000000000")]);
         var doc = XDocument.Parse(CemuControls.Profile(Ultimate, new Dictionary<string, PadControl>(), EmulatorHost.Windows, guids));
-        Assert.Equal(4, doc.Descendants("controller").Count());     // XInput and three SDL names
+        Assert.Equal(3, doc.Descendants("controller").Count());     // the three SDL names; XInput is only the fallback when Cemu's GUID is not found
+        Assert.DoesNotContain("XInput", doc.Descendants("api").Select(a => a.Value));
         Assert.Contains("0_0300f53ec82d00000631000000007200", doc.Descendants("uuid").Select(u => u.Value));
         Assert.All(doc.Descendants("rumble"), r => Assert.Equal("1", r.Value));
     }
