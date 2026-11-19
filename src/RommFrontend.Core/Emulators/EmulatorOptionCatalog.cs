@@ -456,6 +456,11 @@ public static class EmulatorOptionCatalog
     /// <summary>xemu: values in xemu.toml (strings are single-quoted, as TOML wants).</summary>
     public static readonly IReadOnlyList<EmulatorOption> Xemu =
     [
+        new("renderer", "Graphics renderer", "Which graphics system xemu draws with. Vulkan is usually faster on a recent graphics card; OpenGL is xemu's own default and works almost everywhere.",
+        [
+            F("opengl", "OpenGL", "display", "renderer", "'OPENGL'"),
+            F("vulkan", "Vulkan", "display", "renderer", "'VULKAN'"),
+        ], DefaultValue: "opengl"),
         new("scale", "Render resolution", "How sharp the game is drawn, as a multiple of the Xbox's own resolution: higher is sharper but needs a faster graphics card.",
         [
             F("1x", "1x (native)", "display.quality", "surface_scale", "1"),
