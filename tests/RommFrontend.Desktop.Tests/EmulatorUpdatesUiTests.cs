@@ -71,7 +71,7 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
         settings.SetSecret("pw");
         new SettingsStore(file).Save(settings);
         svc = AppServices.CreateAt(_root, file, null);
-        svc.UseEmulatorHttp(_http);
+        svc.UseEmulatorHttp(_http, EmulatorHost.Windows);   // the file names and download names the tests set up are Windows', on every system
         var window = new MainWindow(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(1);
