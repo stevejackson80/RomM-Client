@@ -54,9 +54,11 @@ public sealed class TabBar : Border
     /// Shows or hides a turning icon and the word "Syncing" beside the account, so the library can sync in the background without
     /// a message covering the screen. <paramref name="stage"/> (what it is doing now) is the sign's tooltip.
     /// </summary>
-    public void SetSyncing(bool on, string? stage = null)
+    public void SetSyncing(bool on, string? stage = null, string label = "Syncing")
     {
         _sync.IsVisible = on;
+        _syncLabel.Text = label;
+        _syncWhat = label;
         ToolTip.SetTip(_sync, on ? Tip(stage) : null);
         if (on) _spinTimer.Start();
         else { _spinTimer.Stop(); _spin.Angle = 0; }
@@ -71,7 +73,11 @@ public sealed class TabBar : Border
         if (_sync.IsVisible) ToolTip.SetTip(_sync, Tip(stage));
     }
 
-    private static string Tip(string? stage) => string.IsNullOrWhiteSpace(stage) ? "Syncing your library. Click to stop." : stage + "\nClick to stop.";
+    private string _syncWhat = "Syncing";
+
+    private string Tip(string? stage) => string.IsNullOrWhiteSpace(stage)
+        ? (_syncWhat == "Syncing" ? "Syncing your library. Click to stop." : _syncWhat + ". Click to stop.")
+        : stage + "\nClick to stop.";
 
     private string _accountLabel = "";
     private string? _accountPicture;

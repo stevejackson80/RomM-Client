@@ -561,6 +561,13 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
                 downloadRow = entries.Count;
                 entries.Add(new("download", $"Download {EmulatorName(needs)}", _svc.Emulators.DownloadSize(needs)));
             }
+            // One that is installed can be checked for a newer build (the main menu checks every emulator at once).
+            var updateRow = -1;
+            if (needs is { Installed: true })
+            {
+                updateRow = entries.Count;
+                entries.Add(new("download", "Check for emulator update", EmulatorName(needs)));
+            }
             var pick = await _host.ShowMenuAsync("Options", entries,
                 item.Title + " · these apply to every game here unless a game has its own choice");
             if (pick < 0) return;
@@ -572,6 +579,11 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
             if (pick == downloadRow && needs is not null)
             {
                 await DownloadEmulatorAsync(item, needs);
+                continue;
+            }
+            if (pick == updateRow)
+            {
+                await _host.EmulatorUpdates.CheckPlatformAsync(slug, item.Title);
                 continue;
             }
             if (pick == optionsRow && emulator is not null)

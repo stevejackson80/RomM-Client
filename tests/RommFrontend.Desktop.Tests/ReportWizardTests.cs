@@ -83,7 +83,7 @@ public sealed class ReportWizardTests : IDisposable
     {
         _ = w.ShowMainMenuAsync();
         Settle();
-        Press(w, Enumerable.Repeat(InputAction.Down, 9).ToArray());   // after Controller test and Send feedback
+        Press(w, Enumerable.Repeat(InputAction.Down, 10).ToArray());   // after the emulator updates, Controller test and Send feedback
         Press(w, InputAction.Accept);                                  // Report a problem
     }
 

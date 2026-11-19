@@ -25,7 +25,10 @@ public sealed class AppServices
     public AppPaths Paths { get; }
     public LibraryService Library { get; }
     public CacheService Cache { get; }
-    public EmulatorManager Emulators { get; }
+    public EmulatorManager Emulators { get; private set; }
+
+    /// <summary>Gives the emulators another web client (a test's, so that checking for emulator updates never reaches the internet).</summary>
+    internal void UseEmulatorHttp(HttpClient http, EmulatorHost? host = null) => Emulators = new EmulatorManager(Paths, Settings, host, () => _store.Save(Settings), http);
     public SaveSyncService Saves { get; }
     public PlayHistory History { get; }
     public StatsService Stats { get; }

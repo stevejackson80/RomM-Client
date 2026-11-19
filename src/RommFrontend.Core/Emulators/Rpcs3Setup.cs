@@ -73,6 +73,7 @@ public static class Rpcs3Setup
     {
         var ini = new IniFile(GuiSettingsFile(ctx));
         foreach (var key in Prompts) ini.Set("main_window", key, "false");
+        ini.Set("Meta", "checkUpdateStart", "false");   // the app checks for emulator updates itself
         ini.Save();
     }
 
