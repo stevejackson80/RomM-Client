@@ -5,7 +5,7 @@ platform's controller onto any control of their pad. This page records, emulator
 checked in a real game. **Keep it up to date: change it in the same pull request as any change to how an emulator is configured from the
 screen.** The how-to-use description is in the README ("Controller setup").
 
-Last updated: 2026-11-19 (DuckStation played with an 8BitDo and a DualShock 4; Dolphin played with an 8BitDo and a DualShock 4; Cemu done and played with an 8BitDo and a DualShock 4; the mapping screen now shows only the platform's controller; the controller test was added; it now looks pads up in the controller database; Nintendo button style; pad button styles from padstyles.txt).
+Last updated: 2026-11-19 (PCSX2 played with an 8BitDo and a DualShock 4; DuckStation played with an 8BitDo and a DualShock 4; Dolphin played with an 8BitDo and a DualShock 4; Cemu done and played with an 8BitDo and a DualShock 4; the mapping screen now shows only the platform's controller; the controller test was added; it now looks pads up in the controller database; Nintendo button style; pad button styles from padstyles.txt).
 
 ## At a glance
 
@@ -21,7 +21,7 @@ file is written) but has not been tried in the emulator.
 | **melonDS** | DS | buttons, D-pad | triggers and sticks as DS buttons | yes (8BitDo) |
 | **Dolphin** | GameCube, Wii (Remote + Nunchuk) | buttons, D-pad, triggers, both sticks | the Wii pointer is chosen separately (the Wii pointer option) | yes (8BitDo, DualShock 4) |
 | **DuckStation** | PlayStation | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4) |
-| **PCSX2** | PlayStation 2 | buttons, D-pad, triggers, both sticks | nothing | no |
+| **PCSX2** | PlayStation 2 | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4) |
 | **Azahar** | 3DS | buttons, D-pad, triggers (ZL/ZR) | one direction of a stick (a whole stick can be swapped) | no |
 | **Xenia Canary** | Xbox 360 | buttons, D-pad, triggers, both sticks | nothing | no |
 | **Cemu** | Wii U | buttons, D-pad, triggers, both sticks, rumble | nothing | yes (8BitDo, DualShock 4) |
@@ -81,7 +81,7 @@ pad's A at the bottom, a Nintendo pad's A at the right).
 - PPSSPP on Linux, and PPSSPP with a pad that is neither Xbox-style nor PlayStation.
 - melonDS cannot bind triggers or sticks, so a DS button chosen from one keeps its standard control.
 - Azahar sticks cannot be changed one direction at a time; xemu cannot move a stick or trigger to another axis.
-- PCSX2, Azahar and Xenia still need a game played through with a real pad.
+- Azahar and Xenia still need a game played through with a real pad.
 - DuckStation and PCSX2 bind the first two pads, so a choice applies to both.
 
 ## Keeping this page right
