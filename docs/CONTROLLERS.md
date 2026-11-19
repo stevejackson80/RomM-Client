@@ -5,7 +5,7 @@ platform's controller onto any control of their pad. This page records, emulator
 checked in a real game. **Keep it up to date: change it in the same pull request as any change to how an emulator is configured from the
 screen.** The how-to-use description is in the README ("Controller setup").
 
-Last updated: 2026-11-19 (PCSX2 played with an 8BitDo and a DualShock 4; DuckStation played with an 8BitDo and a DualShock 4; Dolphin played with an 8BitDo and a DualShock 4; Cemu done and played with an 8BitDo and a DualShock 4; the mapping screen now shows only the platform's controller; the controller test was added; it now looks pads up in the controller database; Nintendo button style; pad button styles from padstyles.txt).
+Last updated: 2026-11-19 (RetroArch and RPCS3 played with a DualShock 4 as well as an 8BitDo; PCSX2 played with an 8BitDo and a DualShock 4; DuckStation played with an 8BitDo and a DualShock 4; Dolphin played with an 8BitDo and a DualShock 4; Cemu done and played with an 8BitDo and a DualShock 4; the mapping screen now shows only the platform's controller; the controller test was added; it now looks pads up in the controller database; Nintendo button style; pad button styles from padstyles.txt).
 
 ## At a glance
 
@@ -14,8 +14,8 @@ file is written) but has not been tried in the emulator.
 
 | Emulator | Platforms | Remappable | Not remappable | Verified in a game |
 |---|---|---|---|---|
-| **RetroArch** | every core | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, Windows) |
-| **RPCS3** | PlayStation 3 | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo) |
+| **RetroArch** | every core | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4, Windows) |
+| **RPCS3** | PlayStation 3 | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4) |
 | **xemu** | Xbox | buttons, D-pad, stick clicks, stick inversion (switches) | moving a stick or trigger to another axis | yes (8BitDo) |
 | **PPSSPP** | PSP | buttons, D-pad, analogue stick, triggers | Windows with an Xbox-style or PlayStation pad only | yes (8BitDo, DualShock 4) |
 | **melonDS** | DS | buttons, D-pad | triggers and sticks as DS buttons | yes (8BitDo) |
