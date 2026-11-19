@@ -80,6 +80,8 @@ is shown. Only cover pictures are ever copied, and with a real library the inven
 initial-letter circles), so a real profile picture can never appear. The platform and game pictured are chosen from the library: PlayStation 3 when it has games (its options include game updates),
 otherwise the platform with the most covers. The Collections picture is made only when the library has collections; otherwise it is left as it was.
 
+Besides the pages of the app, `WebsiteScreenshots` also makes `controller` (the controller screen), `emulator-updates` (the screen that lists newer emulators), `checking` (the "Checking emulators" sign) and `report` (the first step of Report a problem). Make just those with `--filter "FullyQualifiedName~WebsiteScreenshots&(FullyQualifiedName~ControllerMapping|FullyQualifiedName~EmulatorUpdates|FullyQualifiedName~CheckingEmulators|FullyQualifiedName~ReportAProblem)"`.
+
 The tests check that every picture, script and stylesheet a page points at exists.
 
 ## The Download page

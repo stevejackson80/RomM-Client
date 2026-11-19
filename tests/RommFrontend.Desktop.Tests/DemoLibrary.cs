@@ -137,6 +137,13 @@ internal static class DemoLibrary
             ?? throw new InvalidOperationException("The real library could not be read.");
         snapshot.ServerUrl = svc.Settings.ServerUrl;
         snapshot.SyncedAt = DateTimeOffset.UtcNow.AddMinutes(-12);
+        // A game with no cover picture (a test file, something since removed from the server) would show as a grey letter tile on a picture
+        // of the app, so only games with artwork are kept.
+        var coverDir = Path.Combine(realDir, "covers");
+        var withCover = Directory.Exists(coverDir)
+            ? Directory.GetFiles(coverDir).Select(f => Path.GetFileNameWithoutExtension(f)).Where(n => int.TryParse(n, out _)).Select(int.Parse).ToHashSet()
+            : [];
+        snapshot.Roms.RemoveAll(r => !withCover.Contains(r.Id));
         Directory.CreateDirectory(Path.GetDirectoryName(svc.Paths.LibraryFile)!);
         File.WriteAllText(svc.Paths.LibraryFile, CoreJson.Serialize(snapshot));
 

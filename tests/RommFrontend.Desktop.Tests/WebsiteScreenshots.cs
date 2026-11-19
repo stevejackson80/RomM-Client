@@ -230,6 +230,80 @@ public sealed class WebsiteScreenshots
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent($$"""{"id":"{{Guid.NewGuid()}}"}""", Encoding.UTF8, "application/json") });
     }
 
+    private sealed class OnePad(RommFrontend.Core.Emulators.GamepadInfo pad) : RommFrontend.Desktop.Input.IPadProbe
+    {
+        public IReadOnlyList<RommFrontend.Core.Emulators.GamepadInfo> Attached => [pad];
+        public RommFrontend.Core.Emulators.GamepadInfo? Active => pad;
+        public IReadOnlySet<RommFrontend.Core.Controllers.PadControl> Pressed(RommFrontend.Core.Emulators.GamepadInfo p) => new HashSet<RommFrontend.Core.Controllers.PadControl>();
+        public bool NavigationEnabled { set { } }
+    }
+
+    /// <summary>The controller screen for a platform, with an Xbox pad (the platform's controller on the left, the pad's buttons chosen for it).</summary>
+    [Fact]
+    public void ControllerMapping() => Headless.Run(() =>
+    {
+        if (OutDir is null) return;
+        var svc = Demo.Value;
+        var pad = new RommFrontend.Core.Emulators.GamepadInfo("Xbox Wireless Controller", RommFrontend.Core.Emulators.GamepadFamily.Xbox, 0x045E, 0x0B12);
+        var dialog = new ControllerConfigDialog(svc, "snes", "Super Nintendo", new OnePad(pad), InputSource.Xbox, "RetroArch");
+        dialog.Handle(InputAction.Down);
+        dialog.Handle(InputAction.Down);
+        var window = new Window { Width = 1600, Height = 900, Content = new Grid { Background = Avalonia.Media.Brushes.Black, Children = { dialog } } };
+        window.Show();
+        Pause(400);
+        Directory.CreateDirectory(OutDir!);
+#pragma warning disable CS0618
+        window.CaptureRenderedFrame()?.Save(Path.Combine(OutDir!, "controller.png"));
+#pragma warning restore CS0618
+        window.Close();
+    });
+
+    /// <summary>The screen that lists the emulators with a newer build, ticked, ready to be updated.</summary>
+    [Fact]
+    public void EmulatorUpdates() => Headless.Run(() =>
+    {
+        if (OutDir is null) return;
+        var w = Open();
+        static RommFrontend.Core.Emulators.EmulatorUpdate Newer(string id, string? core, string label, int daysAgo) =>
+            new(core is null ? id : id + "/" + core, RommFrontend.Core.Emulators.EmulatorCatalog.ById(id)!, core,
+                new RommFrontend.Core.Emulators.LatestBuild("https://example.org/" + id, id + ".zip", DateTimeOffset.Now.AddDays(-daysAgo), label), DateTimeOffset.Now.AddDays(-60));
+        using var dialog = w.BeginEmulatorUpdates(
+        [
+            Newer("duckstation", null, "v0.1-10100", 3), Newer("dolphin", null, "2603", 9),
+            Newer("retroarch", "gambatte_libretro", "nightly", 1), Newer("cemu", null, "v2.6", 12),
+        ]);
+        Pause(400);
+        Shot(w, "emulator-updates");
+    });
+
+    /// <summary>The turning sign beside the account while the emulators are looked at for updates.</summary>
+    [Fact]
+    public void CheckingEmulators() => Headless.Run(() =>
+    {
+        if (OutDir is null) return;
+        var w = Open();
+        w.BeginEmulatorCheck();
+        Pause(300);
+        Shot(w, "checking");
+        w.EndEmulatorCheck();
+    });
+
+    /// <summary>The first step of "Report a problem".</summary>
+    [Fact]
+    public void ReportAProblem() => Headless.Run(() =>
+    {
+        if (OutDir is null) return;
+        var svc = Demo.Value;
+        svc.Reports = new ReportService(svc.Settings, svc.Activity, null, new HttpClient(new Accepting()))
+        {
+            ClientOverride = () => new RommClient.Contracts.ClientInfo { AppVersion = "1.0.0", Os = "Windows 11", Architecture = "X64" },
+        };
+        var w = Open();
+        _ = new ReportingFlow(svc, w).ProblemAsync();
+        Pause(400);
+        Shot(w, "report");
+    });
+
     [Fact]
     public void FeedbackReview() => Headless.Run(() =>
     {

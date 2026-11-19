@@ -30,6 +30,8 @@ install and no root, so it also works on SteamOS, where the system folders are r
 saves, emulators) is kept in `~/.local/share/RomM-Client`; to keep it somewhere else, set `ROMM_DATA_DIR` before starting it.
 Use a tool such as AppImageLauncher, or the file manager, to add it to your menu.
 
+**A note about Linux:** it is built and runs, but it has had far less testing than Windows. The controller setup (the controller screen, the controller test and what each emulator is given for your pad) has only been tried on Windows, with Xbox-style and PlayStation pads. Please report what you find (menu → Send feedback).
+
 On a Steam Deck, in desktop mode, right-click the AppImage (or its menu entry) and choose **Add to Steam** to start it from
 Game Mode.
 
