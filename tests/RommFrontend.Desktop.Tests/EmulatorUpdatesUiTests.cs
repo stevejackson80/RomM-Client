@@ -247,6 +247,36 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
     });
 
     [Fact]
+    public void Up_and_Down_scroll_the_list_while_updating_and_on_the_result() => Headless.Run(() =>
+    {
+        var updates = Enumerable.Range(0, 14).Select(i => Update("retroarch", "core" + i + "_libretro")).ToArray();
+        using var dialog = new EmulatorUpdatesDialog(updates, () => { }, InputSource.Xbox);
+        var host = new Window { Width = 1200, Height = 900, Content = dialog };
+        host.Show();
+        dialog.BeginRunning();
+        Settle();
+        var scroll = dialog.GetVisualDescendants().OfType<ScrollViewer>().First();
+        Assert.True(scroll.Extent.Height > scroll.Viewport.Height);   // there is more than fits
+
+        dialog.Handle(InputAction.Down);
+        Settle();
+        Assert.True(scroll.Offset.Y > 0);                              // while updating
+
+        dialog.Finish(updates.Select(u => new UpdateOutcome(u, null)).ToList(), stopped: false);
+        scroll.Offset = default;
+        dialog.Handle(InputAction.Down);
+        dialog.Handle(InputAction.Down);
+        Settle();
+        var down = scroll.Offset.Y;
+        Assert.True(down > 0);                                         // and on the finished list
+        dialog.Handle(InputAction.Up);
+        Settle();
+        Assert.True(scroll.Offset.Y < down);
+        Assert.False(dialog.Closed.IsCompleted);                       // scrolling is not closing
+        host.Close();
+    });
+
+    [Fact]
     public void Back_while_downloading_stops_them_and_what_was_stopped_says_so() => Headless.Run(() =>
     {
         var updates = new[] { Update("duckstation") };

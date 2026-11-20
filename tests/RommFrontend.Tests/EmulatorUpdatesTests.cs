@@ -108,6 +108,29 @@ public sealed class EmulatorUpdatesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_nightly_build_a_day_or_two_newer_is_not_an_update_because_they_are_rebuilt_every_night()
+    {
+        Install("retroarch", "retroarch.exe", Nov1);
+        var cores = Path.Combine(_root, "emulators", "retroarch", "cores");
+        Directory.CreateDirectory(cores);
+        File.WriteAllText(Path.Combine(cores, "gambatte_libretro.dll"), "old");
+        Manager().RecordInstalled("retroarch/gambatte_libretro", new DateTimeOffset(2026, 11, 10, 0, 0, 0, TimeSpan.Zero));
+        static HttpResponseMessage Dated(string when)
+        {
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([]) };
+            response.Content.Headers.LastModified = DateTimeOffset.Parse(when);
+            return response;
+        }
+        _web.Routes["HEAD https://buildbot.libretro.com/nightly/windows/x86_64/RetroArch.7z"] = _ => Dated("2026-10-30T00:00:00Z");
+        _web.Routes["HEAD https://buildbot.libretro.com/nightly/windows/x86_64/latest/gambatte_libretro.dll.zip"] = _ => Dated("2026-11-12T06:00:00Z");   // two days on
+
+        Assert.Empty((await Manager().CheckAllAsync(default)).Updates);
+
+        _web.Routes["HEAD https://buildbot.libretro.com/nightly/windows/x86_64/latest/gambatte_libretro.dll.zip"] = _ => Dated("2026-11-18T06:00:00Z");   // a week and more
+        Assert.Single((await Manager().CheckAllAsync(default)).Updates);
+    }
+
+    [Fact]
     public async Task A_RetroArch_core_is_checked_by_its_files_date_on_the_build_server()
     {
         Install("retroarch", "retroarch.exe", Nov1);

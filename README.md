@@ -67,7 +67,7 @@ then, the menu says so and when to try again, rather than blaming your connectio
 3. Pick a platform, then a game, and press **A**. If the platform's emulator is missing you are asked
    before anything is downloaded; it is then installed and configured automatically. The app looks for newer emulators (and RetroArch
    cores) itself at start-up (a "Checking emulators" sign shows), from the menu and from a platform's options, and updates them in place
-   with their settings and saves kept; the emulators' own update boxes are switched off.
+   with their settings and saves kept; the emulators' own update boxes are switched off. RetroArch and its cores are the libretro *nightly* builds, which are rebuilt every night, so they are offered again only once a week newer than your copy.
 4. BIOS/firmware the server holds for the platform is downloaded as needed, and the ROM is cached.
    Cached games launch with no network.
 5. While a game runs this window stays where it is, under a full-window **Now playing** screen: the game's cover (a letter tile until

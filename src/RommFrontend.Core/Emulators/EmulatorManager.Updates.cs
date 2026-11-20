@@ -118,6 +118,9 @@ public sealed partial class EmulatorManager
         return targets;
     }
 
+    /// <summary>How much newer than the install a nightly build has to be to be offered: they are rebuilt every night, changed or not.</summary>
+    internal static readonly TimeSpan NightlyGrace = TimeSpan.FromDays(7);
+
     /// <summary>Looks for newer builds of everything installed.</summary>
     public Task<UpdateCheckResult> CheckAllAsync(CancellationToken ct) => CheckAsync(InstalledTargets(), ct);
 
@@ -138,7 +141,10 @@ public sealed partial class EmulatorManager
                 DownloadSource source = core is null ? e.SourceFor(Host) : new DirectUrl(CoreDownloadUrl(Host, core));
                 var build = await source.ResolveBuildAsync(Http, ct);
                 var installed = InstalledAt(e, core);
-                if (build.Published is { } published && published > installed)
+                // RetroArch's nightly builds are rebuilt every night whether or not anything changed, so a nightly only counts as an update once it
+                // is a week newer than the install; otherwise every start-up would offer the same cores again.
+                var grace = source is DirectUrl { Url: var url } && url.Contains("/nightly/", StringComparison.Ordinal) ? NightlyGrace : TimeSpan.Zero;
+                if (build.Published is { } published && published > installed + grace)
                     lock (found) found.Add(new EmulatorUpdate(core is null ? e.Id : CoreKey(e, core), e, core, build, installed));
             }
             catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException or IOException or TaskCanceledException && !ct.IsCancellationRequested)
