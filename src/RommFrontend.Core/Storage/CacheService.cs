@@ -160,7 +160,8 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
         return (candidates.Count > 0 ? candidates : files).OrderByDescending(f => new FileInfo(f).Length).FirstOrDefault() ?? content;
     }
 
-    public static void ExtractArchive(string archive, string destination, CancellationToken ct = default)
+    /// <summary>Unpacks an archive. With <paramref name="include"/> only the entries it accepts (by their path in the archive) are written.</summary>
+    public static void ExtractArchive(string archive, string destination, CancellationToken ct = default, Func<string, bool>? include = null)
     {
         Directory.CreateDirectory(destination);
         // A .tar.xz (Xenia's Linux package) is a tar wrapped in XZ, which the archive reader can't open directly: unwrap it first.
@@ -172,7 +173,7 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
                 using (var xz = new SharpCompress.Compressors.Xz.XZStream(File.OpenRead(archive)))
                 using (var output = File.Create(tar))
                     xz.CopyTo(output);
-                ExtractArchive(tar, destination, ct);
+                ExtractArchive(tar, destination, ct, include);
             }
             finally { try { File.Delete(tar); } catch { } }
             return;
@@ -199,13 +200,13 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
             while (reader.MoveToNextEntry())
             {
                 ct.ThrowIfCancellationRequested();
-                if (reader.Entry.IsDirectory) continue;
+                if (reader.Entry.IsDirectory || (include is not null && !include(reader.Entry.Key!))) continue;
                 reader.WriteEntryToFile(Target(reader.Entry.Key!), options);
             }
         }
         else
         {
-            foreach (var entry in a.Entries.Where(e => !e.IsDirectory))
+            foreach (var entry in a.Entries.Where(e => !e.IsDirectory && (include is null || include(e.Key!))))
             {
                 ct.ThrowIfCancellationRequested();
                 entry.WriteToFile(Target(entry.Key!), options);

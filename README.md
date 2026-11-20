@@ -166,6 +166,13 @@ inside its own install folder, so nothing is written to your home folder.
 | PSP | PPSSPP |
 | NES, SNES, N64, GB/GBC/GBA, Genesis/SMS/Game Gear/Sega CD, 32X, Saturn, Dreamcast, Atari, Lynx, Jaguar, PC Engine, Neo Geo, arcade, 3DO, WonderSwan, and more | RetroArch + libretro core |
 
+**Which builds are installed.** Always each project's own release channel, never a nightly or preview build: RetroArch and its cores come from
+libretro's **stable** release (its cores come in one archive of about 230 MB, kept after the first download so each further core is just unpacked);
+PCSX2, PPSSPP, melonDS, Azahar, Cemu and xemu from the project's latest GitHub release that is not marked a pre-release; Dolphin from its beta
+channel; DuckStation from its `latest` release (its `preview` builds are not used). RPCS3 and Xenia Canary publish only continuous builds and have no
+stable release, so their newest published build is used. RetroArch installed before the stable builds were used is offered an update once, to move over.
+
+
 Add or change emulators in `Core/Emulators/EmulatorCatalog.cs` and platform aliases in `PlatformCatalog.cs`.
 PS3 games are usually kept on the server as one ZIP holding the game's folders; the app unpacks it once (removing the ZIP) and
 starts RPCS3 on the game folder (ISO and PlayStation Store folders work too). Player 1 is mapped to the connected controller

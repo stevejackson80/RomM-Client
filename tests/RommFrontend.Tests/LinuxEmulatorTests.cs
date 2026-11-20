@@ -149,8 +149,8 @@ public sealed class LinuxEmulatorTests : IDisposable
         Assert.Equal("AppRun", ra.ExeNameFor(EmulatorHost.Linux));
         Assert.Equal("RetroArch-Linux-x86_64.AppImage", ra.Linux!.AppImage);
         Assert.Equal("retroarch.exe", ra.ExeNameFor(EmulatorHost.Windows));
-        Assert.Equal("https://buildbot.libretro.com/nightly/linux/x86_64/RetroArch.7z", ((DirectUrl)ra.SourceFor(EmulatorHost.Linux)).Url);
-        Assert.Equal("https://buildbot.libretro.com/nightly/windows/x86_64/RetroArch.7z", ((DirectUrl)ra.SourceFor(EmulatorHost.Windows)).Url);
+        Assert.Equal(new LibretroStable("linux"), ra.SourceFor(EmulatorHost.Linux));   // libretro's stable release, not the nightly build
+        Assert.Equal(new LibretroStable("windows"), ra.SourceFor(EmulatorHost.Windows));
         Assert.Equal("~190 MB", ra.ApproxSizeFor(EmulatorHost.Linux));
     }
 
@@ -159,10 +159,10 @@ public sealed class LinuxEmulatorTests : IDisposable
     [Fact]
     public void Cores_come_from_the_matching_buildbot_folder_with_the_right_extension()
     {
-        Assert.Equal("https://buildbot.libretro.com/nightly/linux/x86_64/latest/mesen_libretro.so.zip",
-            EmulatorManager.CoreDownloadUrl(EmulatorHost.Linux, "mesen_libretro"));
-        Assert.Equal("https://buildbot.libretro.com/nightly/windows/x86_64/latest/mesen_libretro.dll.zip",
-            EmulatorManager.CoreDownloadUrl(EmulatorHost.Windows, "mesen_libretro"));
+        Assert.Equal("linux", EmulatorHost.Linux.BuildbotFolder);
+        Assert.Equal("windows", EmulatorHost.Windows.BuildbotFolder);
+        Assert.Equal("so", EmulatorHost.Linux.LibraryExtension);
+        Assert.Equal("dll", EmulatorHost.Windows.LibraryExtension);
     }
 
     [Fact]

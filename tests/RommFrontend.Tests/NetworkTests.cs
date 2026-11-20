@@ -42,32 +42,19 @@ public sealed class NetworkTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task Every_retroarch_core_exists_on_the_buildbot()
+    public async Task The_stable_RetroArch_and_its_cores_exist_on_the_buildbot_for_both_systems()
     {
         if (!Enabled) return;
         using var http = new HttpClient();
-        foreach (var core in PlatformCatalog.RetroArchCores.Values.Distinct())
-        {
-            using var head = await http.SendAsync(new HttpRequestMessage(HttpMethod.Head,
-                $"https://buildbot.libretro.com/nightly/windows/x86_64/latest/{core}.dll.zip"));
-            output.WriteLine($"{core}: {(int)head.StatusCode}");
-            Assert.True(head.IsSuccessStatusCode, core);
-        }
-    }
-
-    [Fact]
-    public async Task Every_retroarch_core_and_the_linux_package_exist_on_the_buildbot_for_linux()
-    {
-        if (!Enabled) return;
-        using var http = new HttpClient();
-        var urls = PlatformCatalog.RetroArchCores.Values.Distinct().Select(core => EmulatorManager.CoreDownloadUrl(EmulatorHost.Linux, core))
-            .Append(((DirectUrl)EmulatorCatalog.RetroArch.SourceFor(EmulatorHost.Linux)).Url);
-        foreach (var url in urls)
-        {
-            using var head = await http.SendAsync(new HttpRequestMessage(HttpMethod.Head, url));
-            output.WriteLine($"{url}: {(int)head.StatusCode}");
-            Assert.True(head.IsSuccessStatusCode, url);
-        }
+        var version = await LibretroStable.LatestVersionAsync(http, default);
+        output.WriteLine("latest stable: " + version);
+        foreach (var folder in new[] { "windows", "linux" })
+            foreach (var file in new[] { "RetroArch.7z", "RetroArch_cores.7z" })
+            {
+                var build = await new LibretroStable(folder, file).ResolveBuildAsync(http, default);
+                output.WriteLine($"{build.Url}: {build.Published}");
+                Assert.NotNull(build.Published);   // the file is there (the date is its Last-Modified)
+            }
     }
 
     [Fact]

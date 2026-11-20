@@ -45,6 +45,7 @@ public sealed class EmulatorUpdatesDialog : ContentControl, IInputHandler, IDisp
     private readonly TaskCompletionSource<bool> _choice = new();
     private readonly TaskCompletionSource _closed = new();
     private Mode _mode = Mode.Choose;
+    private readonly ScrollViewer _scroll;
     private int _index;
     private bool _disposed;
 
@@ -84,7 +85,7 @@ public sealed class EmulatorUpdatesDialog : ContentControl, IInputHandler, IDisp
         _legend = new HintBar { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0), Children = { _go, _later } };
-        var scroll = new ScrollViewer
+        _scroll = new ScrollViewer
         {
             Content = list, MaxHeight = 460, Margin = new Thickness(0, 4, 0, 0),
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
@@ -93,7 +94,7 @@ public sealed class EmulatorUpdatesDialog : ContentControl, IInputHandler, IDisp
         Content = new Border
         {
             Background = Palette.Panel, CornerRadius = new CornerRadius(12), Padding = new Thickness(40, 32, 40, 28), MinWidth = 760, MaxWidth = 1000,
-            Child = new StackPanel { Children = { _title, _summary, scroll, buttons, _legend } },
+            Child = new StackPanel { Children = { _title, _summary, _scroll, buttons, _legend } },
         };
         Highlight();
         RenderLegend();
@@ -232,6 +233,13 @@ public sealed class EmulatorUpdatesDialog : ContentControl, IInputHandler, IDisp
         RenderLegend();
     }
 
+    /// <summary>Up and Down move the list a row at a time while no row is being chosen (while updating, and on the result), as a mouse wheel would.</summary>
+    private void ScrollList(InputAction action)
+    {
+        var by = action == InputAction.Up ? -86 : action == InputAction.Down ? 86 : 0;
+        if (by != 0) _scroll.Offset = new Vector(0, Math.Max(0, _scroll.Offset.Y + by));
+    }
+
     public bool Handle(InputAction action)
     {
         switch (_mode)
@@ -257,9 +265,11 @@ public sealed class EmulatorUpdatesDialog : ContentControl, IInputHandler, IDisp
                 break;
             case Mode.Running:
                 if (action == InputAction.Back) _cts.Cancel();
+                else ScrollList(action);
                 break;
             default:
                 if (action is InputAction.Accept or InputAction.Back) _closed.TrySetResult();
+                else ScrollList(action);
                 break;
         }
         return true;   // modal: swallow everything
