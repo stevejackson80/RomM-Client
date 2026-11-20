@@ -16,7 +16,7 @@ public sealed class RetroArchControlsTests : IDisposable
         PlatformSlug = "genesis", BiosFiles = [], Paths = new AppPaths(_root), Host = host, Gamepad = pad,
     };
 
-    private static readonly GamepadInfo EightBitDo = new("XInput Controller", GamepadFamily.Xbox, 0x2DC8, 0x3106);
+    private static readonly GamepadInfo EightBitDo = new("XInput Controller", GamepadFamily.Xbox, 0x2DC8, 0x3106, JoystickIndex: 1);
 
     [Fact]
     public void The_profile_is_for_the_sdl2_driver_and_names_the_exact_pad()
@@ -53,6 +53,7 @@ public sealed class RetroArchControlsTests : IDisposable
         Assert.Contains("input_player1_b_btn = \"0\"", text);
         Assert.Contains("input_player1_l2_axis = \"+4\"", text);
         Assert.Contains("input_menu_toggle_btn = \"5\"", text);
+        Assert.Contains("input_player1_joypad_index = \"1\"", text);   // not the first joystick (vJoy, another pad)
     }
 
     [Fact]

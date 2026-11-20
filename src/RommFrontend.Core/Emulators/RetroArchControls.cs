@@ -78,6 +78,9 @@ public static class RetroArchControls
         cfg.Set("input_joypad_driver", JoypadDriver);
         if (ctx.Gamepad is null) { cfg.Set("input_autodetect_enable", "true"); return; }
         cfg.Set("input_autodetect_enable", "false");
+        // Player 1 reads the first joystick unless told otherwise, and virtual devices (vJoy) or another connected pad can be first.
+        // The SDL2 driver numbers joysticks the way this app does.
+        cfg.Set("input_player1_joypad_index", (ctx.Gamepad.JoystickIndex >= 0 ? ctx.Gamepad.JoystickIndex : 0).ToString());
         foreach (var (stem, kind, value) in Binds(ctx.PlatformSlug, ctx.Controls))
             cfg.Set(stem == "menu_toggle" ? $"input_{stem}_{kind}" : $"input_player1_{stem}_{kind}", value);
     }
