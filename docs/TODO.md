@@ -19,15 +19,12 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 - [ ] Azahar sticks cannot be changed one direction at a time; xemu cannot move a stick or trigger to another axis.
 - [ ] Azahar does not open a window while a Bluetooth Nintendo (N64) pad is connected: SDL stalls listing it. Switching the pad off fixes it; a way to start Azahar without waiting on it is not found (turning off SDL's HID driver works but loses PlayStation pads).
 
-## In progress
-
-- [ ] **Controller database for the emulators.** First version done: a pad SDL does not know as a gamepad, but the bundled SDL_GameControllerDB lists
-  exactly, is given that mapping in the app and in every emulator it starts (`SDL_GAMECONTROLLERCONFIG_FILE`). Pads SDL already knows are never
-  touched. Still to do: try it in the emulators with a real unmapped pad (so far only checked in the app, with a virtual joystick), and decide whether
-  to go further (the database's mapping for pads SDL already knows would change how every emulator reads them, so it is left alone for now).
-
 ## Done
 
+- [x] **Controller database for the emulators** (first version, done): a pad SDL does not know as a gamepad, but the bundled SDL_GameControllerDB lists
+  exactly, is given that mapping in the app and in every emulator it starts (`SDL_GAMECONTROLLERCONFIG_FILE`). Pads SDL already knows are never
+  touched. Not yet tried in an emulator with a real unmapped pad (only checked in the app, with a virtual joystick; no such pad to hand). Open: whether
+  to go further (the database's mapping for pads SDL already knows would change how every emulator reads them, so it is left alone for now).
 - [x] xemu has a *Graphics renderer* option (OpenGL or Vulkan) (#118); xemu, Xenia, Azahar, PCSX2, DuckStation, RetroArch and RPCS3 played with an 8BitDo and a DualShock 4 (#116, #117).
 - [x] rc.8 checked: the xemu renderer option (Vulkan) sticks, and no emulator shows its own "update available" box after updating and restarting the client.
 - [x] Hand-written release notes for 1.0.1, and how to publish them (#115).
