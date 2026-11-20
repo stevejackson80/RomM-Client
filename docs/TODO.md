@@ -6,13 +6,8 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 
 - [ ] **Publish the 1.0.1 release with the hand-written notes** in `docs/RELEASE-NOTES-1.0.1.md` (the generated list is every pull request title, including CI and website chores, and is what the update box would show). Everything else is tested; create the release first with `gh release create v1.0.1 --title "RomM Client v1.0.1" --notes-file docs/RELEASE-NOTES-1.0.1.md --prerelease` (drop `--prerelease` only if told it is stable). Creating the release also creates the tag on `main`, which starts the release run, and that run keeps notes that are already there.
 
-## Good additions (not blocking the release)
-
-- [ ] **A "Button style" row on the mapping screen** (Auto, Xbox, PlayStation, Nintendo), stored per pad, to fix a pad the rules in
-  `Controllers/Data/padstyles.txt` get wrong (for example an Xbox-labelled 8BitDo Ultimate 2C). Held back for now.
-- [ ] **Show when the last sync finished** (the "Syncing" sign's tooltip, or the menu's "Sync library" row).
-
 ## Known gaps (from `docs/CONTROLLERS.md`)
+
 
 - [ ] PPSSPP on Linux, and PPSSPP with a pad that is neither Xbox-style nor PlayStation.
 - [ ] melonDS cannot bind triggers or sticks as DS buttons.
@@ -21,6 +16,8 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 
 ## Done
 
+- [x] A "Button style" row on the Controller screen (Auto, Xbox, PlayStation, Nintendo), stored per pad, for a pad the rules in `padstyles.txt` get wrong (#120).
+- [x] The time of the last sync shows beside "Sync library" in the main menu (it already did; the item was out of date).
 - [x] **Controller database for the emulators** (first version, done): a pad SDL does not know as a gamepad, but the bundled SDL_GameControllerDB lists
   exactly, is given that mapping in the app and in every emulator it starts (`SDL_GAMECONTROLLERCONFIG_FILE`). Pads SDL already knows are never
   touched. Not yet tried in an emulator with a real unmapped pad (only checked in the app, with a virtual joystick; no such pad to hand). Open: whether
