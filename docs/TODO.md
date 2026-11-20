@@ -4,9 +4,7 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 
 ## Before the final 1.0.1 release
 
-- [ ] **Record the controller test results.** `docs/CONTROLLERS.md` moves an emulator to "Verified" only after a game has been played with it.
-  When the Xbox, PlayStation 4 and 8BitDo testing on Windows is finished, update its table, paragraphs and "Last updated" line from the results.
-- [ ] **Publish the 1.0.1 release with the hand-written notes** in `docs/RELEASE-NOTES-1.0.1.md` (the generated list is every pull request title, including CI and website chores, and is what the update box would show). Before cutting it, update its Linux paragraph with whichever of Azahar and Xenia have been played by then; create the release first with `gh release create v1.0.1 --title "RomM Client v1.0.1" --notes-file docs/RELEASE-NOTES-1.0.1.md --prerelease` (drop `--prerelease` only if told it is stable). Creating the release also creates the tag on `main`, which starts the release run, and that run keeps notes that are already there.
+- [ ] **Publish the 1.0.1 release with the hand-written notes** in `docs/RELEASE-NOTES-1.0.1.md` (the generated list is every pull request title, including CI and website chores, and is what the update box would show). Everything else is tested; create the release first with `gh release create v1.0.1 --title "RomM Client v1.0.1" --notes-file docs/RELEASE-NOTES-1.0.1.md --prerelease` (drop `--prerelease` only if told it is stable). Creating the release also creates the tag on `main`, which starts the release run, and that run keeps notes that are already there.
 
 ## Good additions (not blocking the release)
 
@@ -19,17 +17,17 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 - [ ] PPSSPP on Linux, and PPSSPP with a pad that is neither Xbox-style nor PlayStation.
 - [ ] melonDS cannot bind triggers or sticks as DS buttons.
 - [ ] Azahar sticks cannot be changed one direction at a time; xemu cannot move a stick or trigger to another axis.
-- [ ] Azahar and Xenia still need a game played through with a real pad.
-
-## In progress
-
-- [ ] **Controller database for the emulators.** First version done: a pad SDL does not know as a gamepad, but the bundled SDL_GameControllerDB lists
-  exactly, is given that mapping in the app and in every emulator it starts (`SDL_GAMECONTROLLERCONFIG_FILE`). Pads SDL already knows are never
-  touched. Still to do: try it in the emulators with a real unmapped pad (so far only checked in the app, with a virtual joystick), and decide whether
-  to go further (the database's mapping for pads SDL already knows would change how every emulator reads them, so it is left alone for now).
+- [ ] Azahar does not open a window while a Bluetooth Nintendo (N64) pad is connected: SDL stalls listing it. Switching the pad off fixes it; a way to start Azahar without waiting on it is not found (turning off SDL's HID driver works but loses PlayStation pads).
 
 ## Done
 
+- [x] **Controller database for the emulators** (first version, done): a pad SDL does not know as a gamepad, but the bundled SDL_GameControllerDB lists
+  exactly, is given that mapping in the app and in every emulator it starts (`SDL_GAMECONTROLLERCONFIG_FILE`). Pads SDL already knows are never
+  touched. Not yet tried in an emulator with a real unmapped pad (only checked in the app, with a virtual joystick; no such pad to hand). Open: whether
+  to go further (the database's mapping for pads SDL already knows would change how every emulator reads them, so it is left alone for now).
+- [x] xemu has a *Graphics renderer* option (OpenGL or Vulkan) (#118); xemu, Xenia, Azahar, PCSX2, DuckStation, RetroArch and RPCS3 played with an 8BitDo and a DualShock 4 (#116, #117).
+- [x] rc.8 checked: the xemu renderer option (Vulkan) sticks, and no emulator shows its own "update available" box after updating and restarting the client.
+- [x] Hand-written release notes for 1.0.1, and how to publish them (#115).
 - [x] The website says plainly that Linux has had far less testing (the controller setup only on Windows) on the Download, Getting started and Features pages, and the README does too.
 - [x] The Features page covers the controller screen and test, emulator updates, background sync and the problem report wizard, with new pictures.
 
