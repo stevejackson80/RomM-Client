@@ -136,8 +136,11 @@ public sealed class ControllerMapTests : IDisposable
         var settings = new AppSettings();
         settings.SetControllerChoice(Pad.Key, Pad.Name, "snes", "a", PadControl.North);
         var ctx = Context("snes", settings);
-        RetroArchControls.Apply(ctx);
-        Assert.Contains("input_a_btn = \"3\"", File.ReadAllText(RetroArchControls.ProfilePath(ctx)));
+        var path = Path.Combine(ctx.InstallDir, "retroarch.cfg");
+        var cfg = new FlatCfg(path);
+        RetroArchControls.Apply(ctx, cfg);
+        cfg.Save();
+        Assert.Contains("input_player1_a_btn = \"3\"", File.ReadAllText(path));
     }
 
     // ------------------------------------------------------------------ RPCS3

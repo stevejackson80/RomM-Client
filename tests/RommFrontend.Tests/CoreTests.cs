@@ -204,7 +204,7 @@ public sealed class RetroArchConfigTests
             Assert.DoesNotContain("wasapi", cfg);
             Assert.Contains("audio_sync = \"true\"", cfg);
             Assert.Contains("audio_enable = \"true\"", cfg);
-            Assert.Contains("input_joypad_driver = \"sdl3\"", cfg);
+            Assert.Contains("input_joypad_driver = \"sdl2\"", cfg);
         }
         finally { try { Directory.Delete(root, true); } catch { } }
     }
