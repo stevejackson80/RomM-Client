@@ -270,7 +270,7 @@ public sealed class WebsiteScreenshots
         using var dialog = w.BeginEmulatorUpdates(
         [
             Newer("duckstation", null, "v0.1-10100", 3), Newer("dolphin", null, "2603", 9),
-            Newer("retroarch", "gambatte_libretro", "nightly", 1), Newer("cemu", null, "v2.6", 12),
+            Newer("retroarch", "gambatte_libretro", "v1.22.2", 1), Newer("cemu", null, "v2.6", 12),
         ]);
         Pause(400);
         Shot(w, "emulator-updates");

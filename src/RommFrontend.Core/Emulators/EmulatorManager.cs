@@ -69,13 +69,19 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     }
 
     /// <summary>
-    /// How much has to be downloaded for this requirement, in words: the emulator's size, or a few MB when RetroArch is already
-    /// installed and only the platform's core is missing.
+    /// How much has to be downloaded for this requirement, in words: the emulator's size. For RetroArch's cores, which come in one large
+    /// archive of the stable release (kept once it is here), the size of that unless it has already been downloaded.
     /// </summary>
-    public string DownloadSize(EmulatorRequirement req) =>
-        req.Emulator.IsRetroArch && FindExe(req.Emulator) is not null && req.Core is not null
-            ? "a few MB"
-            : req.Emulator.ApproxSizeFor(Host);
+    public string DownloadSize(EmulatorRequirement req)
+    {
+        if (!req.Emulator.IsRetroArch || req.Core is null) return req.Emulator.ApproxSizeFor(Host);
+        var cached = Directory.Exists(CoresCache) && Directory.EnumerateFiles(CoresCache, $"*-{Host.BuildbotFolder}-RetroArch_cores.7z").Any();
+        var frontendHere = FindExe(req.Emulator) is not null;
+        return cached ? (frontendHere ? "a few MB" : req.Emulator.ApproxSizeFor(Host))
+            : frontendHere ? "~230 MB, all of RetroArch's cores, kept for the next one" : $"{req.Emulator.ApproxSizeFor(Host)} and ~230 MB of cores, kept for the next one";
+    }
+
+    private string CoresCache => Path.Combine(paths.Emulators, ".cores");
 
     public async Task InstallAsync(EmulatorRequirement req, IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
     {
@@ -92,6 +98,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
             if (FindExe(e) is not { } installed)
                 throw new InvalidOperationException($"{e.Name} was installed but {e.ExeNameFor(Host)} was not found in the package.");
             MakeExecutable(installed);
+            MarkStable(e);
             RecordInstalled(e.Id);
 
             if (e.IsRetroArch)
@@ -100,11 +107,48 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         }
 
         if (req.Core is { } core && !File.Exists(CorePath(e, core)))
+            await InstallCoresAsync(e, [core], progress, ct);
+    }
+
+    /// <summary>
+    /// Puts RetroArch cores in place from libretro's stable release. The stable build keeps all of a release's cores in one big archive
+    /// (there is no stable download of a single core), so it is downloaded once and kept, and just the cores wanted are unpacked from it.
+    /// </summary>
+    private async Task InstallCoresAsync(EmulatorDefinition e, IReadOnlyCollection<string> cores, IProgress<(string, double)>? progress, CancellationToken ct)
+    {
+        progress?.Report(("Locating the RetroArch cores…", double.NaN));
+        var build = await new LibretroStable(Host.BuildbotFolder, "RetroArch_cores.7z").ResolveBuildAsync(Http, ct);
+        var cache = CoresCache;
+        var archive = Path.Combine(cache, $"{build.Label}-{Host.BuildbotFolder}-{build.FileName}");
+        if (!File.Exists(archive))
         {
-            var file = core + "." + Host.LibraryExtension + ".zip";
-            await DownloadAndExtractAsync(CoreDownloadUrl(Host, core), file, Path.Combine(dir, "cores"), $"Downloading core {core}", progress, ct, flatten: false);
-            RecordInstalled(CoreKey(e, core));
+            if (Directory.Exists(cache)) foreach (var old in Directory.GetFiles(cache)) { try { File.Delete(old); } catch (IOException) { } }   // an older release's
+            Directory.CreateDirectory(cache);
+            using var resp = await Http.GetAsync(build.Url, HttpCompletionOption.ResponseHeadersRead, ct);
+            resp.EnsureSuccessStatusCode();
+            var p = new Progress<(long done, long? total)>(x => progress?.Report(("Downloading the RetroArch cores (one large file, kept for the next one)", x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
+            await Api.HttpDownload.CopyToFileAsync(resp, archive + ".part", p, ct);
+            File.Move(archive + ".part", archive, overwrite: true);
         }
+
+        progress?.Report(("Unpacking " + (cores.Count == 1 ? cores.First() : cores.Count + " cores"), double.NaN));
+        var wanted = cores.ToDictionary(c => c + "." + Host.LibraryExtension, c => c, StringComparer.OrdinalIgnoreCase);
+        var staging = Path.Combine(paths.Downloads, "cores-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            await Task.Run(() => CacheService.ExtractArchive(archive, staging, ct, entry => wanted.ContainsKey(Path.GetFileName(entry))), ct);
+            MarkStable(e);   // before recording the cores, so they count as stable
+            foreach (var (file, core) in wanted)
+            {
+                var from = Directory.EnumerateFiles(staging, file, SearchOption.AllDirectories).FirstOrDefault()
+                    ?? throw new InvalidOperationException($"{core} is not in RetroArch's stable release {build.Label}.");
+                var to = CorePath(e, core)!;
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                File.Move(from, to, overwrite: true);
+                RecordInstalled(CoreKey(e, core));
+            }
+        }
+        finally { try { Directory.Delete(staging, true); } catch (IOException) { } }
     }
 
     /// <summary>The portable home folder that came with an unpacked AppImage, if there is one.</summary>
@@ -147,10 +191,6 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         }
         File.Delete(image);
     }
-
-    /// <summary>Where libretro publishes the latest build of a core for this system.</summary>
-    public static string CoreDownloadUrl(EmulatorHost host, string core) =>
-        $"https://buildbot.libretro.com/nightly/{host.BuildbotFolder}/x86_64/latest/{core}.{host.LibraryExtension}.zip";
 
     /// <summary>Archives don't carry the "may be run" permission through extraction; a downloaded program needs it set on Linux.</summary>
     private void MakeExecutable(string path)

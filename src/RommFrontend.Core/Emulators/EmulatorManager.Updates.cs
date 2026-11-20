@@ -76,11 +76,31 @@ public sealed partial class EmulatorManager
         }
     }
 
-    /// <summary>When the installed emulator or core was put there: what was recorded, else when its folder or file was made.</summary>
+    /// <summary>The record that RetroArch moved to libretro's stable builds: the time of the first stable install or update.</summary>
+    private const string StableKey = "retroarch#stable";
+
+    /// <summary>Notes that RetroArch is on the stable builds from now on (the first call is what counts). Call it before recording what was installed.</summary>
+    private void MarkStable(EmulatorDefinition e)
+    {
+        if (!e.IsRetroArch) return;
+        lock (RecordsLock) { if (ReadRecords().ContainsKey(StableKey)) return; }
+        RecordInstalled(StableKey);
+    }
+
+    /// <summary>
+    /// When the installed emulator or core was put there: what was recorded, else when its folder or file was made. RetroArch or a core put
+    /// there before the stable builds were used (it came from the nightly build) counts as never installed, so it is offered once to move over.
+    /// </summary>
     private DateTimeOffset InstalledAt(EmulatorDefinition e, string? core)
     {
         var key = core is null ? e.Id : CoreKey(e, core);
-        lock (RecordsLock) { if (ReadRecords().TryGetValue(key, out var recorded)) return recorded; }
+        lock (RecordsLock)
+        {
+            var records = ReadRecords();
+            records.TryGetValue(key, out var recorded);
+            if (e.IsRetroArch && (!records.TryGetValue(StableKey, out var stableSince) || !records.ContainsKey(key) || recorded < stableSince)) return DateTimeOffset.MinValue;
+            if (records.ContainsKey(key)) return recorded;
+        }
         return core is null
             ? new DateTimeOffset(Directory.GetCreationTimeUtc(InstallDir(e)), TimeSpan.Zero)
             : new DateTimeOffset(File.GetCreationTimeUtc(CorePath(e, core)!), TimeSpan.Zero);
@@ -118,9 +138,6 @@ public sealed partial class EmulatorManager
         return targets;
     }
 
-    /// <summary>How much newer than the install a nightly build has to be to be offered: they are rebuilt every night, changed or not.</summary>
-    internal static readonly TimeSpan NightlyGrace = TimeSpan.FromDays(7);
-
     /// <summary>Looks for newer builds of everything installed.</summary>
     public Task<UpdateCheckResult> CheckAllAsync(CancellationToken ct) => CheckAsync(InstalledTargets(), ct);
 
@@ -138,13 +155,10 @@ public sealed partial class EmulatorManager
             try
             {
                 var (e, core) = target;
-                DownloadSource source = core is null ? e.SourceFor(Host) : new DirectUrl(CoreDownloadUrl(Host, core));
+                DownloadSource source = core is null ? e.SourceFor(Host) : new LibretroStable(Host.BuildbotFolder, "RetroArch_cores.7z");
                 var build = await source.ResolveBuildAsync(Http, ct);
                 var installed = InstalledAt(e, core);
-                // RetroArch's nightly builds are rebuilt every night whether or not anything changed, so a nightly only counts as an update once it
-                // is a week newer than the install; otherwise every start-up would offer the same cores again.
-                var grace = source is DirectUrl { Url: var url } && url.Contains("/nightly/", StringComparison.Ordinal) ? NightlyGrace : TimeSpan.Zero;
-                if (build.Published is { } published && published > installed + grace)
+                if (build.Published is { } published && published > installed)
                     lock (found) found.Add(new EmulatorUpdate(core is null ? e.Id : CoreKey(e, core), e, core, build, installed));
             }
             catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException or IOException or TaskCanceledException && !ct.IsCancellationRequested)
@@ -161,14 +175,18 @@ public sealed partial class EmulatorManager
     /// Installs the newer build over the one installed, the way a first install does: downloaded and unpacked into the same folder. Files
     /// that are the emulator's or the player's settings (and everything else the package does not contain: saves, games, BIOS) are kept.
     /// </summary>
-    public async Task UpdateAsync(EmulatorUpdate update, IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
+    public async Task UpdateAsync(EmulatorUpdate update, IProgress<(string stage, double fraction)>? progress, CancellationToken ct, IReadOnlyCollection<string>? withCores = null)
     {
         var e = update.Emulator;
         var dir = InstallDir(e);
         var build = update.Build;
         if (update.Core is { } core)
         {
-            await DownloadAndExtractAsync(build.Url, build.FileName, Path.Combine(dir, "cores"), $"Downloading core {EmulatorUpdate.CoreName(core)}", progress, ct, flatten: false, update: true);
+            // RetroArch's cores come out of one archive: when several are updated together they are all unpacked in the one pass, so the
+            // others find themselves done already.
+            if (InstalledAt(e, core) >= (build.Published ?? DateTimeOffset.MaxValue)) return;
+            await InstallCoresAsync(e, [.. (withCores ?? []).Append(core).Distinct()], progress, ct);
+            return;
         }
         else
         {
@@ -179,6 +197,7 @@ public sealed partial class EmulatorManager
                 throw new InvalidOperationException($"{e.Name} was updated but {e.ExeNameFor(Host)} was not found in the package.");
             MakeExecutable(exe);
         }
+        MarkStable(e);
         RecordInstalled(update.Key);
     }
 
@@ -201,7 +220,8 @@ public sealed partial class EmulatorManager
                 {
                     await gate.WaitAsync(ct);
                     entered = true;
-                    await UpdateAsync(u, new Progress<(string, double)>(p => report?.Invoke(u, p)), ct);
+                    var sameCores = list.Where(x => x.Emulator.Id == u.Emulator.Id && x.Core is not null).Select(x => x.Core!).ToList();
+                    await UpdateAsync(u, new Progress<(string, double)>(p => report?.Invoke(u, p)), ct, sameCores);
                     return new UpdateOutcome(u, null);
                 }
                 catch (Exception ex)

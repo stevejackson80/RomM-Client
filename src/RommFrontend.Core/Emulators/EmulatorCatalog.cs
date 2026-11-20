@@ -75,12 +75,12 @@ public static class EmulatorCatalog
         Options = EmulatorOptionCatalog.RetroArch,
         ConfigFile = ctx => Path.Combine(ctx.InstallDir, "retroarch.cfg"),
         ConfigFormat = ConfigFormat.Flat,
-        Source = new DirectUrl("https://buildbot.libretro.com/nightly/windows/x86_64/RetroArch.7z"),
+        Source = new LibretroStable("windows"),
         ExeName = "retroarch.exe",
         ApproxSize = "~200 MB",
         // The Linux package is an AppImage plus a ".home" folder that holds RetroArch's own assets (its portable home).
         // The AppImage is unpacked once when installing; "AppRun" is then the program.
-        Linux = new LinuxBuild(new DirectUrl("https://buildbot.libretro.com/nightly/linux/x86_64/RetroArch.7z"),
+        Linux = new LinuxBuild(new LibretroStable("linux"),
             "AppRun", AppImage: "RetroArch-Linux-x86_64.AppImage", ApproxSize: "~190 MB"),
         Platforms = PlatformCatalog.RetroArchCores.Keys.ToArray(),
         Resume = ResumeSupport.Yes("Saves a state when you quit and loads it when the game starts."),

@@ -190,13 +190,17 @@ public sealed class EmulatorChoiceTests : IDisposable
 
         var fresh = manager.GetRequirement("genesis", 7)!;
         Assert.False(fresh.Installed);
-        Assert.Equal("~200 MB", manager.DownloadSize(fresh));                      // RetroArch and the core
+        Assert.Equal("~200 MB and ~230 MB of cores, kept for the next one", manager.DownloadSize(fresh));   // RetroArch, and the one archive its cores come in
 
         Directory.CreateDirectory(Path.Combine(_root, "emulators", "retroarch"));
         File.WriteAllText(Path.Combine(_root, "emulators", "retroarch", "retroarch.exe"), "x");
         var coreMissing = manager.GetRequirement("genesis", 7)!;
         Assert.False(coreMissing.Installed);                                       // the core is not there yet
-        Assert.Equal("a few MB", manager.DownloadSize(coreMissing));               // so that is all that is fetched
+        Assert.Equal("~230 MB, all of RetroArch's cores, kept for the next one", manager.DownloadSize(coreMissing));   // the stable cores come in one archive
+
+        Directory.CreateDirectory(Path.Combine(_root, "emulators", ".cores"));
+        File.WriteAllText(Path.Combine(_root, "emulators", ".cores", "v1.22.2-windows-RetroArch_cores.7z"), "x");   // once that is here, the next core costs nothing
+        Assert.Equal("a few MB", manager.DownloadSize(coreMissing));
 
         Assert.Equal(EmulatorCatalog.ById("dolphin")!.ApproxSizeFor(EmulatorHost.Windows), manager.DownloadSize(manager.GetRequirement("wii", 9)!));   // others: their own size
     }

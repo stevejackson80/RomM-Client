@@ -67,7 +67,7 @@ then, the menu says so and when to try again, rather than blaming your connectio
 3. Pick a platform, then a game, and press **A**. If the platform's emulator is missing you are asked
    before anything is downloaded; it is then installed and configured automatically. The app looks for newer emulators (and RetroArch
    cores) itself at start-up (a "Checking emulators" sign shows), from the menu and from a platform's options, and updates them in place
-   with their settings and saves kept; the emulators' own update boxes are switched off. RetroArch and its cores are the libretro *nightly* builds, which are rebuilt every night, so they are offered again only once a week newer than your copy.
+   with their settings and saves kept; the emulators' own update boxes are switched off.
 4. BIOS/firmware the server holds for the platform is downloaded as needed, and the ROM is cached.
    Cached games launch with no network.
 5. While a game runs this window stays where it is, under a full-window **Now playing** screen: the game's cover (a letter tile until
@@ -165,6 +165,13 @@ inside its own install folder, so nothing is written to your home folder.
 | DS | melonDS |
 | PSP | PPSSPP |
 | NES, SNES, N64, GB/GBC/GBA, Genesis/SMS/Game Gear/Sega CD, 32X, Saturn, Dreamcast, Atari, Lynx, Jaguar, PC Engine, Neo Geo, arcade, 3DO, WonderSwan, and more | RetroArch + libretro core |
+
+**Which builds are installed.** Always each project's own release channel, never a nightly or preview build: RetroArch and its cores come from
+libretro's **stable** release (its cores come in one archive of about 230 MB, kept after the first download so each further core is just unpacked);
+PCSX2, PPSSPP, melonDS, Azahar, Cemu and xemu from the project's latest GitHub release that is not marked a pre-release; Dolphin from its beta
+channel; DuckStation from its `latest` release (its `preview` builds are not used). RPCS3 and Xenia Canary publish only continuous builds and have no
+stable release, so their newest published build is used. RetroArch installed before the stable builds were used is offered an update once, to move over.
+
 
 Add or change emulators in `Core/Emulators/EmulatorCatalog.cs` and platform aliases in `PlatformCatalog.cs`.
 PS3 games are usually kept on the server as one ZIP holding the game's folders; the app unpacks it once (removing the ZIP) and

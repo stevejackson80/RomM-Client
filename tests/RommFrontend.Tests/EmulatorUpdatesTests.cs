@@ -107,52 +107,129 @@ public sealed class EmulatorUpdatesTests : IDisposable
         Assert.DoesNotContain(_web.Asked, a => a.Contains("dolphin"));   // nothing else is installed, so nothing else is asked
     }
 
-    [Fact]
-    public async Task A_nightly_build_a_day_or_two_newer_is_not_an_update_because_they_are_rebuilt_every_night()
+    private static HttpResponseMessage Dated(string when)
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([]) };
+        response.Content.Headers.LastModified = DateTimeOffset.Parse(when);
+        return response;
+    }
+
+    /// <summary>libretro's stable folder: its newest version (found as a number, not as text: 1.22.2 beats 1.9.0) and the dates of the two archives.</summary>
+    private void Stable(string frontend, string cores)
+    {
+        _web.Routes["GET https://buildbot.libretro.com/stable/"] = _ => new HttpResponseMessage(HttpStatusCode.OK)
+            { Content = new StringContent("<a href=\"/stable/1.9.0/\"></a><a href=\"/stable/1.22.2/\"></a><a href=\"/stable/1.10.3/\"></a>") };
+        _web.Routes["HEAD https://buildbot.libretro.com/stable/1.22.2/windows/x86_64/RetroArch.7z"] = _ => Dated(frontend);
+        _web.Routes["HEAD https://buildbot.libretro.com/stable/1.22.2/windows/x86_64/RetroArch_cores.7z"] = _ => Dated(cores);
+    }
+
+    private void InstallRetroArchWithGambatte(DateTime coreInstalled, DateTime? stableSince)
     {
         Install("retroarch", "retroarch.exe", Nov1);
         var cores = Path.Combine(_root, "emulators", "retroarch", "cores");
         Directory.CreateDirectory(cores);
         File.WriteAllText(Path.Combine(cores, "gambatte_libretro.dll"), "old");
-        Manager().RecordInstalled("retroarch/gambatte_libretro", new DateTimeOffset(2026, 11, 10, 0, 0, 0, TimeSpan.Zero));
-        static HttpResponseMessage Dated(string when)
-        {
-            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([]) };
-            response.Content.Headers.LastModified = DateTimeOffset.Parse(when);
-            return response;
-        }
-        _web.Routes["HEAD https://buildbot.libretro.com/nightly/windows/x86_64/RetroArch.7z"] = _ => Dated("2026-10-30T00:00:00Z");
-        _web.Routes["HEAD https://buildbot.libretro.com/nightly/windows/x86_64/latest/gambatte_libretro.dll.zip"] = _ => Dated("2026-11-12T06:00:00Z");   // two days on
-
-        Assert.Empty((await Manager().CheckAllAsync(default)).Updates);
-
-        _web.Routes["HEAD https://buildbot.libretro.com/nightly/windows/x86_64/latest/gambatte_libretro.dll.zip"] = _ => Dated("2026-11-18T06:00:00Z");   // a week and more
-        Assert.Single((await Manager().CheckAllAsync(default)).Updates);
+        Manager().RecordInstalled("retroarch/gambatte_libretro", new DateTimeOffset(coreInstalled));
+        if (stableSince is { } since) Manager().RecordInstalled("retroarch#stable", new DateTimeOffset(since));
     }
 
     [Fact]
-    public async Task A_RetroArch_core_is_checked_by_its_files_date_on_the_build_server()
+    public async Task A_RetroArch_core_is_checked_by_the_date_of_the_stable_cores_archive()
     {
-        Install("retroarch", "retroarch.exe", Nov1);
-        var cores = Path.Combine(_root, "emulators", "retroarch", "cores");
-        Directory.CreateDirectory(cores);
-        File.WriteAllText(Path.Combine(cores, "gambatte_libretro.dll"), "old");
-        Manager().RecordInstalled("retroarch/gambatte_libretro", new DateTimeOffset(2026, 11, 2, 0, 0, 0, TimeSpan.Zero));
-        static HttpResponseMessage Dated(string when)
-        {
-            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([]) };
-            response.Content.Headers.LastModified = DateTimeOffset.Parse(when);
-            return response;
-        }
-        _web.Routes["HEAD https://buildbot.libretro.com/nightly/windows/x86_64/RetroArch.7z"] = _ => Dated("2026-10-30T00:00:00Z");   // the frontend: older
-        _web.Routes["HEAD https://buildbot.libretro.com/nightly/windows/x86_64/latest/gambatte_libretro.dll.zip"] = _ => Dated("2026-11-15T00:00:00Z");
+        InstallRetroArchWithGambatte(new DateTime(2026, 11, 2, 0, 0, 0, DateTimeKind.Utc), stableSince: new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc));
+        Stable(frontend: "2026-10-30T00:00:00Z", cores: "2026-11-15T00:00:00Z");   // the frontend: older than the install
 
         var result = await Manager().CheckAllAsync(default);
         var update = Assert.Single(result.Updates);
         Assert.Equal("gambatte_libretro", update.Core);
         Assert.Equal("retroarch/gambatte_libretro", update.Key);
         Assert.Equal("RetroArch core: gambatte", update.Name);
+        Assert.Equal("v1.22.2", update.Build.Label);
+        Assert.EndsWith("/stable/1.22.2/windows/x86_64/RetroArch_cores.7z", update.Build.Url);
         Assert.Equal(2, result.Checked);
+    }
+
+    [Fact]
+    public async Task A_stable_install_is_not_offered_the_same_release_again_on_the_next_day()
+    {
+        InstallRetroArchWithGambatte(new DateTime(2026, 11, 20, 0, 0, 0, DateTimeKind.Utc), stableSince: new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc));
+        Manager().RecordInstalled("retroarch", new DateTimeOffset(2026, 11, 20, 0, 0, 0, TimeSpan.Zero));
+        Stable(frontend: "2025-11-20T02:52:36Z", cores: "2025-11-20T02:52:43Z");   // a release from a year ago: nothing newer exists
+
+        Assert.Empty((await Manager().CheckAllAsync(default)).Updates);
+    }
+
+    [Fact]
+    public async Task RetroArch_installed_from_the_nightly_build_is_offered_once_to_move_to_the_stable_one()
+    {
+        // Nothing records the stable builds yet, so what is there came from the nightly build, however new it is.
+        InstallRetroArchWithGambatte(new DateTime(2026, 11, 19, 0, 0, 0, DateTimeKind.Utc), stableSince: null);
+        Manager().RecordInstalled("retroarch", new DateTimeOffset(2026, 11, 19, 0, 0, 0, TimeSpan.Zero));
+        Stable(frontend: "2025-11-20T02:52:36Z", cores: "2025-11-20T02:52:43Z");
+
+        var result = await Manager().CheckAllAsync(default);
+        Assert.Equal(["retroarch", "retroarch/gambatte_libretro"], result.Updates.Select(u => u.Key).Order().ToArray());
+    }
+
+
+    [Fact]
+    public async Task A_core_is_unpacked_from_the_one_stable_archive_which_is_kept_for_the_next_core()
+    {
+        Install("retroarch", "retroarch.exe", Nov1);
+        Stable(frontend: "2025-11-20T00:00:00Z", cores: "2025-11-20T00:00:00Z");
+        var gets = 0;
+        _web.Routes["GET https://buildbot.libretro.com/stable/1.22.2/windows/x86_64/RetroArch_cores.7z"] = _ =>
+        {
+            gets++;
+            using var memory = new MemoryStream();
+            using (var zip = new System.IO.Compression.ZipArchive(memory, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+                foreach (var name in new[] { "gambatte_libretro.dll", "mgba_libretro.dll", "snes9x_libretro.dll" })
+                    using (var w = new StreamWriter(zip.CreateEntry("RetroArch-Win64/cores/" + name).Open())) w.Write("new " + name);   // (the reader goes by content, so a zip stands in for the 7z)
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(memory.ToArray()) };
+        };
+        var manager = Manager();
+        var cores = Path.Combine(_root, "emulators", "retroarch", "cores");
+
+        await manager.InstallAsync(new EmulatorRequirement(EmulatorCatalog.RetroArch, "gb", "gambatte_libretro", false), null, default);
+        Assert.Equal("new gambatte_libretro.dll", File.ReadAllText(Path.Combine(cores, "gambatte_libretro.dll")));
+        Assert.False(File.Exists(Path.Combine(cores, "mgba_libretro.dll")));   // only the core asked for is unpacked
+
+        await manager.InstallAsync(new EmulatorRequirement(EmulatorCatalog.RetroArch, "gba", "mgba_libretro", false), null, default);
+        Assert.Equal("new mgba_libretro.dll", File.ReadAllText(Path.Combine(cores, "mgba_libretro.dll")));
+        Assert.Equal(1, gets);   // the archive was kept: the second core did not download it again
+        Assert.Empty(Directory.GetFiles(Path.Combine(_root, "emulators", ".cores"), "*.part"));
+    }
+
+    [Fact]
+    public async Task Updating_several_cores_unpacks_them_all_in_one_pass()
+    {
+        InstallRetroArchWithGambatte(new DateTime(2026, 11, 19, 0, 0, 0, DateTimeKind.Utc), stableSince: null);
+        File.WriteAllText(Path.Combine(_root, "emulators", "retroarch", "cores", "mgba_libretro.dll"), "old");
+        Manager().RecordInstalled("retroarch/mgba_libretro", new DateTimeOffset(2026, 11, 19, 0, 0, 0, TimeSpan.Zero));
+        Manager().RecordInstalled("retroarch", new DateTimeOffset(2026, 11, 19, 0, 0, 0, TimeSpan.Zero));
+        Stable(frontend: "2025-11-20T00:00:00Z", cores: "2025-11-20T00:00:00Z");
+        var gets = 0;
+        _web.Routes["GET https://buildbot.libretro.com/stable/1.22.2/windows/x86_64/RetroArch_cores.7z"] = _ =>
+        {
+            gets++;
+            using var memory = new MemoryStream();
+            using (var zip = new System.IO.Compression.ZipArchive(memory, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+                foreach (var name in new[] { "gambatte_libretro.dll", "mgba_libretro.dll" })
+                    using (var w = new StreamWriter(zip.CreateEntry("RetroArch-Win64/cores/" + name).Open())) w.Write("stable " + name);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(memory.ToArray()) };
+        };
+        var manager = Manager();
+        var found = (await manager.CheckAllAsync(default)).Updates.Where(u => u.Core is not null).ToList();
+        Assert.Equal(2, found.Count);
+
+        var outcomes = await manager.UpdateAllAsync(found, null, default);
+
+        Assert.All(outcomes, o => Assert.Null(o.Error));
+        var cores = Path.Combine(_root, "emulators", "retroarch", "cores");
+        Assert.Equal("stable gambatte_libretro.dll", File.ReadAllText(Path.Combine(cores, "gambatte_libretro.dll")));
+        Assert.Equal("stable mgba_libretro.dll", File.ReadAllText(Path.Combine(cores, "mgba_libretro.dll")));
+        Assert.Equal(1, gets);
+        Assert.DoesNotContain((await manager.CheckAllAsync(default)).Updates, u => u.Core is not null);   // and they are not offered again
     }
 
     [Fact]
