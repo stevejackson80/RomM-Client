@@ -4,12 +4,9 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 
 ## Before the final 1.0.1 release
 
-- [ ] **Play a game with a real pad in Azahar.** Every other emulator has been played with an 8BitDo and a DualShock 4 and is recorded in
-  `docs/CONTROLLERS.md`, which moves an emulator to "Verified" only after a game has been played with it. Record the result there (table, known gaps and
-  "Last updated" line) and in the Linux paragraph of `docs/RELEASE-NOTES-1.0.1.md`.
 - [ ] **Try the newest release candidate (rc.8):** the xemu *Graphics renderer* option (does choosing Vulkan stick?), and that Dolphin, Azahar, PCSX2, RPCS3 and xemu
   no longer show their own "update available" box (DuckStation is confirmed).
-- [ ] **Publish the 1.0.1 release with the hand-written notes** in `docs/RELEASE-NOTES-1.0.1.md` (the generated list is every pull request title, including CI and website chores, and is what the update box would show). Once the items above are done, create the release first with `gh release create v1.0.1 --title "RomM Client v1.0.1" --notes-file docs/RELEASE-NOTES-1.0.1.md --prerelease` (drop `--prerelease` only if told it is stable). Creating the release also creates the tag on `main`, which starts the release run, and that run keeps notes that are already there.
+- [ ] **Publish the 1.0.1 release with the hand-written notes** in `docs/RELEASE-NOTES-1.0.1.md` (the generated list is every pull request title, including CI and website chores, and is what the update box would show). Once the item above is done, create the release first with `gh release create v1.0.1 --title "RomM Client v1.0.1" --notes-file docs/RELEASE-NOTES-1.0.1.md --prerelease` (drop `--prerelease` only if told it is stable). Creating the release also creates the tag on `main`, which starts the release run, and that run keeps notes that are already there.
 
 ## Good additions (not blocking the release)
 
@@ -22,6 +19,7 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 - [ ] PPSSPP on Linux, and PPSSPP with a pad that is neither Xbox-style nor PlayStation.
 - [ ] melonDS cannot bind triggers or sticks as DS buttons.
 - [ ] Azahar sticks cannot be changed one direction at a time; xemu cannot move a stick or trigger to another axis.
+- [ ] Azahar does not open a window while a Bluetooth Nintendo (N64) pad is connected: SDL stalls listing it. Switching the pad off fixes it; a way to start Azahar without waiting on it is not found (turning off SDL's HID driver works but loses PlayStation pads).
 
 ## In progress
 
@@ -32,7 +30,7 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 
 ## Done
 
-- [x] xemu has a *Graphics renderer* option (OpenGL or Vulkan) (#118); xemu, Xenia, PCSX2, DuckStation, RetroArch and RPCS3 played with an 8BitDo and a DualShock 4 (#116, #117).
+- [x] xemu has a *Graphics renderer* option (OpenGL or Vulkan) (#118); xemu, Xenia, Azahar, PCSX2, DuckStation, RetroArch and RPCS3 played with an 8BitDo and a DualShock 4 (#116, #117).
 - [x] Hand-written release notes for 1.0.1, and how to publish them (#115).
 - [x] The website says plainly that Linux has had far less testing (the controller setup only on Windows) on the Download, Getting started and Features pages, and the README does too.
 - [x] The Features page covers the controller screen and test, emulator updates, background sync and the problem report wizard, with new pictures.

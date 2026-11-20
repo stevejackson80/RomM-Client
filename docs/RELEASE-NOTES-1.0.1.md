@@ -25,6 +25,6 @@
 - A new site with Features, Platforms, Getting started and Download pages, using real screenshots.
 
 ### A note about Linux
-The Linux version is built and runs, but it has had far less testing than Windows. The controller setup in particular has only been tried on Windows, with Xbox-style and PlayStation pads. Games have been played with a pad in RetroArch, RPCS3, xemu, PPSSPP, melonDS, Dolphin, DuckStation, PCSX2, Xenia and Cemu; Azahar is set up but not yet tried in a game. If you try any of it on Linux, please tell us how it goes from Menu → Send feedback.
+The Linux version is built and runs, but it has had far less testing than Windows. The controller setup in particular has only been tried on Windows, with Xbox-style and PlayStation pads. Games have been played with a pad in RetroArch, RPCS3, xemu, PPSSPP, melonDS, Dolphin, DuckStation, PCSX2, Xenia, Azahar and Cemu. If you try any of it on Linux, please tell us how it goes from Menu → Send feedback.
 
 **Full Changelog**: https://github.com/stevejackson80/RomM-Client/compare/v0.8.3...v1.0.1
