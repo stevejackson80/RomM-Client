@@ -287,6 +287,11 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
         _heroItem = null;   // force the hero panel to refresh for the new items
         var keep = _items.FindIndex(i => i.Platform.Id == _selectedPlatformId);   // stay on the same platform if it is still there
         SelectTile(_items.Count == 0 ? -1 : keep >= 0 ? keep : Math.Clamp(_tileIndex, 0, _items.Count - 1));
+        // The tiles were just rebuilt and have no size yet, so that scroll did nothing: scroll again once they are laid out.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_tileIndex >= 0 && _tileIndex < _tileControls.Count) SelectTile(_tileIndex);
+        }, DispatcherPriority.Loaded);
 
         var any = _items.Count > 0;
         _emptyText.Text = EmptyLibraryText.Games(_device, _host.IsSyncing);

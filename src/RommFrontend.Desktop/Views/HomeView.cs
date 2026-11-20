@@ -206,6 +206,15 @@ public sealed class HomeView : UserControl, IView, IReloadable
         _scroller.IsVisible = !empty;
 
         Select(_row, _col);
+        // The rows were just refilled; bring the selected card (and its row) into view again once laid out.
+        Dispatcher.UIThread.Post(() =>
+        {
+            var vis = Visible;
+            if (_row < 0 || _row >= vis.Count) return;
+            if (vis[_row].SelectedItem is CardItem card) vis[_row].ScrollIntoView(card);
+            (vis[_row].Parent as Control)?.BringIntoView();
+            if (_row == 0) _scroller.ScrollToHome();
+        }, DispatcherPriority.Loaded);
         _ = LoadCoversAsync(recent.Concat(recommended).Concat(added).ToList());
     }
 

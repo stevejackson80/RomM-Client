@@ -379,6 +379,8 @@ public sealed partial class GamesView : UserControl, IView
         var i = _list.SelectedIndex;
         ApplyFilter(_searchBox.Text ?? "", keepSelection: true);
         if (i >= 0 && i < _list.ItemCount) _list.SelectedIndex = i;
+        // The list was just refilled, which puts it back at the top: once it has been laid out, bring the selection into view again.
+        Dispatcher.UIThread.Post(() => { if (_list.SelectedItem is { } s) _list.ScrollIntoView(s); }, DispatcherPriority.Loaded);
         // On the Search page a keyboard user should be able to just start typing.
         if (IsTopLevel && !_host.UsingController && !_searchBox.IsFocused)
             Dispatcher.UIThread.Post(() => _searchBox.Focus(), DispatcherPriority.Input);

@@ -147,7 +147,10 @@ public sealed class CollectionsView : UserControl, IView, IReloadable
         if (!any) return;
 
         var keep = _selectedKey is null ? -1 : rows.FindIndex(r => r.Collection?.Key == _selectedKey);
-        Select(keep >= 0 ? keep : rows.FindIndex(r => !r.IsHeading));
+        var pick = keep >= 0 ? keep : rows.FindIndex(r => !r.IsHeading);
+        Select(pick);
+        // The list was just refilled (back at the top): scroll to the selection again once it is laid out.
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (pick >= 0 && pick < Rows.Count && _list.SelectedIndex == pick) Select(pick); }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
     // ------------------------------------------------------------------ hero panel
