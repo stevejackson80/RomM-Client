@@ -159,6 +159,7 @@ public partial class MainWindow : Window
         var pads = new GamepadInput(() => IsActive);
         if (!pads.Start()) { pads.Dispose(); return; }
         _pads = pads;
+        pads.StyleChoiceOf = key => _svc.Settings.ControllerStyle(key);
         pads.ActionRaised += OnAction;
         pads.QuitGameRequested += () => Play.StopRunningGame();   // hold Back + Start (Share + Options) to close a running game
         pads.DeviceUsed += SetDevice;

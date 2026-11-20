@@ -95,4 +95,21 @@ public sealed class PadStyleTests
         Assert.Equal(InputSource.PlayStation, new GamepadInfo("Controller (PS3)", GamepadFamily.Other, 0x0F0D, 0x0001).Glyphs);
         Assert.Equal(InputSource.Xbox, new GamepadInfo("Generic", GamepadFamily.Other).Glyphs);
     }
+
+    [Fact]
+    public void The_players_choice_beats_the_rules_and_Auto_goes_back_to_them()
+    {
+        var pad = new GamepadInfo("XInput Controller", GamepadFamily.Xbox, 0x2DC8, 0x3106);
+        Assert.Equal(InputSource.Nintendo, pad.Glyphs);
+        Assert.Equal(InputSource.Xbox, (pad with { StyleChoice = InputSource.Xbox }).Glyphs);
+        Assert.Equal(InputSource.Nintendo, (pad with { StyleChoice = InputSource.Xbox }).AutoGlyphs);   // what Auto would pick is still known
+
+        var settings = new RommFrontend.Core.Storage.AppSettings();
+        Assert.Null(settings.ControllerStyle(pad.Key));
+        settings.SetControllerStyle(pad.Key, pad.Name, InputSource.PlayStation);
+        Assert.Equal(InputSource.PlayStation, settings.ControllerStyle(pad.Key));
+        Assert.Equal(pad.Name, settings.KnownControllers[pad.Key]);
+        settings.SetControllerStyle(pad.Key, pad.Name, null);
+        Assert.Null(settings.ControllerStyle(pad.Key));
+    }
 }

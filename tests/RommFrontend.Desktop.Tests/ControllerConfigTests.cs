@@ -151,6 +151,36 @@ public sealed class ControllerConfigTests
         });
     }
 
+
+    [Fact]
+    public void The_button_style_row_lets_the_player_override_how_the_pad_is_labelled()
+    {
+        Headless.Run(() =>
+        {
+            var (d, svc, _) = Open("snes", EightBitDo);
+            for (var i = 0; i < 30; i++) Press(d, InputAction.Down);
+            Press(d, InputAction.Up);   // the row above "Reset to defaults"
+            var row = d.Row;
+            Assert.Equal("Auto (Nintendo)", d.RowValues[row]);   // the rules call this 8BitDo a Nintendo-labelled pad
+
+            Press(d, InputAction.Right);
+            Assert.Equal("Xbox", d.RowValues[row]);
+            Assert.Equal(InputSource.Xbox, svc.Settings.ControllerStyle(EightBitDo.Key));
+            Assert.Equal("B · default", d.RowValues[1]);   // the SNES A button is the pad's east button, which the Xbox style calls B
+
+            Press(d, InputAction.Right, InputAction.Right);
+            Assert.Equal("Nintendo", d.RowValues[row]);
+            Press(d, InputAction.Right);
+            Assert.Equal("Auto (Nintendo)", d.RowValues[row]);
+            Assert.Null(svc.Settings.ControllerStyle(EightBitDo.Key));
+
+            Press(d, InputAction.Left);   // back round to the last style
+            Assert.Equal("Nintendo", d.RowValues[row]);
+            Press(d, InputAction.Options);
+            Assert.Equal("Auto (Nintendo)", d.RowValues[row]);
+            Assert.Equal("Nothing changed", d.RowValues[^1]);   // the style is not one of the platform's controls
+        });
+    }
     [Fact]
     public void The_options_button_puts_one_control_back_to_its_default()
     {
@@ -221,7 +251,7 @@ public sealed class ControllerConfigTests
         Headless.Run(() =>
         {
             var (d, _, _) = Open(platform, EightBitDo);
-            Assert.Equal(PlatformControllers.For(platform).Slots.Count + 2, d.RowValues.Count);   // the pad, the controls and reset
+            Assert.Equal(PlatformControllers.For(platform).Slots.Count + 3, d.RowValues.Count);   // the pad, the controls, the button style and reset
         });
     }
 
@@ -287,7 +317,7 @@ public sealed class ControllerConfigTests
         {
             var (d, svc, _) = Open("xbox", EightBitDo);
             var slots = PlatformControllers.For("xbox").Slots.Count;
-            Assert.Equal(slots + 4 + 2, d.RowValues.Count);
+            Assert.Equal(slots + 4 + 3, d.RowValues.Count);
             Assert.DoesNotContain(d.RowValues, v => v.Contains("Left trigger"));    // no trigger or stick direction to move
             Assert.Equal("Off", d.RowValues[slots + 1]);
 

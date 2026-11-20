@@ -1,7 +1,7 @@
 ## What's new in 1.0.1
 
 ### Controllers
-- A **Controller** screen for every platform (a platform's Options): the console's own controller on one side, your pad's buttons on the other, drawn the way they are printed on your pad (Xbox, PlayStation or Nintendo style). Change any control; your choices are kept for that model of pad.
+- A **Controller** screen for every platform (a platform's Options): the console's own controller on one side, your pad's buttons on the other, drawn the way they are printed on your pad (Xbox, PlayStation or Nintendo style). Change any control; your choices are kept for that model of pad. If your pad is labelled the wrong way, a **Button style** row sets it to Xbox, PlayStation or Nintendo.
 - A **Controller test** in the menu: press every button and move every stick on any connected device and see that each one registers.
 - Pads the system does not know are named and laid out from a built-in controller list, and given to the emulators too.
 - Emulators are set up for the pad you are holding. Your choices carry into RetroArch, RPCS3, xemu, PPSSPP, melonDS, Dolphin, DuckStation, PCSX2, Azahar, Xenia and Cemu.
