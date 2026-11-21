@@ -384,7 +384,7 @@ different formats). A game's progress under one emulator is therefore not seen b
 game that has progress (on this computer or on your RomM server), you are warned first; for a platform you are warned when
 games on it have been played. Nothing is deleted: switch back and your progress is there again. RetroArch's usual core for a
 platform keeps the save folders and server name it always had, so nothing already saved moves; any other core has folders of
-its own and is filed on the server as `retroarch-<core>` (for example `retroarch-picodrive`).
+its own. On the server RetroArch's saves and states are filed under the core's plain name (`stella2014`, `genesis_plus_gx`, `picodrive`), exactly as RomM's web player files what it saves, so the browser and this app share them. Earlier versions filed them as `retroarch-<core>` (or plain `retroarch`); those are still recognised, and a copy filed the old way is re-filed under the new name the next time it is uploaded. The state's file name is still the one RetroArch gives it (`<game>.state.auto`, one resume point that is replaced each time) rather than the web player's `<game> [date time].state` history.
 
 ## The pages of the top bar
 

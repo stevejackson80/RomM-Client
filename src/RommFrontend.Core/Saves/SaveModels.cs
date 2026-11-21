@@ -9,9 +9,18 @@ public enum SaveKind { Save, State }
 /// One piece of save data for one game: where it lives on this computer and how it is filed on the server.
 /// For a folder (e.g. a PSP SAVEDATA folder) <see cref="IsFolder"/> is set and it travels as a single zip.
 /// </summary>
-public sealed record SaveItem(string Slot, SaveKind Kind, string LocalPath, string Emulator, string? Core = null, bool IsFolder = false, string? LegacyEmulator = null)
+public sealed record SaveItem(string Slot, SaveKind Kind, string LocalPath, string Emulator, string? Core = null, bool IsFolder = false, string? LegacyEmulator = null, string? FormerEmulator = null)
 {
     // LegacyEmulator: an older name this item was filed under on the server (RetroArch's usual core used to be just "retroarch"), still recognised when looking for the server's copy.
+    // FormerEmulator: the name before RetroArch's saves were filed the way RomM's web player files them (by the core's plain name: "retroarch-stella2014" is now "stella2014"), also still recognised.
+
+    /// <summary>Whether a server copy filed under <paramref name="serverEmulator"/> is this item's (a copy with no emulator named is anyone's).</summary>
+    public bool IsFiledAs(string? serverEmulator) =>
+        serverEmulator is null
+        || string.Equals(serverEmulator, Emulator, StringComparison.OrdinalIgnoreCase)
+        || (FormerEmulator is not null && string.Equals(serverEmulator, FormerEmulator, StringComparison.OrdinalIgnoreCase))
+        || (LegacyEmulator is not null && string.Equals(serverEmulator, LegacyEmulator, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Name the file has on the server.</summary>
     public string ServerFileName => IsFolder ? Path.GetFileName(LocalPath.TrimEnd('\\', '/')) + ".zip" : Path.GetFileName(LocalPath);
 
@@ -76,7 +85,7 @@ public static class SyncStamp
 }
 
 /// <summary>What the server holds for one item, in the form the sync logic needs.</summary>
-public sealed record ServerCopy(int Id, string Stamp, string? ContentHash, DateTimeOffset UpdatedAt, long Size, string? FromDevice);
+public sealed record ServerCopy(int Id, string Stamp, string? ContentHash, DateTimeOffset UpdatedAt, long Size, string? FromDevice, string? Emulator = null);
 
 /// <summary>What this computer holds for one item.</summary>
 public sealed record LocalCopy(string Hash, DateTimeOffset UpdatedAt, long Size);

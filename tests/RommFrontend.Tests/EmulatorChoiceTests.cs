@@ -128,7 +128,7 @@ public sealed class EmulatorChoiceTests : IDisposable
     public void The_usual_core_keeps_the_folders_and_the_server_name_it_always_had()
     {
         var items = EmulatorCatalog.RetroArchSaves(Context("genesis_plus_gx_libretro"));
-        Assert.All(items, i => Assert.Equal("retroarch-genesis_plus_gx", i.Emulator));       // named like every other core
+        Assert.All(items, i => Assert.Equal("genesis_plus_gx", i.Emulator));       // named like every other core
         Assert.All(items, i => Assert.Equal("retroarch", i.LegacyEmulator));                // what older versions filed it under
         Assert.Equal(Path.Combine(_root, "saves", "retroarch", "7", "Sonic.srm"), items[0].LocalPath);
         Assert.Equal(Path.Combine(_root, "states", "retroarch", "7", "Sonic.state.auto"), items[1].LocalPath);
@@ -140,7 +140,7 @@ public sealed class EmulatorChoiceTests : IDisposable
         var usual = EmulatorCatalog.RetroArchSaves(Context("genesis_plus_gx_libretro"));
         var pico = EmulatorCatalog.RetroArchSaves(Context("picodrive_libretro"));
 
-        Assert.All(pico, i => Assert.Equal("retroarch-picodrive", i.Emulator));
+        Assert.All(pico, i => Assert.Equal("picodrive", i.Emulator));
         Assert.Equal(Path.Combine(_root, "saves", "retroarch", "picodrive_libretro", "7", "Sonic.srm"), pico[0].LocalPath);
         Assert.Equal(Path.Combine(_root, "states", "retroarch", "picodrive_libretro", "7", "Sonic.state.auto"), pico[1].LocalPath);
         Assert.NotEqual(usual[0].LocalPath, pico[0].LocalPath);
@@ -155,8 +155,8 @@ public sealed class EmulatorChoiceTests : IDisposable
         settings.SetEmulatorForGame(8, "retroarch/picodrive_libretro");
         var manager = new EmulatorManager(new AppPaths(_root), settings, EmulatorHost.Windows);
 
-        Assert.Equal("retroarch-genesis_plus_gx", EmulatorManager.SaveIdentity(manager.GetRequirement("genesis", 7)!));
-        Assert.Equal("retroarch-picodrive", EmulatorManager.SaveIdentity(manager.GetRequirement("genesis", 8)!));
+        Assert.Equal("genesis_plus_gx", EmulatorManager.SaveIdentity(manager.GetRequirement("genesis", 7)!));
+        Assert.Equal("picodrive", EmulatorManager.SaveIdentity(manager.GetRequirement("genesis", 8)!));
         Assert.Equal("dolphin", EmulatorManager.SaveIdentity(manager.GetRequirement("wii", 9)!));
         Assert.Equal(EmulatorCatalog.RetroArchSaves(Context("picodrive_libretro"))[0].Emulator, EmulatorManager.SaveIdentity(manager.GetRequirement("genesis", 8)!));
     }

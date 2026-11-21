@@ -55,8 +55,16 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     public static string? LegacySaveIdentity(EmulatorRequirement req) =>
         req.Emulator.IsRetroArch && (req.Core is null || req.Core == PlatformCatalog.LegacyCore(req.PlatformSlug)) ? "retroarch" : null;
 
+    /// <summary>
+    /// What the server files RetroArch's saves under: the core's plain name ("stella2014", "genesis_plus_gx"), exactly as RomM's web player files
+    /// what it saves, so the two share one set of saves and states.
+    /// </summary>
     internal static string RetroArchIdentityFor(string? core) =>
-        string.IsNullOrEmpty(core) ? "retroarch" : "retroarch-" + core.Replace("_libretro", "");
+        string.IsNullOrEmpty(core) ? "retroarch" : core.Replace("_libretro", "");
+
+    /// <summary>What they were filed under before that ("retroarch-stella2014"): still recognised, and re-filed under the new name when next uploaded.</summary>
+    internal static string? RetroArchFormerIdentityFor(string? core) =>
+        string.IsNullOrEmpty(core) ? null : "retroarch-" + core.Replace("_libretro", "");
 
     /// <summary>What plays a game: its own choice, else its platform's, else the default (pass romId 0 for the platform alone).</summary>
     public EmulatorRequirement? GetRequirement(string platformSlug, int romId = 0)

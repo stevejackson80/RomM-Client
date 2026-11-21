@@ -46,8 +46,8 @@ public static class EmulatorCatalog
     private static string RetroArchStateDir(LaunchContext ctx) => Path.Combine(ctx.Paths.Root, "states", "retroarch", CoreFolder(ctx), ctx.RomId.ToString());
 
     /// <summary>
-    /// What the server files RetroArch's saves under: "retroarch-" and the core's name ("retroarch-genesis_plus_gx",
-    /// "retroarch-picodrive"), the same way for every core, so each core's progress stays apart on the server too.
+    /// What the server files RetroArch's saves under: the core's plain name ("genesis_plus_gx", "picodrive"), the way RomM's web
+    /// player does, so each core's progress stays apart on the server and the browser and this app share it.
     /// </summary>
     internal static string RetroArchIdentity(LaunchContext ctx) => EmulatorManager.RetroArchIdentityFor(CoreName(ctx));
 
@@ -60,10 +60,11 @@ public static class EmulatorCatalog
         var core = CoreName(ctx);
         var identity = RetroArchIdentity(ctx);
         var legacy = RetroArchLegacyIdentity(ctx);
+        var former = EmulatorManager.RetroArchFormerIdentityFor(core);
         return
         [
-            new SaveItem("autosave", SaveKind.Save, Path.Combine(RetroArchSaveDir(ctx), name + ".srm"), identity, core, LegacyEmulator: legacy),
-            new SaveItem("autostate", SaveKind.State, Path.Combine(RetroArchStateDir(ctx), name + ".state.auto"), identity, core, LegacyEmulator: legacy),
+            new SaveItem("autosave", SaveKind.Save, Path.Combine(RetroArchSaveDir(ctx), name + ".srm"), identity, core, LegacyEmulator: legacy, FormerEmulator: former),
+            new SaveItem("autostate", SaveKind.State, Path.Combine(RetroArchStateDir(ctx), name + ".state.auto"), identity, core, LegacyEmulator: legacy, FormerEmulator: former),
         ];
     }
 

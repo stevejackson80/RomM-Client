@@ -141,7 +141,7 @@ If any of these fail, stop and report before going further.
 - [x] 3.13 Play it under PicoDrive: it starts fresh (no save, no resume point). Make a different save there, quit.
 - [x] 3.13a After switching a game to another core, the **Saved progress** question does not appear for the other core's server save: it starts fresh. Server saves and resume points of the earlier core are left alone.
 - [x] 3.13b A downloaded game's **Options** menu has **Delete local save** (only when this computer has progress for it) and **Remove downloaded game**. Delete local save asks first, keeps a backup (`save-backups`), and the game then starts fresh (or offers the server's save). Remove downloaded game asks first, frees the space and the game shows as not downloaded; its saves stay.
-- [x] 3.14 Server: every core files its progress under its own name: `retroarch-genesis_plus_gx`, `retroarch-picodrive` and so on (older versions used plain `retroarch` for the usual core; those are still recognised). The server keeps one resume point per game file name, so after you play a second core its resume point replaces the first core's on the server (the first core's stays on this computer).
+- [x] 3.14 Server: every core files its progress under its own name, the one RomM's web player uses: `genesis_plus_gx`, `picodrive` and so on (`retroarch-genesis_plus_gx` and the like are what earlier versions used) (older versions used plain `retroarch` for the usual core; those are still recognised). The server keeps one resume point per game file name, so after you play a second core its resume point replaces the first core's on the server (the first core's stays on this computer).
 - [x] 3.15 Switch back to Genesis Plus GX: the first progress is back (resume point and save).
 - [x] 3.16 Choosing the core the game already uses (explicitly) or "Same as the platform" never shows the warning.
 - [x] 3.17 A game with no progress changes with no warning.
@@ -440,6 +440,10 @@ Needs a few emulators installed. To make one look old without waiting for a rele
 
 - [ ] 22.1 In a window (not fullscreen) move every stick and trigger in the **Controller test**: the dialog stays the same size and does not jump while the values change.
 
+## 24. Saves are filed the way RomM's player files them
+
+- [ ] 24.1 Play a game in RetroArch (Atari 2600, say), quit, let it sync. On the RomM server the save state and save are listed under the core's plain name (**STELLA2014**), not `RETROARCH-STELLA2014`. Open the same game in RomM's browser player: it loads that state and, when it saves, files its own under the same name, so there is one group of saves, not two.
+- [ ] 24.2 A game whose progress is on the server under an older name (`retroarch-...`, or plain `retroarch`) is still found at the next start (no "saved progress" question when nothing changed). After you play and quit, its state shows under the new name on the server (moved, not duplicated).
 ## 23. The cores RomM's web player uses
 
 - [ ] 23.1 On a platform's manager page the **first** RetroArch core listed (marked default) is RomM's: NES FCEUmm, Atari 2600 Stella 2014, ColecoVision GearColeco, Saturn Yabause, PC Engine Beetle PCE, arcade MAME 2003-Plus. PlayStation, PSP and DS still default to DuckStation, PPSSPP and melonDS and also list RomM's cores (PCSX ReARMed, Beetle PSX HW, PPSSPP, DeSmuME ...).

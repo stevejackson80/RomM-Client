@@ -289,6 +289,28 @@ public sealed class SaveSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task A_state_filed_under_the_old_name_is_found_and_the_next_upload_moves_it_to_RomMs_name()
+    {
+        // Filed by an earlier version as "retroarch-genesis_plus_gx"; RomM's web player files it as "genesis_plus_gx".
+        _server.States.Add(new FakeRommServer.StoredAsset { Id = 40, RomId = Rom, FileName = "Road Rash.state.auto", Emulator = "retroarch-genesis_plus_gx", Bytes = [1, 2, 3], Updated = DateTime.UtcNow.AddHours(-1) });
+        var item = new SaveItem("autostate", SaveKind.State, StateFile, "genesis_plus_gx", "genesis_plus_gx_libretro", LegacyEmulator: "retroarch", FormerEmulator: "retroarch-genesis_plus_gx");
+        WriteLocal(StateFile, "a new resume point");
+
+        var svc = Service();
+        var check = await svc.InspectAsync(Rom, [item], default);
+        Assert.NotNull(check.Items[0].Server);                                   // still recognised under the old name
+        Assert.Equal("retroarch-genesis_plus_gx", check.Items[0].Server!.Emulator);
+
+        await svc.UploadAsync(Rom, check.Items[0], default);
+
+        var row = Assert.Single(_server.States);
+        Assert.Equal(40, row.Id);                                                // moved, not duplicated
+        Assert.Equal("genesis_plus_gx", row.Emulator);
+        Assert.Equal("a new resume point", System.Text.Encoding.UTF8.GetString(row.Bytes));
+        Assert.Equal(0, _server.StateUpdates);                                   // it was filed again under the right name, not updated in place
+    }
+
+    [Fact]
     public async Task A_folder_save_travels_as_a_zip_and_comes_back_as_a_folder()
     {
         var folder = Path.Combine(_root, "work", "SAVEDATA", "ULUS10041");
@@ -417,7 +439,7 @@ public sealed class SaveSyncTests : IDisposable
         Assert.Equal(Path.Combine(_root, "saves", "retroarch", "121", "Pokemon Emerald Version.srm"), save.LocalPath);
         Assert.Equal(Path.Combine(_root, "states", "retroarch", "121", "Pokemon Emerald Version.state.auto"), state.LocalPath);
         Assert.Equal("autosave", save.Slot);
-        Assert.Equal("retroarch-mgba", save.Emulator);
+        Assert.Equal("mgba", save.Emulator);
         Assert.Equal("mgba_libretro", save.Core);
 
         var cfg = File.ReadAllText(Path.Combine(install, "retroarch.cfg"));

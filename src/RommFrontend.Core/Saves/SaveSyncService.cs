@@ -77,19 +77,15 @@ public sealed class SaveSyncService
     {
         if (item.Kind == SaveKind.Save)
         {
-            var s = saves?.Where(x => string.Equals(x.Slot, item.Slot, StringComparison.OrdinalIgnoreCase)
-                                       && (x.Emulator is null || string.Equals(x.Emulator, item.Emulator, StringComparison.OrdinalIgnoreCase)
-                                           || (item.LegacyEmulator is not null && string.Equals(x.Emulator, item.LegacyEmulator, StringComparison.OrdinalIgnoreCase))))
+            var s = saves?.Where(x => string.Equals(x.Slot, item.Slot, StringComparison.OrdinalIgnoreCase) && item.IsFiledAs(x.Emulator))
                            .OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
-            return s is null ? null : new ServerCopy(s.Id, s.Stamp, s.ContentHash, s.UpdatedAt, s.FileSizeBytes, s.OriginDeviceId);
+            return s is null ? null : new ServerCopy(s.Id, s.Stamp, s.ContentHash, s.UpdatedAt, s.FileSizeBytes, s.OriginDeviceId, s.Emulator);
         }
         // A resume point belongs to the emulator (and RetroArch core) that made it: another one cannot load it, so a state
         // with the same file name from a different emulator is not this item's copy.
-        var st = states?.Where(x => string.Equals(x.FileName, item.ServerFileName, StringComparison.OrdinalIgnoreCase)
-                                    && (x.Emulator is null || string.Equals(x.Emulator, item.Emulator, StringComparison.OrdinalIgnoreCase)
-                                        || (item.LegacyEmulator is not null && string.Equals(x.Emulator, item.LegacyEmulator, StringComparison.OrdinalIgnoreCase))))
+        var st = states?.Where(x => string.Equals(x.FileName, item.ServerFileName, StringComparison.OrdinalIgnoreCase) && item.IsFiledAs(x.Emulator))
                         .OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
-        return st is null ? null : new ServerCopy(st.Id, st.Stamp, null, st.UpdatedAt, st.FileSizeBytes, null);
+        return st is null ? null : new ServerCopy(st.Id, st.Stamp, null, st.UpdatedAt, st.FileSizeBytes, null, st.Emulator);
     }
 
     /// <summary>This computer's copy, or null when there is none.</summary>
@@ -173,14 +169,14 @@ public sealed class SaveSyncService
             var device = _deviceId();
             if (item.Kind == SaveKind.Save)
             {
-                var saved = status.Server is { } s
+                var saved = status.Server is { } s && !NeedsRelabel(item, s)
                     ? await client.UpdateSaveAsync(s.Id, device ?? "", local.Hash, tmp, item.ServerFileName, ct)
                     : await client.UploadSaveAsync(romId, item.Slot, item.Emulator, device, local.Hash, tmp, item.ServerFileName, overwrite: true, ct);
                 SetRecord(romId, item, new SyncRecord { LocalHash = local.Hash, ServerStamp = saved.Stamp, ServerId = saved.Id, SyncedAt = DateTimeOffset.UtcNow });
             }
             else
             {
-                var saved = status.Server is { } s
+                var saved = status.Server is { } s && !NeedsRelabel(item, s)
                     ? await client.UpdateStateAsync(s.Id, tmp, item.ServerFileName, ct)
                     : await client.UploadStateAsync(romId, item.Emulator, tmp, item.ServerFileName, ct);
                 SetRecord(romId, item, new SyncRecord { LocalHash = local.Hash, ServerStamp = saved.Stamp, ServerId = saved.Id, SyncedAt = DateTimeOffset.UtcNow });
@@ -189,6 +185,10 @@ public sealed class SaveSyncService
         }
         finally { if (item.IsFolder) try { File.Delete(tmp); } catch (IOException) { } }
     }
+
+    /// <summary>True when the server's copy is filed under an older name than this item's, so the upload files it under the right one (a state moves; a save starts that name's history).</summary>
+    private static bool NeedsRelabel(SaveItem item, ServerCopy server) =>
+        server.Emulator is { } filed && !string.Equals(filed, item.Emulator, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// "Start fresh": the local copy is backed up and removed so the game begins with nothing. The record is set so that
@@ -306,7 +306,6 @@ public sealed class SaveSyncService
     }
 
     // ------------------------------------------------------------------ local files
-
     private void BackupLocal(int romId, SaveItem item)
     {
         if (!item.Exists) return;
@@ -359,7 +358,7 @@ public sealed class SaveSyncService
 
     // ------------------------------------------------------------------ what was last in step
 
-    private static string Key(int romId, SaveItem item) => $"{romId}|{item.Kind}|{item.Slot}|{item.LegacyEmulator ?? item.Emulator}";   // the old name keeps existing sync records valid
+    private static string Key(int romId, SaveItem item) => $"{romId}|{item.Kind}|{item.Slot}|{item.LegacyEmulator ?? item.FormerEmulator ?? item.Emulator}";   // the old name keeps existing sync records valid
 
     public SyncRecord? GetRecord(int romId, SaveItem item)
     {
