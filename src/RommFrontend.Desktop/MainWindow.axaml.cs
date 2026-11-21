@@ -91,6 +91,12 @@ public partial class MainWindow : Window
             if (e.Source == DialogLayer && _dialogs.Count > 0 && _dialogs.Peek() is MenuPanel m) m.Handle(InputAction.Back);
         };
         if (svc.Settings.Fullscreen) WindowState = WindowState.FullScreen;
+        else
+        {
+            if (svc.Settings.WindowWidth >= MinWidth && svc.Settings.WindowHeight >= MinHeight) { Width = svc.Settings.WindowWidth; Height = svc.Settings.WindowHeight; }
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+        Resized += (_, _) => RememberWindowSize();
         Opened += async (_, _) => await StartAsync();
     }
 
@@ -100,12 +106,12 @@ public partial class MainWindow : Window
     internal event Action<string?, bool>? AccountSwitchRequested;
 
     /// <param name="fromPicker">True when the account was chosen on "Who's playing?": the new window carries on from that screen, syncing their library under their picture.</param>
-    internal void SwitchAccount(string? accountId, bool fromPicker = false) => AccountSwitchRequested?.Invoke(accountId, fromPicker);
+    internal void SwitchAccount(string? accountId, bool fromPicker = false) { SaveWindowSize(); AccountSwitchRequested?.Invoke(accountId, fromPicker); }
 
     /// <summary>Asks the app to start over at "Who's playing?" (the account that was signed in has just been removed).</summary>
     internal event Action? WhoIsPlayingRequested;
 
-    internal void AskWhoIsPlayingAgain() => WhoIsPlayingRequested?.Invoke();
+    internal void AskWhoIsPlayingAgain() { SaveWindowSize(); WhoIsPlayingRequested?.Invoke(); }
 
     /// <summary>Shows the signed-in account (picture and name) in the top bar.</summary>
     internal void UpdateAccountChip()
@@ -213,8 +219,52 @@ public partial class MainWindow : Window
     private void ToggleFullscreen()
     {
         var on = WindowState != WindowState.FullScreen;
-        WindowState = on ? WindowState.FullScreen : WindowState.Normal;
+        if (on) { SaveWindowSize(); WindowState = WindowState.FullScreen; }
+        else
+        {
+            // Back to a window: the size it had last time, in the middle of the screen.
+            WindowState = WindowState.Normal;
+            if (_svc.Settings.WindowWidth >= MinWidth && _svc.Settings.WindowHeight >= MinHeight) { Width = _svc.Settings.WindowWidth; Height = _svc.Settings.WindowHeight; }
+            Avalonia.Threading.Dispatcher.UIThread.Post(CenterOnScreen, Avalonia.Threading.DispatcherPriority.Background);
+        }
         _svc.Settings.Fullscreen = on;
+        _svc.SaveSettings();
+    }
+
+    private readonly Avalonia.Threading.DispatcherTimer _sizeTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private bool _sizeTimerHooked;
+
+    /// <summary>Puts the window in the middle of the screen it is on.</summary>
+    internal void CenterOnScreen()
+    {
+        if (WindowState != WindowState.Normal) return;
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (screen is null) return;
+        var area = screen.WorkingArea;
+        var size = FrameSize ?? ClientSize;
+        var w = (int)Math.Round(size.Width * RenderScaling);
+        var h = (int)Math.Round(size.Height * RenderScaling);
+        Position = new PixelPoint(area.X + Math.Max(0, (area.Width - w) / 2), area.Y + Math.Max(0, (area.Height - h) / 2));
+    }
+
+    /// <summary>A window the player resized keeps that size the next time (a moment after they stop dragging, not at every pixel).</summary>
+    private void RememberWindowSize()
+    {
+        if (WindowState != WindowState.Normal || !IsLoaded) return;
+        if (!_sizeTimerHooked) { _sizeTimerHooked = true; _sizeTimer.Tick += (_, _) => { _sizeTimer.Stop(); SaveWindowSize(); }; }
+        _sizeTimer.Stop();
+        _sizeTimer.Start();
+    }
+
+    /// <summary>Writes the window's size to the settings now, if it is a window that was resized.</summary>
+    internal void SaveWindowSize()
+    {
+        _sizeTimer.Stop();
+        if (WindowState != WindowState.Normal || !IsLoaded) return;
+        var size = ClientSize;
+        if (Math.Abs(size.Width - _svc.Settings.WindowWidth) < 0.5 && Math.Abs(size.Height - _svc.Settings.WindowHeight) < 0.5) return;
+        _svc.Settings.WindowWidth = size.Width;
+        _svc.Settings.WindowHeight = size.Height;
         _svc.SaveSettings();
     }
 
@@ -813,6 +863,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        try { SaveWindowSize(); } catch (IOException) { }
         _svc.ProfileChanged -= _profileChanged;
         try { _syncCts?.Cancel(); } catch (ObjectDisposedException) { }   // a sync still running has nothing to report to
         _svc.Presence.Dispose();   // takes the status off Discord
