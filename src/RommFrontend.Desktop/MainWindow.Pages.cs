@@ -41,7 +41,7 @@ public partial class MainWindow
             var emulator = e;
             return new PageRow("play", emulator.Name,
                 () => _svc.Emulators.IsInstalled(emulator)
-                    ? "Installed" + (emulator.IsRetroArch ? $" · {_svc.Emulators.InstalledTargets().Count(t => t.Emulator == emulator && t.Core is not null)} cores" : "")
+                    ? "Installed" + (_svc.Emulators.InstalledVersion(emulator) is { Length: > 0 } version ? " \u00b7 " + version : "") + (emulator.IsRetroArch ? $" · {_svc.Emulators.InstalledTargets().Count(t => t.Emulator == emulator && t.Core is not null)} cores" : "")
                     : "Not installed",
                 () => { Navigate(ManagerPages.ForEmulator(_svc, this, emulator)); return Task.CompletedTask; });
         }).ToList();

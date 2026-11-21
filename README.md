@@ -167,10 +167,12 @@ inside its own install folder, so nothing is written to your home folder.
 | NES, SNES, N64, GB/GBC/GBA, Genesis/SMS/Game Gear/Sega CD, 32X, Saturn, Dreamcast, Atari (2600, 5200, 7800, Lynx, Jaguar), PC Engine, PC-FX, Neo Geo, arcade, 3DO, CD-i, WonderSwan, ColecoVision, Intellivision, Commodore (64, 128, Plus/4, PET, VIC-20), Amstrad CPC, Amiga, ZX Spectrum, DOS, Doom, and more | RetroArch + libretro core |
 
 **Which builds are installed.** Always each project's own release channel, never a nightly or preview build: RetroArch and its cores come from
-libretro's **stable** release (its cores come in one archive of about 230 MB, kept after the first download so each further core is just unpacked);
+libretro's **stable** release (its cores come in one archive of about 230 MB that has to be decoded from the front for any core, so the first core you install downloads it, takes about half a minute to unpack, and saves every core the app can offer as a small zip of its own, about 140 MB in all; the big archive is then deleted and each further core installs in a moment);
 PCSX2, PPSSPP, melonDS, Azahar, Cemu and xemu from the project's latest GitHub release that is not marked a pre-release; Dolphin from its beta
 channel; DuckStation from its `latest` release (its `preview` builds are not used). RPCS3 and Xenia Canary publish only continuous builds and have no
 stable release, so their newest published build is used. RetroArch installed before the stable builds were used is offered an update once, to move over.
+
+The Emulators page and a platform's manager page show the **version** of what is installed (`v1.22.2`, `2609b`...) next to its date, and an update says which version it replaces (`v1.22.2 -> v1.23.0`). A version is noted when something is installed or updated, and for what was installed earlier it is worked out the first time an update check finds nothing newer.
 
 **The same cores as RomM's web player.** Where RomM plays a system in the browser (EmulatorJS), the first RetroArch core listed for it here is the
 one it uses, so progress made in the browser and here uses the same core. The other cores RomM offers are choices too (the platform manager lists

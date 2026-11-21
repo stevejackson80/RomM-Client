@@ -206,7 +206,7 @@ public sealed class EmulatorUpdatesTests : IDisposable
 
 
     [Fact]
-    public async Task A_core_is_unpacked_from_the_one_stable_archive_which_is_kept_for_the_next_core()
+    public async Task The_stable_archive_is_decoded_once_each_core_kept_as_a_small_zip_and_the_archive_deleted()
     {
         Install("retroarch", "retroarch.exe", Nov1);
         Stable(frontend: "2025-11-20T00:00:00Z", cores: "2025-11-20T00:00:00Z");
@@ -229,8 +229,60 @@ public sealed class EmulatorUpdatesTests : IDisposable
 
         await manager.InstallAsync(new EmulatorRequirement(EmulatorCatalog.RetroArch, "gba", "mgba_libretro", false), null, default);
         Assert.Equal("new mgba_libretro.dll", File.ReadAllText(Path.Combine(cores, "mgba_libretro.dll")));
-        Assert.Equal(1, gets);   // the archive was kept: the second core did not download it again
-        Assert.Empty(Directory.GetFiles(Path.Combine(_root, "emulators", ".cores"), "*.part"));
+        Assert.Equal(1, gets);   // the second core came from its own zip: nothing was downloaded again
+
+        // the pass that saved the rest carries on after the first core is ready: wait for it, then the big archive is gone and every core is a zip
+        var kept = Path.Combine(_root, "emulators", ".cores");
+        for (var i = 0; i < 200 && Directory.GetFiles(kept, "*.7z").Length > 0; i++) await Task.Delay(25);
+        Assert.Empty(Directory.GetFiles(kept, "*.7z"));
+        Assert.Empty(Directory.GetFiles(kept, "*.part", SearchOption.AllDirectories));
+        var zips = Directory.GetFiles(Path.Combine(kept, "v1.22.2-windows"), "*.zip").Select(Path.GetFileName).Order().ToList();
+        Assert.Equal(["gambatte_libretro.dll.zip", "mgba_libretro.dll.zip", "snes9x_libretro.dll.zip"], zips);
+
+        await manager.InstallAsync(new EmulatorRequirement(EmulatorCatalog.RetroArch, "snes", "snes9x_libretro", false), null, default);
+        Assert.Equal("new snes9x_libretro.dll", File.ReadAllText(Path.Combine(cores, "snes9x_libretro.dll")));
+        Assert.Equal(1, gets);   // and a third, much later, still needs no network
+    }
+
+    [Fact]
+    public async Task Installing_records_the_version_and_an_update_names_the_one_it_replaces()
+    {
+        Stable(frontend: "2025-11-20T00:00:00Z", cores: "2025-11-20T00:00:00Z");
+        _web.Routes["GET https://buildbot.libretro.com/stable/1.22.2/windows/x86_64/RetroArch.7z"] = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Zip(("RetroArch-Win64/retroarch.exe", "x"))) };
+        _web.Routes["GET https://buildbot.libretro.com/assets/frontend/info.zip"] = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Zip(("a.info", "x"))) };
+        _web.Routes["GET https://buildbot.libretro.com/stable/1.22.2/windows/x86_64/RetroArch_cores.7z"] = _ =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Zip(("RetroArch-Win64/cores/gambatte_libretro.dll", "g"))) };
+        var manager = Manager();
+        var retro = EmulatorCatalog.RetroArch;
+        Assert.Null(manager.InstalledVersion(retro));
+
+        await manager.InstallAsync(new EmulatorRequirement(retro, "gb", "gambatte_libretro", false), null, default);
+        Assert.Equal("v1.22.2", manager.InstalledVersion(retro));
+        Assert.Equal("v1.22.2", manager.InstalledVersion(retro, "gambatte_libretro"));
+
+        manager.Uninstall(retro, "gambatte_libretro");
+        Assert.Null(manager.InstalledVersion(retro, "gambatte_libretro"));   // taking it off forgets it
+        Assert.Equal("v1.22.2", manager.InstalledVersion(retro));
+
+        var update = new EmulatorUpdate("retroarch", retro, null, new LatestBuild("https://x/y.7z", "y.7z", DateTimeOffset.UtcNow, "v1.23.0"), DateTimeOffset.UtcNow.AddDays(-30), "v1.22.2");
+        Assert.StartsWith("v1.22.2 \u2192 v1.23.0", update.Detail);
+        Assert.StartsWith("v1.23.0", (update with { InstalledVersion = null }).Detail);   // an install of unknown version just names the new one
+    }
+
+    [Fact]
+    public async Task A_check_that_finds_nothing_newer_works_out_the_installed_version()
+    {
+        Install("retroarch", "retroarch.exe", Nov1);
+        Manager().RecordInstalled("retroarch#stable", new DateTimeOffset(Nov1));
+        Manager().RecordInstalled("retroarch", new DateTimeOffset(Nov1.AddDays(30)));   // installed after the stable release came out
+        Stable(frontend: "2025-11-20T00:00:00Z", cores: "2025-11-20T00:00:00Z");
+        var manager = Manager();
+        Assert.Null(manager.InstalledVersion(EmulatorCatalog.RetroArch));
+
+        var result = await manager.CheckAllAsync(default);
+
+        Assert.DoesNotContain(result.Updates, u => u.Core is null);
+        Assert.Equal("v1.22.2", manager.InstalledVersion(EmulatorCatalog.RetroArch));
     }
 
     [Fact]

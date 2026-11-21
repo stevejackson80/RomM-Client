@@ -17,8 +17,10 @@ internal static class ManagerPages
     // ------------------------------------------------------------------ wording (pure, tested)
 
     /// <summary>What a row of the list says about an emulator or core: whether it is used for the platform, and whether it is installed.</summary>
-    public static string Status(bool inUse, bool installed, DateTimeOffset? since, string size) =>
-        (inUse ? "In use · " : "") + (installed ? "Installed" + (since is { } d ? $" · {d.LocalDateTime:d MMM yyyy}" : "") : "Not installed · " + size);
+    public static string Status(bool inUse, bool installed, DateTimeOffset? since, string size, string? version = null) =>
+        (inUse ? "In use · " : "") + (installed
+            ? "Installed" + (string.IsNullOrEmpty(version) ? "" : " · " + version) + (since is { } d ? $" · {d.LocalDateTime:d MMM yyyy}" : "")
+            : "Not installed · " + size);
 
     public static string RemoveText(string name, bool isCore) => isCore
         ? $"{name} will be taken off this computer. Your saves are kept, and it is downloaded again the next time a game needs it."
@@ -67,7 +69,7 @@ internal static class ManagerPages
             var current = inUse is not null && inUse.Choice == info.Choice;
             emulators.Add(new(current ? "check" : "play", info.IsDefault ? info.Label + " · default" : info.Label,
                 () => Status(current, svc.Emulators.IsInstalled(info.Emulator, info.Choice.Core), svc.Emulators.InstalledSince(info.Emulator, info.Choice.Core),
-                    svc.Emulators.DownloadSize(new EmulatorRequirement(info.Emulator, slug, info.Choice.Core, false))),
+                    svc.Emulators.DownloadSize(new EmulatorRequirement(info.Emulator, slug, info.Choice.Core, false)), svc.Emulators.InstalledVersion(info.Emulator, info.Choice.Core)),
                 () => EmulatorActionsAsync(svc, host, info, slug, title, current, changed)));
         }
         if (valid.Count == 0) emulators.Add(new("play", "No emulator for this system on this computer", null, () => Task.CompletedTask));
@@ -148,7 +150,7 @@ internal static class ManagerPages
         {
             var req = new EmulatorRequirement(e, "", core, false);
             return new(core is null ? "play" : "menu", label,
-                () => Status(false, svc.Emulators.IsInstalled(e, core), svc.Emulators.InstalledSince(e, core), core is null ? e.ApproxSizeFor(svc.Emulators.Host) : svc.Emulators.DownloadSize(req)),
+                () => Status(false, svc.Emulators.IsInstalled(e, core), svc.Emulators.InstalledSince(e, core), core is null ? e.ApproxSizeFor(svc.Emulators.Host) : svc.Emulators.DownloadSize(req), svc.Emulators.InstalledVersion(e, core)),
                 () => EmulatorOnlyActionsAsync(svc, host, e, core, label));
         }
         var sections = new List<PageSection> { new(null, [RowFor(e.Name, null)]) };

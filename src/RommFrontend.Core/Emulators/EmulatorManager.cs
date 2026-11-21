@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Library;
 using RommFrontend.Core.Storage;
@@ -75,7 +76,8 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     public string DownloadSize(EmulatorRequirement req)
     {
         if (!req.Emulator.IsRetroArch || req.Core is null) return req.Emulator.ApproxSizeFor(Host);
-        var cached = Directory.Exists(CoresCache) && Directory.EnumerateFiles(CoresCache, $"*-{Host.BuildbotFolder}-RetroArch_cores.7z").Any();
+        var cached = Directory.Exists(CoresCache) && (Directory.EnumerateFiles(CoresCache, $"*-{Host.BuildbotFolder}-RetroArch_cores.7z").Any()
+            || Directory.EnumerateDirectories(CoresCache, $"*-{Host.BuildbotFolder}").Any(d => Directory.EnumerateFiles(d, "*.zip").Any()));
         var frontendHere = FindExe(req.Emulator) is not null;
         return cached ? (frontendHere ? "a few MB" : req.Emulator.ApproxSizeFor(Host))
             : frontendHere ? "~230 MB, all of RetroArch's cores, kept for the next one" : $"{req.Emulator.ApproxSizeFor(Host)} and ~230 MB of cores, kept for the next one";
@@ -91,8 +93,8 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         if (FindExe(e) is null)
         {
             progress?.Report(($"Locating {e.Name}…", double.NaN));
-            var (url, fileName) = await e.SourceFor(Host).ResolveAsync(Http, ct);
-            await DownloadAndExtractAsync(url, fileName, dir, $"Downloading {e.Name}", progress, ct);
+            var latest = await e.SourceFor(Host).ResolveBuildAsync(Http, ct);
+            await DownloadAndExtractAsync(latest.Url, latest.FileName, dir, $"Downloading {e.Name}", progress, ct);
             if (Host.IsLinux && e.Linux?.AppImage is { } image)
                 await UnpackAppImageAsync(dir, image, progress, ct);
             if (FindExe(e) is not { } installed)
@@ -100,6 +102,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
             MakeExecutable(installed);
             MarkStable(e);
             RecordInstalled(e.Id);
+            RecordVersion(e.Id, latest.Label);
 
             if (e.IsRetroArch)
                 await DownloadAndExtractAsync("https://buildbot.libretro.com/assets/frontend/info.zip", "info.zip",
@@ -111,46 +114,123 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     }
 
     /// <summary>
-    /// Puts RetroArch cores in place from libretro's stable release. The stable build keeps all of a release's cores in one big archive
-    /// (there is no stable download of a single core), so it is downloaded once and kept, and just the cores wanted are unpacked from it.
+    /// Puts RetroArch cores in place from libretro's stable release. The stable build keeps all of a release's cores in one big solid archive
+    /// (there is no stable download of a single core), and a solid archive has to be decoded from the front whichever core is wanted, which takes
+    /// about half a minute. So that happens once: the archive is downloaded, and every core the app can offer is saved as a small zip of its
+    /// own (the one wanted first, the rest while the player carries on), after which the big archive is deleted and any core is a fraction of a
+    /// second away.
     /// </summary>
     private async Task InstallCoresAsync(EmulatorDefinition e, IReadOnlyCollection<string> cores, IProgress<(string, double)>? progress, CancellationToken ct)
     {
-        progress?.Report(("Locating the RetroArch cores…", double.NaN));
+        progress?.Report(("Locating the RetroArch cores\u2026", double.NaN));
         var build = await new LibretroStable(Host.BuildbotFolder, "RetroArch_cores.7z").ResolveBuildAsync(Http, ct);
+        var dir = CoreZipsDir(build.Label!);
+        bool Have(string core) => File.Exists(CoreZipPath(dir, core));
+        if (!cores.All(Have)) await MakeCoreZipsAsync(build, dir, cores, progress, ct);
+
+        MarkStable(e);   // before recording the cores, so they count as stable
+        foreach (var core in cores)
+        {
+            var to = CorePath(e, core)!;
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            progress?.Report(("Installing " + PlatformCatalog.CoreLabel(core), double.NaN));
+            await Task.Run(() =>
+            {
+                using var zip = ZipFile.OpenRead(CoreZipPath(dir, core));
+                using var from = zip.Entries[0].Open();
+                using (var output = File.Create(to + ".part")) from.CopyTo(output);
+                File.Move(to + ".part", to, overwrite: true);
+            }, ct);
+            RecordInstalled(CoreKey(e, core));
+            RecordVersion(CoreKey(e, core), build.Label);
+        }
+    }
+
+    /// <summary>Where one release's cores are kept, a zip each ("genesis_plus_gx_libretro.dll.zip").</summary>
+    private string CoreZipsDir(string label) => Path.Combine(CoresCache, $"{label}-{Host.BuildbotFolder}");
+
+    private string CoreZipPath(string dir, string core) => Path.Combine(dir, core + "." + Host.LibraryExtension + ".zip");
+
+    /// <summary>Every core the app can offer: these are the ones kept.</summary>
+    private static IEnumerable<string> CatalogCores => PlatformCatalog.RetroArchCoreOptions.Values.SelectMany(c => c).Distinct();
+
+    private Task? _coreWork;   // saving the rest of the cores, carried on after the one that was wanted is ready
+
+    /// <summary>
+    /// Makes sure the wanted cores are in <paramref name="dir"/> as zips: downloads the release's archive (unless it is still here from an
+    /// interrupted run), then decodes it once, saving every core the app can offer. Returns as soon as the wanted ones are saved; the rest carry on.
+    /// </summary>
+    private async Task MakeCoreZipsAsync(LatestBuild build, string dir, IReadOnlyCollection<string> cores, IProgress<(string, double)>? progress, CancellationToken ct)
+    {
+        bool Have(string core) => File.Exists(CoreZipPath(dir, core));
+
+        // an earlier install may still be saving the rest: wait for what is wanted to appear rather than start a second pass
+        while (_coreWork is { IsCompleted: false } running && !cores.All(Have))
+        {
+            progress?.Report(("Unpacking the cores (one time only)\u2026", double.NaN));
+            await Task.WhenAny(running, Task.Delay(300, ct));
+            ct.ThrowIfCancellationRequested();
+        }
+        if (cores.All(Have)) return;
+
         var cache = CoresCache;
         var archive = Path.Combine(cache, $"{build.Label}-{Host.BuildbotFolder}-{build.FileName}");
         if (!File.Exists(archive))
         {
-            if (Directory.Exists(cache)) foreach (var old in Directory.GetFiles(cache)) { try { File.Delete(old); } catch (IOException) { } }   // an older release's
+            // an older release's archive and cores are of no further use
+            if (Directory.Exists(cache))
+            {
+                foreach (var old in Directory.GetFiles(cache)) { try { File.Delete(old); } catch (IOException) { } }
+                foreach (var oldDir in Directory.GetDirectories(cache).Where(d => !string.Equals(d, dir, StringComparison.OrdinalIgnoreCase))) { try { Directory.Delete(oldDir, true); } catch (IOException) { } }
+            }
             Directory.CreateDirectory(cache);
             using var resp = await Http.GetAsync(build.Url, HttpCompletionOption.ResponseHeadersRead, ct);
             resp.EnsureSuccessStatusCode();
-            var p = new Progress<(long done, long? total)>(x => progress?.Report(("Downloading the RetroArch cores (one large file, kept for the next one)", x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
+            var p = new Progress<(long done, long? total)>(x => progress?.Report(("Downloading the RetroArch cores (one large file, once)", x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
             await Api.HttpDownload.CopyToFileAsync(resp, archive + ".part", p, ct);
             File.Move(archive + ".part", archive, overwrite: true);
         }
 
-        progress?.Report(("Unpacking " + (cores.Count == 1 ? cores.First() : cores.Count + " cores"), double.NaN));
-        var wanted = cores.ToDictionary(c => c + "." + Host.LibraryExtension, c => c, StringComparer.OrdinalIgnoreCase);
-        var staging = Path.Combine(paths.Downloads, "cores-" + Guid.NewGuid().ToString("N"));
-        try
+        var ready = new TaskCompletionSource();
+        var reporting = true;
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var token = linked.Token;
+        var work = Task.Run(() =>
         {
-            await Task.Run(() => CacheService.ExtractArchive(archive, staging, ct, entry => wanted.ContainsKey(Path.GetFileName(entry))), ct);
-            MarkStable(e);   // before recording the cores, so they count as stable
-            foreach (var (file, core) in wanted)
+            try
             {
-                var from = Directory.EnumerateFiles(staging, file, SearchOption.AllDirectories).FirstOrDefault()
-                    ?? throw new InvalidOperationException($"{core} is not in RetroArch's stable release {build.Label}.");
-                var to = CorePath(e, core)!;
-                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-                File.Move(from, to, overwrite: true);
-                RecordInstalled(CoreKey(e, core));
+                Directory.CreateDirectory(dir);
+                var files = CatalogCores.Concat(cores).Distinct().ToDictionary(c => c + "." + Host.LibraryExtension, c => c, StringComparer.OrdinalIgnoreCase);
+                CacheService.ForEachFile(archive, token, (key, open) =>
+                {
+                    var name = Path.GetFileName(key);
+                    if (!files.TryGetValue(name, out var core)) return true;
+                    var zipPath = CoreZipPath(dir, core);
+                    if (!File.Exists(zipPath))
+                    {
+                        var tmp = zipPath + ".part";
+                        using (var fs = File.Create(tmp))
+                        using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
+                        using (var entry = zip.CreateEntry(name, CompressionLevel.Fastest).Open())
+                        using (var source = open())
+                            source.CopyTo(entry);
+                        File.Move(tmp, zipPath, overwrite: true);
+                    }
+                    if (cores.All(Have)) ready.TrySetResult();
+                    return true;
+                }, fraction => { if (Volatile.Read(ref reporting)) progress?.Report(("Unpacking the cores, one time only (about half a minute)\u2026", fraction)); });
+                try { File.Delete(archive); } catch (IOException) { }   // every core is kept on its own now
+                if (!cores.All(Have)) ready.TrySetException(new InvalidOperationException($"{cores.First(c => !Have(c))} is not in RetroArch's stable release {build.Label}."));
+                else ready.TrySetResult();
             }
-        }
-        finally { try { Directory.Delete(staging, true); } catch (IOException) { } }
-    }
+            catch (Exception ex) { ready.TrySetException(ex); }
+        }, CancellationToken.None);
+        _coreWork = work;
+        _ = work.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
 
+        try { await ready.Task; }
+        finally { Volatile.Write(ref reporting, false); }
+    }
     /// <summary>The portable home folder that came with an unpacked AppImage, if there is one.</summary>
     internal static string? PortableHome(string installDir) =>
         Directory.Exists(installDir) ? Directory.GetDirectories(installDir, "*.AppImage.home").FirstOrDefault() : null;

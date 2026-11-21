@@ -214,6 +214,40 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
         }
     }
 
+    /// <summary>
+    /// Reads an archive's files in order and offers each to <paramref name="handle"/> (its path in the archive, and a way to open its bytes: call it
+    /// before moving on). A solid archive is decoded once, front to back, whatever is asked of it. <paramref name="progress"/> gets the share of
+    /// the files passed so far. Stops early when <paramref name="handle"/> returns false.
+    /// </summary>
+    public static void ForEachFile(string archive, CancellationToken ct, Func<string, Func<Stream>, bool> handle, Action<double>? progress = null)
+    {
+        using var a = ArchiveFactory.OpenArchive(archive);
+        var total = Math.Max(1, a.Entries.Count(e => !e.IsDirectory));
+        var seen = 0;
+        if (a.IsSolid)
+        {
+            using var reader = a.ExtractAllEntries();
+            while (reader.MoveToNextEntry())
+            {
+                ct.ThrowIfCancellationRequested();
+                if (reader.Entry.IsDirectory) continue;
+                var go = handle(reader.Entry.Key!, () => reader.OpenEntryStream());
+                progress?.Invoke(Math.Min(1.0, ++seen / (double)total));
+                if (!go) return;
+            }
+        }
+        else
+        {
+            foreach (var entry in a.Entries.Where(e => !e.IsDirectory))
+            {
+                ct.ThrowIfCancellationRequested();
+                var go = handle(entry.Key!, () => entry.OpenEntryStream());
+                progress?.Invoke(Math.Min(1.0, ++seen / (double)total));
+                if (!go) return;
+            }
+        }
+    }
+
     // ---------- BIOS / firmware ----------
 
     public string BiosDirectory(string platformSlug) => Path.Combine(paths.Bios, AppPaths.Safe(platformSlug));
