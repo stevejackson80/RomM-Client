@@ -17,7 +17,8 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 - [ ] Azahar sticks cannot be changed one direction at a time; xemu cannot move a stick or trigger to another axis.
 - [ ] Azahar does not open a window while a Bluetooth Nintendo (N64) pad is connected: SDL stalls listing it. Switching the pad off fixes it; a way to start Azahar without waiting on it is not found (turning off SDL's HID driver works but loses PlayStation pads).
 
-- [ ] Try the systems added from RomM's browser list by hand (Amiga, Commodore, Amstrad CPC, ZX Spectrum, DOS, Doom, Atari 5200, PC-FX, CD-i): starting a game, firmware from the server, saves. Flash (RomM plays it with Ruffle) is not supported.
+- [ ] Try the remaining systems by hand (starting a game, firmware from the server, saves): Arcade (MAME 2003-Plus: the romsets must match that MAME version, and a game that needs a BIOS zip wants it beside the game, so it needs thought) and 3DO (`panafz10.bin`). Tried and working: Amiga, Amiga CD32, Amstrad CPC (cartridges need the 6128+ model, see `CpcCartridge`), ZX Spectrum, Atari 5200, CD-i, Neo Geo; the other Commodore machines share VICE with the C64 and are assumed to work. Flash (RomM plays it with Ruffle) is not supported.
+- [ ] **Later**, when there are games for them: try DOS, Doom (needs a WAD), Neo Geo Pocket / Color, Pokémon Mini, PC-FX (needs `pcfx.rom`), ColecoVision (`colecovision.rom`), Intellivision (`exec.bin`, `grom.bin`), Vectrex and WonderSwan / Color.
 - [ ] The controller database mapping has never been tried in an emulator with a real unmapped pad (only checked in the app with a virtual joystick). Every emulator installed here except PPSSPP supports `SDL_GAMECONTROLLERCONFIG_FILE`; the Linux AppImages were not checked.
 - [ ] `SoundtrackTests.Leaving_the_home_page_stops_the_music_it_started` failed once on CI (passes locally every time); if it fails again, make it deterministic.
 
