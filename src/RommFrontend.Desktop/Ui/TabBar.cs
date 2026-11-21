@@ -43,7 +43,8 @@ public sealed class TabBar : Border
     private readonly TextBlock _syncLabel = new() { Text = "Syncing", FontSize = 17, Foreground = Palette.Muted, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly Control _syncIcon = Icons.Make("sync", 22, Palette.Accent, 2);
     private readonly RotateTransform _spin = new();
-    private readonly DispatcherTimer _spinTimer = new() { Interval = TimeSpan.FromMilliseconds(40) };
+    private readonly System.Diagnostics.Stopwatch _spinClock = System.Diagnostics.Stopwatch.StartNew();
+    private readonly DispatcherTimer _spinTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
 
     /// <summary>Whether the "Syncing" sign is showing.</summary>
     public bool IsSyncing => _sync.IsVisible;
@@ -113,7 +114,7 @@ public sealed class TabBar : Border
     {
         Padding = new Thickness(48, 16, 48, 4);
         _syncIcon.RenderTransform = _spin;
-        _spinTimer.Tick += (_, _) => _spin.Angle = (_spin.Angle + 15) % 360;
+        _spinTimer.Tick += (_, _) => _spin.Angle = Spinner.Angle(_spinClock);
         _sync = new Border
         {
             Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false,
