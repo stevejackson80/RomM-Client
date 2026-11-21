@@ -75,6 +75,86 @@ internal static class ControllerArt
             [C("a", 420, 165, 18, Pink), C("b", 382, 192, 18, Pink), B("l", 75, 76, 80, 22), B("r", 365, 76, 80, 22),
              B("select", 200, 240, 44, 18, Grey), B("start", 276, 240, 44, 18, Grey)]),
 
+        // Atari's joysticks from above: a square base, the stick in the middle and the fire button(s).
+        ["atari2600"] = Joystick(console: true, twoFire: false),
+        ["atari7800"] = Joystick(console: true, twoFire: true),
+        ["c64"] = Joystick(console: false, twoFire: true), ["c128"] = Joystick(console: false, twoFire: true), ["c-plus-4"] = Joystick(console: false, twoFire: true),
+        ["vic-20"] = Joystick(console: false, twoFire: true), ["zxs"] = Joystick(console: false, twoFire: true), ["acpc"] = Joystick(console: false, twoFire: true),
+        ["amiga"] = Joystick(console: false, twoFire: true), ["amiga-cd32"] = Joystick(console: false, twoFire: true),
+
+        // The 5200's wide controller: the stick on the left, the keypad on the right, a fire button on each side and Start and Pause above.
+        ["atari5200"] = Make([new(50, 60, 420, 230, 28)], [new(120, 155, 60, 60, 30), .. Keypad(300, 105)], [],
+            DPad(150, 185),
+            [B("b", 58, 105, 28, 90, Red), B("a", 434, 105, 28, 90, Red), B("start", 195, 78, 60, 20, Blue), B("select", 265, 78, 60, 20, Yellow)]),
+
+        // The Lynx: a wide handheld with the D-pad on the left, A and B on the right, the two option buttons on the top corners and Pause below.
+        ["lynx"] = Make([new(40, 80, 440, 180, 70)], [new(150, 100, 220, 130, 8)], [],
+            DPad(100, 170),
+            [C("b", 395, 205, 19), C("a", 440, 165, 19), B("l", 50, 62, 90, 18, Grey), B("r", 380, 62, 90, 18, Grey), B("start", 235, 250, 50, 18, Grey)]),
+
+        // The PC Engine's small pad: a D-pad on the left, Select and Run in the middle, II and I on the right.
+        ["tg16"] = Make([new(80, 100, 360, 140, 22)], [], [],
+            DPad(155, 170),
+            [B("select", 233, 160, 46, 18, Grey), B("start", 285, 160, 46, 18, Grey), C("b", 365, 175, 22, Red), C("a", 415, 175, 22, Red)]),
+
+        // The PC-FX pad: a D-pad and six buttons in two rows.
+        ["pc-fx"] = Make([new(70, 90, 380, 170, 40)], [], [],
+            DPad(130, 175),
+            [B("select", 225, 195, 44, 18, Grey), B("start", 275, 195, 44, 18, Grey),
+             C("x", 350, 145, 16), C("l", 390, 145, 16), C("r", 430, 145, 16), C("b", 350, 190, 16), C("a", 390, 190, 16), C("y", 430, 190, 16)]),
+
+        // The Neo Geo stick: a ball-top stick on the left, A B C D in a curve on the right, coin and start above.
+        ["neogeo"] = Make([new(40, 60, 440, 230, 18)], [], [(150, 190, 46)],
+            DPad(150, 190),
+            [C("b", 290, 235, 21, Red), C("a", 345, 215, 21, Yellow), C("y", 400, 195, 21, Green), C("x", 455, 175, 21, Blue),
+             B("select", 225, 85, 60, 20, Grey), B("start", 295, 85, 60, 20, Grey)]),
+
+        // An arcade panel: the stick, six buttons in two rows, coin and start.
+        ["arcade"] = Make([new(40, 70, 440, 200, 16)], [], [(120, 175, 46)],
+            DPad(120, 175),
+            [C("b", 265, 150, 20), C("a", 320, 150, 20), C("y", 375, 150, 20), C("x", 265, 205, 20), C("l", 320, 205, 20), C("r", 375, 205, 20),
+             B("select", 415, 120, 50, 20, Grey), B("start", 415, 150, 50, 20, Grey)]),
+
+        // The 3DO pad: a D-pad, X and P in the middle, A B C on the right and the two shoulder buttons.
+        ["3do"] = Make([new(50, 100, 420, 150, 60)], [], [],
+            DPad(115, 180),
+            [C("select", 215, 175, 13, Grey), C("start", 255, 175, 13, Grey), C("b", 340, 210, 18), C("a", 385, 192, 18), C("y", 430, 174, 18),
+             B("l", 60, 76, 100, 22), B("r", 360, 76, 100, 22)]),
+
+        // The Virtual Boy's pad: a D-pad on each side, A and B, and a trigger under each hand.
+        ["virtualboy"] = Make([new(70, 95, 380, 170, 50)], [], [],
+            DPad(135, 185), Stick("rs", 385, 165, 32, Red),
+            [C("a", 340, 215, 16, Red), C("b", 300, 232, 16, Red), B("l", 70, 72, 100, 20), B("r", 350, 72, 100, 20),
+             B("select", 214, 118, 44, 18, Grey), B("start", 266, 118, 44, 18, Grey)]),
+
+        // The Neo Geo Pocket: a stick on the left, A and B on the right, Option below.
+        ["ngp"] = Make([new(110, 100, 300, 150, 40)], [new(210, 118, 100, 80, 4)], [],
+            DPad(165, 175),
+            [C("b", 335, 195, 18), C("a", 378, 172, 18), B("start", 235, 235, 50, 18, Grey)]),
+
+        // The WonderSwan held on its side: the X buttons on the left, the Y buttons and A and B on the right.
+        ["wonderswan"] = Make([new(50, 100, 420, 150, 40)], [new(180, 115, 160, 120, 4)], [],
+            DPad(115, 175), Stick("rs", 400, 150, 30),
+            [C("a", 440, 220, 16), C("b", 395, 228, 16), B("start", 235, 232, 50, 18, Grey)]),
+
+        // The ColecoVision's controller: a stick on top, a keypad below and a side button on each side.
+        ["colecovision"] = Make([new(140, 40, 240, 270, 22), new(100, 80, 50, 150, 12), new(370, 80, 50, 150, 12)], [new(180, 200, 160, 90, 4)], [(260, 120, 34)],
+            DPad(260, 120),
+            [B("b", 108, 105, 36, 100, Red), B("a", 376, 105, 36, 100, Red)]),
+
+        // The Saturn pad: a wide body, the D-pad on the left, A B C below X Y Z, and a shoulder button each side.
+        ["saturn"] = Make([new(40, 100, 150, 190, 65), new(330, 100, 150, 190, 65), new(100, 115, 320, 120, 35)], [], [],
+            DPad(115, 195),
+            [C("y", 345, 150, 16, Yellow), C("x", 385, 150, 16, Yellow), C("l", 425, 150, 16, Yellow), C("b", 345, 198, 16), C("a", 385, 198, 16), C("r", 425, 198, 16),
+             B("l2", 55, 78, 100, 22), B("r2", 365, 78, 100, 22), B("start", 235, 240, 50, 18, Grey)]),
+
+        // The Wii U Pro Controller: an Xbox-like body with a Nintendo pad's button layout (A at the right) and + and - above the logo.
+        ["wiiu"] = Make([new(60, 50, 400, 215, 95), new(40, 170, 140, 150, 70), new(340, 170, 140, 150, 70)], [], [(150, 120, 30), (330, 225, 30)],
+            DPad(190, 225), Stick("ls", 150, 120, 40), Stick("rs", 330, 225, 40),
+            [B("zl", 90, 6, 100, 26), B("zr", 330, 6, 100, 26), B("l", 85, 38, 110, 24), B("r", 325, 38, 110, 24),
+             C("lsc", 150, 120, 15), C("rsc", 330, 225, 15), C("minus", 232, 100, 11, Grey), C("plus", 288, 100, 11, Grey), C("home", 260, 140, 13, Grey),
+             C("x", 385, 88, 16), C("y", 353, 120, 16), C("a", 417, 120, 16), C("b", 385, 152, 16)]),
+
         ["psp"] = Psp(),
         ["psx"] = DualShock(),
         ["ps2"] = DualShock(),
@@ -103,6 +183,19 @@ internal static class ControllerArt
              B("select", 175, 298, 44, 18, Grey), C("home", 260, 305, 13, Grey), B("start", 300, 298, 44, 18, Grey),
              B("l", 65, 130, 75, 16), B("r", 380, 130, 75, 16), B("zl", 30, 100, 60, 16), B("zr", 430, 100, 60, 16)]),
     };
+
+    /// <summary>A joystick seen from above: a square base, the stick in the middle and the fire button(s), with the console's switches when it has them.</summary>
+    private static Art Joystick(bool console, bool twoFire)
+    {
+        var spots = new List<Spot> { C("b", 175, 95, 22, Red) };
+        if (twoFire) spots.Add(C("a", 345, 95, 22, Red));
+        if (console) { spots.Add(B("select", 190, 262, 64, 20, Grey)); spots.Add(B("start", 266, 262, 64, 20, Grey)); }
+        return Make([new(140, 55, 240, 240, 24)], [new(222, 135, 76, 80, 38)], [], DPad(260, 175), spots);
+    }
+
+    /// <summary>A keypad of twelve keys, drawn as outlines.</summary>
+    private static Part[] Keypad(double x, double y) =>
+        [.. from row in Enumerable.Range(0, 4) from col in Enumerable.Range(0, 3) select new Part(x + col * 36, y + row * 38, 30, 30, 4)];
 
     // The Mega Drive's pad: a long rounded body, a round D-pad on the left, Mode and Start between, A B C rising to the right, X Y Z above them.
     private static Art MegaDrive() => Make([new(40, 100, 440, 180, 90)], [new(75, 140, 100, 100, 50)], [],

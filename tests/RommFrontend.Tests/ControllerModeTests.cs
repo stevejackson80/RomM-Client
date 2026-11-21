@@ -106,4 +106,44 @@ public sealed class ControllerModeTests : IDisposable
         Assert.False(again.ControllerHintSeen("genesis"));
         Assert.Equal(ControllerMode.Custom, again.ControllerModeFor("genesis"));
     }
+
+    [Fact]
+    public void One_switch_sets_every_platform_RetroArch_plays_and_leaves_the_others_and_the_remaps_alone()
+    {
+        var settings = new AppSettings();
+        settings.SetControllerChoice(Pad.Key, Pad.Name, "snes", "a", PadControl.North);   // a remap that must survive the switch
+        settings.SetControllerMode("psx", ControllerMode.Custom);                         // DuckStation plays PlayStation: not RetroArch's
+        var manager = Manager(settings);
+
+        var retro = manager.RetroArchPlatforms();
+        Assert.Contains("nes", retro);
+        Assert.Contains("saturn", retro);
+        Assert.Contains("c64", retro);
+        Assert.DoesNotContain("psx", retro);                                              // played by DuckStation unless the player chose a core
+        Assert.DoesNotContain("wii", retro);
+        Assert.Equal((1, retro.Count), manager.RetroArchControlsCount());                 // only SNES counts: it was remapped, so it is Custom
+
+        manager.SetRetroArchControls(ControllerMode.Custom);
+        Assert.All(retro, p => Assert.Equal(ControllerMode.Custom, settings.ControllerModeFor(p)));
+        Assert.Equal((retro.Count, retro.Count), manager.RetroArchControlsCount());
+        Assert.Equal(ControllerMode.Custom, settings.ControllerModeFor("psx"));           // untouched (it was Custom already)
+
+        manager.SetRetroArchControls(ControllerMode.EmulatorOwn);
+        Assert.All(retro, p => Assert.Equal(ControllerMode.EmulatorOwn, settings.ControllerModeFor(p)));
+        Assert.Equal((0, retro.Count), manager.RetroArchControlsCount());
+        Assert.Equal(ControllerMode.Custom, settings.ControllerModeFor("psx"));           // still not touched
+        Assert.Equal(PadControl.North, settings.ControllerChoice(Pad.Key, "snes", "a"));  // nothing was remapped or lost
+    }
+
+    [Fact]
+    public void A_platform_the_player_moved_to_a_RetroArch_core_follows_the_switch()
+    {
+        var settings = new AppSettings();
+        var manager = Manager(settings);
+        Assert.DoesNotContain("psx", manager.RetroArchPlatforms());
+        settings.SetEmulatorForPlatform("psx", "retroarch/pcsx_rearmed_libretro");
+        Assert.Contains("psx", manager.RetroArchPlatforms());
+        manager.SetRetroArchControls(ControllerMode.Custom);
+        Assert.Equal(ControllerMode.Custom, settings.ControllerModeFor("psx"));
+    }
 }

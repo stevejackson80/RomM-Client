@@ -42,8 +42,9 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void A_platform_without_a_controller_of_its_own_has_the_generic_one()
     {
-        Assert.False(PlatformControllers.HasOwn("atari2600"));
-        Assert.Same(PlatformControllers.RetroPad, PlatformControllers.For("atari2600"));
+        Assert.False(PlatformControllers.HasOwn("intellivision"));
+        Assert.Same(PlatformControllers.RetroPad, PlatformControllers.For("intellivision"));
+        Assert.Equal("Atari 2600 joystick", PlatformControllers.For("atari-2600-plus").Name);   // an aliased platform has its controller
         Assert.Equal("SNES controller", PlatformControllers.For("super-nintendo").Name);   // by any of its names
     }
 
