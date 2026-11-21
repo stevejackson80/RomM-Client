@@ -447,6 +447,8 @@ Needs a few emulators installed. To make one look old without waiting for a rele
 - [ ] 24.3 The state is named the way RomM's player names its states: on the server `<game> [yyyy-MM-dd HH-mm-ss-fff].state` (not `<game>.state.auto`). Play, quit and sync twice: still one state from this app for the game (updated in place), its name carrying the new time.
 - [ ] 24.4 Save a state in RomM's browser player for the same game, then start the game here: it asks about the saved progress (the web one is newer) and, if you take it, resumes from it. Play and quit: your state goes up as a new one beside it, and the web player's is untouched.
 
+- [ ] 24.5 Leave the app open for over an hour (RomM's access token lasts about half an hour), then start a game that has to be downloaded and sync saves: no "401 Unauthorized" appears; it just works. (With an API key instead of a password the app cannot renew it: a message says to sign in again.)
+
 ## 23. The cores RomM's web player uses
 
 - [ ] 23.1 On a platform's manager page the **first** RetroArch core listed (marked default) is RomM's: NES FCEUmm, Atari 2600 Stella 2014, ColecoVision GearColeco, Saturn Yabause, PC Engine Beetle PCE, arcade MAME 2003-Plus. PlayStation, PSP and DS still default to DuckStation, PPSSPP and melonDS and also list RomM's cores (PCSX ReARMed, Beetle PSX HW, PPSSPP, DeSmuME ...).
