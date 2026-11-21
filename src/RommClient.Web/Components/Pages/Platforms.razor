@@ -5,13 +5,27 @@
 <section class="wrap page-head">
     <p class="eyebrow">Platforms</p>
     <h1>Platforms and emulators</h1>
-    <p class="lead">RomM Client uses the emulator best suited to each system and installs it for you. These are the systems it plays, and what it plays them with by default.</p>
+    <p class="lead">RomM Client uses the emulator best suited to each system and installs it for you. These are the systems it plays, what it plays them with by default, and what you need to have on your RomM server for each one to work.</p>
+</section>
+
+<section class="wrap" style="padding-bottom:0.5rem">
+    <div class="callout" style="margin-top:0">
+        <p><strong>Adding firmware to RomM.</strong> Where a system needs a BIOS or firmware file, put it in your RomM library's <code>bios</code> folder, under the platform's own folder, and rescan (or upload it as firmware on the platform in RomM). RomM Client downloads it from the server and puts it where the emulator expects it. It never comes from anywhere else, and RomM Client does not supply it.</p>
+        <p class="note">Games are never unpacked or converted unless an emulator needs that: an arcade or Neo Geo ZIP stays a ZIP.</p>
+    </div>
 </section>
 
 <section class="wrap" style="padding-bottom:1rem">
     <div class="finder" id="finder" hidden>
-        <input type="search" id="finder-input" placeholder="Search systems, emulators or makers" aria-label="Search systems, emulators or makers" autocomplete="off" />
+        <input type="search" id="finder-input" placeholder="Search systems, emulators, makers or file names" aria-label="Search systems, emulators, makers or file names" autocomplete="off" />
         <span class="finder-count note" id="finder-count" aria-live="polite"></span>
+    </div>
+    <div class="filters" id="chips" role="group" aria-label="Show systems that" hidden>
+        <button type="button" class="chip on" data-chip="all">All <span>@Count(null)</span></button>
+        <button type="button" class="chip" data-chip="none">Need nothing <span>@Count(Need.None)</span></button>
+        <button type="button" class="chip" data-chip="optional">Optional extras <span>@Count(Need.Optional)</span></button>
+        <button type="button" class="chip" data-chip="required">Need firmware or keys <span>@Count(Need.Required)</span></button>
+        <button type="button" class="chip" data-chip="format">Have format limits <span>@FormatCount()</span></button>
     </div>
 
     <div class="makers" id="makers">
@@ -20,14 +34,19 @@
             <section class="maker" data-maker>
                 <h2>@maker.Name <small>@maker.Systems.Length @(maker.Systems.Length == 1 ? "system" : "systems")</small></h2>
                 <div class="table-wrap">
-                    <table>
-                        <thead><tr><th>System</th><th>Played with</th><th>Resume point</th></tr></thead>
+                    <table class="req-table">
+                        <thead><tr><th>System</th><th>Played with</th><th>Add to RomM</th><th>Limits</th><th>Resume</th></tr></thead>
                         <tbody>
                             @foreach (var s in maker.Systems)
                             {
-                                <tr data-row data-find="@s.Find(maker.Name)">
+                                <tr data-row data-need="@s.NeedKey" data-format="@(s.Format ? "1" : "0")" data-find="@s.Find(maker.Name)">
                                     <td>@s.Name</td>
                                     <td>@s.PlayedWith</td>
+                                    <td>
+                                        <span class="need @s.NeedKey">@s.NeedLabel</span>
+                                        @if (s.Files.Length > 0) { <span class="files">@s.Files</span> }
+                                    </td>
+                                    <td>@if (s.Format) { <span class="need format">Format</span> } @s.Limits</td>
                                     <td>@if (s.Resume) { <span class="yes">Yes</span> } else { <span class="no">No</span> }</td>
                                 </tr>
                             }
@@ -37,8 +56,12 @@
             </section>
         }
     </div>
-    <p class="note" id="finder-none" hidden>No system matches that. Try the console's short name, or the maker.</p>
-    <p class="note" style="margin-top:1rem">For systems played with RetroArch the core shown is the default; a platform's Options page lets you choose another core. A resume point continues exactly where you stopped. Where an emulator cannot do that, you start from your in-game save as normal.</p>
+    <p class="note" id="finder-none" hidden>No system matches that. Try the console's short name, the maker or a file name.</p>
+    <p class="note" style="margin-top:1rem">
+        <strong>Add to RomM:</strong> <em>Nothing</em> means it works with just your games. <em>Optional</em> means it starts without the file but works better with it. <em>Required</em> means the game will not start without it.
+        File names come from each emulator's documentation. If something is missing, RomM Client says so when a game will not start, naming the files it could not find.
+    </p>
+    <p class="note" style="margin-top:0.6rem">For systems played with RetroArch the core shown is the default; a platform's Options page lets you choose another core. A resume point continues exactly where you stopped. Where an emulator cannot do that, you start from your in-game save as normal.</p>
 </section>
 
 <section class="section">
@@ -69,95 +92,110 @@
 </section>
 
 @code {
-    private sealed record Sys(string Name, string PlayedWith, bool Resume = false, string Also = "")
+    private enum Need { None, Optional, Required }
+
+    /// <summary>One system: what plays it, what to add to RomM, and what limits there are.</summary>
+    private sealed record Sys(string Name, string PlayedWith, bool Resume, string Also, Need Need, string Files, string Limits, bool Format)
     {
-        public string Find(string maker) => $"{Name} {PlayedWith} {maker} {Also}".ToLowerInvariant();
+        public string NeedKey => Need.ToString().ToLowerInvariant();
+        public string NeedLabel => Need switch { Need.None => "Nothing", Need.Optional => "Optional", _ => "Required" };
+        public string Find(string maker) => $"{Name} {PlayedWith} {maker} {Also} {Files} {Limits} {NeedLabel} {(Format ? "format" : "")}".ToLowerInvariant();
     }
 
     private sealed record Maker(string Name, Sys[] Systems);
 
-    private static Sys Ra(string name, string core, string also = "") => new(name, "RetroArch: " + core, true, also);
+    private static Sys Ra(string name, string core, string also = "", Need need = Need.None, string files = "", string limits = "", bool format = false) =>
+        new(name, "RetroArch: " + core, true, also, need, files, limits, format);
+
+    private static Sys Own(string name, string emulator, bool resume = false, string also = "", Need need = Need.None, string files = "", string limits = "", bool format = false) =>
+        new(name, emulator, resume, also, need, files, limits, format);
+
+    private static IEnumerable<Sys> All => Makers.SelectMany(m => m.Systems);
+
+    private static int Count(Need? need) => need is null ? All.Count() : All.Count(s => s.Need == need);
+
+    private static int FormatCount() => All.Count(s => s.Format);
 
     private static readonly Maker[] Makers =
     [
         new("Nintendo",
         [
-            Ra("NES / Famicom", "FCEUmm", "famicom fds"),
+            Ra("NES / Famicom", "FCEUmm", "famicom fds", Need.Optional, "disksys.rom", "The file is for Famicom Disk System games."),
             Ra("SNES / Super Famicom", "Snes9x", "super nintendo"),
             Ra("Nintendo 64", "Mupen64Plus-Next", "n64"),
             Ra("Game Boy", "Gambatte", "gb"),
             Ra("Game Boy Color", "Gambatte", "gbc"),
-            Ra("Game Boy Advance", "mGBA", "gba"),
+            Ra("Game Boy Advance", "mGBA", "gba", Need.Optional, "gba_bios.bin", "A few games only run with the real BIOS."),
             Ra("Virtual Boy", "Beetle VB"),
             Ra("Pokémon Mini", "PokeMini", "pokemon"),
-            new("Nintendo DS", "melonDS", false, "nds"),
-            new("Nintendo 3DS", "Azahar", false, "3ds"),
-            new("GameCube", "Dolphin", false, "ngc gc"),
-            new("Wii", "Dolphin"),
-            new("Wii U", "Cemu", false, "wiiu"),
+            Own("Nintendo DS", "melonDS", false, "nds", Need.Optional, "bios7.bin, bios9.bin, firmware.bin", "Starts without them using a built-in replacement."),
+            Own("Nintendo 3DS", "Azahar", false, "3ds", Need.Optional, "aes_keys.txt", "Keys are only needed for encrypted games. A decrypted copy needs nothing."),
+            Own("GameCube", "Dolphin", false, "ngc gc"),
+            Own("Wii", "Dolphin"),
+            Own("Wii U", "Cemu", false, "wiiu", Need.Required, "keys.txt", "The keys decrypt disc images."),
         ]),
         new("Sony",
         [
-            new("PlayStation", "DuckStation", true, "psx ps1 psone"),
-            new("PlayStation 2", "PCSX2", true, "ps2"),
-            new("PlayStation 3", "RPCS3", false, "ps3"),
-            new("PlayStation Portable", "PPSSPP", false, "psp"),
+            Own("PlayStation", "DuckStation", true, "psx ps1 psone", Need.Required, "A PlayStation BIOS, such as scph5501.bin"),
+            Own("PlayStation 2", "PCSX2", true, "ps2", Need.Required, "A PlayStation 2 BIOS (.bin)"),
+            Own("PlayStation 3", "RPCS3", false, "ps3", Need.Required, "PS3UPDAT.PUP", "Sony's firmware is installed once, the first time."),
+            Own("PlayStation Portable", "PPSSPP", false, "psp"),
         ]),
         new("Sega",
         [
             Ra("Master System", "Genesis Plus GX", "sms"),
             Ra("Game Gear", "Genesis Plus GX"),
             Ra("Genesis / Mega Drive", "Genesis Plus GX", "megadrive"),
-            Ra("Sega CD / Mega-CD", "Genesis Plus GX", "megacd"),
+            Ra("Sega CD / Mega-CD", "Genesis Plus GX", "megacd", Need.Required, "bios_CD_U.bin, bios_CD_E.bin, bios_CD_J.bin", "One for each region you play."),
             Ra("Sega 32X", "PicoDrive"),
-            Ra("Saturn", "Yabause"),
-            Ra("Dreamcast", "Flycast", "dc"),
+            Ra("Saturn", "Yabause", "", Need.Optional, "saturn_bios.bin", "Needed for multi-disc games and for the best compatibility."),
+            Ra("Dreamcast", "Flycast", "dc", Need.Optional, "dc_boot.bin, dc_flash.bin", "Works better with the real BIOS."),
         ]),
         new("Microsoft",
         [
-            new("Xbox", "xemu"),
-            new("Xbox 360", "Xenia Canary", false, "xbox360"),
+            Own("Xbox", "xemu", false, "", Need.Required, "mcpx_1.0.bin, a modified BIOS (such as Complex_4627.bin), and a hard disk image (.qcow2)"),
+            Own("Xbox 360", "Xenia Canary", false, "xbox360"),
         ]),
         new("Atari",
         [
             Ra("Atari 2600", "Stella 2014"),
-            Ra("Atari 5200", "a5200"),
-            Ra("Atari 7800", "ProSystem"),
-            Ra("Atari Lynx", "Handy"),
+            Ra("Atari 5200", "a5200", "", Need.Optional, "5200.rom", "Starts without it using a built-in replacement."),
+            Ra("Atari 7800", "ProSystem", "", Need.Optional, "7800 BIOS (U).rom"),
+            Ra("Atari Lynx", "Handy", "", Need.Required, "lynxboot.img"),
             Ra("Atari Jaguar", "Virtual Jaguar"),
         ]),
         new("NEC",
         [
             Ra("PC Engine / TurboGrafx-16", "Beetle PCE", "pce tg16 supergrafx"),
-            Ra("PC Engine CD / TurboGrafx-CD", "Beetle PCE", "pce cd"),
-            Ra("PC-FX", "Beetle PC-FX"),
+            Ra("PC Engine CD / TurboGrafx-CD", "Beetle PCE", "pce cd", Need.Required, "syscard3.pce"),
+            Ra("PC-FX", "Beetle PC-FX", "", Need.Required, "pcfx.rom"),
         ]),
         new("SNK",
         [
-            Ra("Neo Geo", "FinalBurn Neo", "aes mvs"),
+            Ra("Neo Geo", "FinalBurn Neo", "aes mvs", Need.Required, "neogeo.zip", "Games are MAME-style ZIPs, kept zipped. AES and MVS are the same system here.", true),
             Ra("Neo Geo Pocket / Color", "Beetle NeoPop", "ngp ngpc"),
         ]),
         new("Computers",
         [
-            Ra("Amiga", "PUAE", "commodore"),
-            Ra("Amiga CD32", "PUAE", "commodore"),
+            Ra("Amiga", "PUAE", "commodore", Need.Optional, "kick34005.A500, kick40068.A1200", "Starts without them using a built-in Kickstart."),
+            Ra("Amiga CD32", "PUAE", "commodore", Need.Optional, "kick40060.CD32, kick40060.CD32.ext", "Starts without them using a built-in Kickstart."),
             Ra("Commodore 64", "VICE x64sc", "c64"),
             Ra("Commodore 128", "VICE x128", "c128"),
             Ra("Commodore Plus/4", "VICE xplus4", "c16"),
             Ra("Commodore PET", "VICE xpet"),
             Ra("Commodore VIC-20", "VICE xvic", "vic20"),
-            Ra("Amstrad CPC", "Caprice32", "cpc"),
-            Ra("ZX Spectrum", "Fuse", "sinclair"),
+            Ra("Amstrad CPC", "Caprice32", "cpc", Need.None, "", "Disks, tapes and snapshots, and CPC Plus / GX4000 cartridges (a .bin or .cpr).", true),
+            Ra("ZX Spectrum", "Fuse", "sinclair", Need.None, "", "Press Select on the pad for an on-screen keyboard."),
             Ra("DOS", "DOSBox Pure", "pc ms-dos"),
-            Ra("Doom", "PrBoom"),
+            Ra("Doom", "PrBoom", "", Need.None, "", "Needs the game's WAD file.", true),
         ]),
         new("Arcade and others",
         [
-            Ra("Arcade", "MAME 2003-Plus", "mame fbneo cps"),
-            Ra("3DO", "Opera", "panasonic"),
-            Ra("Philips CD-i", "SAME_CDi", "cdi"),
-            Ra("ColecoVision", "GearColeco"),
-            Ra("Intellivision", "FreeIntv", "mattel"),
+            Ra("Arcade", "MAME 2003-Plus", "mame fbneo cps", Need.None, "", "Needs a MAME 0.78 / 2003-Plus set (Full Non-Merged), kept zipped. A newer MAME set, or one with missing files, will not start. CHD games are not supported yet.", true),
+            Ra("3DO", "Opera", "panasonic", Need.Required, "panafz10.bin (or another Opera-supported 3DO BIOS)"),
+            Ra("Philips CD-i", "SAME_CDi", "cdi", Need.Required, "cdimono1.zip"),
+            Ra("ColecoVision", "GearColeco", "", Need.Required, "colecovision.rom"),
+            Ra("Intellivision", "FreeIntv", "mattel", Need.Required, "exec.bin, grom.bin"),
             Ra("Vectrex", "VecX"),
             Ra("WonderSwan / Color", "Beetle WonderSwan", "bandai swancrystal"),
         ]),

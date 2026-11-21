@@ -282,8 +282,27 @@ kbd { font: 600 0.82em ui-monospace, "Cascadia Mono", Consolas, monospace; borde
 .finder input { flex: 1 1 18rem; max-width: 28rem; padding: 0.7rem 1rem; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text); font: inherit; }
 .finder input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .finder-count { margin: 0; }
-.makers { column-width: 30rem; column-gap: 1.4rem; }
-.maker { break-inside: avoid; margin: 0 0 1.6rem; }
+.filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1.6rem; }
+.chip { font: inherit; font-size: 0.9rem; padding: 0.4rem 0.95rem; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--muted); cursor: pointer; }
+.chip span { margin-left: 0.3rem; opacity: 0.75; }
+.chip:hover { border-color: var(--accent); color: var(--text); }
+.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); font-weight: 600; }
+.makers { display: block; }
+.maker { margin: 0 0 1.8rem; }
+.req-table { table-layout: fixed; min-width: 56rem; }
+.req-table th:nth-child(1), .req-table td:nth-child(1) { width: 15%; }
+.req-table th:nth-child(2), .req-table td:nth-child(2) { width: 17%; }
+.req-table th:nth-child(3), .req-table td:nth-child(3) { width: 25%; }
+.req-table th:nth-child(4), .req-table td:nth-child(4) { width: 35%; }
+.req-table th:nth-child(5), .req-table td:nth-child(5) { width: 8%; }
+.req-table td { overflow-wrap: anywhere; }
+.need { display: inline-block; margin: 0 0.4rem 0.2rem 0; padding: 0.05rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; border: 1px solid transparent; }
+.need.none { color: var(--good); border-color: var(--good); }
+.need.optional { color: var(--accent-strong); background: var(--accent-soft); border-color: var(--accent); }
+.need.required { color: var(--bad); border-color: var(--bad); }
+.need.format { color: var(--text); background: var(--bg-soft); border-color: var(--line); }
+.files { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.83rem; color: var(--muted); }
 .maker h2 { font-size: 1.25rem; margin: 0 0 0.6rem; display: flex; align-items: baseline; gap: 0.7rem; }
 .maker h2 small { font-size: 0.82rem; font-weight: 400; color: var(--muted); }
 .maker[hidden], [data-row][hidden] { display: none; }
