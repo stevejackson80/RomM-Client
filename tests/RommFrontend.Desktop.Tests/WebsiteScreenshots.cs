@@ -3,6 +3,7 @@ using System.Text;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using RommFrontend.Core;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Library;
@@ -247,6 +248,17 @@ public sealed class WebsiteScreenshots
         Pause(1500);
         Shot(w, "playing");
         playing.Dispose();
+    });
+
+    [Fact]
+    public void WhoIsPlayingSyncing() => Headless.Run(() =>
+    {
+        if (OutDir is null) return;
+        var w = Open(askWhoIsPlaying: true);
+        var picker = w.GetVisualDescendants().OfType<ProfilePickerView>().Single();
+        picker.ShowBusy(Demo.Value.Accounts.Accounts[0].Id, () => { });
+        Pause(1200);
+        Shot(w, "who-syncing");
     });
 
     [Fact] public void WhoIsPlaying() => Headless.Run(() => { if (OutDir is null) return; Shot(Open(askWhoIsPlaying: true), "who"); });

@@ -5,31 +5,40 @@
 <section class="wrap page-head">
     <p class="eyebrow">Platforms</p>
     <h1>Platforms and emulators</h1>
-    <p class="lead">RomM Client uses the emulator best suited to each system and installs it for you. These are the defaults.</p>
+    <p class="lead">RomM Client uses the emulator best suited to each system and installs it for you. These are the systems it plays, and what it plays them with by default.</p>
 </section>
 
 <section class="wrap" style="padding-bottom:1rem">
-    <div class="table-wrap">
-        <table>
-            <thead><tr><th>System</th><th>Emulator</th><th>Resume point</th></tr></thead>
-            <tbody>
-                <tr><td>NES, SNES, Game Boy family, Genesis and other retro systems</td><td>RetroArch with the matching core</td><td><span class="yes">Yes</span></td></tr>
-                <tr><td>Nintendo 64, Master System, Saturn, Dreamcast, Atari, arcade and more</td><td>RetroArch with the matching core</td><td><span class="yes">Yes</span></td></tr>
-                <tr><td>Commodore, Amiga, Amstrad CPC, ZX Spectrum, DOS, Doom, Atari 5200, PC-FX, CD-i (newly added)</td><td>RetroArch with the core RomM's web player uses</td><td><span class="yes">Yes</span></td></tr>
-                <tr><td>PlayStation</td><td>DuckStation</td><td><span class="yes">Yes</span></td></tr>
-                <tr><td>PlayStation 2</td><td>PCSX2</td><td><span class="yes">Yes</span></td></tr>
-                <tr><td>PlayStation 3</td><td>RPCS3</td><td><span class="no">No</span></td></tr>
-                <tr><td>PSP</td><td>PPSSPP</td><td><span class="no">No</span></td></tr>
-                <tr><td>GameCube and Wii</td><td>Dolphin</td><td><span class="no">No</span></td></tr>
-                <tr><td>Wii U</td><td>Cemu</td><td><span class="no">No</span></td></tr>
-                <tr><td>Nintendo 3DS</td><td>Azahar</td><td><span class="no">No</span></td></tr>
-                <tr><td>Nintendo DS</td><td>melonDS</td><td><span class="no">No</span></td></tr>
-                <tr><td>Xbox</td><td>xemu</td><td><span class="no">No</span></td></tr>
-                <tr><td>Xbox 360</td><td>Xenia Canary</td><td><span class="no">No</span></td></tr>
-            </tbody>
-        </table>
+    <div class="finder" id="finder" hidden>
+        <input type="search" id="finder-input" placeholder="Search systems, emulators or makers" aria-label="Search systems, emulators or makers" autocomplete="off" />
+        <span class="finder-count note" id="finder-count" aria-live="polite"></span>
     </div>
-    <p class="note" style="margin-top:1rem">Resume points continue exactly where you stopped. Where an emulator cannot do that, you start from your in-game save as normal.</p>
+
+    <div class="makers" id="makers">
+        @foreach (var maker in Makers)
+        {
+            <section class="maker" data-maker>
+                <h2>@maker.Name <small>@maker.Systems.Length @(maker.Systems.Length == 1 ? "system" : "systems")</small></h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>System</th><th>Played with</th><th>Resume point</th></tr></thead>
+                        <tbody>
+                            @foreach (var s in maker.Systems)
+                            {
+                                <tr data-row data-find="@s.Find(maker.Name)">
+                                    <td>@s.Name</td>
+                                    <td>@s.PlayedWith</td>
+                                    <td>@if (s.Resume) { <span class="yes">Yes</span> } else { <span class="no">No</span> }</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+    </div>
+    <p class="note" id="finder-none" hidden>No system matches that. Try the console's short name, or the maker.</p>
+    <p class="note" style="margin-top:1rem">For systems played with RetroArch the core shown is the default; a platform's Options page lets you choose another core. A resume point continues exactly where you stopped. Where an emulator cannot do that, you start from your in-game save as normal.</p>
 </section>
 
 <section class="section">
@@ -58,3 +67,99 @@
         <p class="actions"><a class="button primary big" href="/download">Download</a><a class="button big" href="/features">All features</a></p>
     </div>
 </section>
+
+@code {
+    private sealed record Sys(string Name, string PlayedWith, bool Resume = false, string Also = "")
+    {
+        public string Find(string maker) => $"{Name} {PlayedWith} {maker} {Also}".ToLowerInvariant();
+    }
+
+    private sealed record Maker(string Name, Sys[] Systems);
+
+    private static Sys Ra(string name, string core, string also = "") => new(name, "RetroArch: " + core, true, also);
+
+    private static readonly Maker[] Makers =
+    [
+        new("Nintendo",
+        [
+            Ra("NES / Famicom", "FCEUmm", "famicom fds"),
+            Ra("SNES / Super Famicom", "Snes9x", "super nintendo"),
+            Ra("Nintendo 64", "Mupen64Plus-Next", "n64"),
+            Ra("Game Boy", "Gambatte", "gb"),
+            Ra("Game Boy Color", "Gambatte", "gbc"),
+            Ra("Game Boy Advance", "mGBA", "gba"),
+            Ra("Virtual Boy", "Beetle VB"),
+            Ra("Pokémon Mini", "PokeMini", "pokemon"),
+            new("Nintendo DS", "melonDS", false, "nds"),
+            new("Nintendo 3DS", "Azahar", false, "3ds"),
+            new("GameCube", "Dolphin", false, "ngc gc"),
+            new("Wii", "Dolphin"),
+            new("Wii U", "Cemu", false, "wiiu"),
+        ]),
+        new("Sony",
+        [
+            new("PlayStation", "DuckStation", true, "psx ps1 psone"),
+            new("PlayStation 2", "PCSX2", true, "ps2"),
+            new("PlayStation 3", "RPCS3", false, "ps3"),
+            new("PlayStation Portable", "PPSSPP", false, "psp"),
+        ]),
+        new("Sega",
+        [
+            Ra("Master System", "Genesis Plus GX", "sms"),
+            Ra("Game Gear", "Genesis Plus GX"),
+            Ra("Genesis / Mega Drive", "Genesis Plus GX", "megadrive"),
+            Ra("Sega CD / Mega-CD", "Genesis Plus GX", "megacd"),
+            Ra("Sega 32X", "PicoDrive"),
+            Ra("Saturn", "Yabause"),
+            Ra("Dreamcast", "Flycast", "dc"),
+        ]),
+        new("Microsoft",
+        [
+            new("Xbox", "xemu"),
+            new("Xbox 360", "Xenia Canary", false, "xbox360"),
+        ]),
+        new("Atari",
+        [
+            Ra("Atari 2600", "Stella 2014"),
+            Ra("Atari 5200", "a5200"),
+            Ra("Atari 7800", "ProSystem"),
+            Ra("Atari Lynx", "Handy"),
+            Ra("Atari Jaguar", "Virtual Jaguar"),
+        ]),
+        new("NEC",
+        [
+            Ra("PC Engine / TurboGrafx-16", "Beetle PCE", "pce tg16 supergrafx"),
+            Ra("PC Engine CD / TurboGrafx-CD", "Beetle PCE", "pce cd"),
+            Ra("PC-FX", "Beetle PC-FX"),
+        ]),
+        new("SNK",
+        [
+            Ra("Neo Geo", "FinalBurn Neo", "aes mvs"),
+            Ra("Neo Geo Pocket / Color", "Beetle NeoPop", "ngp ngpc"),
+        ]),
+        new("Computers",
+        [
+            Ra("Amiga", "PUAE", "commodore"),
+            Ra("Amiga CD32", "PUAE", "commodore"),
+            Ra("Commodore 64", "VICE x64sc", "c64"),
+            Ra("Commodore 128", "VICE x128", "c128"),
+            Ra("Commodore Plus/4", "VICE xplus4", "c16"),
+            Ra("Commodore PET", "VICE xpet"),
+            Ra("Commodore VIC-20", "VICE xvic", "vic20"),
+            Ra("Amstrad CPC", "Caprice32", "cpc"),
+            Ra("ZX Spectrum", "Fuse", "sinclair"),
+            Ra("DOS", "DOSBox Pure", "pc ms-dos"),
+            Ra("Doom", "PrBoom"),
+        ]),
+        new("Arcade and others",
+        [
+            Ra("Arcade", "MAME 2003-Plus", "mame fbneo cps"),
+            Ra("3DO", "Opera", "panasonic"),
+            Ra("Philips CD-i", "SAME_CDi", "cdi"),
+            Ra("ColecoVision", "GearColeco"),
+            Ra("Intellivision", "FreeIntv", "mattel"),
+            Ra("Vectrex", "VecX"),
+            Ra("WonderSwan / Color", "Beetle WonderSwan", "bandai swancrystal"),
+        ]),
+    ];
+}
