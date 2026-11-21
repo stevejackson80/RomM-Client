@@ -18,7 +18,7 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 - [ ] Azahar does not open a window while a Bluetooth Nintendo (N64) pad is connected: SDL stalls listing it. Switching the pad off fixes it; a way to start Azahar without waiting on it is not found (turning off SDL's HID driver works but loses PlayStation pads).
 
 - [ ] Try the remaining systems by hand (starting a game, firmware from the server, saves): Arcade, 3DO, DOS, Doom, Neo Geo Pocket / Color and Pokémon Mini. Tried and working: Amiga, Amiga CD32, Amstrad CPC (cartridges need the 6128+ model, see `CpcCartridge`), ZX Spectrum, Atari 5200, CD-i, Neo Geo; the other Commodore machines share VICE with the C64 and are assumed to work. Flash (RomM plays it with Ruffle) is not supported.
-- [ ] **Later**, when there are games for them: try PC-FX (needs `pcfx.rom`), ColecoVision (`colecovision.rom`), Intellivision (`exec.bin`, `grom.bin`), Vectrex and WonderSwan / Color.
+- [ ] **Later**, when there are games for them: try DOS, Doom (needs a WAD), Neo Geo Pocket / Color, PokÃ©mon Mini, PC-FX (needs `pcfx.rom`), ColecoVision (`colecovision.rom`), Intellivision (`exec.bin`, `grom.bin`), Vectrex and WonderSwan / Color.
 - [ ] The controller database mapping has never been tried in an emulator with a real unmapped pad (only checked in the app with a virtual joystick). Every emulator installed here except PPSSPP supports `SDL_GAMECONTROLLERCONFIG_FILE`; the Linux AppImages were not checked.
 - [ ] `SoundtrackTests.Leaving_the_home_page_stops_the_music_it_started` failed once on CI (passes locally every time); if it fails again, make it deterministic.
 
