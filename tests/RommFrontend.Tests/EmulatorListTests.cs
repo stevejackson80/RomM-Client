@@ -42,6 +42,6 @@ public sealed class EmulatorListTests : IDisposable
         };
         EmulatorCatalog.RetroArch.Configure!(ctx);
         Assert.True(File.Exists(Path.Combine(install, "system", "same_cdi", "bios", "cdimono1.zip")));
-        Assert.True(File.Exists(Path.Combine(install, "system", "cdimono1.zip")));
+        Assert.False(File.Exists(Path.Combine(install, "system", "cdimono1.zip")));
     }
 }

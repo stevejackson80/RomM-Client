@@ -88,11 +88,11 @@ public static class EmulatorCatalog
         Resume = ResumeSupport.Yes("Saves a state when you quit and loads it when the game starts."),
         Configure = ctx =>
         {
-            CopyBios(ctx.BiosFiles, Path.Combine(ctx.InstallDir, "system"));
-            // BIOS for cores that look in a subfolder (e.g. Dreamcast "dc") is also flattened by name above.
-            // SAME_CDi (Philips CD-i) looks only in system/same_cdi/bios, so its firmware (cdimono1.zip and so on) is copied there too.
-            if (CoreName(ctx) == "same_cdi_libretro")
-                CopyBios(ctx.BiosFiles, Path.Combine(ctx.InstallDir, "system", "same_cdi", "bios"));
+            // SAME_CDi (Philips CD-i) looks only in system/same_cdi/bios, so its firmware (cdimono1.zip and so on) goes there and nowhere else.
+            // Every other core's BIOS is flattened by name into system (also for cores that look in a subfolder, e.g. Dreamcast "dc").
+            CopyBios(ctx.BiosFiles, CoreName(ctx) == "same_cdi_libretro"
+                ? Path.Combine(ctx.InstallDir, "system", "same_cdi", "bios")
+                : Path.Combine(ctx.InstallDir, "system"));
             var cfg = new FlatCfg(Path.Combine(ctx.InstallDir, "retroarch.cfg"));
             cfg.Set("video_fullscreen", "true");
             cfg.Set("video_windowed_fullscreen", "true");
