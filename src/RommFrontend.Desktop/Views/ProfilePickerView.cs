@@ -78,7 +78,7 @@ public sealed class ProfilePickerView : UserControl, IView
         // While the chosen person's library is syncing, a turning sign covers their picture.
         var cover = new Border
         {
-            IsVisible = false, IsHitTestVisible = false, CornerRadius = new CornerRadius(Picture / 2), Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)),
+            IsVisible = false, IsHitTestVisible = false, CornerRadius = new CornerRadius(Picture / 2), Background = new SolidColorBrush(Color.FromArgb(205, 0, 0, 0)),
             Child = new Border { RenderTransform = _spin, Child = Icons.Make("sync", 64, Palette.Fg, 2.4), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         };
         var ring = new Border

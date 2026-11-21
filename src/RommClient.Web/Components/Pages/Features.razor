@@ -170,6 +170,7 @@
                     <li>Nothing to configure: it happens around every play session.</li>
                     <li>Saves and save states belong to the emulator that made them, so each emulator keeps its own.</li>
                     <li>Resume points can be switched on or off for a whole platform or for a single game.</li>
+                    <li>RetroArch saves and states are filed on the server the way RomM's own web player files them, named after the core, so they can be told apart there and picked up in either place.</li>
                 </ul>
             </div>
             <Shot Name="home" Alt="The home page, showing recently played games." Caption="Recently played games are always one press away." />
@@ -182,8 +183,12 @@
                 <h2>Everyone gets their own profile</h2>
                 <p>One computer can hold several users and several servers. Each profile has its own library view, play history, progress and settings, and shows the picture from RomM.</p>
                 <p>A <strong>Who's playing?</strong> screen opens the app, even if there is only one profile, so the right person is always in. Only the owner of a profile can remove it.</p>
+                <p>Once you choose, everything else fades away and a turning sign covers your picture while your library syncs. The home page opens when it is up to date, so what you see is current from the first moment. Press back to skip the wait and use the library as it was.</p>
             </div>
             <Shot Name="who" Alt="The Who's playing screen with three profiles." Caption="Choose who is playing when the app starts." />
+        </div>
+        <div class="gallery">
+            <Shot Name="who-syncing" Alt="The Who's playing screen after a profile is chosen: the other profiles have faded and a turning sign covers the chosen picture." Caption="Your library syncs under your picture before the home page opens." />
         </div>
     </section>
 
@@ -228,7 +233,7 @@
         <div class="pillars">
             <article class="pillar"><h3>Discord status</h3><p>Optionally show what you are playing, with the platform and the emulator, on Discord. Off unless you switch it on.</p></article>
             <article class="pillar"><h3>Soundtracks</h3><p>Games with a soundtrack on your server play it while you browse. Press R2 or F6 to pause and resume it.</p></article>
-            <article class="pillar"><h3>Fullscreen or windowed</h3><p>It starts fullscreen for a television and can be windowed for a desktop. F11 switches between them.</p></article>
+            <article class="pillar"><h3>Fullscreen or windowed</h3><p>It starts fullscreen for a television and can be windowed for a desktop. F11 switches between them. A window opens in the middle of the screen, and the size you drag it to is remembered.</p></article>
             <article class="pillar"><h3>Secure by default</h3><p>Your RomM login or API token is stored encrypted on your computer and sent only to your own server.</p></article>
         </div>
     </section>
@@ -237,7 +242,7 @@
         <div class="split">
             <div class="split-text">
                 <h2>Keeps itself current</h2>
-                <p>RomM Client checks for new versions and, when one is out, tells you what changed before it installs anything. You choose when to update, and a check costs nothing if there is nothing new.</p>
+                <p>RomM Client checks for new versions as soon as it starts, before the Who's playing? screen, and when one is out, tells you what changed before it installs anything. You choose when to update, and a check costs nothing if there is nothing new. Changing profile later does not check again.</p>
                 <p>Windows updates replace the installed copy in place, and a portable copy stays portable.</p>
             </div>
             <Shot Name="update" Alt="The update dialog listing what is new in a version." Caption="You see what changed before anything is installed." />
