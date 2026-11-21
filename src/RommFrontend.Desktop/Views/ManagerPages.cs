@@ -113,6 +113,31 @@ internal static class ManagerPages
         await host.ShowControllerConfigAsync(slug, title, emulator?.ShortName, emulator is null || ControllerSupport.Uses(emulator.Id));
     }
 
+    /// <summary>The value beside the RetroArch-wide Controls row: one mode when every platform has it, otherwise how many are Custom.</summary>
+    internal static string AllControlsValue(AppServices svc)
+    {
+        var (custom, total) = svc.Emulators.RetroArchControlsCount();
+        return custom == 0 ? ControllerModes.Label(ControllerMode.EmulatorOwn)
+            : custom == total ? ControllerModes.Label(ControllerMode.Custom)
+            : $"Mixed \u00b7 {custom} of {total} platforms Custom";
+    }
+
+    /// <summary>Flips every platform RetroArch plays between the emulator's own controls and Custom; it does not touch how any control is mapped.</summary>
+    private static async Task AllControlsAsync(AppServices svc, MainWindow host)
+    {
+        var (custom, total) = svc.Emulators.RetroArchControlsCount();
+        var entries = new List<MenuEntry>
+        {
+            new(custom == 0 ? "check" : "play", "Emulator's own (default)", "RetroArch finds the controller itself"),
+            new(custom == total ? "check" : "play", "Custom", "RomM Client maps it"),
+        };
+        var pick = await host.ShowMenuAsync("Controls for every RetroArch platform", entries,
+            $"Applies to the {total} platforms RetroArch plays (one played by another emulator is not changed). " +
+            "It only switches each between the two: what you have remapped for a platform is kept, and each platform's manager page can still be set on its own.");
+        if (pick < 0) return;
+        svc.Emulators.SetRetroArchControls(pick == 0 ? ControllerMode.EmulatorOwn : ControllerMode.Custom);
+    }
+
     /// <summary>What can be done with one emulator (or core) for a platform: use it, install it, update it, take it off.</summary>
     private static async Task EmulatorActionsAsync(AppServices svc, MainWindow host, EmulatorChoiceInfo info, string slug, string title, bool inUse, Action? changed)
     {
@@ -153,7 +178,13 @@ internal static class ManagerPages
                 () => Status(false, svc.Emulators.IsInstalled(e, core), svc.Emulators.InstalledSince(e, core), core is null ? e.ApproxSizeFor(svc.Emulators.Host) : svc.Emulators.DownloadSize(req), svc.Emulators.InstalledVersion(e, core)),
                 () => EmulatorOnlyActionsAsync(svc, host, e, core, label));
         }
-        var sections = new List<PageSection> { new(null, [RowFor(e.Name, null)]) };
+        var sections = new List<PageSection>();
+        if (e.IsRetroArch)
+        {
+            // One switch for every platform RetroArch plays: the emulator's own controls (RetroArch finds the pad itself) or Custom (this app maps it).
+            sections.Add(new(null, [new PageRow("menu", "Controls for every RetroArch platform", () => AllControlsValue(svc), () => AllControlsAsync(svc, host))]));
+        }
+        sections.Add(new(null, [RowFor(e.Name, null)]));
         if (e.IsRetroArch)
         {
             var cores = PlatformCatalog.RetroArchCoreOptions.Values.SelectMany(c => c).Distinct()

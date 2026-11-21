@@ -92,12 +92,47 @@ public static class PlatformControllers
          S("analog", "Analog / PS button", PadControl.Guide)],
         Dpad(), LeftStick("Left stick "), RightStick("Right stick "));
 
+    private static PlatformController Joystick() => Make("Joystick", [S("b", "Fire", PadControl.South), S("a", "Second fire", PadControl.East)], Dpad());
+
     private static readonly Dictionary<string, PlatformController> ByPlatform = new()
     {
         ["nes"] = Make("NES controller", [S("a", "A", PadControl.East), S("b", "B", PadControl.South), Select, Start], Dpad()),
         ["snes"] = Make("SNES controller",
             [S("a", "A", PadControl.East), S("b", "B", PadControl.South), S("x", "X", PadControl.North), S("y", "Y", PadControl.West),
              S("l", "L", PadControl.LeftShoulder), S("r", "R", PadControl.RightShoulder), Select, Start], Dpad()),
+        // Atari's joysticks: one fire button on the 2600 (and the console's Select and Reset switches), two on the 7800.
+        ["atari2600"] = Make("Atari 2600 joystick", [S("b", "Fire", PadControl.South), S("select", "Select", PadControl.Back), S("start", "Reset", PadControl.Start)], Dpad()),
+        ["atari5200"] = Make("Atari 5200 controller", [S("b", "Fire (left)", PadControl.South), S("a", "Fire (right)", PadControl.East), S("select", "Pause", PadControl.Back), S("start", "Start", PadControl.Start)], Dpad()),
+        ["atari7800"] = Make("Atari 7800 joystick", [S("b", "Fire 1", PadControl.South), S("a", "Fire 2", PadControl.East), S("select", "Select", PadControl.Back), S("start", "Pause", PadControl.Start)], Dpad()),
+        ["lynx"] = Make("Atari Lynx", [S("b", "B", PadControl.South), S("a", "A", PadControl.East), S("l", "Option 1", PadControl.LeftShoulder), S("r", "Option 2", PadControl.RightShoulder), S("start", "Pause", PadControl.Start)], Dpad()),
+        ["tg16"] = Make("PC Engine / TurboGrafx-16 pad", [S("b", "II", PadControl.South), S("a", "I", PadControl.East), S("select", "Select", PadControl.Back), S("start", "Run", PadControl.Start)], Dpad()),
+        ["pc-fx"] = Make("PC-FX pad",
+            [S("b", "I", PadControl.South), S("a", "II", PadControl.East), S("y", "III", PadControl.West), S("x", "IV", PadControl.North),
+             S("l", "V", PadControl.LeftShoulder), S("r", "VI", PadControl.RightShoulder), S("select", "Select", PadControl.Back), S("start", "Run", PadControl.Start)], Dpad()),
+        ["neogeo"] = Make("Neo Geo stick", [S("b", "A", PadControl.South), S("a", "B", PadControl.East), S("y", "C", PadControl.West), S("x", "D", PadControl.North), S("select", "Coin", PadControl.Back), S("start", "Start", PadControl.Start)], Dpad()),
+        ["arcade"] = Make("Arcade panel",
+            [S("b", "Button 1", PadControl.South), S("a", "Button 2", PadControl.East), S("y", "Button 3", PadControl.West), S("x", "Button 4", PadControl.North),
+             S("l", "Button 5", PadControl.LeftShoulder), S("r", "Button 6", PadControl.RightShoulder), S("select", "Coin", PadControl.Back), S("start", "Start", PadControl.Start)], Dpad()),
+        ["3do"] = Make("3DO controller",
+            [S("b", "A", PadControl.South), S("a", "B", PadControl.East), S("y", "C", PadControl.West), S("l", "L", PadControl.LeftShoulder), S("r", "R", PadControl.RightShoulder),
+             S("select", "X (Stop)", PadControl.Back), S("start", "P (Play/Pause)", PadControl.Start)], Dpad()),
+        ["virtualboy"] = Make("Virtual Boy controller",
+            [S("b", "B", PadControl.South), S("a", "A", PadControl.East), S("l", "L", PadControl.LeftShoulder), S("r", "R", PadControl.RightShoulder), Select, Start],
+            Dpad(), RightStick("Right pad ")),
+        ["ngp"] = Make("Neo Geo Pocket", [S("b", "A", PadControl.South), S("a", "B", PadControl.East), S("start", "Option", PadControl.Start)], Dpad()),
+        ["wonderswan"] = Make("WonderSwan",
+            [S("b", "B", PadControl.South), S("a", "A", PadControl.East), S("start", "Start", PadControl.Start),
+             S("up", "X1 (up)", PadControl.DPadUp), S("right", "X2 (right)", PadControl.DPadRight), S("down", "X3 (down)", PadControl.DPadDown), S("left", "X4 (left)", PadControl.DPadLeft),
+             S("rs_up", "Y1 (up)", PadControl.RightStickUp), S("rs_right", "Y2 (right)", PadControl.RightStickRight), S("rs_down", "Y3 (down)", PadControl.RightStickDown), S("rs_left", "Y4 (left)", PadControl.RightStickLeft)]),
+        ["colecovision"] = Make("ColecoVision controller", [S("b", "Left button", PadControl.South), S("a", "Right button", PadControl.East)], Dpad()),
+        // Beetle Saturn: A, B and C are RetroPad B, A and R; X, Y and Z are Y, X and L; the shoulder buttons are L2 and R2.
+        ["saturn"] = Make("Saturn controller",
+            [S("b", "A", PadControl.South), S("a", "B", PadControl.East), S("r", "C", PadControl.RightShoulder),
+             S("y", "X", PadControl.West), S("x", "Y", PadControl.North), S("l", "Z", PadControl.LeftShoulder),
+             S("l2", "L", PadControl.LeftTrigger), S("r2", "R", PadControl.RightTrigger), Start], Dpad()),
+        // The home computers read a joystick: a fire button (and a second one on the Amiga's and some others).
+        ["c64"] = Joystick(), ["c128"] = Joystick(), ["c-plus-4"] = Joystick(), ["vic-20"] = Joystick(),
+        ["zxs"] = Joystick(), ["acpc"] = Joystick(), ["amiga"] = Joystick(), ["amiga-cd32"] = Joystick(),
         ["gb"] = Make("Game Boy", [S("a", "A", PadControl.East), S("b", "B", PadControl.South), Select, Start], Dpad()),
         ["gbc"] = Make("Game Boy Color", [S("a", "A", PadControl.East), S("b", "B", PadControl.South), Select, Start], Dpad()),
         ["gba"] = Make("Game Boy Advance",
