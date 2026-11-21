@@ -152,12 +152,30 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
         {
             var hit = files.Where(f => f.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
                            .OrderBy(f => f.Length).FirstOrDefault();
-            if (hit != null) return hit;
+            if (hit != null) return ext == ".m3u" ? SingleDisc(hit) ?? hit : hit;
         }
         // No recognised disc image: take the biggest file that is plausibly the game. Extras that ride along in a
         // folder download (a soundtrack, a manual) are bigger than a cartridge ROM, so they must not win.
         var candidates = files.Where(f => !RomFiles.IsAudio(f) && !NotAGameExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)).ToList();
         return (candidates.Count > 0 ? candidates : files).OrderByDescending(f => new FileInfo(f).Length).FirstOrDefault() ?? content;
+    }
+
+    /// <summary>
+    /// The disc a playlist names, when it names just one: a playlist of one disc adds nothing, and some cores cannot open one (Beetle PCE
+    /// stops at once with "Error opening CD" on a one-line .m3u that its own .cue opens without trouble). Null for a playlist of several
+    /// discs, or one whose disc is not there, which are launched as they are.
+    /// </summary>
+    internal static string? SingleDisc(string playlist)
+    {
+        try
+        {
+            var entries = File.ReadAllLines(playlist).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')).ToList();
+            if (entries.Count != 1) return null;
+            var folder = Path.GetFullPath(Path.GetDirectoryName(playlist)!) + Path.DirectorySeparatorChar;
+            var disc = Path.GetFullPath(Path.Combine(folder, entries[0].Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar)));
+            return disc.StartsWith(folder, StringComparison.OrdinalIgnoreCase) && File.Exists(disc) ? disc : null;   // never a file outside the game's folder
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
     }
 
     /// <summary>Unpacks an archive. With <paramref name="include"/> only the entries it accepts (by their path in the archive) are written.</summary>

@@ -117,6 +117,30 @@ public sealed class FolderGameFallbackTests : IDisposable
     }
 
     [Fact]
+    public void A_playlist_of_one_disc_launches_that_disc_and_a_playlist_of_several_stays_a_playlist()
+    {
+        var content = Path.Combine(_dir, "content");
+        Directory.CreateDirectory(content);
+        File.WriteAllText(Path.Combine(content, "Lords of Thunder.cue"), "FILE \"Lords of Thunder (Track 01).bin\" BINARY");
+        File.WriteAllBytes(Path.Combine(content, "Lords of Thunder (Track 01).bin"), new byte[16]);
+        File.WriteAllText(Path.Combine(content, "Lords of Thunder.m3u"), "Lords of Thunder.cue");   // what RomM keeps for a one-disc game, with no end of line
+        var rom = new RommRom { FsName = "Lords of Thunder" };
+
+        Assert.EndsWith("Lords of Thunder.cue", RommFrontend.Core.Storage.CacheService.ResolveLaunchFile(rom, _dir));   // not the playlist, which Beetle PCE cannot open
+
+        File.WriteAllText(Path.Combine(content, "Disc 2.cue"), "x");
+        File.WriteAllText(Path.Combine(content, "Lords of Thunder.m3u"), "# discs\r\nLords of Thunder.cue\r\nDisc 2.cue\r\n");
+        Assert.EndsWith("Lords of Thunder.m3u", RommFrontend.Core.Storage.CacheService.ResolveLaunchFile(rom, _dir));   // two discs: the playlist is needed
+
+        File.WriteAllText(Path.Combine(content, "Lords of Thunder.m3u"), "Missing.cue");
+        Assert.EndsWith("Lords of Thunder.m3u", RommFrontend.Core.Storage.CacheService.ResolveLaunchFile(rom, _dir));   // a disc that is not there: left as it is
+
+        File.WriteAllText(Path.Combine(content, "Lords of Thunder.m3u"), @"..\outside.cue");
+        File.WriteAllText(Path.Combine(_dir, "outside.cue"), "x");
+        Assert.EndsWith("Lords of Thunder.m3u", RommFrontend.Core.Storage.CacheService.ResolveLaunchFile(rom, _dir));   // never a file outside the game's folder
+    }
+
+    [Fact]
     public void Single_downloaded_file_launches_by_the_name_recorded_at_download_time()
     {
         Directory.CreateDirectory(_dir);
