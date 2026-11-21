@@ -153,6 +153,38 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
     });
 
     [Fact]
+    public void The_start_up_check_runs_at_most_once_a_week()
+    {
+        var now = new DateTimeOffset(2026, 11, 21, 12, 0, 0, TimeSpan.Zero);
+        Assert.True(EmulatorUpdateFlow.Due(null, now));                              // never run
+        Assert.False(EmulatorUpdateFlow.Due(now.AddDays(-6).AddHours(-23), now));    // just under a week
+        Assert.True(EmulatorUpdateFlow.Due(now.AddDays(-7), now));
+        Assert.True(EmulatorUpdateFlow.Due(now.AddDays(1), now));                    // a clock set back does not stop it for good
+    }
+
+    [Fact]
+    public void A_start_up_check_inside_the_week_does_nothing_and_one_that_ran_records_the_time() => Headless.Run(() =>
+    {
+        var w = Open(out var svc);
+        Install(svc, "duckstation", DuckExe);
+        Release("stenzek/duckstation", "duckstation-windows-x64-release.zip", "https://dl/duck.zip");
+        svc.Settings.EmulatorsCheckedAt = DateTimeOffset.UtcNow.AddDays(-2);
+
+        var skipped = w.EmulatorUpdates.BackgroundAsync();
+        WaitUntil(() => skipped.IsCompleted);
+        Assert.False(w.HasDialogOpen);                       // checked two days ago: not again yet
+        Assert.False(BarOf(w).IsSyncing);
+
+        var before = DateTimeOffset.UtcNow.AddDays(-8);
+        svc.Settings.EmulatorsCheckedAt = before;
+        var check = w.EmulatorUpdates.BackgroundAsync();
+        WaitUntil(() => w.HasDialogOpen);
+        Press(w, InputAction.Back);
+        WaitUntil(() => check.IsCompleted);
+        Assert.True(svc.Settings.EmulatorsCheckedAt > DateTimeOffset.UtcNow.AddMinutes(-5));   // the week starts again
+        svc.Settings.EmulatorsCheckedAt = null;
+    });
+    [Fact]
     public void Nothing_is_asked_at_start_up_when_no_emulator_is_installed() => Headless.Run(() =>
     {
         var w = Open(out _);

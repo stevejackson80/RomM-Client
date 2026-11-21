@@ -66,7 +66,7 @@ then, the menu says so and when to try again, rather than blaming your connectio
 2. The library syncs on start and is saved to disk, so browsing works offline.
 3. Pick a platform, then a game, and press **A**. If the platform's emulator is missing you are asked
    before anything is downloaded; it is then installed and configured automatically. The app looks for newer emulators (and RetroArch
-   cores) itself at start-up (a "Checking emulators" sign shows), from the menu and from a platform's options, and updates them in place
+   cores) itself at start-up, at most once a week (a "Checking emulators" sign shows), from the Emulators page and from a platform's options, and updates them in place
    with their settings and saves kept; the emulators' own update boxes are switched off.
 4. BIOS/firmware the server holds for the platform is downloaded as needed, and the ROM is cached.
    Cached games launch with no network.

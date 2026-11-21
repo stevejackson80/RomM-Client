@@ -76,6 +76,24 @@ public sealed class TabBar : Border
 
     private string _syncWhat = "Syncing";
 
+    /// <summary>The bar is too narrow for every page name, the account and the signs: only the page you are on keeps its name.</summary>
+    private bool _compact;
+
+    /// <summary>The width under which the bar goes compact (the names of eight pages, the shoulder buttons, the account and a sign).</summary>
+    internal const double CompactBelow = 1700;
+
+    /// <summary>Whether the bar is showing its compact form (tests).</summary>
+    internal bool IsCompact => _compact;
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        var compact = e.NewSize.Width < CompactBelow;
+        if (compact == _compact) return;
+        _compact = compact;
+        Render();
+    }
+
     private string Tip(string? stage) => string.IsNullOrWhiteSpace(stage)
         ? (_syncWhat == "Syncing" ? "Syncing your library. Click to stop." : _syncWhat + ". Click to stop.")
         : stage + "\nClick to stop.";
@@ -153,12 +171,13 @@ public sealed class TabBar : Border
             var ring = on && _focused;
             var content = new StackPanel { Orientation = Orientation.Horizontal };
             content.Children.Add(Icons.Make(Pages[i].Icon, 20, on ? Palette.Accent : Palette.Muted, 1.8));
-            content.Children.Add(new TextBlock
-            {
-                Text = Pages[i].Name, FontSize = 19, FontWeight = on ? FontWeight.SemiBold : FontWeight.Normal,
-                Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-                Foreground = on ? Palette.Fg : Palette.Muted,
-            });
+            if (!_compact || on)
+                content.Children.Add(new TextBlock
+                {
+                    Text = Pages[i].Name, FontSize = 19, FontWeight = on ? FontWeight.SemiBold : FontWeight.Normal,
+                    Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = on ? Palette.Fg : Palette.Muted,
+                });
             var pill = new Border
             {
                 CornerRadius = new CornerRadius(20), Padding = new Thickness(14, 8, 14, 8), Margin = new Thickness(0, 0, 4, 0),
@@ -166,6 +185,7 @@ public sealed class TabBar : Border
                 BorderThickness = new Thickness(2.5), BorderBrush = ring ? Palette.Accent : Brushes.Transparent,
                 Child = content,
             }.Hand();
+            ToolTip.SetTip(pill, Pages[i].Name);
             pill.PointerReleased += (_, _) => PageClicked?.Invoke(index);
             tabs.Children.Add(pill);
         }

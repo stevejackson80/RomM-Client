@@ -40,6 +40,8 @@ public sealed class AppSettings
     public string IgnoredUpdateVersion { get; set; } = "";
     /// <summary>"Remind me later": no update is offered at start-up before this time.</summary>
     public DateTimeOffset? UpdateRemindAfter { get; set; }
+    /// <summary>When the start-up check last looked for newer emulators; it looks again a week later.</summary>
+    public DateTimeOffset? EmulatorsCheckedAt { get; set; }
     /// <summary>Overrides the default data root; null = "data" folder next to the executable.</summary>
     public string? DataRoot { get; set; }
     /// <summary>Extra args per emulator id, e.g. "retroarch" -> "--verbose".</summary>
@@ -254,6 +256,7 @@ public sealed class GlobalSettings
     public string ReportsUrl { get; set; } = "";
     public string IgnoredUpdateVersion { get; set; } = "";
     public DateTimeOffset? UpdateRemindAfter { get; set; }
+    public DateTimeOffset? EmulatorsCheckedAt { get; set; }
     /// <summary>What the app last wrote into the (shared) emulators' own settings files.</summary>
     public Dictionary<string, string> AppliedConfigOptions { get; set; } = new();
     /// <summary>How each gamepad is set up for each platform: the pad belongs to the computer, so every account shares it.</summary>
@@ -296,6 +299,7 @@ public sealed class SettingsStore
                 settings.ReportsUrl = g.ReportsUrl;
                 settings.IgnoredUpdateVersion = g.IgnoredUpdateVersion;
                 settings.UpdateRemindAfter = g.UpdateRemindAfter;
+                settings.EmulatorsCheckedAt = g.EmulatorsCheckedAt;
                 settings.AppliedConfigOptions = g.AppliedConfigOptions;
                 settings.ControllerChoices = g.ControllerChoices;
                 settings.KnownControllers = g.KnownControllers;
@@ -317,6 +321,7 @@ public sealed class SettingsStore
             ReportsUrl = settings.ReportsUrl,
             IgnoredUpdateVersion = settings.IgnoredUpdateVersion,
             UpdateRemindAfter = settings.UpdateRemindAfter,
+            EmulatorsCheckedAt = settings.EmulatorsCheckedAt,
             AppliedConfigOptions = settings.AppliedConfigOptions,
             ControllerChoices = settings.ControllerChoices,
             KnownControllers = settings.KnownControllers,

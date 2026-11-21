@@ -185,6 +185,21 @@ public sealed class PageTests
     });
 
     [Fact]
+    public void A_narrow_bar_keeps_only_the_current_pages_name_so_the_signs_are_not_hidden() => Headless.Run(() =>
+    {
+        var w = Open();
+        var bar = w.FindControl<RommFrontend.Desktop.Ui.TabBar>("Tabs")!;
+        w.Width = 1400; w.Height = 900; Settle();
+        Assert.True(bar.IsCompact);
+        var texts = Texts(w);
+        Assert.Contains("Home", texts);
+        Assert.DoesNotContain("Emulators", texts);   // the others are just icons (with a tooltip)
+
+        w.Width = 1900; Settle();
+        Assert.False(bar.IsCompact);
+        Assert.Contains("Emulators", Texts(w));
+    });
+    [Fact]
     public void The_four_new_pages_hold_what_the_main_menu_did() => Headless.Run(() =>
     {
         var w = Open();
