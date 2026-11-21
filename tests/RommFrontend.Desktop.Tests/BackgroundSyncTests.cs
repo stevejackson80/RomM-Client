@@ -153,6 +153,35 @@ public sealed class BackgroundSyncTests : IDisposable
     });
 
     [Fact]
+    public void Choosing_who_is_playing_syncs_their_library_under_their_picture_before_the_home_page() => Headless.Run(() =>
+    {
+        Directory.CreateDirectory(_root);
+        var file = Path.Combine(_root, "settings.json");
+        var settings = new AppSettings { ServerUrl = _server.Url, Username = "alice", AutoSyncOnStart = true, CheckForUpdates = false, Fullscreen = false, ReportsUrl = "off" };
+        settings.SetSecret("pw");
+        new SettingsStore(file).Save(settings);
+        var svc = AppServices.CreateAt(_root, file, null);
+        var w = new MainWindow(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1440, Height = 900, AskWhoIsPlaying = true };
+        w.Show();
+        Settle();
+        var picker = w.GetVisualDescendants().OfType<RommFrontend.Desktop.Views.ProfilePickerView>().Single();
+        Assert.False(picker.IsBusy);
+        Assert.False(BarOf(w).IsVisible);                    // still on "Who's playing?"
+
+        Press(w, InputAction.Accept);
+        WaitUntil(() => _server.Requests > 0);
+        Assert.True(picker.IsBusy);                          // their picture is covered by the turning sign, the rest faded
+        Assert.True(w.IsSyncing);
+        Assert.False(BarOf(w).IsVisible);                    // the home page waits for the sync
+
+        _server.Answer();
+        WaitUntil(() => BarOf(w).IsVisible);
+        Assert.True(BarOf(w).IsVisible);                     // the sync is over: the home page opens
+        Assert.False(w.IsSyncing);
+        Assert.Empty(w.GetVisualDescendants().OfType<RommFrontend.Desktop.Views.ProfilePickerView>());
+    });
+
+    [Fact]
     public void A_sync_that_finishes_leaves_no_Syncing_sign_even_though_its_last_progress_report_arrives_afterwards() => Headless.Run(() =>
     {
         using var ok = new EmptyLibraryServer();

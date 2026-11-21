@@ -97,9 +97,10 @@ public partial class MainWindow : Window
     public AppServices Services => _svc;
 
     /// <summary>Asks the app to reopen as another account (null: whichever is left, or the first-run screen).</summary>
-    internal event Action<string?>? AccountSwitchRequested;
+    internal event Action<string?, bool>? AccountSwitchRequested;
 
-    internal void SwitchAccount(string? accountId) => AccountSwitchRequested?.Invoke(accountId);
+    /// <param name="fromPicker">True when the account was chosen on "Who's playing?": the new window carries on from that screen, syncing their library under their picture.</param>
+    internal void SwitchAccount(string? accountId, bool fromPicker = false) => AccountSwitchRequested?.Invoke(accountId, fromPicker);
 
     /// <summary>Asks the app to start over at "Who's playing?" (the account that was signed in has just been removed).</summary>
     internal event Action? WhoIsPlayingRequested;
@@ -238,12 +239,25 @@ public partial class MainWindow : Window
         if (_svc.Settings.CheckForUpdates) _ = EmulatorUpdates.BackgroundAsync();
     }
 
+    /// <summary>Set on the window opened for someone chosen on "Who's playing?": the screen is shown again with their picture busy while their library syncs.</summary>
+    internal string? SyncProfileId { get; init; }
+
+    private ProfilePickerView NewPicker() =>
+        new(_svc, this, account => _ = ProfilePickedAsync(account), () => Navigate(new SetupView(_svc, this, addAccount: true)));
+
     private async Task StartAsync()
     {
         if (CheckAppUpdateAtStart && _svc.Settings.CheckForUpdates) await Updates.CheckAsync(askedByUser: false);
+        if (_svc.Settings.IsConfigured && SyncProfileId is { } chosen && _svc.Accounts.Accounts.Any(a => a.Id == chosen))
+        {
+            var picker = NewPicker();
+            Navigate(picker);
+            await OpenLibraryAsync(picker, chosen);
+            return;
+        }
         if (_svc.Settings.IsConfigured && AskWhoIsPlaying && _svc.Accounts.Accounts.Count >= 1)
         {
-            Navigate(new ProfilePickerView(_svc, this, account => _ = ProfilePickedAsync(account), () => Navigate(new SetupView(_svc, this, addAccount: true))));
+            Navigate(NewPicker());
             return;   // the library starts once someone is chosen
         }
         await StartCoreAsync();
@@ -253,12 +267,27 @@ public partial class MainWindow : Window
     /// <summary>Someone was chosen on the start-up screen: carry on as them (reopening as another account if it is not the last one used).</summary>
     private async Task ProfilePickedAsync(Core.Storage.AccountEntry account)
     {
-        if (account.Id != _svc.ActiveAccount?.Id) { SwitchAccount(account.Id); return; }
-        await StartCoreAsync();
+        if (account.Id != _svc.ActiveAccount?.Id) { SwitchAccount(account.Id, fromPicker: true); return; }
+        await OpenLibraryAsync(_stack.Peek() as ProfilePickerView, account.Id);
+    }
+
+    /// <summary>
+    /// Opens the library for the person chosen. Their library is synced first, while "Who's playing?" stays up with everything but their
+    /// picture faded and a turning sign over it, so the home page shows an up-to-date library; Back stops waiting for the sync.
+    /// </summary>
+    private async Task OpenLibraryAsync(ProfilePickerView? picker, string accountId)
+    {
+        var sync = _svc.Settings.IsConfigured && _svc.Settings.AutoSyncOnStart && _svc.Client is not null;
+        if (sync && picker is not null)
+        {
+            picker.ShowBusy(accountId, () => _syncCts?.Cancel());
+            await SyncAsync(silentOnFailure: true);
+        }
+        await StartCoreAsync(sync: sync && picker is null);
         StartEmulatorCheck();
     }
 
-    private async Task StartCoreAsync()
+    private async Task StartCoreAsync(bool sync = true)
     {
         if (!_svc.Settings.IsConfigured) { Navigate(new SetupView(_svc, this)); return; }
 
@@ -266,7 +295,7 @@ public partial class MainWindow : Window
         ShowTab(0);
         UpdateAccountChip();
         _ = RefreshProfileAsync();
-        if (_svc.Settings.AutoSyncOnStart) await SyncAsync(silentOnFailure: true);
+        if (sync && _svc.Settings.AutoSyncOnStart) await SyncAsync(silentOnFailure: true);
     }
 
     /// <summary>Reads the account's name and picture from the server in the background (the library does not wait for it).</summary>
