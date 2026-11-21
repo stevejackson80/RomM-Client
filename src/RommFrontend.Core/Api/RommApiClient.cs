@@ -359,13 +359,6 @@ public sealed class RommApiClient : IDisposable
     public Task<List<RommSave>> GetAllSavesAsync(CancellationToken ct = default) =>
         GetJsonAsync<List<RommSave>>("/api/saves", ct);
 
-    /// <summary>Removes saves from the server (a copy of each is kept by the server''s own backups, where it keeps them).</summary>
-    public async Task DeleteSavesAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default)
-    {
-        var json = "{\"saves\":[" + string.Join(",", ids) + "]}";   // by hand: the AOT build serialises only the types it knows
-        await SendJsonAsync<JsonElement>(HttpMethod.Post, "/api/saves/delete", () => new StringContent(json, Encoding.UTF8, "application/json"), ct);
-    }
-
     /// <summary>Every save state of the signed-in user.</summary>
     public Task<List<RommState>> GetAllStatesAsync(CancellationToken ct = default) =>
         GetJsonAsync<List<RommState>>("/api/states", ct);

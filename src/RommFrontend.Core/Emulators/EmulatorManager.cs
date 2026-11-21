@@ -62,7 +62,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     internal static string RetroArchIdentityFor(string? core) =>
         string.IsNullOrEmpty(core) ? "retroarch" : core.Replace("_libretro", "");
 
-    /// <summary>What they were filed under before that ("retroarch-stella2014"): still recognised, and renamed on the server by <c>SaveSyncService.RelabelServerAsync</c>.</summary>
+    /// <summary>What they were filed under before that ("retroarch-stella2014"): still recognised, and re-filed under the new name when next uploaded.</summary>
     internal static string? RetroArchFormerIdentityFor(string? core) =>
         string.IsNullOrEmpty(core) ? null : "retroarch-" + core.Replace("_libretro", "");
 

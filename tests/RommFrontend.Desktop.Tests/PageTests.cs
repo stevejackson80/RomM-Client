@@ -245,7 +245,7 @@ public sealed class PageTests
         var w = Open();
         var all = new Dictionary<int, string[]>
         {
-            [MainWindow.LibraryTab] = ["Sync library", "Accounts", "Server settings", "Rename saves on the server"],
+            [MainWindow.LibraryTab] = ["Sync library", "Accounts", "Server settings"],
             [MainWindow.EmulatorsTab] = ["Check for emulator updates", "Controller test"],
             [MainWindow.SettingsTab] = ["Fullscreen", "Autoplay soundtracks", "Discord status", "Button style"],
             [MainWindow.AboutTab] = ["Check for updates", "Quit"],
