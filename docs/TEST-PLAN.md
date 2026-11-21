@@ -464,6 +464,7 @@ Needs a few emulators installed. To make one look old without waiting for a rele
 - [ ] 23.4 A RomM platform with another name (Game Boy Pocket, Nintendo DSi, Sega Mega Jet, Super Famicom variants, Master System II, Swan Crystal ...) shows the same emulators as the system it is.
 - [ ] 23.5 **New systems** (try the ones you have games for): Amiga, Commodore 64 / 128, Amstrad CPC, ZX Spectrum, DOS, Doom, Atari 5200, PC-FX, CD-i. Each shows RetroArch with RomM's core, installs that core, starts a game (with firmware from the server where the system needs it), and saves and resume points sync. Note anything that needs a different file layout.
 
+## 26. Window size and position- [ ] 26.1 In windowed mode, drag the window to a new size, close the app and start it again: it opens at that size, in the middle of the screen.- [ ] 26.2 From fullscreen, switch to a window (F11 or Settings): it comes back at the size last used and is centred horizontally and vertically on the screen it is on.- [ ] 26.3 Changing account or going back to "Who's playing?" keeps the size.
 ---
 ## Reporting
 

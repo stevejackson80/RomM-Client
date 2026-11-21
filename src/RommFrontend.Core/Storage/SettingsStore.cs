@@ -14,6 +14,9 @@ public sealed class AppSettings
     /// <summary>True when the secret is a RomM client API token rather than a password.</summary>
     public bool SecretIsToken { get; set; }
     public bool Fullscreen { get; set; } = true;
+    /// <summary>The size of the window when it is not fullscreen (0: not set yet, so the built-in size).</summary>
+    public double WindowWidth { get; set; }
+    public double WindowHeight { get; set; }
     public bool AutoSyncOnStart { get; set; } = true;
     /// <summary>Play a game's soundtrack automatically when it is selected (and stop when you move to another game).</summary>
     public bool AutoplaySoundtrack { get; set; } = true;
@@ -276,6 +279,9 @@ public sealed class AppSettings
 public sealed class GlobalSettings
 {
     public bool Fullscreen { get; set; } = true;
+    /// <summary>The size of the window when it is not fullscreen (0: not set yet, so the built-in size).</summary>
+    public double WindowWidth { get; set; }
+    public double WindowHeight { get; set; }
     public bool CheckForUpdates { get; set; } = true;
     public string ReportsUrl { get; set; } = "";
     public string IgnoredUpdateVersion { get; set; } = "";
@@ -319,6 +325,8 @@ public sealed class SettingsStore
             if (_globalFile is not null && File.Exists(_globalFile) && CoreJson.DeserializeIndented<GlobalSettings>(File.ReadAllText(_globalFile)) is { } g)
             {
                 settings.Fullscreen = g.Fullscreen;
+                settings.WindowWidth = g.WindowWidth;
+                settings.WindowHeight = g.WindowHeight;
                 settings.CheckForUpdates = g.CheckForUpdates;
                 settings.ReportsUrl = g.ReportsUrl;
                 settings.IgnoredUpdateVersion = g.IgnoredUpdateVersion;
@@ -341,6 +349,8 @@ public sealed class SettingsStore
         Write(_globalFile, CoreJson.SerializeIndented(new GlobalSettings
         {
             Fullscreen = settings.Fullscreen,
+            WindowWidth = settings.WindowWidth,
+            WindowHeight = settings.WindowHeight,
             CheckForUpdates = settings.CheckForUpdates,
             ReportsUrl = settings.ReportsUrl,
             IgnoredUpdateVersion = settings.IgnoredUpdateVersion,
