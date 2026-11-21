@@ -7,15 +7,16 @@ namespace RommFrontend.Core.Emulators;
 /// <param name="Core">The RetroArch core, or null for the emulator itself.</param>
 /// <param name="Build">The newer build to download.</param>
 /// <param name="InstalledAt">When the installed one was put there.</param>
-public sealed record EmulatorUpdate(string Key, EmulatorDefinition Emulator, string? Core, LatestBuild Build, DateTimeOffset InstalledAt)
+/// <param name="InstalledVersion">The version installed, when it is known.</param>
+public sealed record EmulatorUpdate(string Key, EmulatorDefinition Emulator, string? Core, LatestBuild Build, DateTimeOffset InstalledAt, string? InstalledVersion = null)
 {
     /// <summary>What the player calls it: "DuckStation", or "RetroArch core: gambatte".</summary>
     public string Name => Core is null ? Emulator.Name : $"{Emulator.Name} core: {CoreName(Core)}";
 
-    /// <summary>The newer build in words: its name and date.</summary>
+    /// <summary>The newer build in words: the version (and the one it replaces, when known) and its date.</summary>
     public string Detail => string.Join(" · ", new[]
     {
-        Build.Label,
+        InstalledVersion is { Length: > 0 } old && Build.Label is { Length: > 0 } now && old != now ? old + " \u2192 " + now : Build.Label,
         Build.Published is { } p ? p.LocalDateTime.ToString("d MMM yyyy", CultureInfo.CurrentCulture) : null,
     }.Where(s => !string.IsNullOrEmpty(s)));
 
@@ -128,6 +129,53 @@ public sealed partial class EmulatorManager
         return changed;
     }
 
+    private string VersionsFile => Path.Combine(paths.Emulators, "installed-versions.txt");
+
+    private Dictionary<string, string> ReadVersions()
+    {
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        try
+        {
+            if (!File.Exists(VersionsFile)) return map;
+            foreach (var line in File.ReadAllLines(VersionsFile))
+            {
+                var tab = line.IndexOf('\t');
+                if (tab > 0 && tab < line.Length - 1) map[line[..tab]] = line[(tab + 1)..];
+            }
+        }
+        catch (IOException) { }
+        return map;
+    }
+
+    private void WriteVersions(Dictionary<string, string> map)
+    {
+        Directory.CreateDirectory(paths.Emulators);
+        File.WriteAllLines(VersionsFile, map.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "\t" + p.Value));
+    }
+
+    /// <summary>Notes the version that was installed or updated to ("v1.22.2", "2609b"); nothing is noted for a build that has no name.</summary>
+    internal void RecordVersion(string key, string? label)
+    {
+        if (string.IsNullOrWhiteSpace(label)) return;
+        lock (RecordsLock)
+        {
+            try
+            {
+                var map = ReadVersions();
+                map[key] = label.Trim();
+                WriteVersions(map);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    /// <summary>The version of the installed emulator or core, when it is known: recorded when it was installed or updated, or worked out when a check found nothing newer.</summary>
+    public string? InstalledVersion(EmulatorDefinition e, string? core = null)
+    {
+        lock (RecordsLock) return ReadVersions().TryGetValue(core is null ? e.Id : CoreKey(e, core), out var v) ? v : null;
+    }
+
     /// <summary>Whether this emulator (and for RetroArch this core, when one is given) is on this computer.</summary>
     public bool IsInstalled(EmulatorDefinition e, string? core = null) =>
         FindExe(e) is not null && (core is null || File.Exists(CorePath(e, core)));
@@ -166,6 +214,12 @@ public sealed partial class EmulatorManager
         {
             try
             {
+                var versions = ReadVersions();
+                if (versions.Keys.Where(match).ToList() is { Count: > 0 } oldVersions)
+                {
+                    foreach (var k in oldVersions) versions.Remove(k);
+                    WriteVersions(versions);
+                }
                 var map = ReadRecords();
                 if (map.Keys.Where(match).ToList() is not { Count: > 0 } gone) return;
                 foreach (var k in gone) map.Remove(k);
@@ -227,8 +281,11 @@ public sealed partial class EmulatorManager
                 DownloadSource source = core is null ? e.SourceFor(Host) : new LibretroStable(Host.BuildbotFolder, "RetroArch_cores.7z");
                 var build = await source.ResolveBuildAsync(Http, ct);
                 var installed = InstalledAt(e, core);
+                var key = core is null ? e.Id : CoreKey(e, core);
                 if (build.Published is { } published && published > installed)
-                    lock (found) found.Add(new EmulatorUpdate(core is null ? e.Id : CoreKey(e, core), e, core, build, installed));
+                    lock (found) found.Add(new EmulatorUpdate(key, e, core, build, installed, InstalledVersion(e, core)));
+                else if (build.Label is { Length: > 0 } label && InstalledVersion(e, core) is null && IsInstalled(e, core))
+                    RecordVersion(key, label);   // nothing newer than what is installed, so what is installed is this one
             }
             catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException or IOException or TaskCanceledException && !ct.IsCancellationRequested)
             {
@@ -268,6 +325,7 @@ public sealed partial class EmulatorManager
         }
         MarkStable(e);
         RecordInstalled(update.Key);
+        RecordVersion(update.Key, build.Label);
     }
 
     /// <summary>

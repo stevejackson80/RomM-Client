@@ -86,6 +86,20 @@ public sealed record DolphinLatest(string UrlPattern = @"-x64\.7z$", string Syst
         }
         throw new InvalidOperationException($"No {System} build in the Dolphin feed");
     }
+
+    /// <summary>The same build with the name Dolphin gives it in its feed ("2609b").</summary>
+    public override async Task<LatestBuild> ResolveBuildAsync(HttpClient http, CancellationToken ct)
+    {
+        var (url, name) = await ResolveAsync(http, ct);
+        string? label = null;
+        try
+        {
+            using var doc = await GetDocumentAsync(http, "https://dolphin-emu.org/update/latest/beta", ct);
+            if (doc.RootElement.TryGetProperty("shortrev", out var rev) && rev.ValueKind == JsonValueKind.String) label = rev.GetString();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException) { }
+        return new LatestBuild(url, name, await LastModifiedAsync(http, url, ct), label);
+    }
 }
 
 public sealed class LaunchContext

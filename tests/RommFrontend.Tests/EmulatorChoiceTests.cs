@@ -201,6 +201,11 @@ public sealed class EmulatorChoiceTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_root, "emulators", ".cores"));
         File.WriteAllText(Path.Combine(_root, "emulators", ".cores", "v1.22.2-windows-RetroArch_cores.7z"), "x");   // once that is here, the next core costs nothing
         Assert.Equal("a few MB", manager.DownloadSize(coreMissing));
+        File.Delete(Path.Combine(_root, "emulators", ".cores", "v1.22.2-windows-RetroArch_cores.7z"));
+        Assert.Equal("~230 MB, all of RetroArch's cores, kept for the next one", manager.DownloadSize(coreMissing));
+        Directory.CreateDirectory(Path.Combine(_root, "emulators", ".cores", "v1.22.2-windows"));
+        File.WriteAllText(Path.Combine(_root, "emulators", ".cores", "v1.22.2-windows", "gambatte_libretro.dll.zip"), "x");   // the cores kept as zips cost nothing too
+        Assert.Equal("a few MB", manager.DownloadSize(coreMissing));
 
         Assert.Equal(EmulatorCatalog.ById("dolphin")!.ApproxSizeFor(EmulatorHost.Windows), manager.DownloadSize(manager.GetRequirement("wii", 9)!));   // others: their own size
     }
