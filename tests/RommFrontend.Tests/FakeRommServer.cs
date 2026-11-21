@@ -325,13 +325,21 @@ public sealed class FakeRommServer : IDisposable
                 var (bytes, name) = FilePart(ctx);
                 var rom = int.Parse(q["rom_id"]!);
                 var slot = q["slot"];
-                var existing = isSave ? store.FirstOrDefault(a => a.RomId == rom && a.Slot == slot) : null;
-                if (existing is not null && q["overwrite"] != "true") { ctx.Response.StatusCode = 409; return; }
+                var emulator = q["emulator"];
+                var existing = isSave ? store.FirstOrDefault(a => a.RomId == rom && a.Slot == slot && a.Emulator == emulator) : store.FirstOrDefault(a => a.RomId == rom && a.FileName == name);
+                if (isSave && existing is not null && q["overwrite"] != "true") { ctx.Response.StatusCode = 409; return; }
                 var a = existing ?? new StoredAsset { Id = _nextAssetId++, RomId = rom };
                 a.FileName = name; a.Slot = slot; a.Emulator = q["emulator"]; a.Bytes = bytes; a.Updated = Tick(); a.Device = q["device_id"];
                 if (existing is null) store.Add(a);
                 if (isSave) SaveUploads++; else StateUploads++;
                 json(Describe(a, isSave));
+            }
+            else if (parts.Length == 3 && parts[2] == "delete" && ctx.Request.HttpMethod == "POST")
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(new StreamReader(ctx.Request.InputStream).ReadToEnd());
+                var ids = doc.RootElement.GetProperty(isSave ? "saves" : "states").EnumerateArray().Select(e => e.GetInt32()).ToList();
+                store.RemoveAll(a => ids.Contains(a.Id));
+                json(ids);
             }
             else if (parts.Length == 3 && ctx.Request.HttpMethod == "PUT")
             {

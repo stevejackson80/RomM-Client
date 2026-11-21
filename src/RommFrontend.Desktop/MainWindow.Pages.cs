@@ -24,6 +24,7 @@ public partial class MainWindow
             new("user", "Accounts", () => _svc.ActiveAccount is { } who ? $"{who.Label} · {who.Host}" : ServerHost,
                 () => new AccountsMenu(_svc, this).ShowAsync()),
             new("server", "Server settings", () => ServerHost, () => { Navigate(new SetupView(_svc, this)); return Task.CompletedTask; }),
+            new("sync", "Rename saves on the server", () => "To the names RomM's player uses", RelabelSavesAsync),
         ];
         return [new(null, rows)];
     });
@@ -82,6 +83,40 @@ public partial class MainWindow
         }
         return [new(null, rows), new(null, [new("power", "Quit", null, ConfirmQuitAsync, Danger: true)])];
     });
+
+    /// <summary>Re-files RetroArch's saves and states on the server under the core's plain name (stella2014), the way RomM's web player does.</summary>
+    private async Task RelabelSavesAsync()
+    {
+        var go = await ChoiceAsync("Rename saves on the server?",
+            "RetroArch saves and save states made by earlier versions are filed on your server as \"retroarch-stella2014\" (or just \"retroarch\"). " +
+            "RomM's own player files them as \"stella2014\". This files yours the same way, so the browser and this app share them.\n\n" +
+            "States are moved. Saves are copied under the new name, every version, and the old copies are removed only once that worked. Games being played from now on are filed the new way already.",
+            0, ["Rename", "Cancel"]);
+        if (go != 0) return;
+        if (_svc.Client is null) { await ChoiceAsync("Not connected", "Connect to your server first.", "OK"); return; }
+
+        Core.Saves.SaveSyncService.RelabelResult result;
+        using (var progress = BeginProgress("Renaming saves on the server"))
+        {
+            try
+            {
+                result = await _svc.Saves.RelabelServerAsync(id => _svc.Library.Current?.Roms.FirstOrDefault(r => r.Id == id)?.PlatformSlug,
+                    new Progress<string>(line => progress.Report((line, double.NaN))), progress.Token);
+            }
+            catch (OperationCanceledException) { return; }
+            catch (Exception ex) when (ex is Core.Api.RommApiException or InvalidOperationException)
+            {
+                progress.Dispose();
+                await ShowProblemAsync("Couldn't rename the saves", ex.Message, new ProblemInfo(null, "RetroArch"));
+                return;
+            }
+        }
+        var what = result.States + result.Saves == 0 && result.Failed == 0
+            ? "Nothing needed renaming: every RetroArch save on the server already has RomM's name."
+            : $"{result.States} save state{(result.States == 1 ? "" : "s")} and {result.Saves} save{(result.Saves == 1 ? "" : "s")} now have RomM's names." +
+              (result.Failed > 0 ? $"\n\n{result.Failed} could not be renamed and were left as they were: run this again later." : "");
+        await ChoiceAsync("Saves renamed", what, "OK");
+    }
 
     // ---------- how buttons are drawn (a setting of this account) ----------
 

@@ -289,6 +289,67 @@ public sealed class SaveSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task A_state_filed_under_the_old_name_is_found_and_the_next_upload_moves_it_to_RomMs_name()
+    {
+        // Filed by an earlier version as "retroarch-genesis_plus_gx"; RomM's web player files it as "genesis_plus_gx".
+        _server.States.Add(new FakeRommServer.StoredAsset { Id = 40, RomId = Rom, FileName = "Road Rash.state.auto", Emulator = "retroarch-genesis_plus_gx", Bytes = [1, 2, 3], Updated = DateTime.UtcNow.AddHours(-1) });
+        var item = new SaveItem("autostate", SaveKind.State, StateFile, "genesis_plus_gx", "genesis_plus_gx_libretro", LegacyEmulator: "retroarch", FormerEmulator: "retroarch-genesis_plus_gx");
+        WriteLocal(StateFile, "a new resume point");
+
+        var svc = Service();
+        var check = await svc.InspectAsync(Rom, [item], default);
+        Assert.NotNull(check.Items[0].Server);                                   // still recognised under the old name
+        Assert.Equal("retroarch-genesis_plus_gx", check.Items[0].Server!.Emulator);
+
+        await svc.UploadAsync(Rom, check.Items[0], default);
+
+        var row = Assert.Single(_server.States);
+        Assert.Equal(40, row.Id);                                                // moved, not duplicated
+        Assert.Equal("genesis_plus_gx", row.Emulator);
+        Assert.Equal("a new resume point", System.Text.Encoding.UTF8.GetString(row.Bytes));
+        Assert.Equal(0, _server.StateUpdates);                                   // it was filed again under the right name, not updated in place
+    }
+
+    [Fact]
+    public async Task Renaming_what_the_server_holds_moves_states_and_copies_saves_under_RomMs_names_and_leaves_the_rest()
+    {
+        _server.States.Add(new FakeRommServer.StoredAsset { Id = 1, RomId = Rom, FileName = "Road Rash.state.auto", Emulator = "retroarch-stella2014", Bytes = [1], Updated = DateTime.UtcNow });
+        _server.States.Add(new FakeRommServer.StoredAsset { Id = 2, RomId = 171, FileName = "Sonic.state.auto", Emulator = "retroarch", Bytes = [2], Updated = DateTime.UtcNow });   // the platform's original core
+        _server.States.Add(new FakeRommServer.StoredAsset { Id = 3, RomId = Rom, FileName = "Road Rash.state", Emulator = "duckstation", Bytes = [3], Updated = DateTime.UtcNow });       // not RetroArch's
+        _server.States.Add(new FakeRommServer.StoredAsset { Id = 4, RomId = Rom, FileName = "Web.state", Emulator = "stella2014", Bytes = [4], Updated = DateTime.UtcNow });             // already RomM's
+        _server.Saves.Add(new FakeRommServer.StoredAsset { Id = 5, RomId = Rom, FileName = "Road Rash.srm", Slot = "autosave", Emulator = "retroarch-mgba", Bytes = [5, 5], Updated = DateTime.UtcNow });
+        _server.Saves.Add(new FakeRommServer.StoredAsset { Id = 6, RomId = Rom, FileName = "Other.sav", Slot = "autosave", Emulator = "dolphin", Bytes = [6], Updated = DateTime.UtcNow });
+
+        var result = await Service().RelabelServerAsync(id => id == 171 ? "genesis" : "gba", null, default);
+
+        Assert.Equal(2, result.States);
+        Assert.Equal(1, result.Saves);
+        Assert.Equal(0, result.Failed);
+        Assert.Equal("stella2014", _server.States.Single(s => s.Id == 1).Emulator);
+        Assert.Equal("genesis_plus_gx", _server.States.Single(s => s.Id == 2).Emulator);   // plain "retroarch" is the platform's original core
+        Assert.Equal("duckstation", _server.States.Single(s => s.Id == 3).Emulator);       // not touched
+        Assert.Equal(4, _server.States.Count);                                              // nothing duplicated or lost
+        var save = Assert.Single(_server.Saves, s => s.Emulator == "mgba");
+        Assert.Equal([5, 5], save.Bytes);
+        Assert.DoesNotContain(_server.Saves, s => s.Emulator == "retroarch-mgba");          // the old copy is gone
+        Assert.Contains(_server.Saves, s => s.Emulator == "dolphin");                       // another emulator's save stays
+
+        var again = await Service().RelabelServerAsync(id => "gba", null, default);          // nothing left to do the second time
+        Assert.Equal(new SaveSyncService.RelabelResult(0, 0, 0), again);
+    }
+
+    [Theory]
+    [InlineData("retroarch-stella2014", "atari2600", "stella2014")]
+    [InlineData("retroarch-genesis_plus_gx", "genesis", "genesis_plus_gx")]
+    [InlineData("retroarch", "nes", "mesen")]                  // the platform's original core, whatever the default is now
+    [InlineData("retroarch", "psx", null)]                      // no RetroArch core was ever the original for it
+    [InlineData("stella2014", "atari2600", null)]
+    [InlineData("dolphin", "ngc", null)]
+    [InlineData(null, "nes", null)]
+    public void RomMs_name_for_what_is_filed_the_old_way(string? filedAs, string platform, string? expected) =>
+        Assert.Equal(expected, SaveSyncService.CurrentLabel(filedAs, platform));
+
+    [Fact]
     public async Task A_folder_save_travels_as_a_zip_and_comes_back_as_a_folder()
     {
         var folder = Path.Combine(_root, "work", "SAVEDATA", "ULUS10041");
@@ -417,7 +478,7 @@ public sealed class SaveSyncTests : IDisposable
         Assert.Equal(Path.Combine(_root, "saves", "retroarch", "121", "Pokemon Emerald Version.srm"), save.LocalPath);
         Assert.Equal(Path.Combine(_root, "states", "retroarch", "121", "Pokemon Emerald Version.state.auto"), state.LocalPath);
         Assert.Equal("autosave", save.Slot);
-        Assert.Equal("retroarch-mgba", save.Emulator);
+        Assert.Equal("mgba", save.Emulator);
         Assert.Equal("mgba_libretro", save.Core);
 
         var cfg = File.ReadAllText(Path.Combine(install, "retroarch.cfg"));

@@ -107,12 +107,12 @@ public sealed class RommParityTests : IDisposable
         var mesen = EmulatorCatalog.RetroArchSaves(Context(manager, "nes", "mesen_libretro"));
         Assert.EndsWith(Path.Combine("saves", "retroarch", "42", "Game.srm"), mesen[0].LocalPath);          // where it has always been
         Assert.Equal("retroarch", mesen[0].LegacyEmulator);
-        Assert.Equal("retroarch-mesen", mesen[0].Emulator);
+        Assert.Equal("mesen", mesen[0].Emulator);
 
         var fceumm = EmulatorCatalog.RetroArchSaves(Context(manager, "nes", "fceumm_libretro"));
         Assert.EndsWith(Path.Combine("saves", "retroarch", "fceumm_libretro", "42", "Game.srm"), fceumm[0].LocalPath);
         Assert.Null(fceumm[0].LegacyEmulator);
-        Assert.Equal("retroarch-fceumm", fceumm[0].Emulator);
+        Assert.Equal("fceumm", fceumm[0].Emulator);
         Assert.EndsWith(Path.Combine("states", "retroarch", "fceumm_libretro", "42", "Game.state.auto"), fceumm[1].LocalPath);
     }
 
@@ -132,7 +132,7 @@ public sealed class RommParityTests : IDisposable
         var fceumm = new EmulatorRequirement(EmulatorCatalog.RetroArch, "nes", "fceumm_libretro", true);
         Assert.Equal("retroarch", EmulatorManager.LegacySaveIdentity(mesen));
         Assert.Null(EmulatorManager.LegacySaveIdentity(fceumm));
-        Assert.Equal("retroarch-fceumm", EmulatorManager.SaveIdentity(fceumm));
+        Assert.Equal("fceumm", EmulatorManager.SaveIdentity(fceumm));
     }
 
     // ------------------------------------------------------------------ a player who already has the old core keeps it

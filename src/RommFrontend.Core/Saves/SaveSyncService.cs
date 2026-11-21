@@ -77,19 +77,15 @@ public sealed class SaveSyncService
     {
         if (item.Kind == SaveKind.Save)
         {
-            var s = saves?.Where(x => string.Equals(x.Slot, item.Slot, StringComparison.OrdinalIgnoreCase)
-                                       && (x.Emulator is null || string.Equals(x.Emulator, item.Emulator, StringComparison.OrdinalIgnoreCase)
-                                           || (item.LegacyEmulator is not null && string.Equals(x.Emulator, item.LegacyEmulator, StringComparison.OrdinalIgnoreCase))))
+            var s = saves?.Where(x => string.Equals(x.Slot, item.Slot, StringComparison.OrdinalIgnoreCase) && item.IsFiledAs(x.Emulator))
                            .OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
-            return s is null ? null : new ServerCopy(s.Id, s.Stamp, s.ContentHash, s.UpdatedAt, s.FileSizeBytes, s.OriginDeviceId);
+            return s is null ? null : new ServerCopy(s.Id, s.Stamp, s.ContentHash, s.UpdatedAt, s.FileSizeBytes, s.OriginDeviceId, s.Emulator);
         }
         // A resume point belongs to the emulator (and RetroArch core) that made it: another one cannot load it, so a state
         // with the same file name from a different emulator is not this item's copy.
-        var st = states?.Where(x => string.Equals(x.FileName, item.ServerFileName, StringComparison.OrdinalIgnoreCase)
-                                    && (x.Emulator is null || string.Equals(x.Emulator, item.Emulator, StringComparison.OrdinalIgnoreCase)
-                                        || (item.LegacyEmulator is not null && string.Equals(x.Emulator, item.LegacyEmulator, StringComparison.OrdinalIgnoreCase))))
+        var st = states?.Where(x => string.Equals(x.FileName, item.ServerFileName, StringComparison.OrdinalIgnoreCase) && item.IsFiledAs(x.Emulator))
                         .OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
-        return st is null ? null : new ServerCopy(st.Id, st.Stamp, null, st.UpdatedAt, st.FileSizeBytes, null);
+        return st is null ? null : new ServerCopy(st.Id, st.Stamp, null, st.UpdatedAt, st.FileSizeBytes, null, st.Emulator);
     }
 
     /// <summary>This computer's copy, or null when there is none.</summary>
@@ -173,14 +169,14 @@ public sealed class SaveSyncService
             var device = _deviceId();
             if (item.Kind == SaveKind.Save)
             {
-                var saved = status.Server is { } s
+                var saved = status.Server is { } s && !NeedsRelabel(item, s)
                     ? await client.UpdateSaveAsync(s.Id, device ?? "", local.Hash, tmp, item.ServerFileName, ct)
                     : await client.UploadSaveAsync(romId, item.Slot, item.Emulator, device, local.Hash, tmp, item.ServerFileName, overwrite: true, ct);
                 SetRecord(romId, item, new SyncRecord { LocalHash = local.Hash, ServerStamp = saved.Stamp, ServerId = saved.Id, SyncedAt = DateTimeOffset.UtcNow });
             }
             else
             {
-                var saved = status.Server is { } s
+                var saved = status.Server is { } s && !NeedsRelabel(item, s)
                     ? await client.UpdateStateAsync(s.Id, tmp, item.ServerFileName, ct)
                     : await client.UploadStateAsync(romId, item.Emulator, tmp, item.ServerFileName, ct);
                 SetRecord(romId, item, new SyncRecord { LocalHash = local.Hash, ServerStamp = saved.Stamp, ServerId = saved.Id, SyncedAt = DateTimeOffset.UtcNow });
@@ -189,6 +185,10 @@ public sealed class SaveSyncService
         }
         finally { if (item.IsFolder) try { File.Delete(tmp); } catch (IOException) { } }
     }
+
+    /// <summary>True when the server's copy is filed under an older name than this item's, so the upload files it under the right one (a state moves; a save starts that name's history).</summary>
+    private static bool NeedsRelabel(SaveItem item, ServerCopy server) =>
+        server.Emulator is { } filed && !string.Equals(filed, item.Emulator, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// "Start fresh": the local copy is backed up and removed so the game begins with nothing. The record is set so that
@@ -305,8 +305,80 @@ public sealed class SaveSyncService
         }
     }
 
-    // ------------------------------------------------------------------ local files
+    // ------------------------------------------------------------------ renaming what the server already holds
 
+    /// <summary>How the tidy-up went.</summary>
+    public sealed record RelabelResult(int States, int Saves, int Failed);
+
+    /// <summary>
+    /// The name RomM files this under now: RetroArch's states and saves were filed as "retroarch-stella2014" (or plain "retroarch" for the
+    /// platform's original core); RomM's web player files them as "stella2014". Null for anything else.
+    /// </summary>
+    internal static string? CurrentLabel(string? filedAs, string? platformSlug)
+    {
+        if (string.IsNullOrEmpty(filedAs)) return null;
+        if (filedAs.StartsWith("retroarch-", StringComparison.OrdinalIgnoreCase) && filedAs.Length > "retroarch-".Length) return filedAs["retroarch-".Length..];
+        // plain "retroarch" is the platform's original core, which PlayStation, PSP and DS never had (their own emulators play them)
+        if (string.Equals(filedAs, "retroarch", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(platformSlug) && Emulators.PlatformCatalog.Canonical(platformSlug) is not ("psx" or "psp" or "nds"))
+            return Emulators.PlatformCatalog.LegacyCore(platformSlug) is { } core ? Emulators.EmulatorManager.RetroArchIdentityFor(core) : null;
+        return null;
+    }
+
+    /// <summary>
+    /// Re-files the player's RetroArch states and saves on the server under the names RomM's web player uses. A state is uploaded again under
+    /// the same file name with the new emulator name, which makes the server move it. A save is uploaded under the new name (each version, oldest
+    /// first, so its history comes with it) and the old copies are removed once that worked. Nothing that is not RetroArch's is touched.
+    /// </summary>
+    /// <param name="platformSlugOf">The platform of a game, by its RomM id (needed for the ones filed as plain "retroarch").</param>
+    public async Task<RelabelResult> RelabelServerAsync(Func<int, string?> platformSlugOf, IProgress<string>? progress, CancellationToken ct)
+    {
+        var client = _client() ?? throw new InvalidOperationException("Not connected to your server.");
+        var states = 0;
+        var saves = 0;
+        var failed = 0;
+        Directory.CreateDirectory(_paths.Downloads);
+
+        foreach (var state in (await client.GetAllStatesAsync(ct)).Where(s => CurrentLabel(s.Emulator, platformSlugOf(s.RomId)) is not null).ToList())
+        {
+            ct.ThrowIfCancellationRequested();
+            var label = CurrentLabel(state.Emulator, platformSlugOf(state.RomId))!;
+            var tmp = Path.Combine(_paths.Downloads, "relabel-" + Guid.NewGuid().ToString("N"));
+            progress?.Report($"{state.FileName} \u2192 {label}");
+            try
+            {
+                await client.DownloadStateAsync(state.Id, tmp, ct);
+                await client.UploadStateAsync(state.RomId, label, tmp, state.FileName, ct);
+                states++;
+            }
+            catch (RommApiException) { failed++; }
+            finally { try { File.Delete(tmp); } catch (IOException) { } }
+        }
+
+        var oldSaves = (await client.GetAllSavesAsync(ct)).Where(s => CurrentLabel(s.Emulator, platformSlugOf(s.RomId)) is not null).ToList();
+        foreach (var group in oldSaves.GroupBy(s => (s.RomId, s.Slot, Label: CurrentLabel(s.Emulator, platformSlugOf(s.RomId))!)))
+        {
+            ct.ThrowIfCancellationRequested();
+            var copied = true;
+            foreach (var save in group.OrderBy(s => s.UpdatedAt))
+            {
+                var tmp = Path.Combine(_paths.Downloads, "relabel-" + Guid.NewGuid().ToString("N"));
+                progress?.Report($"{save.FileName} \u2192 {group.Key.Label}");
+                try
+                {
+                    await client.DownloadSaveAsync(save.Id, null, tmp, ct);
+                    await client.UploadSaveAsync(save.RomId, save.Slot ?? "autosave", group.Key.Label, _deviceId(), HashFile(tmp), tmp, save.FileName, overwrite: true, ct);
+                }
+                catch (RommApiException) { copied = false; failed++; }
+                finally { try { File.Delete(tmp); } catch (IOException) { } }
+            }
+            if (!copied) continue;   // keep the old copies until every version is safely under the new name
+            try { await client.DeleteSavesAsync(group.Select(s => s.Id).ToList(), ct); saves += group.Count(); }
+            catch (RommApiException) { failed++; }
+        }
+        return new RelabelResult(states, saves, failed);
+    }
+
+    // ------------------------------------------------------------------ local files
     private void BackupLocal(int romId, SaveItem item)
     {
         if (!item.Exists) return;
@@ -359,7 +431,7 @@ public sealed class SaveSyncService
 
     // ------------------------------------------------------------------ what was last in step
 
-    private static string Key(int romId, SaveItem item) => $"{romId}|{item.Kind}|{item.Slot}|{item.LegacyEmulator ?? item.Emulator}";   // the old name keeps existing sync records valid
+    private static string Key(int romId, SaveItem item) => $"{romId}|{item.Kind}|{item.Slot}|{item.LegacyEmulator ?? item.FormerEmulator ?? item.Emulator}";   // the old name keeps existing sync records valid
 
     public SyncRecord? GetRecord(int romId, SaveItem item)
     {

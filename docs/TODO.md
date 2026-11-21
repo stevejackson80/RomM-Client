@@ -23,6 +23,8 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 
 ## Done
 
+- [x] RetroArch's saves and states are filed on the server under the core's plain name, as RomM's web player does (`stella2014`, not `retroarch-stella2014`), old names are still recognised, and Library → Rename saves on the server re-files what is there. Open: the state's file name is still `<game>.state.auto` (one resume point) rather than the web player's `<game> [date time].state` history.
+
 - [x] The Emulators page and the platform manager show the installed version (and an update names the one it replaces), RetroArch cores included; installing a RetroArch core no longer takes half a minute each time: the stable archive is decoded once and every core kept as a small zip.
 
 - [x] **Same cores as RomM's web player**: the RetroArch default core matches RomM's for every system it plays in the browser (NES, Atari 2600, ColecoVision, Saturn, PC Engine and arcade changed, save-safe: the former default keeps the original folders and server name, and an installed former default is kept), RomM's other cores are choices, its other platform names are recognised, and the missing systems (computers, DOS, Doom, Atari 5200, PC-FX, CD-i) were added.
