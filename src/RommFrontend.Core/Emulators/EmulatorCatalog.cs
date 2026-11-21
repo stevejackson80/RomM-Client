@@ -64,7 +64,8 @@ public static class EmulatorCatalog
         return
         [
             new SaveItem("autosave", SaveKind.Save, Path.Combine(RetroArchSaveDir(ctx), name + ".srm"), identity, core, LegacyEmulator: legacy, FormerEmulator: former),
-            new SaveItem("autostate", SaveKind.State, Path.Combine(RetroArchStateDir(ctx), name + ".state.auto"), identity, core, LegacyEmulator: legacy, FormerEmulator: former),
+            new SaveItem("autostate", SaveKind.State, Path.Combine(RetroArchStateDir(ctx), name + ".state.auto"), identity, core, LegacyEmulator: legacy, FormerEmulator: former,
+                ServerBaseName: ctx.GameName ?? name),   // filed on the server the way RomM's player names its states
         ];
     }
 

@@ -310,6 +310,93 @@ public sealed class SaveSyncTests : IDisposable
         Assert.Equal(0, _server.StateUpdates);                                   // it was filed again under the right name, not updated in place
     }
 
+    // ---- states named the way RomM's own player names them: "<game> [yyyy-MM-dd HH-mm-ss-fff].state"
+
+    private static readonly System.Text.RegularExpressions.Regex RommStateName = new(@"^Road Rash \[\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2}-\d{3}\]\.state$");
+
+    private SaveItem DatedState => new("autostate", SaveKind.State, StateFile, "genesis_plus_gx", "genesis_plus_gx_libretro", LegacyEmulator: "retroarch", FormerEmulator: "retroarch-genesis_plus_gx", ServerBaseName: "Road Rash");
+
+    [Fact]
+    public void A_state_is_named_after_the_game_and_the_time_it_was_written_as_RomM_names_them()
+    {
+        WriteLocal(StateFile, "state");
+        File.SetLastWriteTime(StateFile, new DateTime(2026, 11, 21, 14, 52, 58, 14));
+        Assert.Equal("Road Rash [2026-11-21 14-52-58-014].state", DatedState.ServerFileName);
+        Assert.Equal("Road Rash.state.auto", StateItem.ServerFileName);   // an item with no game name keeps this computer's file name
+        Assert.Equal("Road Rash.srm", SaveItem_.ServerFileName);            // saves are named after the game already, as RomM names them
+    }
+
+    [Fact]
+    public async Task The_first_upload_files_a_new_dated_state_and_later_ones_update_it_in_place_and_rename_it()
+    {
+        WriteLocal(StateFile, "first");
+        File.SetLastWriteTime(StateFile, new DateTime(2026, 11, 21, 10, 0, 0, 1));
+        var svc = Service();
+        Assert.Equal(1, await svc.PushChangesAsync(Rom, [DatedState], default));
+        var row = Assert.Single(_server.States);
+        Assert.Matches(RommStateName, row.FileName);
+        Assert.Equal("genesis_plus_gx", row.Emulator);
+
+        WriteLocal(StateFile, "second");
+        File.SetLastWriteTime(StateFile, new DateTime(2026, 11, 21, 11, 30, 0, 2));
+        Assert.Equal(1, await svc.PushChangesAsync(Rom, [DatedState], default));
+
+        row = Assert.Single(_server.States);                                    // one resume point per game: updated, not added to
+        Assert.Equal("second", System.Text.Encoding.UTF8.GetString(row.Bytes));
+        Assert.Equal("Road Rash [2026-11-21 11-30-00-002].state", row.FileName);  // and named for when it was written
+        Assert.Equal(1, _server.StateUpdates);
+        Assert.Equal(1, _server.StateRenames);
+    }
+
+    [Fact]
+    public async Task The_newest_state_of_this_core_is_the_resume_point_whatever_it_is_called_and_whoever_saved_it()
+    {
+        _server.States.Add(new FakeRommServer.StoredAsset { Id = 50, RomId = Rom, FileName = "Road Rash.state.auto", Emulator = "retroarch-genesis_plus_gx", Bytes = [1], Updated = DateTime.UtcNow.AddHours(-3) });
+        _server.States.Add(new FakeRommServer.StoredAsset { Id = 51, RomId = Rom, FileName = "Road Rash [2026-11-21 09-00-00-000].state", Emulator = "genesis_plus_gx", Bytes = [2], Updated = DateTime.UtcNow.AddHours(-1) });
+        _server.States.Add(new FakeRommServer.StoredAsset { Id = 52, RomId = Rom, FileName = "Road Rash [2026-11-21 13-00-00-000].state", Emulator = "picodrive", Bytes = [3], Updated = DateTime.UtcNow });   // another core's: not this one's
+        var check = await Service().InspectAsync(Rom, [DatedState], default);
+        Assert.Equal(51, check.Items[0].Server!.Id);
+    }
+
+    [Fact]
+    public async Task A_state_somebody_else_saved_is_never_written_over_a_new_one_goes_up_beside_it()
+    {
+        WriteLocal(StateFile, "mine");
+        var web = new FakeRommServer.StoredAsset { Id = 60, RomId = Rom, FileName = "Road Rash [2026-11-21 09-00-00-000].state", Emulator = "genesis_plus_gx", Bytes = [9, 9], Updated = DateTime.UtcNow };
+        _server.States.Add(web);
+        var svc = Service();
+        var item = DatedState;
+        var webCopy = new ServerCopy(60, "s", null, DateTimeOffset.UtcNow, 2, null, "genesis_plus_gx", web.FileName);
+
+        await svc.UploadAsync(Rom, new SaveStatus(item, SaveSyncService.Describe(item), webCopy, SaveAction.Upload), default);   // no record says this one is ours
+
+        Assert.Equal(2, _server.States.Count);
+        Assert.Equal(new byte[] { 9, 9 }, _server.States.Single(s => s.Id == 60).Bytes);                                         // the web player's state is untouched
+        Assert.Equal(0, _server.StateUpdates);
+        Assert.Matches(RommStateName, _server.States.Single(s => s.Id != 60).FileName);
+    }
+
+    [Fact]
+    public async Task An_old_state_filed_under_the_old_name_and_label_is_updated_moved_and_renamed_in_one_upload()
+    {
+        // What earlier versions filed: "Road Rash.state.auto" under "retroarch-genesis_plus_gx" (this computer's record points at it).
+        WriteLocal(StateFile, "old");
+        var svc = Service();
+        var old = new SaveItem("autostate", SaveKind.State, StateFile, "retroarch-genesis_plus_gx", "genesis_plus_gx_libretro", LegacyEmulator: "retroarch");
+        await svc.PushChangesAsync(Rom, [old], default);
+        var row = Assert.Single(_server.States);
+        Assert.Equal("Road Rash.state.auto", row.FileName);
+
+        WriteLocal(StateFile, "newer");
+        File.SetLastWriteTime(StateFile, new DateTime(2026, 11, 21, 12, 0, 0, 3));
+        await svc.PushChangesAsync(Rom, [DatedState], default);
+
+        row = Assert.Single(_server.States);                                     // the same row, not a copy
+        Assert.Equal("genesis_plus_gx", row.Emulator);
+        Assert.Equal("Road Rash [2026-11-21 12-00-00-003].state", row.FileName);
+        Assert.Equal("newer", System.Text.Encoding.UTF8.GetString(row.Bytes));
+    }
+
     [Fact]
     public async Task A_folder_save_travels_as_a_zip_and_comes_back_as_a_folder()
     {

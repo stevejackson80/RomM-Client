@@ -13,7 +13,7 @@ internal sealed class GameDataMenu(AppServices services, MainWindow ui)
         if (!services.Cache.IsRomCached(rom)) return ([], "");
         if (services.Emulators.GetRequirement(rom.PlatformSlug ?? "", rom.Id) is not { } req) return ([], "");
         var romPath = await services.Cache.EnsureRomAsync(rom, null, CancellationToken.None);   // already downloaded: nothing is fetched
-        return (services.Emulators.SaveItemsFor(req, romPath, rom.Id).Where(i => i.Exists).ToList(), romPath);
+        return (services.Emulators.SaveItemsFor(req, romPath, rom.Id, rom.FsNameNoExt).Where(i => i.Exists).ToList(), romPath);
     }
 
     public async Task<bool> RemoveLocalSaveAsync(RommRom rom)

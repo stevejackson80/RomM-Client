@@ -348,7 +348,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         }
     }
 
-    internal LaunchContext BuildContext(EmulatorRequirement req, string exe, string romPath, IReadOnlyList<string> biosFiles, int romId, GamepadInfo? connectedPad = null)
+    internal LaunchContext BuildContext(EmulatorRequirement req, string exe, string romPath, IReadOnlyList<string> biosFiles, int romId, GamepadInfo? connectedPad = null, string? gameName = null)
     {
         var e = req.Emulator;
         // With the emulator's own controls nothing about the pad is written into its settings: it is built as if no pad were connected.
@@ -356,6 +356,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         return new LaunchContext
         {
             RomId = romId,
+            GameName = gameName,
             // RetroArch can't read a command line with accented letters in it (it exits at once), so give it plain ASCII paths.
             RomPath = e.IsRetroArch ? AsciiLaunchPath.Resolve(romPath) : e.ResolveRomPath?.Invoke(romPath) ?? romPath,
             InstallDir = Path.GetDirectoryName(exe)!,
@@ -405,11 +406,11 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     }
 
     /// <summary>This game's save data on this computer (it need not exist yet). Empty when the emulator isn't covered.</summary>
-    public IReadOnlyList<Saves.SaveItem> SaveItemsFor(EmulatorRequirement req, string romPath, int romId)
+    public IReadOnlyList<Saves.SaveItem> SaveItemsFor(EmulatorRequirement req, string romPath, int romId, string? gameName = null)
     {
         var e = req.Emulator;
         if (e.SaveItems is null || FindExe(e) is not { } exe) return [];
-        var ctx = BuildContext(req, exe, romPath, [], romId);
+        var ctx = BuildContext(req, exe, romPath, [], romId, null, gameName);
         // With resume off, the saved state is neither downloaded nor sent: only the game's own saves are synced.
         return e.SaveItems(ctx).Where(i => i.Kind != Saves.SaveKind.State || ctx.ResumeEnabled).ToList();
     }
