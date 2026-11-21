@@ -2,7 +2,7 @@
 
 A fullscreen, controller-driven client for your [RomM](https://romm.app) server, for Windows and Linux. It syncs your platforms and games, downloads and caches the ROMs you play, installs and sets up the emulators for you, and keeps your saves in step with the server.
 
-**New in this release:** a controller screen for every platform, emulator updates, background sync, a step-by-step problem report, Cemu (Wii U) support that works out of the box, and a new project website. Items marked **(new)** below are new since 0.8.3.
+**New in this release:** the old menu replaced by Library, Emulators, Settings and About pages on the top bar, a platform manager to install, update, remove and choose emulators, a choice for each platform between the emulator's own controls and a custom setup, a controller screen, a Button style setting, emulator updates on stable builds, background sync, a step-by-step problem report, Cemu (Wii U) support that works out of the box, and a new project website. Items marked **(new)** below are new since 0.8.3.
 
 ---
 
@@ -55,7 +55,8 @@ Nintendo Switch is intentionally not included.
 - **Options:** common settings for every emulator as simple lists (resolution, aspect ratio, graphics API, vsync and so on), per platform or per game, with the default shown. The app writes them into the emulator's settings and puts the emulator's default back when you stop choosing one. Plus **extra arguments** for anything else.
   - **(new)** Cemu: graphics API, vsync, upscaling filter, volume, downscale filter, frame-rate overlay and Wii U language. xemu: **graphics renderer (OpenGL or Vulkan)**. melonDS: DS name, language, colour and birthday.
 - **(new) Top-bar pages and a platform manager:** the old menu is now four pages on the top bar. **Library** (sync, accounts, server), **Emulators** (updates, controller test, install or remove any emulator or RetroArch core), **Settings** (fullscreen, autoplay and, per account, Discord status and Button style) and **About** (updates, feedback, Quit). Press Options on a platform for its manager page: its settings, and every emulator that can play it to use, install, update or remove.
-- **(new) Emulator updates:** the app looks for newer emulators and RetroArch cores at start-up, at most once a week (a "Checking emulators" sign shows), from **Emulators → Check for emulator updates**, and from a platform's options. Tick what to update and they download side by side; settings and saves are kept.
+- **(new) Emulator updates:** the app looks for newer emulators and RetroArch cores at start-up, at most once a week (a "Checking emulators" sign shows), from **Emulators → Check for emulator updates**, and from a platform's manager page. Tick what to update and they download side by side; settings and saves are kept.
+- **(new) Stable builds:** RetroArch and its cores come from libretro's stable release, so you are not offered a new nightly every day. libretro publishes the cores as one large archive (about 230 MB), which is downloaded once and kept, and each core is unpacked from it. An existing install is offered a one-time move to the stable build.
 - **(new)** The emulators' own "an update is available" boxes are switched off, so only the app asks.
 - **(new) Cemu (Wii U)** gets its keys from your server, a controller profile for the pad you hold, sound on the default device, rumble, and Discord presence off so it does not clash with the app's own.
 
@@ -66,7 +67,7 @@ Nintendo Switch is intentionally not included.
 - **(new) Button style** (Settings): choose Xbox, PlayStation or Nintendo and every hint and picture uses it whatever you press; leave it on Automatic and they follow the controller you used last.
 - **(new) Controller test** (Emulators page): press every button and move every stick and see each one register, with the pad's identity and raw inputs. Can be sent as a problem report.
 - **(new) Unknown pads:** a pad the system does not recognise is named and laid out from a built-in controller database, and given to the emulators too.
-- **(new)** Emulators are set up for the pad in use, not a default: pad profiles for Cemu, RetroArch, RPCS3, xemu, PPSSPP, melonDS, Xenia and the rest.
+- **(new)** With **Custom**, emulators are set up for the pad in use, not a default: pad profiles for Cemu, RetroArch, RPCS3, xemu, PPSSPP, melonDS, Xenia and the rest.
 
 ### Feedback and reports
 - **(new) Report a problem** is a short step-by-step form: pick the area, a title, how to make it happen, an optional email, then **review exactly what will be sent**. Every report gets a short reference (like `K7QM-2XDF`).
@@ -80,6 +81,7 @@ Nintendo Switch is intentionally not included.
 The Linux version is built and runs, but it has had far less testing than Windows. The controller setup in particular has only been tried on Windows, with Xbox-style and PlayStation pads. Games have been played with a pad in RetroArch, RPCS3, xemu, PPSSPP, melonDS, Dolphin, DuckStation, PCSX2, Xenia, Azahar and Cemu. If you try any of it on Linux, please tell us how it goes from About → Send feedback.
 
 ### Known issues
+- **Emulator's own controls:** a freshly installed PCSX2, DuckStation or Cemu has no controller bound until you bind one in the emulator's own input settings (or choose **Custom** for that platform). The first game on each platform says so.
 - **Steam running with a PlayStation pad (Windows):** Steam Input can make sticks and triggers laggy or stuck in emulators. Turn off *Enable Steam Input for PlayStation Controllers* in Steam's controller settings, or quit Steam before playing. See the README for details.
 - **Azahar (3DS)** will not open its window while a Bluetooth Nintendo pad (an N64 pad was seen) is connected: switch that pad off before starting a 3DS game.
 - Azahar's sticks can be swapped but not changed one direction at a time; xemu cannot move a stick or trigger to another axis; melonDS cannot bind triggers or sticks as DS buttons.

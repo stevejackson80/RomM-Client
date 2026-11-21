@@ -9,9 +9,10 @@
     <ul class="toc">
         <li><a href="/features#browse">Browse</a></li>
         <li><a href="/features#couch">Controller and keyboard</a></li>
-        <li><a href="/features#controllers">Your controller, set up</a></li>
+        <li><a href="/features#pages">Pages for everything</a></li>
+        <li><a href="/features#controllers">Your controller</a></li>
         <li><a href="/features#play">Playing</a></li>
-        <li><a href="/features#emulators">Emulators</a></li>
+        <li><a href="/features#emulators">Emulators and the platform manager</a></li>
         <li><a href="/features#emulator-updates">Emulator updates</a></li>
         <li><a href="/features#saves">Saves</a></li>
         <li><a href="/features#profiles">Profiles</a></li>
@@ -51,7 +52,7 @@
         <div class="split reverse">
             <div class="split-text">
                 <h2>Made for a controller</h2>
-                <p>Every screen works from the sofa. The hints along the bottom change to match the controller you are holding, with Xbox, PlayStation or Nintendo button names, and the keyboard works just as well.</p>
+                <p>Every screen works from the sofa. The hints along the bottom change to match the controller you are holding, with Xbox, PlayStation or Nintendo button names, and the keyboard works just as well. If the names are wrong for your pad, or you always want one style, <strong>Button style</strong> in Settings fixes it for your account.</p>
                 <div class="table-wrap">
                     <table>
                         <thead><tr><th>Controller</th><th>Keyboard</th><th>Does</th></tr></thead>
@@ -63,29 +64,44 @@
                             <tr><td>Y / Triangle</td><td><kbd>F4</kbd></td><td>Game options</td></tr>
                             <tr><td>LB / RB</td><td><kbd>PgUp</kbd> / <kbd>PgDn</kbd></td><td>Jump by letter</td></tr>
                             <tr><td>R2</td><td><kbd>F6</kbd></td><td>Play or pause the soundtrack</td></tr>
-                            <tr><td>Start</td><td><kbd>F10</kbd></td><td>Menu</td></tr>
                             <tr><td></td><td><kbd>F11</kbd></td><td>Fullscreen on or off</td></tr>
                         </tbody>
                     </table>
                 </div>
             </div>
-            <Shot Name="menu" Alt="The main menu opened over the home page." Caption="The menu: users, settings, updates, feedback and exit." />
+            <Shot Name="settings" Alt="The Settings page: fullscreen, autoplay soundtracks, and the Discord status and Button style of the signed-in account." Caption="Settings: how the app behaves, and your own settings for the account." />
+        </div>
+    </section>
+
+    <section id="pages" class="feature">
+        <div class="split reverse">
+            <div class="split-text">
+                <h2>A page for everything</h2>
+                <p>Beside <strong>Home</strong>, <strong>Platforms</strong>, <strong>Collections</strong> and <strong>Search</strong>, the top bar has a page for each of the things you do now and then, so nothing hides in a menu. Move along it with the shoulder buttons.</p>
+                <ul class="checks">
+                    <li><strong>Library:</strong> sync now (and see when it last ran), switch or add accounts, and server settings.</li>
+                    <li><strong>Emulators:</strong> check for updates, run the controller test, and see every emulator with whether it is installed. Open one to install, update or remove it; for RetroArch, each core too.</li>
+                    <li><strong>Settings:</strong> fullscreen and soundtrack autoplay, and, for your account, Discord status and Button style.</li>
+                    <li><strong>About:</strong> check for a new version, send feedback, report a problem, and quit.</li>
+                </ul>
+            </div>
+            <Shot Name="emulators" Alt="The Emulators page listing RetroArch with its cores, DuckStation, PCSX2, Dolphin and others, each marked installed or not." Caption="The Emulators page: what is installed, and how to keep it current." />
         </div>
     </section>
 
     <section id="controllers" class="feature">
         <div class="split">
             <div class="split-text">
-                <h2>Your controller, set up for each console</h2>
-                <p>Emulators are set up for the controller you are holding, so a game starts with it working. If you want a button somewhere else, the <strong>Controller</strong> screen in a platform's options shows that console's own controller on one side and your pad's buttons on the other, drawn the way they are printed on your pad: Xbox, PlayStation or Nintendo. If we get your pad's labels wrong, <strong>Button style</strong> in Settings sets them by hand for your account.</p>
+                <h2>Your controller, your way</h2>
+                <p>For every platform you choose who looks after the controller. <strong>Emulator's own</strong> is where it starts: the emulator reads your controller itself, with the input settings it has, and you can change them in the emulator. The first game you start on a platform tells you so, and where to go if the controls are wrong.</p>
+                <p>Choose <strong>Custom</strong> in the platform's manager page and RomM Client sets the emulator up for the controller you are holding. The <strong>Controller</strong> screen then shows that console's own controller on one side and your pad's buttons on the other, drawn the way they are printed on your pad, so you can put any button anywhere.</p>
                 <ul class="checks">
                     <li><strong>One pad at a time:</strong> the screen shows the pad you are using, and your choices are remembered for that model of pad.</li>
-                    <li><strong>Controller test:</strong> from the menu, press every button and move every stick on any connected device and see that each one registers, then send the result with a report if something is wrong.</li>
-                    <li><strong>Pads it has not met:</strong> a controller list built into the app names pads correctly and fills in the layout for ones the system does not know.</li>
-                    <li>Works with emulators including RetroArch, Dolphin, DuckStation, PCSX2, Cemu, Azahar, PPSSPP, RPCS3, xemu, melonDS and Xenia. A few of them cannot move every control; the screen says so.</li>
-                </ul>
-                <div class="callout">
-                    <p><strong>Linux:</strong> the Linux version is built and runs, but it has had far less testing than Windows. The controller setup in particular has only been tried on Windows, with Xbox-style and PlayStation pads. If you try it on Linux, please tell us how it goes from <strong>Menu &rarr; Send feedback</strong>.</p>
+                    <li><strong>Controller test:</strong> on the Emulators page, press every button and move every stick on any connected device and see that each one registers, then send the result with a report if something is wrong.</li>
+                    <li><strong>Pads it has not met:</strong> a controller list built into the app names pads correctly, and gives the emulators the layout for pads the system does not know.</li>
+                    <li>Custom works with RetroArch, Dolphin, DuckStation, PCSX2, Cemu, Azahar, PPSSPP, RPCS3, xemu, melonDS and Xenia. A few of them cannot move every control; the screen says so.</li>
+                </ul>                <div class="callout">
+                    <p><strong>Linux:</strong> the Linux version is built and runs, but it has had far less testing than Windows. The controller setup in particular has only been tried on Windows, with Xbox-style and PlayStation pads. If you try it on Linux, please tell us how it goes from <strong>About &rarr; Send feedback</strong>.</p>
                 </div>
             </div>
             <Shot Name="controller" Alt="The controller screen for the Super Nintendo: its controller on the left and the list of controls with the Xbox button chosen for each on the right." Caption="The controller screen: the console's controller, and the button of your pad each control uses." />
@@ -111,11 +127,15 @@
     <section id="emulators" class="feature">
         <div class="split reverse">
             <div class="split-text">
-                <h2>Emulators, set up for you</h2>
+                <h2>Emulators, set up for you, managed by platform</h2>
                 <p>The first time you play a system, RomM Client downloads the right emulator from its official source and configures it for fullscreen, controller use. BIOS and firmware files come from your RomM server, so there is nothing to hunt for.</p>
-                <p>You are not locked in. Each emulator has a short list of settings you can change from the game's options, and the app remembers them.</p>
+                <p>You are not locked in. Press Options on a platform and its <strong>manager page</strong> opens: every emulator (and RetroArch core) that can play it, with whether it is in use and whether it is installed. Use one for the platform, install it ahead of time, check it for an update, or remove it; removing keeps your saves. Above the list sit that platform's resume points, controls, emulator options and extra arguments.</p>
+                <p>Each emulator also has a short list of settings you can change from a game's options, and the app remembers them.</p>
                 <p><a class="more" href="/platforms">Which emulator plays what &rarr;</a></p>
             </div>
+            <Shot Name="platform-manager" Alt="The manager page for Sega Mega Drive: its settings above, and the RetroArch cores that can play it below, with Genesis Plus GX in use and installed." Caption="A platform's manager page: its settings, and every emulator that can play it." />
+        </div>
+        <div class="gallery">
             <Shot Name="emulator-options" Alt="The emulator options list for a PlayStation 3 game." Caption="A few settings for the emulator, chosen per system." />
         </div>
     </section>
@@ -126,9 +146,10 @@
                 <h2>Emulators that stay current</h2>
                 <p>RomM Client looks for newer builds of the emulators you have, and of RetroArch's cores, so you do not have to visit each project's website. The emulators' own "an update is available" boxes are switched off, so nothing interrupts a game from the couch.</p>
                 <ul class="checks">
-                    <li><strong>At start-up, in the background:</strong> the same turning sign as a sync reads <em>Checking emulators</em>, and nothing covers the screen. A screen opens only when something is newer.</li>
-                    <li><strong>From the menu:</strong> <em>Check for emulator updates</em> looks at everything installed.</li>
-                    <li><strong>From a platform's options:</strong> <em>Check for emulator update</em> looks at what plays that platform, asks, then downloads and installs it the same way as the first time.</li>
+                    <li><strong>At start-up, in the background, once a week:</strong> the same turning sign as a sync reads <em>Checking emulators</em>, and nothing covers the screen. A screen opens only when something is newer.</li>
+                    <li><strong>From the Emulators page:</strong> <em>Check for emulator updates</em> looks at everything installed, whenever you like.</li>
+                    <li><strong>From a platform's manager page, or one emulator or core:</strong> look at just that one, ask, then download and install it the same way as the first time.</li>
+                    <li><strong>Stable builds:</strong> RetroArch and its cores come from libretro's stable release, so you are not offered a new nightly every day.</li>
                     <li><strong>Choose what to update:</strong> every update is ticked; untick the ones you want to leave, then update them all at once, downloading side by side.</li>
                     <li>An update goes over the old install and keeps your emulator settings, saves and BIOS files.</li>
                 </ul>
@@ -227,7 +248,7 @@
         <div class="split reverse">
             <div class="split-text">
                 <h2>Feedback and problem reports, on your terms</h2>
-                <p>If something goes wrong, or you just want to say something nice, you can send feedback or report a problem from the menu. You see exactly what will be sent before you choose to send it, and nothing is ever sent automatically.</p>
+                <p>If something goes wrong, or you just want to say something nice, you can send feedback or report a problem from the About page. You see exactly what will be sent before you choose to send it, and nothing is ever sent automatically.</p>
                 <p><strong>Report a problem</strong> is a short guided form: what it is about (and which emulator, if it is one), a one-line summary, the steps that make it happen, and an email address only if you want a reply. The app can add its log, the emulator's log and details of your controller, and shows you all of it first. When it is sent you get a short reference, such as <code>ABCD-EFGH</code>, to quote if you get in touch.</p>
                 <p><a class="more" href="/privacy">How reports are handled &rarr;</a></p>
             </div>

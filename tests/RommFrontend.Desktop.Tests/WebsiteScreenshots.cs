@@ -146,8 +146,58 @@ public sealed class WebsiteScreenshots
     [Fact] public void Home() => Headless.Run(() => { if (OutDir is null) return; var w = Open(); Shot(w, "home"); });
 
     [Fact] public void Platforms() => Headless.Run(() => { if (OutDir is null) return; Shot(PlatformsPage(TileOf(PlatformsShowcase())), "platforms"); });
-    [Fact] public void PlatformManager() => Headless.Run(() => { if (OutDir is null) return; var w = PlatformsPage(TileOf(PlatformsShowcase())); Press(w, InputAction.Options); Shot(w, "platform-manager"); });
 
+    /// <summary>
+    /// Puts an emulator (and some RetroArch cores) on the made-up install, as empty files, so the pages that list what is installed have something
+    /// to show. Taken off again afterwards: the same made-up install is shared by every picture.
+    /// </summary>
+    private static IDisposable FakeInstalls(params (string Id, string[] Cores)[] installs)
+    {
+        var emulators = Demo.Value.Emulators;
+        var dirs = new List<string>();
+        foreach (var (id, cores) in installs)
+        {
+            var e = RommFrontend.Core.Emulators.EmulatorCatalog.ById(id)!;
+            var dir = emulators.InstallDir(e);
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, e.ExeNameFor(emulators.Host)), "");
+            foreach (var core in cores)
+            {
+                Directory.CreateDirectory(Path.Combine(dir, "cores"));
+                File.WriteAllText(Path.Combine(dir, "cores", core + "." + emulators.Host.LibraryExtension), "");
+            }
+            dirs.Add(dir);
+        }
+        return new Cleanup(() => { foreach (var d in dirs) { try { Directory.Delete(d, true); } catch (IOException) { } } });
+    }
+
+    private sealed class Cleanup(Action undo) : IDisposable { public void Dispose() => undo(); }
+
+    [Fact]
+    public void PlatformManager() => Headless.Run(() =>
+    {
+        if (OutDir is null) return;
+        // Mega Drive when the library has it: several RetroArch cores can play it, which shows what the page is for.
+        var platform = Snapshot.Platforms.FirstOrDefault(p => p.Slug == "genesis") ?? PlatformsShowcase();
+        using var _ = FakeInstalls(("retroarch", ["genesis_plus_gx_libretro", "picodrive_libretro"]));
+        var w = Open();
+        w.ShowMainPages(1);
+        Pause();
+        w.Navigate(RommFrontend.Desktop.Views.ManagerPages.ForPlatform(Demo.Value, w, platform.Slug, platform.Title));
+        Pause(400);
+        Shot(w, "platform-manager");
+    });
+
+    [Fact]
+    public void EmulatorsPage() => Headless.Run(() =>
+    {
+        if (OutDir is null) return;
+        using var _ = FakeInstalls(("retroarch", ["genesis_plus_gx_libretro", "snes9x_libretro", "mednafen_saturn_libretro"]), ("duckstation", []), ("dolphin", []), ("cemu", []));
+        var w = Open();
+        w.ShowTab(MainWindow.EmulatorsTab);
+        Pause(400);
+        Shot(w, "emulators");
+    });
     [Fact] public void Collections() => Headless.Run(() =>
     {
         if (OutDir is null) return;
@@ -202,13 +252,13 @@ public sealed class WebsiteScreenshots
     [Fact] public void WhoIsPlaying() => Headless.Run(() => { if (OutDir is null) return; Shot(Open(askWhoIsPlaying: true), "who"); });
 
     [Fact]
-    public void Menu() => Headless.Run(() =>
+    public void SettingsPage() => Headless.Run(() =>
     {
         if (OutDir is null) return;
         var w = Open();
         w.ShowTab(MainWindow.SettingsTab);
         Pause(400);
-        Shot(w, "menu");
+        Shot(w, "settings");
     });
 
     [Fact]
@@ -217,8 +267,8 @@ public sealed class WebsiteScreenshots
         if (OutDir is null) return;
         var w = Open();
         var info = new UpdateInfo("1.1.0", "RomM Client v1.1.0",
-            "## What's new\n- Send feedback or report a problem from the menu. You see exactly what is sent first.\n- Game updates for PlayStation 3, from Sony or from your RomM server.\n" +
-            "- Downloadable content for PSP games kept with the game on your server.\n- Choose who is playing when the app starts, even with one account.\n\n## Fixes\n- The Discord status names the emulator without repeating the platform.\n- Long menus scroll on short windows.",
+            "## What's new\n- Send feedback or report a problem from the About page. You see exactly what is sent first.\n- Game updates for PlayStation 3, from Sony or from your RomM server.\n" +
+            "- Downloadable content for PSP games kept with the game on your server.\n- Choose who is playing when the app starts, even with one account.\n\n## Fixes\n- The Discord status names the emulator without repeating the platform.\n- Long lists scroll on short windows.",
             DateTimeOffset.UtcNow.AddHours(-3), false, "RommClient-Setup-1.1.0.exe", "https://example.org/x.exe", 16 * 1024 * 1024, null);
         _ = new UpdateFlow(Demo.Value, w, _ => Task.FromResult<UpdateInfo?>(info)).CheckAsync(askedByUser: true);
         Pause(500);
