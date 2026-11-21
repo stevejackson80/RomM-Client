@@ -130,7 +130,7 @@ public sealed class AccountMenuTests : IDisposable
     {
         var (w, _, _) = Open(ask: true);
         string? switched = null;
-        w.AccountSwitchRequested += id => switched = id;
+        w.AccountSwitchRequested += (id, _) => switched = id;
 
         Press(w, InputAction.Accept);   // alice is highlighted: she played last
 
@@ -145,7 +145,7 @@ public sealed class AccountMenuTests : IDisposable
     {
         var (w, _, bobId) = Open(ask: true);
         string? switched = null;
-        w.AccountSwitchRequested += id => switched = id;
+        w.AccountSwitchRequested += (id, _) => switched = id;
 
         Press(w, InputAction.Right, InputAction.Accept);
 
@@ -216,7 +216,7 @@ public sealed class AccountMenuTests : IDisposable
     {
         var (w, _, bobId) = Open();
         string? switched = null;
-        w.AccountSwitchRequested += id => switched = id;
+        w.AccountSwitchRequested += (id, _) => switched = id;
 
         _ = new AccountsMenu(w.Services, w).ShowAsync();
         Settle();
@@ -301,7 +301,7 @@ public sealed class AccountMenuTests : IDisposable
         var asked = false;
         string? switched = "not called";
         w.WhoIsPlayingRequested += () => asked = true;
-        w.AccountSwitchRequested += id => switched = id;
+        w.AccountSwitchRequested += (id, _) => switched = id;
 
         _ = new AccountsMenu(w.Services, w).ShowAsync();
         Settle();
@@ -323,7 +323,7 @@ public sealed class AccountMenuTests : IDisposable
         var asked = false;
         string? switched = "not called";
         w.WhoIsPlayingRequested += () => asked = true;
-        w.AccountSwitchRequested += id => switched = id;
+        w.AccountSwitchRequested += (id, _) => switched = id;
 
         _ = new AccountsMenu(w.Services, w).ShowAsync();
         Settle();

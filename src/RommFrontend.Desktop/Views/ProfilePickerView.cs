@@ -20,6 +20,11 @@ public sealed class ProfilePickerView : UserControl, IView
     private readonly Action _addAccount;
     private readonly MainWindow _host;
     private readonly List<(Border Ring, TextBlock Name)> _tiles = new();
+    private readonly List<(Control Tile, Control Cover)> _covers = new();
+    private readonly Control _title;
+    private readonly Avalonia.Media.RotateTransform _spin = new();
+    private readonly Avalonia.Threading.DispatcherTimer _spinTimer = new() { Interval = TimeSpan.FromMilliseconds(40) };
+    private bool _busy;
     private int _index;
 
     public IReadOnlyList<Hint> Hints { get; } =
@@ -37,6 +42,7 @@ public sealed class ProfilePickerView : UserControl, IView
         _addAccount = addAccount;
         var activeId = services.ActiveAccount?.Id;
         _index = Math.Max(0, _accounts.ToList().FindIndex(a => a.Id == activeId));   // whoever played last
+        _spinTimer.Tick += (_, _) => _spin.Angle = (_spin.Angle + 15) % 360;
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
         for (var i = 0; i < _accounts.Count; i++)
@@ -52,12 +58,14 @@ public sealed class ProfilePickerView : UserControl, IView
         };
         row.Children.Add(Tile(_accounts.Count, plus, "Add account", ""));
 
+        _title = new TextBlock { Text = "Who's playing?", FontSize = 52, FontWeight = FontWeight.SemiBold, Foreground = Palette.Fg, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 56) };
+        FadeOnChange(_title);
         Content = new StackPanel
         {
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                new TextBlock { Text = "Who's playing?", FontSize = 52, FontWeight = FontWeight.SemiBold, Foreground = Palette.Fg, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 56) },
+                _title,
                 new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = row, MaxWidth = 1400 },
             },
         };
@@ -67,21 +75,29 @@ public sealed class ProfilePickerView : UserControl, IView
     private Control Tile(int index, Control picture, string name, string detail)
     {
         // The picture sits inside a ring that lights up on the highlighted tile.
+        // While the chosen person's library is syncing, a turning sign covers their picture.
+        var cover = new Border
+        {
+            IsVisible = false, IsHitTestVisible = false, CornerRadius = new CornerRadius(Picture / 2), Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)),
+            Child = new Border { RenderTransform = _spin, Child = Icons.Make("sync", 64, Palette.Fg, 2.4), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+        };
         var ring = new Border
         {
             Padding = new Thickness(6), CornerRadius = new CornerRadius((Picture + 12) / 2), BorderThickness = new Thickness(5),
-            BorderBrush = Brushes.Transparent, Child = picture, HorizontalAlignment = HorizontalAlignment.Center,
+            BorderBrush = Brushes.Transparent, Child = new Grid { Children = { picture, cover } }, HorizontalAlignment = HorizontalAlignment.Center,
         };
         var label = new TextBlock { Text = name, FontSize = 26, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 210, Margin = new Thickness(0, 14, 0, 0) };
         _tiles.Add((ring, label));
 
         var column = new StackPanel { Width = 230, Margin = new Thickness(10, 0), Children = { ring, label } };
+        FadeOnChange(column);
         if (detail.Length > 0)
             column.Children.Add(new TextBlock { Text = detail, FontSize = 15, Foreground = Palette.Muted, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 210, Margin = new Thickness(0, 2, 0, 0) });
 
         var tile = new Border { Background = Brushes.Transparent, Padding = new Thickness(0, 8), Child = column }.Hand();
+        _covers.Add((column, cover));
         // The highlight follows the mouse only when it really moves (a resting pointer must not override the controller).
-        tile.PointerMoved += (_, _) => { if (_index != index) { _index = index; Highlight(); } };
+        tile.PointerMoved += (_, _) => { if (!_busy && _index != index) { _index = index; Highlight(); } };
         tile.PointerReleased += (_, _) => Choose(index);
         return tile;
     }
@@ -97,10 +113,46 @@ public sealed class ProfilePickerView : UserControl, IView
         }
     }
 
+    private static void FadeOnChange(Control c) =>
+        c.Transitions = [new Avalonia.Animation.DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(500) }];
+
+    /// <summary>
+    /// Someone was chosen and their library is being synced: everything but their picture fades away and a turning sign covers it.
+    /// Back (the only key that works meanwhile) stops waiting for the sync.
+    /// </summary>
+    internal void ShowBusy(string accountId, Action stopWaiting)
+    {
+        var chosen = _accounts.ToList().FindIndex(a => a.Id == accountId);
+        if (chosen < 0) return;
+        _busy = true;
+        _stopWaiting = stopWaiting;
+        _index = chosen;
+        Highlight();
+        _title.Opacity = 0.1;
+        for (var i = 0; i < _covers.Count; i++)
+        {
+            _covers[i].Tile.Opacity = i == chosen ? 1 : 0.1;
+            _covers[i].Cover.IsVisible = i == chosen;
+        }
+        _spinTimer.Start();
+    }
+
+    private Action? _stopWaiting;
+
+    /// <summary>True while a chosen person's library is syncing under this screen (tests).</summary>
+    internal bool IsBusy => _busy;
+
     private void Choose(int index)
     {
+        if (_busy) return;
         if (index < _accounts.Count) _picked(_accounts[index]);
         else _addAccount();
+    }
+
+    protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        _spinTimer.Stop();
+        base.OnDetachedFromVisualTree(e);
     }
 
     public void OnDeviceChanged(InputSource device) { }
@@ -109,6 +161,11 @@ public sealed class ProfilePickerView : UserControl, IView
 
     public bool Handle(InputAction action)
     {
+        if (_busy)
+        {
+            if (action == InputAction.Back) _stopWaiting?.Invoke();
+            return true;
+        }
         switch (action)
         {
             case InputAction.Left: _index = Math.Max(0, _index - 1); Highlight(); return true;

@@ -450,6 +450,12 @@ Needs a few emulators installed. To make one look old without waiting for a rele
 - [ ] 24.5 Leave the app open for over an hour (RomM's access token lasts about half an hour), then start a game that has to be downloaded and sync saves: no "401 Unauthorized" appears; it just works. (With an API key instead of a password the app cannot renew it: a message says to sign in again.)
 - [ ] 24.6 A TurboGrafx-16 / PC Engine CD game stored on the server as a `.cue` and several `.bin` files (RomM adds a one-line `.m3u` to the zip it sends) starts in Beetle PCE instead of stopping at once (exit code 1) with the system card (`syscard3.pce`) from the server in place. A game with several discs still starts from its playlist.
 
+## 25. Choosing who is playing
+
+- [ ] 25.1 Start the app with sync on start-up turned on and pick a person: everything but their picture fades, a turning sign covers the picture, and the home page opens only once the library has synced. Do it for the account used last and for a different one.
+- [ ] 25.2 Press Back while that sign is turning: the app stops waiting and opens the home page with the library it had.
+- [ ] 25.3 With sync on start-up off, picking a person opens the home page at once, with no sign.
+
 ## 23. The cores RomM's web player uses
 
 - [ ] 23.1 On a platform's manager page the **first** RetroArch core listed (marked default) is RomM's: NES FCEUmm, Atari 2600 Stella 2014, ColecoVision GearColeco, Saturn Yabause, PC Engine Beetle PCE, arcade MAME 2003-Plus. PlayStation, PSP and DS still default to DuckStation, PPSSPP and melonDS and also list RomM's cores (PCSX ReARMed, Beetle PSX HW, PPSSPP, DeSmuME ...).
