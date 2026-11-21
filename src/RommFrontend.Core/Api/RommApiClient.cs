@@ -29,6 +29,7 @@ public sealed class RommApiClient : IDisposable
     private readonly bool _secretIsToken;
     private readonly SemaphoreSlim _authLock = new(1, 1);
     private bool _authenticated;
+    private int _signIns;   // how many times a token has been asked for: a request that fails with an old one can tell it has been renewed since
 
     public RommApiClient(string serverUrl, string? username, string? secret, bool secretIsToken, HttpMessageHandler? handler = null)
     {
@@ -89,6 +90,7 @@ public sealed class RommApiClient : IDisposable
         try { token = await RequestTokenAsync(Scopes + CollectionsScope, ct); }
         catch (RommApiException) { token = await RequestTokenAsync(Scopes, ct); }
         _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        Interlocked.Increment(ref _signIns);
     }
 
     private async Task<string> RequestTokenAsync(string scope, CancellationToken ct)
@@ -130,8 +132,33 @@ public sealed class RommApiClient : IDisposable
     private async Task<HttpResponseMessage> SendRawAsync(Func<HttpRequestMessage> make, CancellationToken ct,
         HttpCompletionOption option = HttpCompletionOption.ResponseContentRead)
     {
+        var request = make();
+        var reliesOnSignIn = request.Headers.Authorization is null && _http.DefaultRequestHeaders.Authorization is { Scheme: "Bearer" };   // it carries no sign-in of its own
+        var signIns = Volatile.Read(ref _signIns);
+        HttpResponseMessage resp;
+        try { resp = await _http.SendAsync(request, option, ct); }
+        catch (HttpRequestException ex) { throw new RommApiException($"Cannot reach {_baseUrl}: {ex.Message}", null, ex); }
+
+        // The access token RomM gave at sign-in expires (after about half an hour): the app stays open far longer, so a 401 that comes after a
+        // password sign-in asks for a new token once and sends the request again, instead of failing a download or a sync with "401 Unauthorized".
+        if (resp.StatusCode != HttpStatusCode.Unauthorized || !reliesOnSignIn || _secretIsToken || string.IsNullOrEmpty(_username)) return resp;
+        resp.Dispose();
+        await RenewSignInAsync(signIns, ct);
         try { return await _http.SendAsync(make(), option, ct); }
         catch (HttpRequestException ex) { throw new RommApiException($"Cannot reach {_baseUrl}: {ex.Message}", null, ex); }
+    }
+
+    /// <summary>Signs in again with the saved password when the token that just failed is still the one in use (another request may have renewed it already).</summary>
+    private async Task RenewSignInAsync(int failedAt, CancellationToken ct)
+    {
+        await _authLock.WaitAsync(ct);
+        try
+        {
+            if (_signIns != failedAt) return;   // another request already renewed it
+            await LoginWithTokenAsync(ct);
+            _writeAuth = null;   // the separate upload token expires the same way: it is asked for again when next needed
+        }
+        finally { _authLock.Release(); }
     }
 
     private async Task<T> GetJsonAsync<T>(string path, CancellationToken ct)

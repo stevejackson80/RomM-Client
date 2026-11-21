@@ -18,6 +18,10 @@ public sealed class FakeRommServer : IDisposable
     public static readonly byte[] SoundtrackBytes = Enumerable.Range(0, 1000).Select(i => (byte)(i % 251)).ToArray();
 
     public const string Token = "tok123";
+    /// <summary>When set, every token is refused with 401 until a new one is asked for (an access token that has run out).</summary>
+    public bool TokensExpired;
+    public int TokenRequests;
+    public void ExpireTokens() => TokensExpired = true;
     /// <summary>The token handed out when a sign-in also asks for permission to add files (roms.write).</summary>
     public const string WriteToken = "wtok456";
     /// <summary>The token handed out to a sign-in that did not ask for collections.read when <see cref="CollectionsNeedScope"/> is on.</summary>
@@ -161,6 +165,8 @@ public sealed class FakeRommServer : IDisposable
             if (path == "/api/token")
             {
                 var body = new StreamReader(ctx.Request.InputStream).ReadToEnd();
+                TokenRequests++;
+                TokensExpired = false;
                 if (!body.Contains("username=u") || !body.Contains("password=p")) { res.StatusCode = 401; return; }
                 if (body.Contains("roms.write"))
                 {
@@ -174,6 +180,7 @@ public sealed class FakeRommServer : IDisposable
                 return;
             }
             var auth = ctx.Request.Headers["Authorization"];
+            if (TokensExpired) { res.StatusCode = 401; return; }
             if (auth != "Bearer " + Token && auth != "Bearer " + WriteToken && auth != "Bearer " + LimitedToken) { res.StatusCode = 401; return; }
             if (path.StartsWith("/api/collections") && auth == "Bearer " + LimitedToken) { res.StatusCode = 403; return; }
             if (path.StartsWith("/api/roms/upload")) { HandleUpload(ctx, path, auth == "Bearer " + WriteToken); return; }
