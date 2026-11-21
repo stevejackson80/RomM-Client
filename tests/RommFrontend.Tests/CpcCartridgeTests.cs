@@ -45,4 +45,46 @@ public sealed class CpcCartridgeTests : IDisposable
         var already = Write("already.bin", riff);                    // already a RIFF file
         Assert.Equal(already, CpcCartridge.Launchable(already));
     }
-}
+
+    [Fact]
+    public void A_file_name_with_an_apostrophe_is_started_from_a_copy_without_it()
+    {
+        var cart = Write("Burnin' Rubber.bin", new byte[2 * 16384]);
+        var launch = CpcCartridge.Launchable(cart);
+        Assert.Equal("Burnin Rubber.cpr", Path.GetFileName(launch));
+        Assert.True(File.Exists(launch));
+
+        var disk = Write("Rick's Game.dsk", new byte[] { 1, 2, 3 });
+        var copy = CpcCartridge.Launchable(disk);
+        Assert.Equal("Ricks Game.dsk", Path.GetFileName(copy));
+        Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(copy));
+        Assert.True(File.Exists(disk));   // the original stays
+    }
+
+    [Fact]
+    public void A_cartridge_gets_the_plus_model_in_24_bit_colour_and_a_disk_puts_the_default_back()
+    {
+        var install = Path.Combine(_root, "ra");
+        var opt = Path.Combine(install, "config", "cap32", "cap32.opt");
+
+        CpcCartridge.ApplyCoreOptions(install, cartridge: true);
+        var text = File.ReadAllText(opt);
+        Assert.Contains("cap32_model = \"6128+ (experimental)\"", text);
+        Assert.Contains("cap32_gfx_colors = \"24bit\"", text);
+
+        CpcCartridge.ApplyCoreOptions(install, cartridge: false);
+        text = File.ReadAllText(opt);
+        Assert.Contains("cap32_model = \"6128\"", text);
+        Assert.Contains("cap32_gfx_colors = \"16bit\"", text);
+    }
+
+    [Fact]
+    public void A_disk_leaves_a_model_the_player_chose_alone()
+    {
+        var install = Path.Combine(_root, "ra");
+        var opt = Path.Combine(install, "config", "cap32", "cap32.opt");
+        Directory.CreateDirectory(Path.GetDirectoryName(opt)!);
+        File.WriteAllText(opt, "cap32_model = \"464\"\ncap32_gfx_colors = \"24bit\"\n");
+        CpcCartridge.ApplyCoreOptions(install, cartridge: false);
+        Assert.Equal("cap32_model = \"464\"\ncap32_gfx_colors = \"24bit\"\n".Replace("\n", Environment.NewLine), File.ReadAllText(opt).Replace("\r\n", "\n").Replace("\n", Environment.NewLine));
+    }}

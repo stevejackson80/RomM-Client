@@ -146,6 +146,8 @@ public static class EmulatorCatalog
             cfg.Set("libretro_info_path", Path.Combine(ctx.InstallDir, "info"));
             RetroArchControls.Apply(ctx, cfg);
             cfg.Save();
+            // Caprice32 runs a CPC Plus cartridge only on the 6128+ model, in 24-bit colour (see CpcCartridge).
+            if (CoreName(ctx) == "cap32_libretro") CpcCartridge.ApplyCoreOptions(ctx.InstallDir, CpcCartridge.IsCartridge(ctx.RomPath));
             Directory.CreateDirectory(RetroArchSaveDir(ctx));
             Directory.CreateDirectory(RetroArchStateDir(ctx));
         },
