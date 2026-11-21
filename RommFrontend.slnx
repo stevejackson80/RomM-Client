@@ -1,0 +1,24 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/RommClient.Contracts/RommClient.Contracts.csproj" />
+    <Project Path="src/RommClient.ServiceDefaults/RommClient.ServiceDefaults.csproj" />
+    <Project Path="src/RommFrontend.Core/RommFrontend.Core.csproj" />
+    <Project Path="src/RommFrontend.Desktop/RommFrontend.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/src/Website/">
+    <Project Path="src/RommClient.Api/RommClient.Api.csproj" />
+    <Project Path="src/RommClient.AppHost/RommClient.AppHost.csproj" />
+    <Project Path="src/RommClient.Web/RommClient.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RommClient.Api.Tests/RommClient.Api.Tests.csproj" />
+    <Project Path="tests/RommClient.Web.Tests/RommClient.Web.Tests.csproj" />
+    <Project Path="tests/RommFrontend.Desktop.Tests/RommFrontend.Desktop.Tests.csproj" />
+    <Project Path="tests/RommFrontend.Tests/RommFrontend.Tests.csproj" />
+  </Folder>
+</Solution>

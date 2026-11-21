@@ -38,14 +38,14 @@ jobs:
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Restore
-        run: dotnet restore RommFrontend.sln
+        run: dotnet restore RommFrontend.slnx
 
       - name: Build (warnings are errors)
-        run: dotnet build RommFrontend.sln --configuration Release --no-restore -warnaserror
+        run: dotnet build RommFrontend.slnx --configuration Release --no-restore -warnaserror
 
       - name: Test
         run: >
-          dotnet test RommFrontend.sln --configuration Release --no-build
+          dotnet test RommFrontend.slnx --configuration Release --no-build
           --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
 
       - name: Test summary
