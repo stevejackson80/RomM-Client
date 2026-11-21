@@ -226,6 +226,8 @@ public partial class MainWindow : Window
     {
         if (_svc.Settings.IsConfigured && AskWhoIsPlaying && _svc.Accounts.Accounts.Count >= 1)
         {
+            // The app's own update is offered before "Who's playing?", so a new version is not put off until someone has been chosen.
+            if (_svc.Settings.CheckForUpdates) await Updates.CheckAsync(askedByUser: false);
             Navigate(new ProfilePickerView(_svc, this, account => _ = ProfilePickedAsync(account), () => Navigate(new SetupView(_svc, this, addAccount: true))));
             return;   // the library starts once someone is chosen
         }
@@ -239,7 +241,7 @@ public partial class MainWindow : Window
     {
         if (account.Id != _svc.ActiveAccount?.Id) { SwitchAccount(account.Id); return; }
         await StartCoreAsync();
-        if (_svc.Settings.CheckForUpdates) _ = StartupChecksAsync();
+        if (_svc.Settings.CheckForUpdates) _ = EmulatorUpdates.BackgroundAsync();   // the app's own update was offered before the picker
     }
 
     private async Task StartCoreAsync()
