@@ -13,10 +13,12 @@ public sealed class AccountMenuTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-account-ui-" + Guid.NewGuid().ToString("N"));
 
+    private MainWindow? _window;
+
     public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
 
     /// <summary>A window for an install with two accounts, alice (signed in) and bob.</summary>
-    private (MainWindow Window, AppServices Services, string BobId) Open(bool ask = false, bool second = true)
+    private (MainWindow Window, AppServices Services, string BobId) Open(bool ask = false, bool second = true, Func<CancellationToken, Task<RommFrontend.Core.Updates.UpdateInfo?>>? updateCheck = null, bool atStart = true)
     {
         Directory.CreateDirectory(_root);
         var file = Path.Combine(_root, "settings.json");
@@ -29,10 +31,11 @@ public sealed class AccountMenuTests : IDisposable
         svc = AppServices.CreateAt(_root, file, svc.Accounts.Original!.Id);   // alice again (adding made bob the active one)
         // Adding bob wrote the shared settings with their defaults, which turn the update check back on: it would ask the real releases
         // list and, whenever a newer release is out, cover the screen with its question part-way through a test.
-        svc.Settings.CheckForUpdates = false;
+        svc.Settings.CheckForUpdates = updateCheck is not null;
         svc.Settings.AutoSyncOnStart = false;
 
-        var window = new MainWindow(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1440, Height = 900, AskWhoIsPlaying = ask };
+        var window = _window = new MainWindow(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1440, Height = 900, AskWhoIsPlaying = ask, CheckAppUpdateAtStart = atStart };
+        if (updateCheck is not null) window.Updates = new UpdateFlow(svc, window, updateCheck);
         window.Show();
         Settle();
         return (window, svc, bob?.Id ?? "");
@@ -75,6 +78,39 @@ public sealed class AccountMenuTests : IDisposable
     }
 
     // ------------------------------------------------------------------ "Who's playing?"
+    [Fact]
+    public void The_update_check_runs_before_who_is_playing_is_shown() => Headless.Run(() =>
+    {
+        var pickerWasUp = new List<bool>();
+        Task<RommFrontend.Core.Updates.UpdateInfo?> Check(CancellationToken _)
+        {
+            pickerWasUp.Add(_window!.GetVisualDescendants().OfType<ProfilePickerView>().Any());
+            return Task.FromResult<RommFrontend.Core.Updates.UpdateInfo?>(null);
+        }
+        var (w, _, _) = Open(ask: true, updateCheck: Check);
+        Settle();
+        Assert.Equal([false], pickerWasUp);   // asked once, and the picker was not on screen yet
+        Assert.Contains("Who's playing?", Texts(w));   // and the picker follows
+    });
+
+
+    [Fact]
+    public void The_update_check_runs_at_start_with_a_single_account_too() => Headless.Run(() =>
+    {
+        var calls = 0;
+        Open(ask: true, second: false, updateCheck: _ => { calls++; return Task.FromResult<RommFrontend.Core.Updates.UpdateInfo?>(null); });
+        Settle();
+        Assert.Equal(1, calls);
+    });
+
+    [Fact]
+    public void A_window_opened_by_changing_account_does_not_check_for_an_update_again() => Headless.Run(() =>
+    {
+        var calls = 0;
+        Open(ask: false, updateCheck: _ => { calls++; return Task.FromResult<RommFrontend.Core.Updates.UpdateInfo?>(null); }, atStart: false);
+        Settle();
+        Assert.Equal(0, calls);
+    });
 
     [Fact]
     public void With_two_accounts_start_up_asks_who_is_playing() => Headless.Run(() =>
