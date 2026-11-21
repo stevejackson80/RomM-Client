@@ -15,16 +15,16 @@ file is written) but has not been tried in the emulator.
 | Emulator | Platforms | Remappable | Not remappable | Verified in a game |
 |---|---|---|---|---|
 | **RetroArch** | every core | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4, Windows) |
-| **RPCS3** | PlayStation 3 | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4) |
-| **xemu** | Xbox | buttons, D-pad, stick clicks, stick inversion (switches) | moving a stick or trigger to another axis | yes (8BitDo, DualShock 4) |
-| **PPSSPP** | PSP | buttons, D-pad, analogue stick, triggers | Windows with an Xbox-style or PlayStation pad only | yes (8BitDo, DualShock 4) |
-| **melonDS** | DS | buttons, D-pad | triggers and sticks as DS buttons | yes (8BitDo) |
-| **Dolphin** | GameCube, Wii (Remote + Nunchuk) | buttons, D-pad, triggers, both sticks | the Wii pointer is chosen separately (the Wii pointer option) | yes (8BitDo, DualShock 4) |
-| **DuckStation** | PlayStation | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4) |
-| **PCSX2** | PlayStation 2 | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4) |
-| **Azahar** | 3DS | buttons, D-pad, triggers (ZL/ZR) | one direction of a stick (a whole stick can be swapped) | yes (8BitDo, DualShock 4) |
-| **Xenia Canary** | Xbox 360 | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4) |
-| **Cemu** | Wii U | buttons, D-pad, triggers, both sticks, rumble | nothing | yes (8BitDo, DualShock 4) |
+| **RPCS3** | PlayStation 3 | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4, Windows) |
+| **xemu** | Xbox | buttons, D-pad, stick clicks, stick inversion (switches) | moving a stick or trigger to another axis | yes (8BitDo, DualShock 4, Windows) |
+| **PPSSPP** | PSP | buttons, D-pad, analogue stick, triggers | Windows with an Xbox-style or PlayStation pad only | yes (8BitDo, DualShock 4, Windows) |
+| **melonDS** | DS | buttons, D-pad | triggers and sticks as DS buttons | yes (8BitDo, Windows) |
+| **Dolphin** | GameCube, Wii (Remote + Nunchuk) | buttons, D-pad, triggers, both sticks | the Wii pointer is chosen separately (the Wii pointer option) | yes (8BitDo, DualShock 4, Windows) |
+| **DuckStation** | PlayStation | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4, Windows) |
+| **PCSX2** | PlayStation 2 | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4, Windows) |
+| **Azahar** | 3DS | buttons, D-pad, triggers (ZL/ZR) | one direction of a stick (a whole stick can be swapped) | yes (8BitDo, DualShock 4, Windows) |
+| **Xenia Canary** | Xbox 360 | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4, Windows) |
+| **Cemu** | Wii U | buttons, D-pad, triggers, both sticks, rumble | nothing | yes (8BitDo, DualShock 4, Windows) |
 
 ## Who sets the controller up
 
