@@ -143,8 +143,7 @@ public sealed class ReportWizardTests : IDisposable
             StartFromMenu(w);
             Pick(w, 0);                                                // An emulator
             Assert.True(Shows(w, "Step 1 of 5 · Which emulator?"));
-            var all = EmulatorCatalog.All.ToList();
-            Pick(w, all.FindIndex(e => e.Id == "dolphin"));
+            Pick(w, EmulatorList.All.ToList().FindIndex(e => e.Emulator.Id == "dolphin"));
 
             TypeAndDone(w, "Game closes");
             Press(w, InputAction.Menu);                                // no steps

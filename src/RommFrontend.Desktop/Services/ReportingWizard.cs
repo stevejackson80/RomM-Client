@@ -42,7 +42,7 @@ internal sealed partial class ReportingFlow
     /// <summary>"Send error report" on a failure: the same steps, with the area, platform, emulator, title and what the app showed filled in.</summary>
     public Task ErrorAsync(string title, string message, ProblemInfo? info)
     {
-        var emulator = info?.Emulator is { Length: > 0 } label ? FindEmulator(label) : null;
+        var emulator = info?.Emulator is { Length: > 0 } label ? EmulatorList.Find(label)?.Emulator : null;
         var draft = new Draft
         {
             AreaKnown = true,
@@ -55,10 +55,6 @@ internal sealed partial class ReportingFlow
         };
         return WizardAsync(draft);
     }
-
-    /// <summary>The emulator a label such as "RetroArch · Snes9x" is for.</summary>
-    private static EmulatorDefinition? FindEmulator(string label) =>
-        EmulatorCatalog.All.FirstOrDefault(e => label.StartsWith(e.Name.Split(' ')[0], StringComparison.OrdinalIgnoreCase));
 
     // ---------------------------------------------------------------- the steps
 
@@ -102,12 +98,12 @@ internal sealed partial class ReportingFlow
     /// <summary>1a: which emulator. False when the player went back to the areas.</summary>
     private async Task<bool> EmulatorChoiceAsync(Draft d, int n, int total)
     {
-        var all = EmulatorCatalog.All.ToList();
-        var items = all.Select(e => new MenuEntry("platforms", e.Name)).Append(new MenuEntry("platforms", "Not sure, or another one")).ToList();
+        var all = EmulatorList.All;
+        var items = all.Select(e => new MenuEntry("platforms", e.Label)).Append(new MenuEntry("platforms", "Not sure, or another one")).ToList();
         var pick = await ui.ShowMenuAsync(StepTitle(n, total, "Which emulator?"), items, "Its log is added to the report if there is one. You see everything before it is sent.");
         if (pick < 0) return false;
-        d.Emulator = pick < all.Count ? all[pick] : null;
-        d.EmulatorName = d.Emulator?.Name;
+        d.Emulator = pick < all.Count ? all[pick].Emulator : null;
+        d.EmulatorName = pick < all.Count ? all[pick].Label : null;
         return true;
     }
 
