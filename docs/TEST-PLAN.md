@@ -247,7 +247,7 @@ Use the game that ran badly.
 - [ ] 7.3 Choosing a RetroArch core that isn't installed yet asks before downloading it, then plays.
 - [ ] 7.4 A Sega CD game with each core: BIOS requirement is explained clearly if missing (no crash).
 - [ ] 7.5 Corrupt `settings.json` (add a stray character): the app still starts, but with default settings, so it asks for your server login again (expected). Restore your backup afterwards.
-- [ ] 7.6 Closing the app (menu → Quit) while no game is running leaves no emulator processes behind (Task Manager).
+- [ ] 7.6 Closing the app (About → Quit) while no game is running leaves no emulator processes behind (Task Manager).
 - [ ] 7.7 Press play twice quickly: only one game starts (tell me if two emulators appear).
 
 ---
@@ -267,9 +267,9 @@ You can only test the update flow once there is a release newer than the one ins
 **Update check in v0.4.0**
 - [ ] 8.4 Start v0.4.0: a moment after the library loads, an **Update available** box appears with *Version 0.5.0 is available (you have 0.4.0)*, the date, size and a readable summary of the notes (no markdown symbols, no table rows), and three buttons.
 - [ ] 8.5 **Remind me later** (and closing the box with Esc): nothing is shown again at the next start within 6 hours. Edit `settings.json` → `UpdateRemindAfter` to a time in the past: it is shown again.
-- [ ] 8.6 **Ignore this version**: not offered again at start-up. Menu → *Check for updates* still shows it. (Clear `IgnoredUpdateVersion` afterwards.)
-- [ ] 8.7 Menu → *Check for updates* when up to date (run it in v0.5.0 later): "You're up to date".
-- [ ] 8.8 Menu → *Check for updates* offline: "Couldn't check for updates" with a clear message; start-up offline shows nothing.
+- [ ] 8.6 **Ignore this version**: not offered again at start-up. About → *Check for updates* still shows it. (Clear `IgnoredUpdateVersion` afterwards.)
+- [ ] 8.7 About → *Check for updates* when up to date (run it in v0.5.0 later): "You're up to date".
+- [ ] 8.8 About → *Check for updates* offline: "Couldn't check for updates" with a clear message; start-up offline shows nothing.
 - [ ] 8.9 `"CheckForUpdates": false` in `settings.json` stops the start-up check.
 
 **Installing**
@@ -298,8 +298,8 @@ Back up `DATA` first. You need a second RomM user (on the same server, or anothe
 - [ ] 10.1 After installing this version, the app opens as before, signed in as the same user, with the same library, history, saves and settings. The top bar shows your name and picture (RomM's profile picture, or your first letter on a colour if you have none). Menu has an **Accounts** row showing `<name> · <server>`.
 - [ ] 10.2 `DATA` now has `accounts.json` and `app.json`. Nothing was moved: your `library.json`, `saves\`, `cache\` and `emulators\` are where they were.
 - [ ] 10.3 The picture is the same one you see in RomM's own profile. (If it shows a letter although you have a picture set, tell me: the app asked the server for it in two places.)
-- [ ] 10.4 Menu → Accounts → **Add account**: the screen says *Add an account*, the server is filled in, the user is empty. Wrong password → *Connection failed* and nothing is added. Right details → the app reopens as the new user, with that user's own (empty until synced) library; it syncs on its own if auto-sync is on, or use Menu → Sync library.
-- [ ] 10.5 The second account's picture and name show in the top bar. Menu → Accounts lists both, with *signed in* beside the current one. Clicking the name/picture in the top bar opens the same list.
+- [ ] 10.4 Library → Accounts → **Add account**: the screen says *Add an account*, the server is filled in, the user is empty. Wrong password → *Connection failed* and nothing is added. Right details → the app reopens as the new user, with that user's own (empty until synced) library; it syncs on its own if auto-sync is on, or use Library → Sync library.
+- [ ] 10.5 The second account's picture and name show in the top bar. Library → Accounts lists both, with *signed in* beside the current one. Clicking the name/picture in the top bar opens the same list.
 - [ ] 10.6 **Switch to** the first account: it reopens with the first user's library, history and settings (their own emulator choices and options, their Continue playing row). Switching back and forth keeps each one's settings separate.
 - [ ] 10.7 A game downloaded by one account is already downloaded for another account on the same server (no second download). Played time, saved progress and Continue playing are separate per account.
 - [ ] 10.8 Shared emulator saves: play a Dolphin or PCSX2 game as account 1 and make progress; switch to account 2, play the same game: it starts fresh (account 1's save was set aside, and is **not** uploaded to account 2's server). Switch back to account 1: its progress is back.
@@ -307,20 +307,20 @@ Back up `DATA` first. You need a second RomM user (on the same server, or anothe
 - [ ] 10.10 Window mode (F11) and update choices are the same in both accounts.
 - [ ] 10.11 **Remove** the second account (it asks first, default *Cancel*): it disappears from the list and its `accounts\<id>` folder is gone. Games already downloaded, and the emulators, are kept. Your RomM server is unchanged.
 - [ ] 10.12 Removing the account you are signed in as reopens as the other one. Removing the last account shows the first-run *Connect to RomM* screen.
-- [ ] 10.13 Menu → **Server settings** still edits the current account's server/login.
+- [ ] 10.13 Library → **Server settings** still edits the current account's server/login.
 - [ ] 10.14 Starting the app (with one account saved, as well as with several) shows **Who's playing?** with a large picture and name per account and an **Add account** tile. The account you used last is highlighted. Left/Right (or the stick) move, Select chooses, a mouse click works too, and Back asks about quitting. No top bar or menu on this screen.
 - [ ] 10.15 Choosing the highlighted account opens the library as before; choosing another reopens the app as that account (no second question). **Add account** goes to the sign-in screen and Back returns to the picker.
 - [ ] 10.16 With only one account the app starts straight into the library, as before.
 - [ ] 10.17 Home page counts: after playing a game that uploads progress, going back to Home shows the saves / save states counts already up to date (no need to sync).
-- [ ] 10.18 Menu → Accounts → the account you are signed in as → Remove (confirm), while music is playing on Home: the app does not close. With other accounts left it returns to **Who's playing?** (when only one is left it opens that account); with none left it shows the **Connect to RomM** screen. Switching account and quitting while music plays also close cleanly.
-- [ ] 10.19 Menu → Accounts → an account → Remove first asks for **that account's** password (or API token) on the keyboard, with the characters hidden. The right one continues to *Remove this account?*; a wrong one (including another account's password) says *Wrong password* with **Try again / Cancel**, and the third wrong try says *Not removed*; nothing is removed in either case. Closing the keyboard with nothing typed cancels. This applies to the account you are signed in as too, and works with the network unplugged.
+- [ ] 10.18 Library → Accounts → the account you are signed in as → Remove (confirm), while music is playing on Home: the app does not close. With other accounts left it returns to **Who's playing?** (when only one is left it opens that account); with none left it shows the **Connect to RomM** screen. Switching account and quitting while music plays also close cleanly.
+- [ ] 10.19 Library → Accounts → an account → Remove first asks for **that account's** password (or API token) on the keyboard, with the characters hidden. The right one continues to *Remove this account?*; a wrong one (including another account's password) says *Wrong password* with **Try again / Cancel**, and the third wrong try says *Not removed*; nothing is removed in either case. Closing the keyboard with nothing typed cancels. This applies to the account you are signed in as too, and works with the network unplugged.
 
 ## 11. Discord status
 
 Needs the Discord desktop app running and signed in. Use a second Discord account or a friend's view to see it from outside, or look
 at your own profile card.
 
-- [ ] 11.1 Menu → **Discord status** shows *Off*. Nothing appears on your Discord profile while you play.
+- [ ] 11.1 Settings → **Discord status** shows *Off*. Nothing appears on your Discord profile while you play.
 - [ ] 11.2 Turn it on: a short box explains what is shown. The row now says *On*.
 - [ ] 11.3 Play a game: Discord shows *Playing RomM Client* with the game's name, the platform and emulator (RetroArch shows the core, e.g. `Sega Mega Drive/Genesis on RetroArch · Genesis Plus GX`) and an elapsed time that starts when the emulator opens.
 - [ ] 11.4 Close the game: the status stays through *Closing* and the saving of progress, then disappears about 8 seconds after the Now playing screen goes. Discord does not show *Playing RetroArch* (or another emulator) on its own in between.
@@ -370,8 +370,8 @@ Needs a PSP game folder on the RomM server with a `dlc` subfolder holding the pa
 By default reports go to `https://api-romm-client.ijacks.co.uk`, which needs the service deployed. To try it against a local service (for example `dotnet run --project src/RommClient.AppHost`) set `"ReportsUrl": "http://localhost:5080"` in `app.json`. `"ReportsUrl": "off"` removes these options.
 
 - [ ] 15.1 With `"ReportsUrl": "off"`, the menu has no **Send feedback** or **Report a problem**, and a failure dialog has only **OK**. Without it (or with an address) the menu has both and a failure dialog also has **Send error report**. An `http` address that isn't this computer is treated as off.
-- [ ] 15.2 Menu → **Send feedback**: pick a rating (or *No rating*), type a message, choose whether to add an email address, and the review lists the rating, message, version and system. **Cancel** or closing it sends nothing; **Send** shows *Sent* with a reference. The report is in the `reports` table.
-- [ ] 15.3 Menu → **Report a problem** runs five steps, each titled "Step n of 5": the area (choosing *An emulator* adds a list of emulators), a title of at most 60 characters (a counter shows; empty is refused), the steps to repeat it over several lines (the *New line* key; empty is allowed), an optional email address (a bad one is refused), then the review. Back (B / Esc) goes to the step before; backing out of step 1 or choosing **Cancel** sends nothing. The review lists the area, emulator, steps and the logs and details: your controller (name, UID, USB ids, SDL mapping), the emulator's last output and log files, and what the app has been doing; it says an issue is also opened in the private tracker and that the email is not put in it. After **Send** it says *Sent* with a reference like `K7QM-2XDF`, and the row is in the database with that reference and `Forward = 1` (waiting), or `2` with an issue number once a GitHub token is set; the GitHub issue quotes the same reference and lists the area, emulator and platform.
+- [ ] 15.2 About → **Send feedback**: pick a rating (or *No rating*), type a message, choose whether to add an email address, and the review lists the rating, message, version and system. **Cancel** or closing it sends nothing; **Send** shows *Sent* with a reference. The report is in the `reports` table.
+- [ ] 15.3 About → **Report a problem** runs five steps, each titled "Step n of 5": the area (choosing *An emulator* adds a list of emulators), a title of at most 60 characters (a counter shows; empty is refused), the steps to repeat it over several lines (the *New line* key; empty is allowed), an optional email address (a bad one is refused), then the review. Back (B / Esc) goes to the step before; backing out of step 1 or choosing **Cancel** sends nothing. The review lists the area, emulator, steps and the logs and details: your controller (name, UID, USB ids, SDL mapping), the emulator's last output and log files, and what the app has been doing; it says an issue is also opened in the private tracker and that the email is not put in it. After **Send** it says *Sent* with a reference like `K7QM-2XDF`, and the row is in the database with that reference and `Forward = 1` (waiting), or `2` with an issue number once a GitHub token is set; the GitHub issue quotes the same reference and lists the area, emulator and platform.
 - [ ] 15.4 Cause a failure (for example `retroarch.exe` renamed so a game fails, or an unreachable server) and choose **Send error report**: the same steps start with the title, area, emulator and platform filled in (4 steps), and the review shows what the app showed with your server address, user name and folders replaced by `[server]`, `[user]` and `~`. Closing sends nothing.
 - [ ] 15.5 Stop the reports service and try to send: the app says it can't be reached and offers **Try again** / **Close**; start it again and **Try again** sends. Sending more than 10 reports in 10 minutes says *You have sent a few reports just now*.
 - [ ] 15.6 Nothing is sent without choosing Send: watch the service's logs (or the `reports` table) while using the app normally, including after errors. It stays empty until you send something.
@@ -384,7 +384,7 @@ Needs a few emulators installed. To make one look old without waiting for a rele
 - [ ] 16.1 At start-up (with `"CheckForUpdates": true`), a turning sign reading **Checking emulators** shows beside the account while the check runs, and nothing covers the screen. Hover shows "Checking emulators. Click to stop."; clicking it asks, and **Stop** ends the check without changing anything.
 - [ ] 16.2 When something is newer, a screen **Emulator updates are available** lists each (name, version, date), all ticked. Accept ticks or unticks a row; Options ticks or unticks all; the button says *Update all*, *Update 2*, and so on, and does nothing with nothing ticked. **Not now** (or Back) changes nothing and the same check next start offers it again.
 - [ ] 16.3 **Update** downloads the ticked ones side by side, each line with its own bar; Back stops them and the screen says which were stopped. When done each line says *Updated* or why it could not be, and one failing does not stop the others. The emulator starts afterwards with its settings, saves and BIOS as they were.
-- [ ] 16.4 Menu → **Check for emulator updates** shows a progress box, then either the same screen, "Emulators are up to date", or "Couldn't check for updates" when offline.
+- [ ] 16.4 Emulators → **Check for emulator updates** shows a progress box, then either the same screen, "Emulators are up to date", or "Couldn't check for updates" when offline.
 - [ ] 16.5 A platform's **Options** has **Check for emulator update** only when its emulator is installed. With a newer one it asks (*Download and install* / *Not now*), then installs with the same progress box as a first install, and says **Emulator updated**. For a RetroArch platform the core is checked too.
 - [ ] 16.6 RetroArch cores update too: with a newer core, the list names it (*RetroArch core: gambatte*) and updating replaces only that core.
 - [ ] 16.7 While a game is running the checks say "A game is running" and change nothing.

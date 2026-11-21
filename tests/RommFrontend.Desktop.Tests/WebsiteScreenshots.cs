@@ -146,6 +146,7 @@ public sealed class WebsiteScreenshots
     [Fact] public void Home() => Headless.Run(() => { if (OutDir is null) return; var w = Open(); Shot(w, "home"); });
 
     [Fact] public void Platforms() => Headless.Run(() => { if (OutDir is null) return; Shot(PlatformsPage(TileOf(PlatformsShowcase())), "platforms"); });
+    [Fact] public void PlatformManager() => Headless.Run(() => { if (OutDir is null) return; var w = PlatformsPage(TileOf(PlatformsShowcase())); Press(w, InputAction.Options); Shot(w, "platform-manager"); });
 
     [Fact] public void Collections() => Headless.Run(() =>
     {
@@ -205,7 +206,7 @@ public sealed class WebsiteScreenshots
     {
         if (OutDir is null) return;
         var w = Open();
-        _ = w.ShowMainMenuAsync();
+        w.ShowTab(MainWindow.SettingsTab);
         Pause(400);
         Shot(w, "menu");
     });

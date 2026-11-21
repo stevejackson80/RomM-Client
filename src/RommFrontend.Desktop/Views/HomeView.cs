@@ -78,7 +78,6 @@ public sealed class HomeView : UserControl, IView, IReloadable
         new("Move", Glyph.Move),
         new("Open", Glyph.Confirm),
         new("Page", Glyph.PageLeft, Glyph.PageRight),
-        new("Menu", Glyph.Menu),
         new("Quit", Glyph.Back),
     ];
 

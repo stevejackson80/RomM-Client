@@ -953,7 +953,6 @@ public sealed partial class GamesView : UserControl, IView
             case InputAction.Soundtrack:
                 if (Selected is { HasSoundtrack: true } game) { _ = ToggleSoundtrackAsync(game); return true; }
                 return false;   // no soundtrack here: let the main window pause/resume whatever is playing
-            case InputAction.Menu: _ = _host.ShowMainMenuAsync(); return true;
         }
         return false;
     }

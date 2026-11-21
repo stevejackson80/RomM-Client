@@ -9,7 +9,7 @@ using RommFrontend.Core.Input;
 namespace RommFrontend.Desktop.Ui;
 
 /// <summary>
-/// The strip of main pages across the top: Home, Platforms, Collections and Search. The shoulder buttons (or Ctrl+Tab) move
+/// The strip of main pages across the top: Home, Platforms, Collections, Search, Library, Emulators, Settings and About. The shoulder buttons (or Ctrl+Tab) move
 /// between them; moving up from the top of a page puts the highlight on the bar itself.
 /// </summary>
 public sealed class TabBar : Border
@@ -20,6 +20,10 @@ public sealed class TabBar : Border
         ("Platforms", "platforms"),
         ("Collections", "collections"),
         ("Search", "search"),
+        ("Library", "server"),
+        ("Emulators", "chip"),
+        ("Settings", "menu"),
+        ("About", "info"),
     ];
 
     private int _selected;
@@ -28,9 +32,6 @@ public sealed class TabBar : Border
 
     /// <summary>The player clicked a page (index into <see cref="Pages"/>).</summary>
     public event Action<int>? PageClicked;
-
-    /// <summary>The player clicked the menu button.</summary>
-    public event Action? MenuClicked;
 
     /// <summary>The player clicked the signed-in account at the right of the bar.</summary>
     public event Action? AccountClicked;
@@ -75,6 +76,24 @@ public sealed class TabBar : Border
 
     private string _syncWhat = "Syncing";
 
+    /// <summary>The bar is too narrow for every page name, the account and the signs: only the page you are on keeps its name.</summary>
+    private bool _compact;
+
+    /// <summary>The width under which the bar goes compact (the names of eight pages, the shoulder buttons, the account and a sign).</summary>
+    internal const double CompactBelow = 1700;
+
+    /// <summary>Whether the bar is showing its compact form (tests).</summary>
+    internal bool IsCompact => _compact;
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        var compact = e.NewSize.Width < CompactBelow;
+        if (compact == _compact) return;
+        _compact = compact;
+        Render();
+    }
+
     private string Tip(string? stage) => string.IsNullOrWhiteSpace(stage)
         ? (_syncWhat == "Syncing" ? "Syncing your library. Click to stop." : _syncWhat + ". Click to stop.")
         : stage + "\nClick to stop.";
@@ -82,7 +101,7 @@ public sealed class TabBar : Border
     private string _accountLabel = "";
     private string? _accountPicture;
 
-    /// <summary>Shows who is signed in (name and picture file, if there is one) beside the menu button.</summary>
+    /// <summary>Shows who is signed in (name and picture file, if there is one) beside the tabs.</summary>
     public void SetAccount(string label, string? pictureFile)
     {
         _accountLabel = label;
@@ -118,16 +137,6 @@ public sealed class TabBar : Border
         (_sync.Parent as Panel)?.Children.Remove(_sync);   // it lives on across redraws
         var row = new DockPanel();
 
-        var menu = new Border
-        {
-            Background = Palette.PanelHi, CornerRadius = new CornerRadius(20), Padding = new Thickness(18, 8, 18, 8),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = HintBar.Caption("Menu", Glyph.Menu, _device, icon: "☰", fontSize: 18),
-        }.Hand();
-        menu.PointerReleased += (_, _) => MenuClicked?.Invoke();
-        DockPanel.SetDock(menu, Dock.Right);
-        row.Children.Add(menu);
-
         if (_accountLabel.Length > 0)
         {
             var who = new Border
@@ -162,19 +171,21 @@ public sealed class TabBar : Border
             var ring = on && _focused;
             var content = new StackPanel { Orientation = Orientation.Horizontal };
             content.Children.Add(Icons.Make(Pages[i].Icon, 20, on ? Palette.Accent : Palette.Muted, 1.8));
-            content.Children.Add(new TextBlock
-            {
-                Text = Pages[i].Name, FontSize = 20, FontWeight = on ? FontWeight.SemiBold : FontWeight.Normal,
-                Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-                Foreground = on ? Palette.Fg : Palette.Muted,
-            });
+            if (!_compact || on)
+                content.Children.Add(new TextBlock
+                {
+                    Text = Pages[i].Name, FontSize = 19, FontWeight = on ? FontWeight.SemiBold : FontWeight.Normal,
+                    Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = on ? Palette.Fg : Palette.Muted,
+                });
             var pill = new Border
             {
-                CornerRadius = new CornerRadius(20), Padding = new Thickness(20, 8, 20, 8), Margin = new Thickness(0, 0, 8, 0),
+                CornerRadius = new CornerRadius(20), Padding = new Thickness(14, 8, 14, 8), Margin = new Thickness(0, 0, 4, 0),
                 Background = on ? Palette.PanelHi : Brushes.Transparent,
                 BorderThickness = new Thickness(2.5), BorderBrush = ring ? Palette.Accent : Brushes.Transparent,
                 Child = content,
             }.Hand();
+            ToolTip.SetTip(pill, Pages[i].Name);
             pill.PointerReleased += (_, _) => PageClicked?.Invoke(index);
             tabs.Children.Add(pill);
         }

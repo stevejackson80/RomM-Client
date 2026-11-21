@@ -12,10 +12,17 @@ internal sealed class EmulatorUpdateFlow(AppServices services, MainWindow ui)
 {
     private bool _busy;
 
-    /// <summary>At start-up: quietly. Nothing is said when nothing is newer or the internet cannot be reached.</summary>
+    /// <summary>How long the start-up check waits before it looks again.</summary>
+    internal static readonly TimeSpan CheckEvery = TimeSpan.FromDays(7);
+
+    /// <summary>Whether the start-up check is due: it has never run, or ran a week or more ago.</summary>
+    internal static bool Due(DateTimeOffset? lastChecked, DateTimeOffset now) => lastChecked is not { } at || now - at >= CheckEvery || at > now;
+
+    /// <summary>At start-up, at most once a week: quietly. Nothing is said when nothing is newer or the internet cannot be reached.</summary>
     public async Task BackgroundAsync()
     {
         if (_busy || ui.GameRunning) return;
+        if (!Due(services.Settings.EmulatorsCheckedAt, DateTimeOffset.UtcNow)) return;
         if (services.Emulators.InstalledTargets().Count == 0) return;
         if (ui.BeginEmulatorCheck() is not { } cts) return;
         _busy = true;
@@ -24,6 +31,13 @@ internal sealed class EmulatorUpdateFlow(AppServices services, MainWindow ui)
         catch (OperationCanceledException) { return; }
         catch (Exception ex) { services.Activity.Add("Couldn't look for emulator updates: " + ex.Message); return; }
         finally { ui.EndEmulatorCheck(); _busy = false; }
+
+        // Only a check that reached somewhere counts, so being offline at start-up does not use up the week.
+        if (result.Checked > result.Failed)
+        {
+            services.Settings.EmulatorsCheckedAt = DateTimeOffset.UtcNow;
+            services.SaveSettings();
+        }
 
         services.Activity.Add(result.Updates.Count == 0
             ? $"Checked {result.Checked} emulator(s) for updates: none newer" + (result.Failed > 0 ? $" ({result.Failed} could not be reached)" : "")
@@ -59,10 +73,11 @@ internal sealed class EmulatorUpdateFlow(AppServices services, MainWindow ui)
     }
 
     /// <summary>From a platform's options: what plays this platform. A newer one is offered, and installed the way a first install is.</summary>
-    public async Task CheckPlatformAsync(string slug, string title)
+    /// <param name="onlyThis">Look at just <paramref name="which"/> (a RetroArch core by itself, say) and not at what it runs in.</param>
+    public async Task CheckPlatformAsync(string slug, string title, EmulatorRequirement? which = null, bool onlyThis = false)
     {
         if (_busy) return;
-        if (services.Emulators.GetRequirement(slug) is not { Installed: true } req)
+        if ((which ?? services.Emulators.GetRequirement(slug)) is not { Installed: true } req)
         {
             await ui.ChoiceAsync("Nothing to update", "The emulator for this platform is not installed yet. It is downloaded the first time a game is played.", "OK");
             return;
@@ -72,15 +87,18 @@ internal sealed class EmulatorUpdateFlow(AppServices services, MainWindow ui)
         try
         {
             UpdateCheckResult? result;
-            using (var progress = ui.BeginProgress($"Checking for an update to {req.Emulator.Name}"))
+            var what = onlyThis && req.Core is { } core ? PlatformCatalog.CoreLabel(core) : req.Emulator.Name;
+            using (var progress = ui.BeginProgress($"Checking for an update to {what}"))
             {
                 progress.Report(("Asking where it is published", double.NaN));
-                result = await RunCheckAsync(() => services.Emulators.CheckAsync(req, progress.Token));
+                result = await RunCheckAsync(() => onlyThis
+                    ? services.Emulators.CheckAsync([(req.Emulator, req.Core)], progress.Token)
+                    : services.Emulators.CheckAsync(req, progress.Token));
             }
             if (result is null) return;
             if (result.Updates.Count == 0)
             {
-                await ui.ChoiceAsync(result.Failed == result.Checked ? "Couldn't check for updates" : "Up to date", Nothing(result, req.Emulator.Name), "OK");
+                await ui.ChoiceAsync(result.Failed == result.Checked ? "Couldn't check for updates" : "Up to date", Nothing(result, what), "OK");
                 return;
             }
 

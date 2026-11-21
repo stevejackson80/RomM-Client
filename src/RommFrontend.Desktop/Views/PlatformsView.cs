@@ -119,7 +119,6 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
         new("Open", Glyph.Confirm),
         new("Page", Glyph.PageLeft, Glyph.PageRight),
         new("Options", Glyph.Options),
-        new("Menu", Glyph.Menu),
         new("Home", Glyph.Back),
     ];
 
@@ -520,134 +519,9 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
 
     private bool OnTopRow => Neighbour(-1) < 0;
 
-    /// <summary>A platform's settings: which emulator plays it, and whether its games keep resume points.</summary>
-    /// <summary>The value beside a platform's "Emulator" row: what plays it, or why nothing does.</summary>
-    private string PlatformEmulatorValue(string slug)
-    {
-        var valid = EmulatorCatalog.ChoicesFor(slug, _svc.Emulators.Host);
-        if (valid.Count == 0) return "None for this system";
-        var current = EmulatorCatalog.Resolve(slug, null, _svc.Settings.EmulatorForPlatform(slug), _svc.Emulators.Host)!;
-        return EmulatorChoiceMenu.Value(current, chosenForGame: false, chosenForPlatform: EmulatorCatalog.Match(valid, _svc.Settings.EmulatorForPlatform(slug)) is not null, forGame: false);
-    }
-
-    private async Task ShowOptionsAsync(PlatformItem item)
-    {
-        var slug = item.Platform.Slug;
-        while (true)
-        {
-            var emulator = ResumeMenu.EmulatorFor(_svc, slug);
-            var choice = _svc.Settings.ResumeForPlatform(slug);
-            // romId -1: no game, so this is what the platform alone decides
-            var resume = ResumePolicy.Resolve(_svc.Settings, emulator, _svc.Emulators.Host, slug, -1);
-            var entries = new List<MenuEntry>
-            {
-                new("play", "Emulator", PlatformEmulatorValue(slug)),
-                new("play", "Resume points", ResumeMenu.PlatformValue(resume, choice)),
-                new("menu", "Controller", ControllerConfigDialog.Summary(ControllerMap.Changed(_svc.Settings, _host.ActivePad, slug), _host.ActivePad is not null)),
-            };
-            var settings = new EmulatorSettingsMenu(_svc, _host);
-            var optionsRow = -1;
-            var textRow = -1;
-            if (emulator is not null)
-            {
-                if (settings.OptionsRowValue(emulator, slug, 0) is { } summary)
-                {
-                    optionsRow = entries.Count;
-                    entries.Add(new("menu", "Emulator options", summary));
-                }
-                textRow = entries.Count;
-                entries.Add(new("menu", "Extra arguments", settings.TextRowValue(emulator, slug, 0)));
-            }
-            // An emulator that is not on this computer yet can be downloaded now, so the first game does not have to wait for it.
-            var needs = _svc.Emulators.GetRequirement(slug);
-            var downloadRow = -1;
-            if (needs is { Installed: false })
-            {
-                downloadRow = entries.Count;
-                entries.Add(new("download", $"Download {EmulatorName(needs)}", _svc.Emulators.DownloadSize(needs)));
-            }
-            // One that is installed can be checked for a newer build (the main menu checks every emulator at once).
-            var updateRow = -1;
-            if (needs is { Installed: true })
-            {
-                updateRow = entries.Count;
-                entries.Add(new("download", "Check for emulator update", EmulatorName(needs)));
-            }
-            var pick = await _host.ShowMenuAsync("Options", entries,
-                item.Title + " · these apply to every game here unless a game has its own choice");
-            if (pick < 0) return;
-            if (pick == 2)
-            {
-                await _host.ShowControllerConfigAsync(slug, item.Title, emulator?.ShortName, emulator is null || ControllerSupport.Uses(emulator.Id));
-                continue;
-            }
-            if (pick == downloadRow && needs is not null)
-            {
-                await DownloadEmulatorAsync(item, needs);
-                continue;
-            }
-            if (pick == updateRow)
-            {
-                await _host.EmulatorUpdates.CheckPlatformAsync(slug, item.Title);
-                continue;
-            }
-            if (pick == optionsRow && emulator is not null)
-            {
-                await settings.ShowOptionsAsync(emulator, slug, 0, item.Title);
-                continue;
-            }
-            if (pick == textRow && emulator is not null)
-            {
-                await settings.EditTextAsync(emulator, slug, 0, null, item.Title);
-                continue;
-            }
-            if (pick == 0)
-            {
-                await new EmulatorChoiceMenu(_svc, _host).ChooseForPlatformAsync(slug, item.Title);
-                continue;
-            }
-            if (pick != 1) continue;
-
-            if (!resume.Available)
-            {
-                await _host.ChoiceAsync("Resume points aren't available", ResumeMenu.WhyNot(resume), "OK");
-                continue;
-            }
-            var chosen = await _host.ShowMenuAsync("Resume points", ResumeMenu.PlatformChoices(choice), ResumeMenu.Explain(resume));
-            if (chosen < 0) continue;
-            _svc.Settings.SetResumeForPlatform(slug, ResumeMenu.Choices[chosen]);
-            _svc.SaveSettings();
-        }
-    }
-
-    /// <summary>"RetroArch · Genesis Plus GX": the emulator and, for RetroArch, the core this platform uses.</summary>
-    private static string EmulatorName(EmulatorRequirement req) =>
-        req.Core is { } core ? $"{req.Emulator.Name} · {PlatformCatalog.CoreLabel(core)}" : req.Emulator.Name;
-
-    /// <summary>Downloads and sets up the platform's emulator now (the same install a first game would do), after asking.</summary>
-    private async Task DownloadEmulatorAsync(PlatformItem item, EmulatorRequirement req)
-    {
-        var what = EmulatorName(req);
-        var go = await _host.ChoiceAsync("Download emulator?",
-            $"{what} ({_svc.Emulators.DownloadSize(req)}) will be downloaded from its official source and set up, ready for {item.Title}.",
-            0, ["Download", "Cancel"]);
-        if (go != 0) return;
-
-        using var install = _host.BeginProgress($"Installing {req.Emulator.Name}");
-        try { await _svc.Emulators.InstallAsync(req, install, install.Token); }
-        catch (OperationCanceledException) { return; }
-        catch (Exception ex)
-        {
-            install.Dispose();
-            await _host.ShowProblemAsync("Couldn't install the emulator", ex.Message, new ProblemInfo(item.Title, EmulatorName(req)));
-            return;
-        }
-        install.Dispose();
-        Reload();   // "Plays with ..." instead of "Needs ..."
-        await _host.ChoiceAsync("Emulator ready",
-            $"{what} is installed. A game still has to be downloaded before it can start: press play on it, or use Download game in its Options to get it ready.", "OK");
-    }
-
+    /// <summary>A platform's manager page: the emulators that can play it (install, update, remove, choose) and its settings.</summary>
+    private void ShowOptions(PlatformItem item) =>
+        _host.Navigate(ManagerPages.ForPlatform(_svc, _host, item.Platform.Slug, item.Title));
     private void Open()
     {
         if (SelectedItem is { } p) _host.Navigate(new GamesView(_svc, _host, p.Platform));
@@ -668,7 +542,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
                 return true;
             case InputAction.Accept: Open(); return true;
             case InputAction.Options:
-                if (SelectedItem is { } selected) _ = ShowOptionsAsync(selected);
+                if (SelectedItem is { } selected) ShowOptions(selected);
                 return true;
         }
         return false;   // the shoulder buttons, Back and Menu belong to the main window

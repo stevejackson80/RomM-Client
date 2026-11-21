@@ -85,17 +85,17 @@ public sealed class PageTests
     });
 
     [Fact]
-    public void The_shoulder_buttons_walk_through_the_four_pages() => Headless.Run(() =>
+    public void The_shoulder_buttons_walk_through_every_page() => Headless.Run(() =>
     {
         var w = Open();
         var seen = new List<Type>();
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < 8; i++)
         {
             seen.Add(CurrentPage(w).GetType());
             w.OnAction(InputAction.PageRight);
             Settle();
         }
-        Assert.Equal([typeof(HomeView), typeof(PlatformsView), typeof(CollectionsView), typeof(GamesView)], seen);
+        Assert.Equal([typeof(HomeView), typeof(PlatformsView), typeof(CollectionsView), typeof(GamesView), typeof(ActionsPage), typeof(ActionsPage), typeof(ActionsPage), typeof(ActionsPage)], seen);
         Assert.IsType<HomeView>(CurrentPage(w));   // and round again
     });
 
@@ -170,16 +170,92 @@ public sealed class PageTests
     });
 
     [Fact]
-    public void The_menu_opens_over_the_page_and_closes_with_back() => Headless.Run(() =>
+    public void There_is_no_menu_button_and_back_from_a_page_returns_home() => Headless.Run(() =>
     {
         var w = Open();
-        w.OnAction(InputAction.Menu);
+        w.OnAction(InputAction.Menu);                       // nothing opens: the menu is gone
         Settle();
-        Assert.True(w.HasDialogOpen);
-        Assert.Contains("Sync library", Texts(w));
+        Assert.False(w.HasDialogOpen);
+        Assert.IsType<HomeView>(CurrentPage(w));
+
+        w.ShowTab(MainWindow.SettingsTab);
+        Settle();
+        Assert.Contains("Autoplay soundtracks", Texts(w));
+        Assert.Contains("Button style", Texts(w));
 
         w.OnAction(InputAction.Back);
         Settle();
-        Assert.False(w.HasDialogOpen);
+        Assert.IsType<HomeView>(CurrentPage(w));
+    });
+
+    [Fact]
+    public void A_chosen_button_style_stays_whatever_device_is_used_and_Automatic_follows_it() => Headless.Run(() =>
+    {
+        var w = Open();
+        var settings = Fixture.Services.Settings;
+        try
+        {
+            w.ShowTab(MainWindow.SettingsTab);
+            Settle();
+            Assert.Contains("Automatic", Texts(w));                                    // the row says Automatic, not a pad
+            w.OnAction(InputAction.Down); Settle();
+            w.OnAction(InputAction.Down); Settle();
+            w.OnAction(InputAction.Down); Settle();                                    // Button style
+            w.OnAction(InputAction.Accept); Settle();
+            w.OnAction(InputAction.Down); Settle();
+            w.OnAction(InputAction.Down); Settle();
+            w.OnAction(InputAction.Down); Settle();                                    // Automatic, Xbox, PlayStation, then Nintendo
+            w.OnAction(InputAction.Accept); Settle();
+            Assert.Equal("Nintendo", settings.ButtonStyle);
+            Assert.Contains("Nintendo", Texts(w));                                     // just the style, no pad name
+
+            w.SetDevice(InputSource.Xbox);
+            Assert.Equal(InputSource.Nintendo, w.GlyphDevice);                         // another pad does not change it
+            w.SetDevice(InputSource.KeyboardMouse);
+            Assert.Equal(InputSource.Nintendo, w.GlyphDevice);                         // nor does the keyboard or mouse
+            Assert.Equal(InputSource.Nintendo, w.ActiveDevice);
+            Assert.False(w.UsingController);                                           // (the pointer still follows the real device)
+
+            settings.ButtonStyle = "";
+            w.ButtonStyleChanged();
+            Assert.Equal(InputSource.KeyboardMouse, w.GlyphDevice);                    // Automatic follows the device again
+            w.SetDevice(InputSource.PlayStation);
+            Assert.Equal(InputSource.PlayStation, w.GlyphDevice);
+        }
+        finally { settings.ButtonStyle = ""; w.SetDevice(InputSource.KeyboardMouse); }
+    });
+    [Fact]
+    public void A_narrow_bar_keeps_only_the_current_pages_name_so_the_signs_are_not_hidden() => Headless.Run(() =>
+    {
+        var w = Open();
+        var bar = w.FindControl<RommFrontend.Desktop.Ui.TabBar>("Tabs")!;
+        w.Width = 1400; w.Height = 900; Settle();
+        Assert.True(bar.IsCompact);
+        var texts = Texts(w);
+        Assert.Contains("Home", texts);
+        Assert.DoesNotContain("Emulators", texts);   // the others are just icons (with a tooltip)
+
+        w.Width = 1900; Settle();
+        Assert.False(bar.IsCompact);
+        Assert.Contains("Emulators", Texts(w));
+    });
+    [Fact]
+    public void The_four_new_pages_hold_what_the_main_menu_did() => Headless.Run(() =>
+    {
+        var w = Open();
+        var all = new Dictionary<int, string[]>
+        {
+            [MainWindow.LibraryTab] = ["Sync library", "Accounts", "Server settings"],
+            [MainWindow.EmulatorsTab] = ["Check for emulator updates", "Controller test"],
+            [MainWindow.SettingsTab] = ["Fullscreen", "Autoplay soundtracks", "Discord status", "Button style"],
+            [MainWindow.AboutTab] = ["Check for updates", "Quit"],
+        };
+        foreach (var (tab, labels) in all)
+        {
+            w.ShowTab(tab);
+            Settle();
+            var texts = Texts(w);
+            foreach (var label in labels) Assert.Contains(label, texts);
+        }
     });
 }

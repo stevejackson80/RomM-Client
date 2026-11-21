@@ -92,7 +92,7 @@ public sealed class ReportingTests : IDisposable
     public void Without_an_address_the_menu_has_no_reporting_and_a_failure_has_only_ok() => Headless.Run(() =>
     {
         var (w, service) = Open(configured: false);
-        _ = w.ShowMainMenuAsync();
+        w.ShowTab(MainWindow.AboutTab);
         Settle();
         Assert.DoesNotContain("Send feedback", Texts(w));
         Assert.DoesNotContain("Report a problem", Texts(w));
@@ -109,7 +109,7 @@ public sealed class ReportingTests : IDisposable
     public void With_an_address_the_menu_offers_feedback_and_problem_reports() => Headless.Run(() =>
     {
         var (w, _) = Open();
-        _ = w.ShowMainMenuAsync();
+        w.ShowTab(MainWindow.AboutTab);
         Settle();
         Assert.Contains("Send feedback", Texts(w));
         Assert.Contains("Report a problem", Texts(w));
@@ -122,9 +122,9 @@ public sealed class ReportingTests : IDisposable
 
     private static void OpenFeedback(MainWindow w)
     {
-        _ = w.ShowMainMenuAsync();
+        w.ShowTab(MainWindow.AboutTab);
         Settle();
-        Down(w, 9);   // (after the emulator updates and the Controller test)
+        Down(w, 1);   // (after Check for updates)
         Press(w, InputAction.Accept);   // Send feedback
     }
 

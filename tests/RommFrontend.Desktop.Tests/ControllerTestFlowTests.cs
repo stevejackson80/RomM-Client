@@ -96,7 +96,7 @@ public sealed class ControllerTestFlowTests : IDisposable
     public void The_main_menu_has_a_controller_test_whether_or_not_reporting_is_set_up() => Headless.Run(() =>
     {
         var (w, _) = Open(configured: false);
-        _ = w.ShowMainMenuAsync();
+        w.ShowTab(MainWindow.EmulatorsTab);
         Settle();
         Assert.Contains("Controller test", Texts(w));
     });

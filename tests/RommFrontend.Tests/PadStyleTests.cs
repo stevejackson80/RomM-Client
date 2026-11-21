@@ -97,19 +97,35 @@ public sealed class PadStyleTests
     }
 
     [Fact]
-    public void The_players_choice_beats_the_rules_and_Auto_goes_back_to_them()
+    public void The_accounts_button_style_is_one_of_three_or_Automatic()
     {
-        var pad = new GamepadInfo("XInput Controller", GamepadFamily.Xbox, 0x2DC8, 0x3106);
-        Assert.Equal(InputSource.Nintendo, pad.Glyphs);
-        Assert.Equal(InputSource.Xbox, (pad with { StyleChoice = InputSource.Xbox }).Glyphs);
-        Assert.Equal(InputSource.Nintendo, (pad with { StyleChoice = InputSource.Xbox }).AutoGlyphs);   // what Auto would pick is still known
-
         var settings = new RommFrontend.Core.Storage.AppSettings();
-        Assert.Null(settings.ControllerStyle(pad.Key));
-        settings.SetControllerStyle(pad.Key, pad.Name, InputSource.PlayStation);
-        Assert.Equal(InputSource.PlayStation, settings.ControllerStyle(pad.Key));
-        Assert.Equal(pad.Name, settings.KnownControllers[pad.Key]);
-        settings.SetControllerStyle(pad.Key, pad.Name, null);
-        Assert.Null(settings.ControllerStyle(pad.Key));
+        Assert.Null(settings.ButtonStyleChoice);                                   // Automatic until chosen
+        foreach (var style in new[] { InputSource.Xbox, InputSource.PlayStation, InputSource.Nintendo })
+        {
+            settings.ButtonStyle = style.ToString();
+            Assert.Equal(style, settings.ButtonStyleChoice);
+        }
+        settings.ButtonStyle = "KeyboardMouse";
+        Assert.Null(settings.ButtonStyleChoice);                                   // the keyboard is not a button style
+        settings.ButtonStyle = "nonsense";
+        Assert.Null(settings.ButtonStyleChoice);
+    }
+
+    [Fact]
+    public void The_button_style_is_kept_with_the_account_across_a_restart()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "romm-style-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new RommFrontend.Core.Storage.SettingsStore(Path.Combine(dir, "settings.json"), Path.Combine(dir, "global.json"));
+            var settings = store.Load();
+            settings.ButtonStyle = "Nintendo";
+            store.Save(settings);
+
+            var again = new RommFrontend.Core.Storage.SettingsStore(Path.Combine(dir, "settings.json"), Path.Combine(dir, "global.json")).Load();
+            Assert.Equal(InputSource.Nintendo, again.ButtonStyleChoice);
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
     }
 }

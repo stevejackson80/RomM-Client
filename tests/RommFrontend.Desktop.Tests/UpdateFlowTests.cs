@@ -48,7 +48,7 @@ public sealed class UpdateFlowTests
     public void The_menu_has_a_check_for_updates_entry_showing_the_version() => Headless.Run(() =>
     {
         var w = Open();
-        _ = w.ShowMainMenuAsync();
+        w.ShowTab(MainWindow.AboutTab);
         Settle();
         var texts = Texts(w);
         Assert.Contains("Check for updates", texts);

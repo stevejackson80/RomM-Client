@@ -106,9 +106,6 @@ internal sealed class GamepadInput : IDisposable, IPadProbe, IJoystickSource
 
     private uint? _lastUsed;
 
-    /// <summary>Looks up the button style the player chose for a pad (by its key); null for Auto. Set by the window, which owns the settings.</summary>
-    public Func<string, InputSource?>? StyleChoiceOf { get; set; }
-
     // ------------------------------------------------------------------ the controller screen's view of the pads
 
     private RommFrontend.Core.Emulators.GamepadInfo InfoOf(nint pad)
@@ -117,7 +114,7 @@ internal sealed class GamepadInput : IDisposable, IPadProbe, IJoystickSource
         var family = Sdl.IsPlayStation(type) ? RommFrontend.Core.Emulators.GamepadFamily.PlayStation
             : Sdl.IsXbox(type) ? RommFrontend.Core.Emulators.GamepadFamily.Xbox : RommFrontend.Core.Emulators.GamepadFamily.Other;
         var info = new RommFrontend.Core.Emulators.GamepadInfo(Sdl.Name(pad), family, Sdl.Vendor(pad), Sdl.Product(pad), Sdl.Guid(pad), Sdl.Mapping(pad), Sdl.JoystickIndex(pad), Sdl.IsNintendo(type), _fromDatabase.Contains(Sdl.Guid(pad)));
-        return StyleChoiceOf?.Invoke(info.Key) is { } chosen ? info with { StyleChoice = chosen } : info;
+        return info;
     }
 
     private InputSource SourceOf(nint pad) => InfoOf(pad).Glyphs;

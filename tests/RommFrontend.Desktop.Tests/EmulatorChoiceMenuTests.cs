@@ -275,8 +275,8 @@ public sealed class EmulatorChoiceMenuTests
             Press(w, InputAction.Right, InputAction.Right);                                        // Sega Genesis (after Nintendo's two)
             Press(w, InputAction.Options);
             var platform = Texts(w);
-            Assert.Contains("Emulator", platform);
             Assert.Contains("RetroArch · PicoDrive", platform);
+            Assert.Contains(platform, t => t.StartsWith("In use · ", StringComparison.Ordinal));   // the one in use is marked
             Press(w, InputAction.Back);
 
             Press(w, InputAction.Accept);                                                          // its games: Altered Beast

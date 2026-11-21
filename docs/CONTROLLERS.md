@@ -5,7 +5,7 @@ platform's controller onto any control of their pad. This page records, emulator
 checked in a real game. **Keep it up to date: change it in the same pull request as any change to how an emulator is configured from the
 screen.** The how-to-use description is in the README ("Controller setup").
 
-Last updated: 2026-11-20 (a "Button style" row on the Controller screen; Azahar played with an 8BitDo and a DualShock 4; Xenia played with an 8BitDo and a DualShock 4; xemu, RetroArch and RPCS3 played with a DualShock 4 as well as an 8BitDo; PCSX2 played with an 8BitDo and a DualShock 4; DuckStation played with an 8BitDo and a DualShock 4; Dolphin played with an 8BitDo and a DualShock 4; Cemu done and played with an 8BitDo and a DualShock 4; the mapping screen now shows only the platform's controller; the controller test was added; it now looks pads up in the controller database; Nintendo button style; pad button styles from padstyles.txt).
+Last updated: 2026-11-20 (Button style is a setting of the account, on the Settings page; Azahar played with an 8BitDo and a DualShock 4; Xenia played with an 8BitDo and a DualShock 4; xemu, RetroArch and RPCS3 played with a DualShock 4 as well as an 8BitDo; PCSX2 played with an 8BitDo and a DualShock 4; DuckStation played with an 8BitDo and a DualShock 4; Dolphin played with an 8BitDo and a DualShock 4; Cemu done and played with an 8BitDo and a DualShock 4; the mapping screen now shows only the platform's controller; the controller test was added; it now looks pads up in the controller database; Nintendo button style; pad button styles from padstyles.txt).
 
 ## At a glance
 
@@ -59,11 +59,11 @@ are yellow), and the list on the right changes them. Only the controller being u
 it is connected; each pad keeps its own choices, which come back when it is next the one in use. A pad is drawn in PlayStation or Nintendo style when SDL says it is one, otherwise by the rules in
 `src/RommFrontend.Core/Controllers/Data/padstyles.txt` (an exact USB product, then words in its name such as PS4, Switch or Xbox, then what
 its maker makes), otherwise Xbox style. Nothing in SDL or the controller database says what is printed on a pad's buttons, so these
-rules are our own knowledge: add a line when a pad is wrong, or the player sets the "Button style" row on the Controller screen (Auto, Xbox, PlayStation or Nintendo), which is kept for that pad and beats the rules (it changes only how buttons are named and drawn, not what is bound). The 8BitDo Ultimate 2 Wireless (Xbox-labelled) has its own product lines;
+rules are our own knowledge: add a line when a pad is wrong, or the player sets **Settings -> Button style** (Automatic, Xbox, PlayStation or Nintendo). That is a setting of the account, not of one pad: a chosen style is used for every hint and picture whatever device is used, and Automatic follows the rules and the device used last (it changes only how buttons are named and drawn, not what is bound). The 8BitDo Ultimate 2 Wireless (Xbox-labelled) has its own product lines;
 the other 8BitDo Ultimates are Nintendo-labelled. The app's button hints (Confirm, Back...) use the same three styles. Pads are named from the controller database
 when it knows them exactly (so "8BitDo Ultimate", not "XInput Controller #1").
 
-The main menu's **Controller test** is separate. It records a whole pad (identity by SDL GUID and name, every gamepad control, raw
+The Emulators page's **Controller test** is separate. It records a whole pad (identity by SDL GUID and name, every gamepad control, raw
 button, axis and hat seen) and sends that with a description as a problem report, so an unknown or misbehaving pad can be worked out from
 the report. It also looks the pad up in the built-in controller database (SDL_GameControllerDB, zlib licence, a snapshot in
 `src/RommFrontend.Core/Controllers/Data`; refresh it with `tools/update-controller-db.ps1`): the name, and which controls the pad has, so

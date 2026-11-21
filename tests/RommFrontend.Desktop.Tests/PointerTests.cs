@@ -36,9 +36,9 @@ public sealed class PointerTests
     public void The_pointer_is_hidden_everywhere_while_a_controller_is_in_use_and_comes_back_with_the_mouse() => Headless.Run(() =>
     {
         var w = Open();
-        _ = w.ShowMainMenuAsync();
+        w.ShowTab(MainWindow.SettingsTab);
         Settle();
-        var rows = w.GetVisualDescendants().OfType<MenuPanel>().Single().GetVisualDescendants().OfType<Border>().Where(b => b.Cursor is not null).ToList();
+        var rows = w.GetVisualDescendants().OfType<ActionsPage>().Single().GetVisualDescendants().OfType<Border>().Where(b => b.Cursor is not null).ToList();
         Assert.NotEmpty(rows);
 
         w.SetDevice(InputSource.Xbox);
@@ -59,9 +59,9 @@ public sealed class PointerTests
     {
         var w = Open();
         w.SetDevice(InputSource.PlayStation);
-        _ = w.ShowMainMenuAsync();
+        w.ShowTab(MainWindow.SettingsTab);
         Settle();
-        var rows = w.GetVisualDescendants().OfType<MenuPanel>().Single().GetVisualDescendants().OfType<Border>().Where(b => b.Cursor is not null).ToList();
+        var rows = w.GetVisualDescendants().OfType<ActionsPage>().Single().GetVisualDescendants().OfType<Border>().Where(b => b.Cursor is not null).ToList();
         Assert.NotEmpty(rows);
         Assert.All(rows, r => Assert.Same(UiCursor.Hidden, r.Cursor));
         w.OnAction(InputAction.Back); Settle();

@@ -131,14 +131,21 @@ internal sealed class EmulatorChoiceMenu(AppServices services, MainWindow ui, Fu
             return false;
         }
         var defaultInfo = valid.First(c => c.IsDefault);
-        var current = EmulatorCatalog.Resolve(platformSlug, null, services.Settings.EmulatorForPlatform(platformSlug), host)!;
         var ownChoice = EmulatorCatalog.Match(valid, services.Settings.EmulatorForPlatform(platformSlug))?.Choice;
 
         var pick = await ui.ShowMenuAsync("Emulator", Entries(valid, defaultInfo, ownChoice, forGame: false),
             $"{platformTitle} · only emulators that can play this system are listed. A game can still choose its own.");
         if (pick < 0) return false;
 
-        var newKey = pick == 0 ? null : valid[pick - 1].Choice.Key;
+        return await SetForPlatformAsync(platformSlug, pick == 0 ? null : valid[pick - 1].Choice.Key);
+    }
+
+    /// <summary>Sets the emulator for a platform (null: follow the default), warning first if played games would lose sight of their progress. Returns true when it changed.</summary>
+    public async Task<bool> SetForPlatformAsync(string platformSlug, string? newKey)
+    {
+        var host = services.Emulators.Host;
+        if (EmulatorCatalog.ChoicesFor(platformSlug, host).Count == 0) return false;
+        var current = EmulatorCatalog.Resolve(platformSlug, null, services.Settings.EmulatorForPlatform(platformSlug), host)!;
         var effective = EmulatorCatalog.Resolve(platformSlug, null, newKey, host)!;
         if (effective.Choice != current.Choice && PlayedGamesFollowing(platformSlug) is var played and > 0)
         {
