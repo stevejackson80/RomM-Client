@@ -288,7 +288,15 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                 try { await proc.WaitForExitAsync(); }
                 finally { _running = null; }
                 services.EmulatorLogs.Remember(req.Emulator.Id, OutputTail.Of(proc));   // kept in memory for a problem report, if the player sends one
-                failure = EmulatorExit.Describe(req.Emulator.Name, proc.ExitCode, DateTime.UtcNow - started, _stopRequested, OutputTail.Of(proc));
+                var output = OutputTail.Of(proc);
+                var ran = DateTime.UtcNow - started;
+                failure = EmulatorExit.Describe(req.Emulator.Name, proc.ExitCode, ran, _stopRequested, output);
+                if (failure is not null)
+                {
+                    // It stopped badly: look in the logs it wrote for the reason (a missing ROM file, a missing BIOS) and say it in words.
+                    var finding = EmulatorFailure.Investigate(services.Emulators.InstallDir(req.Emulator), started, output);
+                    failure = EmulatorExit.Describe(req.Emulator.Name, proc.ExitCode, ran, _stopRequested, finding.Output, finding.Reason);
+                }
             }
             finally
             {

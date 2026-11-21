@@ -50,9 +50,10 @@ public static class EmulatorExit
 
     /// <summary>
     /// Null when the emulator closed normally (or the player stopped it). Otherwise the message for the player: it closed at
-    /// once, or it reported an error, with whatever it printed and the likely reasons.
+    /// once, or it reported an error, with whatever it printed and the likely reasons. A known <paramref name="reason"/> (see
+    /// <see cref="EmulatorFailure"/>) is given in place of the list of likely ones.
     /// </summary>
-    public static string? Describe(string emulator, int exitCode, TimeSpan ran, bool stoppedByPlayer, string output)
+    public static string? Describe(string emulator, int exitCode, TimeSpan ran, bool stoppedByPlayer, string output, string? reason = null)
     {
         if (stoppedByPlayer) return null;
         var quick = ran < QuickExit;
@@ -70,20 +71,23 @@ public static class EmulatorExit
             sb.Append($"{emulator} closed again after {Duration(ran)}, before the game could start.");
         }
 
+        if (reason is not null) sb.Append("\n\n").Append(reason);
+
         var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries).TakeLast(6).ToList();
         if (lines.Count > 0)
         {
             var text = string.Join("\n", lines);
-            if (text.Length > 600) text = text[^600..];
+            if (text.Length > 900) text = text[^900..];
             sb.Append("\n\nIt said:\n").Append(text);
         }
-        else
+        else if (reason is null)
         {
             sb.Append("\n\nIt did not say why.");
         }
 
-        sb.Append("\n\nCommon causes: the game file is damaged or not supported by this emulator, a BIOS or firmware file is missing, " +
-                  "or an emulator option or text argument for this game is wrong (check the game's Options). Another emulator may be worth trying for this platform.");
+        if (reason is null)
+            sb.Append("\n\nCommon causes: the game file is damaged or not supported by this emulator, a BIOS or firmware file is missing, " +
+                      "or an emulator option or text argument for this game is wrong (check the game's Options). Another emulator may be worth trying for this platform.");
         return sb.ToString();
     }
 

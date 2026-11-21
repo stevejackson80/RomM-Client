@@ -144,6 +144,10 @@ public static class EmulatorCatalog
             cfg.Set("input_quit_gamepad_combo", "2"); // Start+Select exits
             cfg.Set("libretro_directory", Path.Combine(ctx.InstallDir, "cores"));
             cfg.Set("libretro_info_path", Path.Combine(ctx.InstallDir, "info"));
+            // The log RetroArch is asked to write (see BuildArguments) holds only errors and warnings, so it stays small however long the game runs,
+            // and says why a core stopped when the app is told nothing else (see EmulatorFailure).
+            cfg.Set("frontend_log_level", "2");
+            cfg.Set("libretro_log_level", "2");
             RetroArchControls.Apply(ctx, cfg);
             cfg.Save();
             // Caprice32 runs a CPC Plus cartridge only on the 6128+ model, in 24-bit colour (see CpcCartridge).
@@ -156,7 +160,7 @@ public static class EmulatorCatalog
         {
             // Caprice32 only loads a cartridge as ".cpr", so a raw dump is wrapped as one first.
             var game = CoreName(ctx) == "cap32_libretro" ? CpcCartridge.Launchable(ctx.RomPath) : ctx.RomPath;
-            var args = $"-L {Q(ctx.CorePath!)} --fullscreen {Q(game)}";
+            var args = $"-L {Q(ctx.CorePath!)} --fullscreen --verbose --log-file {Q(Path.Combine(ctx.InstallDir, "retroarch-last.log"))} {Q(game)}";
             // The Linux AppImage would otherwise read and write its settings under the user's home folder instead of ours.
             return ctx.Host.IsLinux ? $"--config {Q(Path.Combine(ctx.InstallDir, "retroarch.cfg"))} {args}" : args;
         },

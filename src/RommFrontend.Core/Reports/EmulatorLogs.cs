@@ -32,9 +32,9 @@ public sealed class EmulatorLogs
 
     /// <summary>
     /// The newest log files under an emulator's install folder (names such as <c>emulog.txt</c>, <c>dolphin.log</c> or
-    /// <c>RPCS3.log</c>), the last <paramref name="tailBytes"/> of each. Looking is limited to a few folders deep and a few files.
+    /// <c>RPCS3.log</c>), the last <paramref name="tailBytes"/> of each. Looking is limited to a few folders deep and a few files; with <paramref name="since"/>, only logs written at or after that time.
     /// </summary>
-    public static IReadOnlyList<LogFile> Find(string installDir, int files = 2, int tailBytes = 5_000, DateTime? now = null)
+    public static IReadOnlyList<LogFile> Find(string installDir, int files = 2, int tailBytes = 5_000, DateTime? now = null, DateTime? since = null)
     {
         if (!Directory.Exists(installDir)) return [];
         var cutoff = (now ?? DateTime.UtcNow) - Fresh;
@@ -45,7 +45,7 @@ public sealed class EmulatorLogs
             var name = Path.GetFileName(path);
             if (!LooksLikeLog(name)) continue;
             var info = new FileInfo(path);
-            if (info.Length == 0 || info.LastWriteTimeUtc < cutoff) continue;
+            if (info.Length == 0 || info.LastWriteTimeUtc < cutoff || (since is { } s && info.LastWriteTimeUtc < s)) continue;
             found.Add((path, info.LastWriteTimeUtc));
         }
         var result = new List<LogFile>();
