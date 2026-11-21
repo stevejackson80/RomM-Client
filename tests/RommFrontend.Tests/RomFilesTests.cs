@@ -123,7 +123,7 @@ public sealed class FolderGameFallbackTests : IDisposable
         Directory.CreateDirectory(content);
         File.WriteAllText(Path.Combine(content, "Lords of Thunder.cue"), "FILE \"Lords of Thunder (Track 01).bin\" BINARY");
         File.WriteAllBytes(Path.Combine(content, "Lords of Thunder (Track 01).bin"), new byte[16]);
-        File.WriteAllText(Path.Combine(content, "Lords of Thunder.m3u"), "Lords of Thunder.cue");   // what RomM keeps for a one-disc game, with no end of line
+        File.WriteAllText(Path.Combine(content, "Lords of Thunder.m3u"), "Lords of Thunder.cue");   // the playlist RomM adds to the zip of a multi-file game (a .cue and its .bin files on the server), with no end of line
         var rom = new RommRom { FsName = "Lords of Thunder" };
 
         Assert.EndsWith("Lords of Thunder.cue", RommFrontend.Core.Storage.CacheService.ResolveLaunchFile(rom, _dir));   // not the playlist, which Beetle PCE cannot open

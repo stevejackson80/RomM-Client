@@ -162,7 +162,8 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
 
     /// <summary>
     /// The disc a playlist names, when it names just one: a playlist of one disc adds nothing, and some cores cannot open one (Beetle PCE
-    /// stops at once with "Error opening CD" on a one-line .m3u that its own .cue opens without trouble). Null for a playlist of several
+    /// stops at once with "Error opening CD" on a one-line .m3u that its own .cue opens without trouble). RomM adds such a playlist itself to the
+    /// zip of any multi-file game, so a game stored as a .cue and .bin files arrives with one. Null for a playlist of several
     /// discs, or one whose disc is not there, which are launched as they are.
     /// </summary>
     internal static string? SingleDisc(string playlist)
