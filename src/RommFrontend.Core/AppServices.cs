@@ -57,6 +57,13 @@ public sealed class AppServices
         Cache = new CacheService(paths, () => Client);
         Emulators = new EmulatorManager(paths, settings, null, () => _store.Save(settings));
         Saves = new SaveSyncService(paths, () => Client, () => string.IsNullOrEmpty(Settings.DeviceId) ? null : Settings.DeviceId);
+
+        // A platform whose default RetroArch core changed keeps the one the player already has installed (once).
+        if (!settings.FormerCoreDefaultsKept && Library.Current is { } snapshot)
+        {
+            Emulators.KeepFormerDefaults(snapshot.Platforms.Select(p => p.Slug));
+            _store.Save(settings);
+        }
     }
 
     /// <summary>

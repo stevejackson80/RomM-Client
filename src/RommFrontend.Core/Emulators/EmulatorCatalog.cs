@@ -36,11 +36,11 @@ public static class EmulatorCatalog
 
     /// <summary>
     /// Saves and resume states belong to the core that made them (two cores keep them in different formats), so a core other
-    /// than the platform's usual one has folders of its own. The usual core keeps the folders it always had, so nothing already
-    /// saved moves.
+    /// than the platform's original one (see <see cref="PlatformCatalog.LegacyCore"/>) has folders of its own. The original core keeps the
+    /// folders it always had, so nothing already saved moves.
     /// </summary>
     private static string CoreFolder(LaunchContext ctx) =>
-        CoreName(ctx) is { } core && core != PlatformCatalog.DefaultCore(ctx.PlatformSlug) ? core : "";
+        CoreName(ctx) is { } core && core != PlatformCatalog.LegacyCore(ctx.PlatformSlug) ? core : "";
 
     private static string RetroArchSaveDir(LaunchContext ctx) => Path.Combine(ctx.Paths.Root, "saves", "retroarch", CoreFolder(ctx), ctx.RomId.ToString());
     private static string RetroArchStateDir(LaunchContext ctx) => Path.Combine(ctx.Paths.Root, "states", "retroarch", CoreFolder(ctx), ctx.RomId.ToString());

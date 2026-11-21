@@ -106,6 +106,28 @@ public sealed partial class EmulatorManager
             : new DateTimeOffset(File.GetCreationTimeUtc(CorePath(e, core)!), TimeSpan.Zero);
     }
 
+    /// <summary>
+    /// A platform whose default core changed (to match RomM's web player) keeps the core it had, for a player who already has that core
+    /// installed and never chose one: otherwise their next game there would start without its saves and resume point (they would still be
+    /// there, under the old core). Done once per account; returns true when a choice was stored.
+    /// </summary>
+    public bool KeepFormerDefaults(IEnumerable<string> platformSlugs)
+    {
+        if (settings.FormerCoreDefaultsKept) return false;
+        var retroarch = EmulatorCatalog.RetroArch;
+        var changed = false;
+        foreach (var slug in platformSlugs.Distinct())
+        {
+            if (!PlatformCatalog.FormerDefaults.TryGetValue(PlatformCatalog.Canonical(slug), out var former)) continue;
+            if (settings.EmulatorForPlatform(slug) is not null) continue;
+            if (!IsInstalled(retroarch, former)) continue;
+            settings.SetEmulatorForPlatform(slug, new EmulatorChoice(retroarch.Id, former).Key);
+            changed = true;
+        }
+        settings.FormerCoreDefaultsKept = true;
+        return changed;
+    }
+
     /// <summary>Whether this emulator (and for RetroArch this core, when one is given) is on this computer.</summary>
     public bool IsInstalled(EmulatorDefinition e, string? core = null) =>
         FindExe(e) is not null && (core is null || File.Exists(CorePath(e, core)));

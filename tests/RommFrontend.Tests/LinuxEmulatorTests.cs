@@ -178,10 +178,10 @@ public sealed class LinuxEmulatorTests : IDisposable
         Assert.False(linux.GetRequirement("nes")!.Installed);                   // the program is there but not the NES core
 
         Directory.CreateDirectory(Path.Combine(dir, "cores"));
-        File.WriteAllText(Path.Combine(dir, "cores", "mesen_libretro.dll"), "x");
+        File.WriteAllText(Path.Combine(dir, "cores", "fceumm_libretro.dll"), "x");
         Assert.False(linux.GetRequirement("nes")!.Installed);                   // a Windows core is no use here
 
-        File.WriteAllText(Path.Combine(dir, "cores", "mesen_libretro.so"), "x");
+        File.WriteAllText(Path.Combine(dir, "cores", "fceumm_libretro.so"), "x");
         Assert.True(linux.GetRequirement("nes")!.Installed);
     }
 

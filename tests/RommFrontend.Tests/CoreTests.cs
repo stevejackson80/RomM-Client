@@ -136,9 +136,9 @@ public sealed class CoreTests : IDisposable
         Assert.Equal("retroarch", EmulatorCatalog.ForPlatform("genesis", picodrive, EmulatorHost.Windows)!.Id);
         Assert.Equal("picodrive_libretro", EmulatorCatalog.Resolve("genesis", null, "retroarch/picodrive_libretro", EmulatorHost.Windows)!.Choice.Core);
 
-        // RetroArch has no PlayStation core here, so that override is not valid and DuckStation stays
-        var invalid = new Dictionary<string, string> { ["psx"] = "retroarch" };
-        Assert.Equal("duckstation", EmulatorCatalog.ForPlatform("psx", invalid, EmulatorHost.Windows)!.Id);
+        // RetroArch has no Wii core, so that override is not valid and Dolphin stays
+        var invalid = new Dictionary<string, string> { ["wii"] = "retroarch" };
+        Assert.Equal("dolphin", EmulatorCatalog.ForPlatform("wii", invalid, EmulatorHost.Windows)!.Id);
     }
 
     [Fact]

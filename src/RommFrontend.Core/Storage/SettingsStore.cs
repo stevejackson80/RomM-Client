@@ -40,6 +40,8 @@ public sealed class AppSettings
     public string IgnoredUpdateVersion { get; set; } = "";
     /// <summary>"Remind me later": no update is offered at start-up before this time.</summary>
     public DateTimeOffset? UpdateRemindAfter { get; set; }
+    /// <summary>Whether the platforms whose default RetroArch core changed have been looked at, so an installed former default was kept (see <c>EmulatorManager.KeepFormerDefaults</c>).</summary>
+    public bool FormerCoreDefaultsKept { get; set; }
     /// <summary>When the start-up check last looked for newer emulators; it looks again a week later.</summary>
     public DateTimeOffset? EmulatorsCheckedAt { get; set; }
     /// <summary>Overrides the default data root; null = "data" folder next to the executable.</summary>
