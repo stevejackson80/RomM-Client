@@ -1,30 +1,86 @@
-## What's new in 1.0.1
+## RomM Client 1.0.1
+
+A fullscreen, controller-driven client for your [RomM](https://romm.app) server, for Windows and Linux. It syncs your platforms and games, downloads and caches the ROMs you play, installs and sets up the emulators for you, and keeps your saves in step with the server.
+
+**New in this release:** a controller screen for every platform, emulator updates, background sync, a step-by-step problem report, Cemu (Wii U) support that works out of the box, and a new project website. Items marked **(new)** below are new since 0.8.3.
+
+---
+
+### Installing and updating the app
+- **Windows:** an installer with two types: *Normal* (your user, Start menu entry, data in `%LOCALAPPDATA%\RomM-Client`) or *Portable* (any folder you pick, data in a `data` folder beside the program; delete the folder to remove it). Silent installs are supported (`/VERYSILENT`, `/PORTABLE=1`).
+- **Linux (x64, Steam Deck / SteamOS):** a single AppImage that needs no install and no root. Data is kept in `~/.local/share/RomM-Client`.
+- **Self-updating:** the app checks for a newer version at start-up and from **Menu → Check for updates**. You can download and install it (checked against the release's SHA-256 sums), be reminded later, or ignore that version. Your data is never touched.
+
+### Your RomM server and library
+- **Sign in** with a username and password, or a RomM client API token. Credentials are stored encrypted (Windows DPAPI, or an owner-only key file on Linux).
+- **Accounts:** several users, or several servers, on one computer. Start-up shows **Who's playing?**; each account has its own settings, library, play history, stats and saves, while emulators and downloaded games, firmware, soundtracks and covers are shared. Removing an account asks for its own password.
+- **Library sync:** platforms, games, covers and metadata are synced and saved to disk, so browsing works offline.
+  - **(new) Background sync:** a turning sign beside your name shows it is syncing; nothing covers the screen, and a click on it stops it.
+  - **(new) Collections** load again (the sign-in was missing a permission), and when part of a sync fails the app says why instead of showing an empty list.
+- **Browsing:** platforms grouped by manufacturer with a colour of their own, a **Continue playing** row, game rows with cover, regions, size and download state, other versions of a game ("Play version…"), and games that RomM files as saves are hidden.
+- **Search:** an on-screen keyboard with live matches on a controller; type-ahead on a keyboard.
+- **Soundtracks:** a game's soundtrack from the server streams while it downloads, plays while you browse, and can be saved for offline. Autoplay can be switched off.
+- **Download ahead:** fetch an emulator, a core or a game before you want to play it.
+
+### Playing games
+- Pick a game and press **A**: the emulator (if missing) and the game are downloaded, firmware the server holds is fetched, and the game starts. Cached games start with no network.
+- **Now playing screen:** cover, emulator, session clock, total and last play time, and live stages through to sending your saves. Close the game in the emulator, press **Stop game**, or hold **Back + Start** (Share + Options on a PlayStation pad).
+- **Saves sync with your server**, per game and per emulator: memory cards, battery saves, save folders and, where the emulator allows it, **resume points**. Versions are kept, and one account's progress is never uploaded to another's server.
+- **Resume points** (stop mid-game, carry on later) are on for RetroArch, DuckStation and PCSX2, per platform or per game.
+- **Game progress** (status, completion, rating) is set from the game's options and synced to the server.
+- **Discord status** (off by default) shows the game, the platform and the emulator, without repeating the platform.
+- **PSP extra content:** DLC held on the server in a game's `dlc` folder is installed into PPSSPP. **PS3 game updates** can be looked up, downloaded from Sony (or from your server's `update` folder), checked and installed into RPCS3.
+
+### Supported emulators
+Installed and configured automatically, each inside its own folder. Every one has been played with a real pad on Windows (an 8BitDo, and a DualShock 4 for all but melonDS; see `docs/CONTROLLERS.md`).
+
+| Platforms | Emulator | Saves sync | Resume points |
+|---|---|---|---|
+| NES, SNES, N64, Game Boy / Color / Advance, Mega Drive, Master System, Game Gear, Mega CD, 32X, Saturn, Dreamcast, Atari, Lynx, Jaguar, PC Engine, Neo Geo, arcade, 3DO, WonderSwan and more | RetroArch + libretro cores | Yes | Yes |
+| PlayStation | DuckStation | Yes | Yes |
+| PlayStation 2 | PCSX2 | Yes | Yes |
+| PlayStation 3 | RPCS3 | Yes (by title ID) | No |
+| PSP | PPSSPP | Yes | No |
+| GameCube, Wii | Dolphin (Wii Remote + Nunchuk on your pad; pointer by right stick or motion) | Yes | No |
+| Wii U | **(new)** Cemu | Yes | No (Cemu has no save states) |
+| DS | melonDS | Yes | No |
+| 3DS | Azahar | Yes | No (Azahar advises against save states) |
+| Xbox | xemu | Yes | No |
+| Xbox 360 | Xenia Canary | Yes | No |
+
+Nintendo Switch is intentionally not included.
+
+### Emulator setup, options and updates
+- **Choose the emulator** for a whole platform or a single game, from the ones that can really play it (for example Mega Drive on Genesis Plus GX, PicoDrive or BlastEm). A warning appears before you switch away from a game that has progress.
+- **Options:** common settings for every emulator as simple lists (resolution, aspect ratio, graphics API, vsync and so on), per platform or per game, with the default shown. The app writes them into the emulator's settings and puts the emulator's default back when you stop choosing one. Plus **extra arguments** for anything else.
+  - **(new)** Cemu: graphics API, vsync, upscaling filter, volume, downscale filter, frame-rate overlay and Wii U language. xemu: **graphics renderer (OpenGL or Vulkan)**. melonDS: DS name, language, colour and birthday.
+- **(new) Emulator updates:** the app looks for newer emulators and RetroArch cores at start-up (a "Checking emulators" sign shows), from **Menu → Check for emulator updates**, and from a platform's options. Tick what to update and they download side by side; settings and saves are kept.
+- **(new)** The emulators' own "an update is available" boxes are switched off, so only the app asks.
+- **(new) Cemu (Wii U)** gets its keys from your server, a controller profile for the pad you hold, sound on the default device, rumble, and Discord presence off so it does not clash with the app's own.
 
 ### Controllers
-- A **Controller** screen for every platform (a platform's Options): the console's own controller on one side, your pad's buttons on the other, drawn the way they are printed on your pad (Xbox, PlayStation or Nintendo style). Change any control; your choices are kept for that model of pad. If your pad is labelled the wrong way, a **Button style** row sets it to Xbox, PlayStation or Nintendo.
-- A **Controller test** in the menu: press every button and move every stick on any connected device and see that each one registers.
-- Pads the system does not know are named and laid out from a built-in controller list, and given to the emulators too.
-- Emulators are set up for the pad you are holding. Your choices carry into RetroArch, RPCS3, xemu, PPSSPP, melonDS, Dolphin, DuckStation, PCSX2, Azahar, Xenia and Cemu.
-
-### Emulators
-- **Cemu (Wii U)** now gets the keys from your server, a controller profile for the pad in use, sound on the default device, rumble, and a few options.
-- **Emulator updates:** the app looks for newer emulators and RetroArch cores at start-up (a "Checking emulators" sign shows in the top bar), from the menu, and from a platform's options. Choose which to update and they download side by side. Your settings and saves are kept. The emulators' own "update available" boxes are switched off.
-- melonDS: its joystick number, your name as the DS name, and language, colour and birthday options.
-- The Discord status names the emulator without repeating the platform.
-
-### Library and sync
-- The library **syncs in the background**: a turning sign beside your name, nothing covering the screen, and a click on it stops it.
-- **Collections load again** (the sign-in was missing a permission), and if part of a sync fails the app now says why.
-- The playing screen draws the quit buttons as your pad's buttons.
+- **Hints follow your pad:** the footer shows Xbox, PlayStation or Nintendo button names for whatever you used last.
+- **(new) Controller screen** for every platform (platform options → **Controller**): the console's own controller on one side, your pad's button for each control on the other. Change any control by pressing the button you want, or step through choices; each pad keeps its own choices per platform. Used by RetroArch, DuckStation, PCSX2, RPCS3, Dolphin, Azahar, melonDS, xemu, PPSSPP, Xenia and Cemu.
+- **(new) Button style** row: if a pad is labelled the wrong way, set it to Xbox, PlayStation or Nintendo yourself.
+- **(new) Controller test** (main menu): press every button and move every stick and see each one register, with the pad's identity and raw inputs. Can be sent as a problem report.
+- **(new) Unknown pads:** a pad the system does not recognise is named and laid out from a built-in controller database, and given to the emulators too.
+- **(new)** Emulators are set up for the pad in use, not a default: pad profiles for Cemu, RetroArch, RPCS3, xemu, PPSSPP, melonDS, Xenia and the rest.
 
 ### Feedback and reports
-- **Report a problem** is a short step-by-step form, and every report gets a short reference (like ABCD-EFGH). You see exactly what is sent first, and nothing is sent unless you choose to.
-- Reports go to the project's own service by default; set ReportsUrl to "off" to turn reporting off.
+- **(new) Report a problem** is a short step-by-step form: pick the area, a title, how to make it happen, an optional email, then **review exactly what will be sent**. Every report gets a short reference (like `K7QM-2XDF`).
+- **Send feedback**, and a **Send error report** button on failure dialogs. Nothing is sent unless you choose it; server addresses, user names, computer and folder names are removed first, and your library and saves are never included.
+- Reports go to the project's own service by default; set `ReportsUrl` to `"off"` to remove the options.
 
 ### Website
-- A new site with Features, Platforms, Getting started and Download pages, using real screenshots.
+- **(new)** A new site with Features, Platforms, Getting started and Download pages, real screenshots, and light and dark themes: https://romm-client.ijacks.co.uk
 
 ### A note about Linux
 The Linux version is built and runs, but it has had far less testing than Windows. The controller setup in particular has only been tried on Windows, with Xbox-style and PlayStation pads. Games have been played with a pad in RetroArch, RPCS3, xemu, PPSSPP, melonDS, Dolphin, DuckStation, PCSX2, Xenia, Azahar and Cemu. If you try any of it on Linux, please tell us how it goes from Menu → Send feedback.
+
+### Known issues
+- **Steam running with a PlayStation pad (Windows):** Steam Input can make sticks and triggers laggy or stuck in emulators. Turn off *Enable Steam Input for PlayStation Controllers* in Steam's controller settings, or quit Steam before playing. See the README for details.
+- **Azahar (3DS)** will not open its window while a Bluetooth Nintendo pad (an N64 pad was seen) is connected: switch that pad off before starting a 3DS game.
+- Azahar's sticks can be swapped but not changed one direction at a time; xemu cannot move a stick or trigger to another axis; melonDS cannot bind triggers or sticks as DS buttons.
+- PPSSPP controls are not set up on Linux, nor for a pad that is neither Xbox-style nor PlayStation.
 
 **Full Changelog**: https://github.com/stevejackson80/RomM-Client/compare/v0.8.3...v1.0.1
