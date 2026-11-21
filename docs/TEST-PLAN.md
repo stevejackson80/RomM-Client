@@ -82,11 +82,11 @@ Details, right-click the emulator's process → *Properties* does not show it; u
 If any of these fail, stop and report before going further.
 
 - [x] 1.1 The app starts, shows the library, no error dialog.
-- [x] 1.2 Menu (Start / F10) → *Sync library* works and the "last synced" time updates. While it runs a turning icon and *Syncing* show at the top, left of your account (no message covers the screen, and you can browse meanwhile); clicking it asks *Stop syncing?*. With an empty library the pages say *Syncing your library…*. A failed sync you asked for shows *Sync failed* (the icon is already gone); a failed start-up sync is silent.
+- [x] 1.2 Library → *Sync library* works and the "last synced" time updates. While it runs a turning icon and *Syncing* show at the top, left of your account (no message covers the screen, and you can browse meanwhile); clicking it asks *Stop syncing?*. With an empty library the pages say *Syncing your library…*. A failed sync you asked for shows *Sync failed* (the icon is already gone); a failed start-up sync is silent.
 - [x] 1.3 Open a platform, open a game, the page shows cover, details and the soundtrack button if it has one.
 - [x] 1.4 Search (X / F3) finds a game by typing; the on-screen keyboard works with a controller.
 - [x] 1.5 Start a RetroArch game (an already-installed one): the Playing dialog appears (section 2), the game runs, closing it returns to the app.
-- [x] 1.6 Quit from the menu asks "Quit or Stay" and quits.
+- [x] 1.6 About → **Quit** asks "Quit or Stay" and quits.
 - [x] 1.7 **Pointer and controller:** rest the mouse pointer on a button or menu row, then use only the controller. The pointer disappears as soon as you press a controller button; the highlight still moves between buttons/rows (menus, dialogs, the on-screen keyboard), including the one under the resting pointer. Moving the mouse brings the pointer back and the highlight follows it; a tiny nudge does not.
 
 ---
@@ -121,7 +121,7 @@ If any of these fail, stop and report before going further.
 
 ## 3. Choosing the emulator
 
-**What is offered** (Y / F4 / Triangle on a platform → *Emulator*, and on a game → *Emulator*)
+**What is offered** (Y / F4 / Triangle on a platform opens its manager page, *Emulators that can play it*; on a game → *Emulator*)
 - [x] 3.1 Mega Drive: *Genesis Plus GX* (marked default), *PicoDrive*, *BlastEm*, all as `RetroArch · <core>`.
 - [x] 3.2 Master System, Game Gear, Sega CD: Genesis Plus GX and PicoDrive only. Sega 32X: PicoDrive only.
 - [x] 3.3 Wii and GameCube: only Dolphin. PlayStation: only DuckStation. PlayStation 2: only PCSX2. DS: only melonDS.
@@ -129,7 +129,7 @@ If any of these fail, stop and report before going further.
 - [x] 3.5 The list never contains an emulator that can't play that system.
 
 **Platform and game levels**
-- [x] 3.6 On a platform: choose PicoDrive. The Platforms page row shows `RetroArch · PicoDrive`. A game on it shows `RetroArch · PicoDrive · from the platform`.
+- [x] 3.6 On a platform's manager page: choose PicoDrive → *Use for <platform>* (the page marks it *In use*). The Platforms page row shows `RetroArch · PicoDrive`. A game on it shows `RetroArch · PicoDrive · from the platform`.
 - [x] 3.7 On one game: choose BlastEm. Its row shows `… · this game`; another game on the platform still follows the platform.
 - [x] 3.8 In the game's list the first entry is `Same as the platform (<name>)`; choosing it removes the game's own choice.
 - [x] 3.9 Play each of the three cores on one Mega Drive game. Each really starts (core downloads the first time, after asking). The core's name appears in the Playing dialog's emulator line.
@@ -154,7 +154,7 @@ If any of these fail, stop and report before going further.
 
 ## 4. Emulator options and text arguments
 
-**Where:** Y / F4 / Triangle on a platform (applies to every game there) or on a game (that game only) → **Emulator options** and **Extra arguments**.
+**Where:** Y / F4 / Triangle on a platform (its manager page; applies to every game there) or on a game (that game only) → **Emulator options** and **Extra arguments**.
 
 **The screens**
 - [x] 4.1 *Emulator options* lists the emulator's options, each with a value. An untouched option reads `Default: <value>` (for example `Default: 1x (native)`), or plain `Default` when the default isn't known (Dolphin's graphics backend and anisotropic filtering, PCSX2 and DuckStation fast boot).
@@ -235,7 +235,7 @@ Use the game that ran badly.
 
 **Library, music, misc**
 - [ ] 6.15 Soundtracks: select a game with one, it plays; moving away stops it; R2/RT/F6 pauses.
-- [ ] 6.16 Fullscreen toggle (F11 / menu) and *Autoplay soundtracks* toggle persist after a restart.
+- [ ] 6.16 Fullscreen toggle (F11, or Settings → *Fullscreen*) and Settings → *Autoplay soundtracks* persist after a restart.
 - [ ] 6.17 Server settings: change URL/user and reconnect; a wrong password shows "Connection failed" and keeps the old settings.
 
 ---
@@ -273,7 +273,7 @@ You can only test the update flow once there is a release newer than the one ins
 - [ ] 8.9 `"CheckForUpdates": false` in `settings.json` stops the start-up check.
 
 **Installing**
-- [ ] 8.10 **Download and install** (Normal install): progress shows the download, the app closes, the installer upgrades in place silently, and the **new version starts by itself**. Menu shows *Version 0.5.0*. Your settings, library and games are intact.
+- [ ] 8.10 **Download and install** (Normal install): progress shows the download, the app closes, the installer upgrades in place silently, and the **new version starts by itself**. About shows *Version 0.5.0*. Your settings, library and games are intact.
 - [ ] 8.11 Repeat from a **Portable** install of v0.4.0: it upgrades in the same folder, stays portable (no `installed.marker`), keeps its `data` folder.
 - [ ] 8.12 Tamper test (optional): edit the downloaded file's expected checksum is not possible from the UI, so instead block `github.com` mid-download and confirm "Update failed" appears and the app keeps working.
 - [ ] 8.13 After a release, `releases.json` exists in the RomM-Client-Releases repository (the *Update list* job in the release run, or run the *Update list* workflow by hand) and lists the recent releases. **Check for updates** then works without touching GitHub's API (a request to `https://api.github.com/rate_limit` before and after shows the same remaining count). If GitHub's limit has been used up and the file is missing, the message says GitHub is limiting checks and when to try again, not that the releases page could not be reached.
@@ -335,7 +335,7 @@ at your own profile card.
 - [ ] 12.1 Home: move the highlight onto a game that has a soundtrack (♪ in its list): after about half a second its music plays and the footer shows it. Scrolling past quickly stays silent. Moving to a game without one stops it. Switching to another page, or opening a game list, stops it. With **Autoplay soundtracks** off nothing plays by itself.
 - [ ] 12.2 Platforms: the platforms are under headings by manufacturer (Nintendo, Sega, Sony...), alphabetical, with **Other** last if any platform has none; inside a heading the oldest console comes first (NES, SNES, N64...). Each heading says how many platforms it holds.
 - [ ] 12.3 Arrow keys / stick: left and right step through the platforms (over the next heading too); up and down go to the tile above or below, including the first tile of the next heading; up from the first row reaches the top bar. The page scrolls so the heading of a group is visible when its first platform is highlighted. A mouse click opens the platform's games.
-- [ ] 12.4 A platform with no emulator installed says in the right-hand panel that it can be downloaded from Options. Options → **Download <emulator>** (with its size) asks first; **Download** shows progress and can be cancelled; when done the panel says *Plays with ...* and a first game starts without installing anything. For RetroArch platforms it installs RetroArch and that platform's core (try a second platform: only its core is downloaded).
+- [ ] 12.4 A platform with no emulator installed says in the right-hand panel that it can be downloaded from Options. Options opens the platform's manager page; the emulator → **Install** (with its size) asks first; **Install** shows progress and can be cancelled; when done the panel says *Plays with ...* and a first game starts without installing anything. For RetroArch platforms it installs RetroArch and that platform's core (try a second platform: only its core is downloaded).
 - [ ] 12.5 If the download fails (unplug the network), the message says why and nothing is left half-installed (a later retry works). The row disappears once the emulator is installed.
 - [ ] 12.7 After an emulator download the box says a game still has to be downloaded first (it no longer says games can start straight away). With RetroArch already installed and only a core missing, the row, the question and the *Emulator required* box say **a few MB**, not ~200 MB, and only the core is downloaded. A long platform note in the right-hand panel wraps instead of being cut off.
 - [ ] 12.8 Game list detail panel: a game that is not downloaded shows a **Not downloaded** chip (a downloaded one **✓ Downloaded**). A long description shows up to about seven lines and **Read the full description ›** under it. With a controller or keyboard, **Right** from the list lights the link up (Left, Up, Down or Back put the highlight back on the list); **Accept** while it is lit opens the whole text in a scrollable box (Accept anywhere else still plays). A mouse click on the link or the text does the same. It is not in the Options menu.
@@ -369,7 +369,7 @@ Needs a PSP game folder on the RomM server with a `dlc` subfolder holding the pa
 
 By default reports go to `https://api-romm-client.ijacks.co.uk`, which needs the service deployed. To try it against a local service (for example `dotnet run --project src/RommClient.AppHost`) set `"ReportsUrl": "http://localhost:5080"` in `app.json`. `"ReportsUrl": "off"` removes these options.
 
-- [ ] 15.1 With `"ReportsUrl": "off"`, the menu has no **Send feedback** or **Report a problem**, and a failure dialog has only **OK**. Without it (or with an address) the menu has both and a failure dialog also has **Send error report**. An `http` address that isn't this computer is treated as off.
+- [ ] 15.1 With `"ReportsUrl": "off"`, the About page has no **Send feedback** or **Report a problem**, and a failure dialog has only **OK**. Without it (or with an address) the About page has both and a failure dialog also has **Send error report**. An `http` address that isn't this computer is treated as off.
 - [ ] 15.2 About → **Send feedback**: pick a rating (or *No rating*), type a message, choose whether to add an email address, and the review lists the rating, message, version and system. **Cancel** or closing it sends nothing; **Send** shows *Sent* with a reference. The report is in the `reports` table.
 - [ ] 15.3 About → **Report a problem** runs five steps, each titled "Step n of 5": the area (choosing *An emulator* adds a list of emulators), a title of at most 60 characters (a counter shows; empty is refused), the steps to repeat it over several lines (the *New line* key; empty is allowed), an optional email address (a bad one is refused), then the review. Back (B / Esc) goes to the step before; backing out of step 1 or choosing **Cancel** sends nothing. The review lists the area, emulator, steps and the logs and details: your controller (name, UID, USB ids, SDL mapping), the emulator's last output and log files, and what the app has been doing; it says an issue is also opened in the private tracker and that the email is not put in it. After **Send** it says *Sent* with a reference like `K7QM-2XDF`, and the row is in the database with that reference and `Forward = 1` (waiting), or `2` with an issue number once a GitHub token is set; the GitHub issue quotes the same reference and lists the area, emulator and platform.
 - [ ] 15.4 Cause a failure (for example `retroarch.exe` renamed so a game fails, or an unreachable server) and choose **Send error report**: the same steps start with the title, area, emulator and platform filled in (4 steps), and the review shows what the app showed with your server address, user name and folders replaced by `[server]`, `[user]` and `~`. Closing sends nothing.
@@ -381,14 +381,61 @@ By default reports go to `https://api-romm-client.ijacks.co.uk`, which needs the
 
 Needs a few emulators installed. To make one look old without waiting for a release, set the date it was installed back: delete its line in `emulators/installed.txt`, and set its folder's *Created* date to last month.
 
-- [ ] 16.1 At start-up (with `"CheckForUpdates": true`), a turning sign reading **Checking emulators** shows beside the account while the check runs, and nothing covers the screen. Hover shows "Checking emulators. Click to stop."; clicking it asks, and **Stop** ends the check without changing anything.
+- [ ] 16.1 At start-up (with `"CheckForUpdates": true`, and not within a week of the last check: see 21.3), a turning sign reading **Checking emulators** shows beside the account while the check runs, and nothing covers the screen. Hover shows "Checking emulators. Click to stop."; clicking it asks, and **Stop** ends the check without changing anything.
 - [ ] 16.2 When something is newer, a screen **Emulator updates are available** lists each (name, version, date), all ticked. Accept ticks or unticks a row; Options ticks or unticks all; the button says *Update all*, *Update 2*, and so on, and does nothing with nothing ticked. **Not now** (or Back) changes nothing and the same check next start offers it again.
 - [ ] 16.3 **Update** downloads the ticked ones side by side, each line with its own bar; Back stops them and the screen says which were stopped. When done each line says *Updated* or why it could not be, and one failing does not stop the others. The emulator starts afterwards with its settings, saves and BIOS as they were.
 - [ ] 16.4 Emulators → **Check for emulator updates** shows a progress box, then either the same screen, "Emulators are up to date", or "Couldn't check for updates" when offline.
-- [ ] 16.5 A platform's **Options** has **Check for emulator update** only when its emulator is installed. With a newer one it asks (*Download and install* / *Not now*), then installs with the same progress box as a first install, and says **Emulator updated**. For a RetroArch platform the core is checked too.
+- [ ] 16.5 On a platform's manager page (Options), an installed emulator or core has **Check for an update**; a not installed one does not. With a newer one it asks (*Download and install* / *Not now*), then installs with the same progress box as a first install, and says **Emulator updated**. It checks only the one you chose: a RetroArch core by itself, named in the box (*Gambatte is the newest build*), not RetroArch as well.
 - [ ] 16.6 RetroArch cores update too: with a newer core, the list names it (*RetroArch core: gambatte*) and updating replaces only that core.
 - [ ] 16.7 While a game is running the checks say "A game is running" and change nothing.
 - [ ] 16.8 The emulators no longer ask about updates themselves: DuckStation, PCSX2, Dolphin, RPCS3, Azahar, xemu, PPSSPP and Cemu show no "update available" box at start (melonDS, Xenia and RetroArch do not check by themselves).
+
+## 17. The top-bar pages (these replaced the main menu)
+
+- [ ] 17.1 The bar reads Home, Platforms, Collections, Search, Library, Emulators, Settings, About. LB / RB (PgUp / PgDn) walk through all eight and round again. There is **no Menu button** on the bar and **no Menu hint** along the bottom, and Start / F10 does nothing on a page (it is still *Done* on the on-screen keyboard).
+- [ ] 17.2 In a window narrower than about 1700 px only the page you are on keeps its name (the others are icons with a tooltip), so the *Syncing* / *Checking emulators* sign and your account are never hidden behind the tabs. Widen it: all names return.
+- [ ] 17.3 **Library:** *Sync library* shows "Last: <date time>" (or "Not synced yet") and syncs; *Accounts* names the account and server and opens the list; *Server settings* opens the connection screen.
+- [ ] 17.4 **Emulators:** *Check for emulator updates* and *Controller test* work as before. Below, every emulator the system can run shows *Installed* (RetroArch also "N cores") or *Not installed*.
+- [ ] 17.5 Open **RetroArch**: the frontend and every core, each *Installed · <date>* or *Not installed · a few MB* (or the size of the cores archive). Open an installed core: *Check for an update* names that core only, and *Remove* asks, then takes just that core off (RetroArch and the other cores stay).
+- [ ] 17.6 Open any other emulator: *Install* (asks, shows its size) when missing; *Check for an update* and *Remove* when installed. *Remove* says saves and resume points are kept, deletes its folder, and refuses with "A game is running" while one runs.
+- [ ] 17.7 **Settings:** *Fullscreen* and *Autoplay soundtracks* toggle; under **For <account>**, *Discord status* (On / Off / Not set up) and *Button style* (see 20). Settings are per account where marked.
+- [ ] 17.8 **About:** *Check for updates* shows the version; *Send feedback* and *Report a problem* are missing with `"ReportsUrl": "off"`; *Quit* asks. Up from the first row of any page reaches the tab bar; Back (B / Esc) on a page returns to Home.
+- [ ] 17.9 Pointer: on every new page the highlight follows a moving mouse, a click does the row, and the pointer is hidden while a controller is in use.
+
+## 18. The platform manager (Y / F4 / Triangle on a platform)
+
+- [ ] 18.1 It opens a page titled "<Platform> · emulators". At the top: *Resume points*, *Controls*, *Emulator options* and *Extra arguments* (the last two only when the emulator in use has them), each with its value. Below, **Emulators that can play it**: every emulator and RetroArch core, the default marked, the one in use ticked, each showing *In use · Installed · <date>*, *Installed · <date>*, or *Not installed · <size>*.
+- [ ] 18.2 Choose one: the menu offers *Use for <platform>* (not for the one in use), *Install* (when missing) or *Check for an update* and *Remove* (when installed). *Use for* warns first when games on the platform have been played, and starts on **Cancel**.
+- [ ] 18.3 *Install* asks with the size, shows progress, and the row then reads *Installed*. For a RetroArch core when RetroArch is already there only the core is added (a few MB if the cores archive is kept; about 230 MB the first time).
+- [ ] 18.4 *Remove* of a core leaves RetroArch; *Remove* of the emulator deletes its folder. Saves, states and resume points are untouched: install it again and the progress is back.
+- [ ] 18.5 Back returns to the Platforms page, whose panel now says *Plays with ...* or *Needs ...* to match.
+- [ ] 18.6 A platform nothing can play shows "No emulator for this system on this computer".
+
+## 19. Controls: the emulator's own, or Custom
+
+- [ ] 19.1 On a platform you have never set up, *Controls* reads **Emulator's own**. Choosing it opens a menu: *Emulator's own (default)* and *Custom* (ticked as current), with a line explaining each.
+- [ ] 19.2 The first game started on that platform shows a **Controls** note (it names the emulator and platform, says to check the emulator's own input settings, or choose Custom in this platform's options). OK starts the game. The note does not come again for that platform, nor for a platform set to Custom, nor for an emulator the app sets no controls up for.
+- [ ] 19.3 With **Emulator's own** the app writes nothing about the pad. RetroArch: `retroarch.cfg` has no `input_player1_` lines and `input_autodetect_enable = "true"`, and the pad still works through RetroArch's own detection. A fresh PCSX2, DuckStation or Cemu has no pad bound until you bind one in its own input settings (the note says so).
+- [ ] 19.4 Choose **Custom**: the controller screen opens at once. The game then starts with the pad set up as before (the mapping, remapped controls, toggles). *Controls* reads "Custom · <n> changed" (or "Nothing changed"), and its menu now also offers **Change the controls**.
+- [ ] 19.5 Switch back to **Emulator's own**: RetroArch's `input_player1_` lines are taken out. Other emulators keep the bindings a Custom launch wrote until you change them in the emulator.
+- [ ] 19.6 A platform you had remapped on an earlier release starts as **Custom** (nothing you set up is lost); everything else starts as Emulator's own. The setting is per account and platform and survives a restart.
+
+## 20. Button style
+
+- [ ] 20.1 Settings → *Button style* reads **Automatic** (no pad name). Its menu lists Automatic, Xbox, PlayStation, Nintendo, the current ticked.
+- [ ] 20.2 Choose **Nintendo**: the row reads just *Nintendo*, and every hint, tab arrow, dialog and picture shows Nintendo button names at once. Plug in another pad, press a key or move the mouse: the names do **not** change. The pointer still hides while a pad is in use.
+- [ ] 20.3 Back to **Automatic**: the names follow the pad (or keyboard) you used last again. The choice survives a restart and belongs to the account (another account is unaffected).
+
+## 21. Stable RetroArch, and the weekly emulator check
+
+- [ ] 21.1 A fresh RetroArch install reports `1.22.x` (`retroarch.exe --version`) and works with a Mega Drive game. The first core downloads the cores archive (about 230 MB, kept in `emulators\.cores`); a second core from the same release asks for only "a few MB" and does not download again.
+- [ ] 21.2 An install made from the nightly build (before this release) is offered **one** move to the stable build, with its cores. After updating, RetroArch and its cores are not offered again the next day.
+- [ ] 21.3 The start-up emulator check runs **at most once a week**: after one check, a second start-up inside the week shows no *Checking emulators* sign (set `EmulatorsCheckedAt` in `app.json` back eight days to bring it forward). Starting offline does not use up the week. *Check for emulator updates* on the Emulators page works at any time.
+- [ ] 21.4 RetroArch reads the pad with its SDL2 driver: with a Custom platform a pad works from the first start even with another joystick (vJoy, a flight stick) connected.
+
+## 22. Controller test
+
+- [ ] 22.1 In a window (not fullscreen) move every stick and trigger in the **Controller test**: the dialog stays the same size and does not jump while the values change.
 
 ---
 
