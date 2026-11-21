@@ -390,6 +390,8 @@ extra arguments at the top, and below them every emulator (and RetroArch core) t
 whether it is installed. Choose one to use it for the platform, install it, check it for an update or remove it. Removing keeps your
 saves and resume points; installing it again brings them back.
 
+**Controls** on that page says who sets the controller up for the platform. **Emulator's own** (the default) leaves it to the emulator: you set the controller up in the emulator's own input settings, and the first game on a platform shows a note saying so. **Custom** has RomM Client map your controller automatically and lets you remap each control on the controller screen.
+
 ## Emulator settings and arguments
 
 Each platform and each game can have its own emulator settings, without knowing the emulator's command line. On the Platforms
