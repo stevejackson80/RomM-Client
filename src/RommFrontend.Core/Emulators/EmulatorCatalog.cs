@@ -90,6 +90,9 @@ public static class EmulatorCatalog
         {
             CopyBios(ctx.BiosFiles, Path.Combine(ctx.InstallDir, "system"));
             // BIOS for cores that look in a subfolder (e.g. Dreamcast "dc") is also flattened by name above.
+            // SAME_CDi (Philips CD-i) looks only in system/same_cdi/bios, so its firmware (cdimono1.zip and so on) is copied there too.
+            if (CoreName(ctx) == "same_cdi_libretro")
+                CopyBios(ctx.BiosFiles, Path.Combine(ctx.InstallDir, "system", "same_cdi", "bios"));
             var cfg = new FlatCfg(Path.Combine(ctx.InstallDir, "retroarch.cfg"));
             cfg.Set("video_fullscreen", "true");
             cfg.Set("video_windowed_fullscreen", "true");
