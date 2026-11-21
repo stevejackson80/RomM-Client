@@ -170,12 +170,16 @@ public sealed class PageTests
     });
 
     [Fact]
-    public void The_menu_button_opens_the_settings_page_and_back_returns_home() => Headless.Run(() =>
+    public void There_is_no_menu_button_and_back_from_a_page_returns_home() => Headless.Run(() =>
     {
         var w = Open();
-        w.OnAction(InputAction.Menu);
+        w.OnAction(InputAction.Menu);                       // nothing opens: the menu is gone
         Settle();
         Assert.False(w.HasDialogOpen);
+        Assert.IsType<HomeView>(CurrentPage(w));
+
+        w.ShowTab(MainWindow.SettingsTab);
+        Settle();
         Assert.Contains("Autoplay soundtracks", Texts(w));
         Assert.Contains("Button style", Texts(w));
 

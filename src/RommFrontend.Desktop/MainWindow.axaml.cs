@@ -345,7 +345,6 @@ public partial class MainWindow : Window
             case InputAction.PageLeft: ShowTab(_tab - 1); break;
             case InputAction.PageRight: ShowTab(_tab + 1); break;
             case InputAction.Up: FocusBar(true); break;
-            case InputAction.Menu: ShowTab(SettingsTab); break;
             case InputAction.Back:
                 if (_tab != 0) ShowTab(0); else _ = ConfirmQuitAsync();
                 break;
@@ -359,7 +358,6 @@ public partial class MainWindow : Window
             case InputAction.Left or InputAction.PageLeft: ShowTab(_tab - 1, keepBarFocus: true); break;
             case InputAction.Right or InputAction.PageRight: ShowTab(_tab + 1, keepBarFocus: true); break;
             case InputAction.Down or InputAction.Accept or InputAction.Back: FocusBar(false); break;
-            case InputAction.Menu: ShowTab(SettingsTab); break;
         }
     }
 

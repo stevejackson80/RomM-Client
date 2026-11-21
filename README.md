@@ -381,7 +381,7 @@ its own and is filed on the server as `retroarch-<core>` (for example `retroarch
 Beside Home, Platforms, Collections and Search the bar has **Library** (sync, accounts, server settings), **Emulators** (check for updates,
 the controller test, and every emulator with its install state: install, update or remove it, and for RetroArch each core),
 **Settings** (fullscreen, autoplay, and the settings of your own account: Discord status and Button style) and **About** (app
-updates, feedback, problem reports and Quit). The Menu / Start button opens Settings.
+updates, feedback, problem reports and Quit).
 
 ## The platform manager
 

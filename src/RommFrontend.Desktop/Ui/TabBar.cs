@@ -23,7 +23,7 @@ public sealed class TabBar : Border
         ("Library", "server"),
         ("Emulators", "chip"),
         ("Settings", "menu"),
-        ("About", "status"),
+        ("About", "info"),
     ];
 
     private int _selected;
