@@ -244,7 +244,8 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
             using (var prep = ui.BeginProgress(rom.Title))
             {
                 bios = await services.Cache.EnsureFirmwareAsync(platform, prep, prep.Token);
-                if (req.Emulator.CheckFirmware?.Invoke(bios, services.Emulators.InstallDir(req.Emulator)) is { } problem)
+                if ((req.Emulator.CheckFirmware?.Invoke(bios, services.Emulators.InstallDir(req.Emulator))
+                     ?? (req.Emulator.IsRetroArch ? RetroArchFirmware.Problem(req.PlatformSlug, req.Core ?? PlatformCatalog.DefaultCore(req.PlatformSlug), platform.Title, bios) : null)) is { } problem)
                 {
                     prep.Dispose();
                     await ui.ChoiceAsync($"{req.Emulator.Name} needs more files", problem, "OK"); // before downloading a big game
