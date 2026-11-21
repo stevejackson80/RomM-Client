@@ -237,6 +237,25 @@ public sealed class PageTests : IDisposable
     }
 
     [Fact]
+    public async Task The_platforms_page_says_what_to_add_to_romm_and_has_filters_that_count_every_system()
+    {
+        var html = await Page("/platforms");
+        // What to add and the limits, by name.
+        Assert.Contains("neogeo.zip", html);
+        Assert.Contains("PS3UPDAT.PUP", html);
+        Assert.Contains("cdimono1.zip", html);
+        Assert.Contains("MAME 0.78 / 2003-Plus", html);
+        Assert.Contains("kick34005.A500", html);
+        // The filter buttons, and one row for each of the 54 systems, each marked with what it needs.
+        foreach (var chip in new[] { "all", "none", "optional", "required", "format" })
+            Assert.Contains($"data-chip=\"{chip}\"", html);
+        Assert.Equal(54, System.Text.RegularExpressions.Regex.Matches(html, "data-row ").Count);
+        var counts = new[] { "none", "optional", "required" }.Sum(n => System.Text.RegularExpressions.Regex.Matches(html, $"data-need=\"{n}\"").Count);
+        Assert.Equal(54, counts);
+        Assert.Matches(@"platforms[.\w-]*\.js", await Page("/"));   // the script that makes the buttons and search work (its address carries a fingerprint)
+    }
+
+    [Fact]
     public void The_stylesheet_has_light_and_dark_colours_and_follows_the_device_by_default()
     {
         var css = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "RommClient.Web", "wwwroot", "app.css"));

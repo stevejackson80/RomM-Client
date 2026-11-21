@@ -116,6 +116,7 @@
                 <p>While the game runs, RomM Client shows a calm screen with the game's name, the emulator, and your total play time. When you close the game, your saves are sent back to the server and you are returned to where you were.</p>
                 <ul class="checks">
                     <li>Progress is shown for each step, with a clear message if something needs your attention.</li>
+                    <li>If a game will not start, the message says why when the emulator's log does: for example the exact ROM files an arcade set is missing, or the firmware a system needs.</li>
                     <li>Total play time and last played are kept for every game, per profile.</li>
                     <li>Resume where you left off with RetroArch, DuckStation and PCSX2.</li>
                 </ul>
@@ -131,7 +132,8 @@
                 <p>The first time you play a system, RomM Client downloads the right emulator from its official source and configures it for fullscreen, controller use. BIOS and firmware files come from your RomM server, so there is nothing to hunt for.</p>
                 <p>You are not locked in. Press Options on a platform and its <strong>manager page</strong> opens: every emulator (and RetroArch core) that can play it, with whether it is in use and whether it is installed. Use one for the platform, install it ahead of time, check it for an update, or remove it; removing keeps your saves. Above the list sit that platform's resume points, controls, emulator options and extra arguments.</p>
                 <p>Each emulator also has a short list of settings you can change from a game's options, and the app remembers them.</p>
-                <p><a class="more" href="/platforms">Which emulator plays what &rarr;</a></p>
+                <p>Some systems need a BIOS or firmware file on your RomM server, and a few have rules about the game files (arcade games need a MAME 0.78 set, for example). The platforms page lists exactly what each system needs, and can be filtered to the ones that need nothing at all.</p>
+                <p><a class="more" href="/platforms">Which emulator plays what, and what to add to RomM &rarr;</a></p>
             </div>
             <Shot Name="platform-manager" Alt="The manager page for Sega Mega Drive: its settings above, and the RetroArch cores that can play it below, with Genesis Plus GX in use and installed." Caption="A platform's manager page: its settings, and every emulator that can play it." />
         </div>
@@ -254,7 +256,7 @@
             <div class="split-text">
                 <h2>Feedback and problem reports, on your terms</h2>
                 <p>If something goes wrong, or you just want to say something nice, you can send feedback or report a problem from the About page. You see exactly what will be sent before you choose to send it, and nothing is ever sent automatically.</p>
-                <p><strong>Report a problem</strong> is a short guided form: what it is about (and which emulator, if it is one), a one-line summary, the steps that make it happen, and an email address only if you want a reply. The app can add its log, the emulator's log and details of your controller, and shows you all of it first. When it is sent you get a short reference, such as <code>ABCD-EFGH</code>, to quote if you get in touch.</p>
+                <p><strong>Report a problem</strong> is a short guided form: what it is about (and which emulator or RetroArch core, if it is one), a one-line summary, the steps that make it happen, and an email address only if you want a reply. The app can add its log, the emulator's log and details of your controller, and shows you all of it first. When it is sent you get a short reference, such as <code>ABCD-EFGH</code>, to quote if you get in touch.</p>
                 <p><a class="more" href="/privacy">How reports are handled &rarr;</a></p>
             </div>
             <Shot Name="feedback" Alt="The feedback review screen showing the message and the information that will be sent." Caption="Review exactly what is sent, then choose." />
