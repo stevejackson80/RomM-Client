@@ -24,6 +24,18 @@ public static class PlatformGrouping
         ["tg16"] = "NEC", ["neogeo"] = "SNK",
     };
 
+    // The order within a maker for platforms the server gives no generation (it sends -1 for computers), so each sits with the consoles
+    // of its time: the Amiga (1985) before the Amiga CD32 (generation 5), the Commodore machines in the order they came out.
+    private static readonly Dictionary<string, int> FallbackGeneration = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["amiga"] = 4, ["cpet"] = 1, ["vic-20"] = 2, ["c64"] = 3, ["c-plus-4"] = 3, ["c128"] = 3,
+    };
+
+    /// <summary>The generation the platforms are put in order by: the server's, else the fallback, else last.</summary>
+    private static int GenerationOf(RommPlatform p) =>
+        p.Generation is > 0 ? p.Generation.Value
+        : FallbackGeneration.TryGetValue(PlatformCatalog.Canonical(p.Slug), out var g) ? g : int.MaxValue;
+
     /// <summary>The manufacturer's name: the server's family for the platform, else what the platform is known to be, else <see cref="Other"/>.</summary>
     public static string Manufacturer(RommPlatform p)
     {
@@ -41,7 +53,7 @@ public static class PlatformGrouping
             .OrderBy(g => string.Equals(g.Key, Other, StringComparison.OrdinalIgnoreCase) ? 1 : 0)
             .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
             .Select(g => new PlatformGroup(g.Key, g
-                .OrderBy(p => p.Generation is > 0 ? p.Generation.Value : int.MaxValue)
+                .OrderBy(GenerationOf)
                 .ThenBy(p => p.Title, StringComparer.OrdinalIgnoreCase)
                 .ToList()))
             .ToList();

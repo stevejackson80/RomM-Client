@@ -28,6 +28,16 @@ public class PlatformGroupingTests
     }
 
     [Fact]
+    public void A_computer_the_server_gives_no_generation_sits_with_the_consoles_of_its_time()
+    {
+        var amiga = PlatformGrouping.Group([P("amiga-cd32", "Amiga CD32", "Amiga", 5), P("amiga", "Amiga", "Amiga", -1)]);
+        Assert.Equal(["Amiga", "Amiga CD32"], amiga.Single().Platforms.Select(p => p.Name));
+
+        var commodore = PlatformGrouping.Group([P("c64", "Commodore 64", "Commodore", -1), P("vic-20", "VIC-20", "Commodore", -1), P("cpet", "PET", "Commodore", -1)]);
+        Assert.Equal(["PET", "VIC-20", "Commodore 64"], commodore.Single().Platforms.Select(p => p.Name));
+    }
+
+    [Fact]
     public void Without_a_family_the_platform_is_placed_by_what_it_is_known_to_be()
     {
         Assert.Equal("Nintendo", PlatformGrouping.Manufacturer(P("snes", "Super Nintendo")));
