@@ -59,10 +59,10 @@ internal sealed class EmulatorUpdateFlow(AppServices services, MainWindow ui)
     }
 
     /// <summary>From a platform's options: what plays this platform. A newer one is offered, and installed the way a first install is.</summary>
-    public async Task CheckPlatformAsync(string slug, string title)
+    public async Task CheckPlatformAsync(string slug, string title, EmulatorRequirement? which = null)
     {
         if (_busy) return;
-        if (services.Emulators.GetRequirement(slug) is not { Installed: true } req)
+        if ((which ?? services.Emulators.GetRequirement(slug)) is not { Installed: true } req)
         {
             await ui.ChoiceAsync("Nothing to update", "The emulator for this platform is not installed yet. It is downloaded the first time a game is played.", "OK");
             return;

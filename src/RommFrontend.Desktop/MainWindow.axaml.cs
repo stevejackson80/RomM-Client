@@ -50,7 +50,6 @@ public partial class MainWindow : Window
     [
         new("Change page", Glyph.Move),
         new("Open", Glyph.Confirm),
-        new("Menu", Glyph.Menu),
     ];
 
     /// <summary>For the designer and tests that build their own window.</summary>
@@ -69,7 +68,6 @@ public partial class MainWindow : Window
         Soundtrack.Changed += UpdateNowPlaying;
         NowPlaying.PointerReleased += (_, _) => Soundtrack.TogglePause();
         Tabs.PageClicked += i => { if (_dialogs.Count == 0 && _stack.Count <= 1) ShowTab(i); };
-        Tabs.MenuClicked += () => { if (_dialogs.Count == 0) _ = ShowMainMenuAsync(); };
         Tabs.SyncClicked += () => _ = StopSyncAsync();
         Tabs.AccountClicked +=() => { if (_dialogs.Count == 0 && _stack.Count <= 1) _ = new AccountsMenu(_svc, this).ShowAsync(); };
         _profileChanged = () => Avalonia.Threading.Dispatcher.UIThread.Post(UpdateAccountChip);
@@ -260,6 +258,10 @@ public partial class MainWindow : Window
             new PlatformsView(_svc, this),
             new CollectionsView(_svc, this),
             NewSearchPage(),
+            NewLibraryPage(),
+            NewEmulatorsPage(),
+            NewSettingsPage(),
+            NewAboutPage(),
         ];
     }
 
@@ -333,7 +335,7 @@ public partial class MainWindow : Window
             case InputAction.PageLeft: ShowTab(_tab - 1); break;
             case InputAction.PageRight: ShowTab(_tab + 1); break;
             case InputAction.Up: FocusBar(true); break;
-            case InputAction.Menu: _ = ShowMainMenuAsync(); break;
+            case InputAction.Menu: ShowTab(SettingsTab); break;
             case InputAction.Back:
                 if (_tab != 0) ShowTab(0); else _ = ConfirmQuitAsync();
                 break;
@@ -347,7 +349,7 @@ public partial class MainWindow : Window
             case InputAction.Left or InputAction.PageLeft: ShowTab(_tab - 1, keepBarFocus: true); break;
             case InputAction.Right or InputAction.PageRight: ShowTab(_tab + 1, keepBarFocus: true); break;
             case InputAction.Down or InputAction.Accept or InputAction.Back: FocusBar(false); break;
-            case InputAction.Menu: _ = ShowMainMenuAsync(); break;
+            case InputAction.Menu: ShowTab(SettingsTab); break;
         }
     }
 
@@ -736,68 +738,6 @@ public partial class MainWindow : Window
             foreach (var item in items) _stack.Push(item);
             if (_stack.Count == 1) Show(fresh);
         }
-    }
-
-    private bool _menuOpen;
-
-    /// <summary>The main menu: a vertical panel of actions. Quitting asks its own short confirmation.</summary>
-    public async Task ShowMainMenuAsync()
-    {
-        if (_menuOpen) return;
-        _menuOpen = true;
-        try
-        {
-            var snap = _svc.Library.Current;
-            var server = Uri.TryCreate(_svc.Settings.ServerUrl, UriKind.Absolute, out var u) ? u.Host : _svc.Settings.ServerUrl;
-            var items = new List<MenuEntry>
-            {
-                new("sync", "Sync library", snap is null ? "Not synced yet" : $"Last: {snap.SyncedAt.LocalDateTime:d MMM HH:mm}"),
-                new("user", "Accounts", _svc.ActiveAccount is { } who ? $"{who.Label} · {who.Host}" : server),
-                new("server", "Server settings", server),
-                new("fullscreen", "Fullscreen", WindowState == WindowState.FullScreen ? "On" : "Off"),
-                new("music", "Autoplay soundtracks", _svc.Settings.AutoplaySoundtrack ? "On" : "Off"),
-                new("user", "Discord status", !_svc.Presence.IsAvailable ? "Not set up" : _svc.Settings.DiscordPresence ? "On" : "Off"),
-                new("download", "Check for updates", "Version " + Core.Updates.UpdateService.CurrentVersion),
-                new("download", "Check for emulator updates", "Newer emulators and cores"),
-            };
-            // Only when the app knows where to send them: nothing is sent unless the player asks, and they review it first.
-            var controllerRow = items.Count;
-            items.Add(new("platforms", "Controller test", "Check a controller, report a problem"));
-            var feedbackRow = -1;
-            var problemRow = -1;
-            if (_svc.Reports.IsAvailable)
-            {
-                feedbackRow = items.Count;
-                items.Add(new("status", "Send feedback", "Tell us what you think"));
-                problemRow = items.Count;
-                items.Add(new("flag", "Report a problem", "You see what is sent first"));
-            }
-            var quitRow = items.Count;
-            items.Add(new("power", "Quit", null, Danger: true));
-            var pick = await ShowMenuAsync("Menu", items, null);
-
-            switch (pick)
-            {
-                case 0: await SyncAsync(silentOnFailure: false); break;
-                case 1: await new AccountsMenu(_svc, this).ShowAsync(); break;
-                case 2: Navigate(new SetupView(_svc, this)); break;
-                case 3: ToggleFullscreen(); break;
-                case 4:
-                    _svc.Settings.AutoplaySoundtrack = !_svc.Settings.AutoplaySoundtrack;
-                    _svc.SaveSettings();
-                    break;
-                case 5: await ToggleDiscordAsync(); break;
-                case 6: await Updates.CheckAsync(askedByUser: true); break;
-                case 7: await EmulatorUpdates.CheckAllAsync(); break;
-                case >= 0:   // (-1 is Back: nothing to do; the rows that may be missing are -1 too, so they are checked for)
-                    if (pick == controllerRow) await new ControllerTestFlow(_svc, this, Joysticks).RunAsync();
-                    else if (feedbackRow >= 0 && pick == feedbackRow) await new ReportingFlow(_svc, this).FeedbackAsync();
-                    else if (problemRow >= 0 && pick == problemRow) await new ReportingFlow(_svc, this).ProblemAsync();
-                    else if (pick == quitRow) await ConfirmQuitAsync();
-                    break;
-            }
-        }
-        finally { _menuOpen = false; }
     }
 
     /// <summary>Turns the Discord status ("Playing <game> on <emulator>") on or off for this account.</summary>

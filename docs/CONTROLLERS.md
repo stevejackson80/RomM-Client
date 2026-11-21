@@ -63,7 +63,7 @@ rules are our own knowledge: add a line when a pad is wrong, or the player sets 
 the other 8BitDo Ultimates are Nintendo-labelled. The app's button hints (Confirm, Back...) use the same three styles. Pads are named from the controller database
 when it knows them exactly (so "8BitDo Ultimate", not "XInput Controller #1").
 
-The main menu's **Controller test** is separate. It records a whole pad (identity by SDL GUID and name, every gamepad control, raw
+The Emulators page's **Controller test** is separate. It records a whole pad (identity by SDL GUID and name, every gamepad control, raw
 button, axis and hat seen) and sends that with a description as a problem report, so an unknown or misbehaving pad can be worked out from
 the report. It also looks the pad up in the built-in controller database (SDL_GameControllerDB, zlib licence, a snapshot in
 `src/RommFrontend.Core/Controllers/Data`; refresh it with `tools/update-controller-db.ps1`): the name, and which controls the pad has, so

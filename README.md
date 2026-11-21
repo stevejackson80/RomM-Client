@@ -30,7 +30,7 @@ install and no root, so it also works on SteamOS, where the system folders are r
 saves, emulators) is kept in `~/.local/share/RomM-Client`; to keep it somewhere else, set `ROMM_DATA_DIR` before starting it.
 Use a tool such as AppImageLauncher, or the file manager, to add it to your menu.
 
-**A note about Linux:** it is built and runs, but it has had far less testing than Windows. The controller setup (the controller screen, the controller test and what each emulator is given for your pad) has only been tried on Windows, with Xbox-style and PlayStation pads. Please report what you find (menu → Send feedback).
+**A note about Linux:** it is built and runs, but it has had far less testing than Windows. The controller setup (the controller screen, the controller test and what each emulator is given for your pad) has only been tried on Windows, with Xbox-style and PlayStation pads. Please report what you find (About → Send feedback).
 
 On a Steam Deck, in desktop mode, right-click the AppImage (or its menu entry) and choose **Add to Steam** to start it from
 Game Mode.
@@ -41,7 +41,7 @@ AppImage) left `installed.marker` beside the program; otherwise a `data` folder 
 ### Updates
 
 The app looks for a newer version in the [releases repository](https://github.com/stevejackson80/RomM-Client-Releases) when it
-starts (in the background) and whenever you choose **Menu → Check for updates**. When one is available you see what it brings
+starts (in the background) and whenever you choose **About → Check for updates**. When one is available you see what it brings
 and can choose:
 
 - **Download and install**: the file is downloaded, checked against the release's `SHA256SUMS.txt`, and installed. On Windows
@@ -123,7 +123,7 @@ setting as the game list); moving on, or leaving the page, stops it.
 
 ## Accounts
 
-Menu → **Accounts** lists the users on RomM servers saved on this computer: switch to one, **Add account** (another user, or
+Library → **Accounts** lists the users on RomM servers saved on this computer: switch to one, **Add account** (another user, or
 another server) or remove one. Removing an account asks for that account's own password (or API token, for an account that signs in
 with one), so only its owner can remove it: three wrong tries and it stays. (This is a check in the app, for people who share a
 computer; anyone who can open the app's data folder can still delete files by hand.) Starting the app always shows **Who's playing?** first, with one big picture per account (the one used
@@ -140,7 +140,7 @@ another's server. Window mode and update choices are the same for every account.
 
 ## Discord status
 
-Menu → **Discord status** (off by default, and set per account) shows what you are playing on your Discord profile: "Playing RomM
+Settings → **Discord status** (off by default, and set per account) shows what you are playing on your Discord profile: "Playing RomM
 Client", the game, the platform and emulator (for example *Sega Mega Drive/Genesis on RetroArch · Genesis Plus GX*) and how long you
 have been playing. It stays until the game has closed and its progress is saved, plus a few seconds (Discord notices the emulator by itself and is slow to see it has gone), then disappears. The Discord desktop app has to be running on the same computer; if it is
 not, or it is closed, the game is not affected and the status simply is not shown (it is looked for again every 15 seconds while a game runs).
@@ -287,7 +287,7 @@ Every typed word must appear in the title, so "mario 3" finds "Super Mario Bros.
 
 ## Sending feedback and reports
 
-Menu → **Send feedback** and **Report a problem**, and a **Send error report** button on the failure dialogs (a download that failed, an
+About → **Send feedback** and **Report a problem**, and a **Send error report** button on the failure dialogs (a download that failed, an
 emulator that closed unexpectedly, a sync or update that failed), send a report to the project's reports service. Nothing is ever sent by
 itself, and your server address, user names, passwords, computer name and folder names are taken out of the text first. A report never
 includes your library or saves, and always carries the app version, your operating system and processor type.
@@ -359,7 +359,7 @@ not the whole folder, and launch from it directly.
 **Autoplay.** A game's soundtrack starts by itself shortly after you select it (it waits about half a second, so
 scrolling past games stays quiet), switches when you move to another game with a soundtrack, and stops when you move
 to one without, or leave the games list. If you stop it yourself from the options menu it stays off for that game
-until you move on. Turn autoplay off with **Menu → Autoplay soundtracks**.
+until you move on. Turn autoplay off with **Settings → Autoplay soundtracks**.
 
 ## Choosing the emulator
 
@@ -376,10 +376,24 @@ games on it have been played. Nothing is deleted: switch back and your progress 
 platform keeps the save folders and server name it always had, so nothing already saved moves; any other core has folders of
 its own and is filed on the server as `retroarch-<core>` (for example `retroarch-picodrive`).
 
+## The pages of the top bar
+
+Beside Home, Platforms, Collections and Search the bar has **Library** (sync, accounts, server settings), **Emulators** (check for updates,
+the controller test, and every emulator with its install state: install, update or remove it, and for RetroArch each core),
+**Settings** (fullscreen, autoplay, and the settings of your own account: Discord status and Button style) and **About** (app
+updates, feedback, problem reports and Quit). The Menu / Start button opens Settings.
+
+## The platform manager
+
+Press Y / F4 / Triangle on a platform to open its manager page: that platform's Resume points, Controller, emulator options and
+extra arguments at the top, and below them every emulator (and RetroArch core) that can play it, with whether it is in use and
+whether it is installed. Choose one to use it for the platform, install it, check it for an update or remove it. Removing keeps your
+saves and resume points; installing it again brings them back.
+
 ## Emulator settings and arguments
 
 Each platform and each game can have its own emulator settings, without knowing the emulator's command line. On the Platforms
-page press Y / F4 / Triangle on a platform; in a game list press it on a game. Below the resume choice you find:
+page press Y / F4 / Triangle on a platform (its manager page); in a game list press it on a game. You find:
 
 - **Emulator options**: switches and lists for common settings. Choosing **Default** (for a game: **Same as the platform**)
   leaves the setting to the emulator (or to the level above).
@@ -463,7 +477,7 @@ changes for Wii U are kept until it does.
 
 ## Controller test (reporting a controller problem)
 
-The main menu has a **Controller test**. It lists every joystick the computer has (including ones SDL does not recognise as a gamepad) and
+The Emulators page has a **Controller test**. It lists every joystick the computer has (including ones SDL does not recognise as a gamepad) and
 opens the one you choose, with the one you are using first. The page shows its identity (name, SDL **UID** (GUID), USB vendor:product and
 version, what SDL thinks it is, and how many raw buttons, axes and hats it has) and lights up every control as it is pressed or moved: the
 gamepad controls (buttons, D-pad, sticks and triggers as the app sees them), and the raw buttons, axes (with how far each has gone) and hats.

@@ -85,17 +85,17 @@ public sealed class PageTests
     });
 
     [Fact]
-    public void The_shoulder_buttons_walk_through_the_four_pages() => Headless.Run(() =>
+    public void The_shoulder_buttons_walk_through_every_page() => Headless.Run(() =>
     {
         var w = Open();
         var seen = new List<Type>();
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < 8; i++)
         {
             seen.Add(CurrentPage(w).GetType());
             w.OnAction(InputAction.PageRight);
             Settle();
         }
-        Assert.Equal([typeof(HomeView), typeof(PlatformsView), typeof(CollectionsView), typeof(GamesView)], seen);
+        Assert.Equal([typeof(HomeView), typeof(PlatformsView), typeof(CollectionsView), typeof(GamesView), typeof(ActionsPage), typeof(ActionsPage), typeof(ActionsPage), typeof(ActionsPage)], seen);
         Assert.IsType<HomeView>(CurrentPage(w));   // and round again
     });
 
@@ -170,16 +170,37 @@ public sealed class PageTests
     });
 
     [Fact]
-    public void The_menu_opens_over_the_page_and_closes_with_back() => Headless.Run(() =>
+    public void The_menu_button_opens_the_settings_page_and_back_returns_home() => Headless.Run(() =>
     {
         var w = Open();
         w.OnAction(InputAction.Menu);
         Settle();
-        Assert.True(w.HasDialogOpen);
-        Assert.Contains("Sync library", Texts(w));
+        Assert.False(w.HasDialogOpen);
+        Assert.Contains("Autoplay soundtracks", Texts(w));
+        Assert.Contains("Button style", Texts(w));
 
         w.OnAction(InputAction.Back);
         Settle();
-        Assert.False(w.HasDialogOpen);
+        Assert.IsType<HomeView>(CurrentPage(w));
+    });
+
+    [Fact]
+    public void The_four_new_pages_hold_what_the_main_menu_did() => Headless.Run(() =>
+    {
+        var w = Open();
+        var all = new Dictionary<int, string[]>
+        {
+            [MainWindow.LibraryTab] = ["Sync library", "Accounts", "Server settings"],
+            [MainWindow.EmulatorsTab] = ["Check for emulator updates", "Controller test"],
+            [MainWindow.SettingsTab] = ["Fullscreen", "Autoplay soundtracks", "Discord status", "Button style"],
+            [MainWindow.AboutTab] = ["Check for updates", "Quit"],
+        };
+        foreach (var (tab, labels) in all)
+        {
+            w.ShowTab(tab);
+            Settle();
+            var texts = Texts(w);
+            foreach (var label in labels) Assert.Contains(label, texts);
+        }
     });
 }

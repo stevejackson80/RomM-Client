@@ -106,6 +106,53 @@ public sealed partial class EmulatorManager
             : new DateTimeOffset(File.GetCreationTimeUtc(CorePath(e, core)!), TimeSpan.Zero);
     }
 
+    /// <summary>Whether this emulator (and for RetroArch this core, when one is given) is on this computer.</summary>
+    public bool IsInstalled(EmulatorDefinition e, string? core = null) =>
+        FindExe(e) is not null && (core is null || File.Exists(CorePath(e, core)));
+
+    /// <summary>When the installed emulator or core was installed or last updated, or null if it is not installed.</summary>
+    public DateTimeOffset? InstalledSince(EmulatorDefinition e, string? core = null)
+    {
+        if (!IsInstalled(e, core)) return null;
+        var key = core is null ? e.Id : CoreKey(e, core);
+        lock (RecordsLock) { if (ReadRecords().TryGetValue(key, out var recorded)) return recorded; }
+        return core is null ? new DateTimeOffset(Directory.GetCreationTimeUtc(InstallDir(e)), TimeSpan.Zero)
+            : new DateTimeOffset(File.GetCreationTimeUtc(CorePath(e, core)!), TimeSpan.Zero);
+    }
+
+    /// <summary>
+    /// Takes an emulator (its whole folder, with the settings the app wrote there) or one RetroArch core off this computer. Saves and
+    /// resume points are kept elsewhere and are not touched, so installing it again brings them back.
+    /// </summary>
+    public void Uninstall(EmulatorDefinition e, string? core = null)
+    {
+        if (core is not null)
+        {
+            var file = CorePath(e, core)!;
+            if (File.Exists(file)) File.Delete(file);
+            ForgetRecords(k => k == CoreKey(e, core));
+            return;
+        }
+        var dir = InstallDir(e);
+        if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        ForgetRecords(k => k == e.Id || k.StartsWith(e.Id + "/", StringComparison.Ordinal) || (e.IsRetroArch && k == StableKey));
+    }
+
+    private void ForgetRecords(Func<string, bool> match)
+    {
+        lock (RecordsLock)
+        {
+            try
+            {
+                var map = ReadRecords();
+                if (map.Keys.Where(match).ToList() is not { Count: > 0 } gone) return;
+                foreach (var k in gone) map.Remove(k);
+                File.WriteAllLines(RecordsFile, map.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "\t" + p.Value.ToString("o", CultureInfo.InvariantCulture)));
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
     /// <summary>The installed RetroArch cores: "gambatte_libretro" and so on.</summary>
     private IEnumerable<string> InstalledCores(EmulatorDefinition e)
     {

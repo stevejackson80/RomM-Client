@@ -102,18 +102,29 @@ public sealed class PlatformsPageTests
         Press(w, InputAction.Right, InputAction.Right);                                // Sega Genesis (RetroArch, not installed here)
         Press(w, InputAction.Options);
         var menu = Texts(w);
-        Assert.Contains("Download RetroArch · Genesis Plus GX", menu);
-        Assert.DoesNotContain("Check for emulator update", menu);                      // nothing installed to check
-        Assert.Contains(menu, t => t.StartsWith(RommFrontend.Core.Emulators.EmulatorCatalog.RetroArch.ApproxSizeFor(Fixture.Services.Emulators.Host), StringComparison.Ordinal));   // the size differs between Windows and Linux
+        var page = (RommFrontend.Desktop.Views.ActionsPage)w.FindControl<ContentControl>("ViewHost")!.Content!;
+        Assert.Contains("Sega Genesis · emulators", menu);
+        Assert.Contains("RetroArch · Genesis Plus GX · default", menu);
+        Assert.Contains(menu, t => t.StartsWith("In use · Not installed · ", StringComparison.Ordinal));
+        Assert.Contains(menu, t => t.Contains(RommFrontend.Core.Emulators.EmulatorCatalog.RetroArch.ApproxSizeFor(Fixture.Services.Emulators.Host), StringComparison.Ordinal));   // the size differs between Windows and Linux
 
-        Press(w, InputAction.Down, InputAction.Down, InputAction.Down, InputAction.Down, InputAction.Down, InputAction.Accept);   // the download row (after Emulator, Resume points, Controller, options and arguments)
+        var row = page.Labels.ToList().FindIndex(l => l.StartsWith("RetroArch · Genesis Plus GX", StringComparison.Ordinal));
+        Press(w, Enumerable.Repeat(InputAction.Down, row).ToArray());
+        Press(w, InputAction.Accept);                                                  // what can be done with it
+        var actions = Texts(w);
+        Assert.Contains("Install", actions);
+        Assert.DoesNotContain("Remove", actions);                                      // nothing installed to remove or update
+        Assert.DoesNotContain("Check for an update", actions);
+
+        Press(w, InputAction.Accept);                                                  // Install
         var question = Texts(w);
-        Assert.Contains("Download emulator?", question);
+        Assert.Contains("Install RetroArch · Genesis Plus GX?", question);
         Assert.Contains(question, t => t.Contains("will be downloaded from its official source"));
 
         Press(w, InputAction.Back);                                                    // not now
-        Assert.DoesNotContain("Download emulator?", Texts(w));
-        Assert.Contains("Options", Texts(w));                                          // back in the platform's options
+        Assert.DoesNotContain("Install RetroArch · Genesis Plus GX?", Texts(w));
+        Assert.Contains("Sega Genesis · emulators", Texts(w));                         // back on the manager page
         Press(w, InputAction.Back);
+        Assert.Contains("Sega Genesis", Texts(w));                                     // and on the platforms page
     });
 }

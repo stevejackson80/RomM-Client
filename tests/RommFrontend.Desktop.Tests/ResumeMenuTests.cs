@@ -94,20 +94,19 @@ public sealed class ResumeMenuTests
             Press(w, InputAction.Right, InputAction.Right);    // Sega Genesis (after Nintendo's two)
             Press(w, InputAction.Options);
             var menu = Texts(w);
-            Assert.Contains("Options", menu);
-            Assert.Contains("Emulator", menu);
+            Assert.Contains("Sega Genesis · emulators", menu);
             Assert.Contains("Resume points", menu);
             Assert.Contains("On (default)", menu);              // RetroArch can do it, so it is on unless told otherwise
 
             Shot(w, "resume-platform-options");
-            Press(w, InputAction.Down, InputAction.Accept);    // Resume points
+            Press(w, InputAction.Accept);                      // Resume points (the first row)
             Assert.Contains("Default (on where supported)", Texts(w));
             Shot(w, "resume-platform-choices");
             Press(w, InputAction.Down, InputAction.Down, InputAction.Accept);   // Off
             Assert.Equal(ResumeChoice.Off, Settings.ResumeForPlatform("genesis"));
             Assert.Contains("Off", Texts(w));                   // the options menu shows the new value
 
-            Press(w, InputAction.Down, InputAction.Accept, InputAction.Accept);   // back to Default (the first choice)
+            Press(w, InputAction.Accept, InputAction.Accept);   // back to Default (the first choice)
             Assert.Equal(ResumeChoice.Default, Settings.ResumeForPlatform("genesis"));
         }
         finally { Settings.SetResumeForPlatform("genesis", ResumeChoice.Default); }
@@ -123,7 +122,7 @@ public sealed class ResumeMenuTests
             Press(w, InputAction.Options);
             Assert.Contains("Not available", Texts(w));
 
-            Press(w, InputAction.Down, InputAction.Accept);
+            Press(w, InputAction.Accept);                      // Resume points
             var dialog = Texts(w);
             Shot(w, "resume-unavailable");
             Assert.Contains("Resume points aren't available", dialog);

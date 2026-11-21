@@ -169,7 +169,7 @@ public sealed class EmulatorSettingsMenuTests
             Assert.Contains("All default", menu);
             Assert.Contains("Extra arguments", menu);
 
-            Down(w, 3);                                               // Emulator, Resume points, Controller, Emulator options
+            Down(w, 2);                                               // Resume points, Controller, then Emulator options
             Press(w, InputAction.Accept);
             var options = Texts(w);
             Assert.Contains("Internal resolution", options);

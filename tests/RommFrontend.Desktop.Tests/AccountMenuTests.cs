@@ -167,7 +167,7 @@ public sealed class AccountMenuTests : IDisposable
     public void The_menu_has_an_accounts_row_naming_the_account_and_server() => Headless.Run(() =>
     {
         var (w, _, _) = Open();
-        _ = w.ShowMainMenuAsync();
+        w.ShowTab(MainWindow.LibraryTab);
         Settle();
         var texts = Texts(w);
         Assert.Contains("Accounts", texts);

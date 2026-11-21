@@ -81,9 +81,9 @@ public sealed class ReportWizardTests : IDisposable
 
     private static void StartFromMenu(MainWindow w)
     {
-        _ = w.ShowMainMenuAsync();
+        w.ShowTab(MainWindow.AboutTab);
         Settle();
-        Press(w, Enumerable.Repeat(InputAction.Down, 10).ToArray());   // after the emulator updates, Controller test and Send feedback
+        Press(w, Enumerable.Repeat(InputAction.Down, 2).ToArray());    // after Check for updates and Send feedback
         Press(w, InputAction.Accept);                                  // Report a problem
     }
 

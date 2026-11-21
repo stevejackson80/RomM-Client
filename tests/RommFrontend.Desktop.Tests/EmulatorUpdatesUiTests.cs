@@ -168,7 +168,7 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
     public void The_main_menu_and_a_platforms_options_offer_to_check_for_emulator_updates() => Headless.Run(() =>
     {
         var w = Open(out var svc);
-        _ = w.ShowMainMenuAsync();
+        w.ShowTab(MainWindow.EmulatorsTab);
         Settle();
         Assert.Contains("Check for emulator updates", Texts(w));
         Press(w, InputAction.Back);

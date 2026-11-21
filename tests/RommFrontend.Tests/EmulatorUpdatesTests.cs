@@ -134,6 +134,39 @@ public sealed class EmulatorUpdatesTests : IDisposable
     }
 
     [Fact]
+    public void An_installed_emulator_and_core_are_known_and_say_when_they_arrived()
+    {
+        var retro = EmulatorCatalog.RetroArch;
+        Assert.False(Manager().IsInstalled(retro));
+        Assert.Null(Manager().InstalledSince(retro));
+
+        var at = new DateTime(2026, 11, 19, 0, 0, 0, DateTimeKind.Utc);
+        InstallRetroArchWithGambatte(at, stableSince: null);
+        Assert.True(Manager().IsInstalled(retro));
+        Assert.True(Manager().IsInstalled(retro, "gambatte_libretro"));
+        Assert.False(Manager().IsInstalled(retro, "picodrive_libretro"));
+        Assert.Equal(new DateTimeOffset(at), Manager().InstalledSince(retro, "gambatte_libretro"));
+    }
+
+    [Fact]
+    public void Removing_a_core_leaves_the_emulator_and_removing_the_emulator_takes_its_folder_and_records()
+    {
+        var retro = EmulatorCatalog.RetroArch;
+        InstallRetroArchWithGambatte(new DateTime(2026, 11, 19, 0, 0, 0, DateTimeKind.Utc), stableSince: new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc));
+        Manager().RecordInstalled("retroarch", new DateTimeOffset(Nov1));
+
+        Manager().Uninstall(retro, "gambatte_libretro");
+        Assert.False(Manager().IsInstalled(retro, "gambatte_libretro"));
+        Assert.True(Manager().IsInstalled(retro));
+
+        Manager().Uninstall(retro);
+        Assert.False(Manager().IsInstalled(retro));
+        Assert.False(Directory.Exists(Path.Combine(_root, "emulators", "retroarch")));
+        var records = File.Exists(Path.Combine(_root, "emulators", "installed.txt")) ? File.ReadAllText(Path.Combine(_root, "emulators", "installed.txt")) : "";
+        Assert.DoesNotContain("retroarch", records);
+    }
+
+    [Fact]
     public async Task A_RetroArch_core_is_checked_by_the_date_of_the_stable_cores_archive()
     {
         InstallRetroArchWithGambatte(new DateTime(2026, 11, 2, 0, 0, 0, DateTimeKind.Utc), stableSince: new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc));
