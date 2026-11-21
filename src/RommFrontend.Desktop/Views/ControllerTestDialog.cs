@@ -117,10 +117,12 @@ internal sealed class ControllerTestDialog : ContentControl, IInputHandler
 
     private static TextBlock Heading(string text) => new() { Text = text, FontSize = 19, FontWeight = FontWeight.SemiBold, Foreground = Palette.Fg, Margin = new Thickness(0, 14, 0, 4) };
 
-    private static Border Chip(string text, out Border chip, out TextBlock label, Dictionary<PadControl, Border>? into = null, PadControl? key = null)
+    /// <param name="width">A fixed width for chips whose text changes while the pad is moved: if they resized, the rows would wrap differently and the whole dialog would jump about.</param>
+    private static Border Chip(string text, out Border chip, out TextBlock label, Dictionary<PadControl, Border>? into = null, PadControl? key = null, double width = 0)
     {
         label = new TextBlock { Text = text, FontSize = 16, Foreground = Palette.Fg, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         chip = new Border { Background = Unseen, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 5), Margin = new Thickness(0, 0, 8, 8), Child = label };
+        if (width > 0) chip.Width = width;
         if (key is { } k) into?[k] = chip;
         return chip;
     }
@@ -131,7 +133,8 @@ internal sealed class ControllerTestDialog : ContentControl, IInputHandler
         if (count == 0) wrap.Children.Add(new TextBlock { Text = "none", FontSize = 16, Foreground = Palette.Muted });
         for (var i = 0; i < count; i++)
         {
-            wrap.Children.Add(Chip(prefix + i, out var chip, out var label));
+            // buttons never change their text; an axis shows its value and range, a hat where it points and where it has been
+            wrap.Children.Add(Chip(prefix + i, out var chip, out var label, width: prefix == "A" ? 262 : prefix == "H" ? 420 : 0));
             into.Add((chip, label));
         }
         return wrap;
