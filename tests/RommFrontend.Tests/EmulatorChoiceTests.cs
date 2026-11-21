@@ -20,7 +20,7 @@ public sealed class EmulatorChoiceTests : IDisposable
         Assert.Equal("retroarch/genesis_plus_gx_libretro,retroarch/picodrive_libretro,retroarch/blastem_libretro", Keys("genesis"));
         Assert.Equal("retroarch/genesis_plus_gx_libretro,retroarch/picodrive_libretro", Keys("segacd"));
         Assert.Equal("retroarch/picodrive_libretro", Keys("sega32"));
-        Assert.Equal("duckstation", Keys("psx"));            // a standalone emulator with no RetroArch core listed for it
+        Assert.Equal("duckstation,retroarch/pcsx_rearmed_libretro,retroarch/mednafen_psx_hw_libretro", Keys("psx"));   // DuckStation is the default; RomM's web player cores are the alternatives
         Assert.Equal("dolphin", Keys("wii"));
         Assert.Equal("dolphin", Keys("ngc"));
         Assert.Equal("", Keys("zx-spectrum-next-xyz"));       // nothing plays it

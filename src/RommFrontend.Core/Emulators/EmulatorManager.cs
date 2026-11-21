@@ -52,7 +52,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
 
     /// <summary>The name older versions filed RetroArch's usual core under ("retroarch"); null for any other emulator or core.</summary>
     public static string? LegacySaveIdentity(EmulatorRequirement req) =>
-        req.Emulator.IsRetroArch && (req.Core is null || req.Core == PlatformCatalog.DefaultCore(req.PlatformSlug)) ? "retroarch" : null;
+        req.Emulator.IsRetroArch && (req.Core is null || req.Core == PlatformCatalog.LegacyCore(req.PlatformSlug)) ? "retroarch" : null;
 
     internal static string RetroArchIdentityFor(string? core) =>
         string.IsNullOrEmpty(core) ? "retroarch" : "retroarch-" + core.Replace("_libretro", "");

@@ -437,8 +437,15 @@ Needs a few emulators installed. To make one look old without waiting for a rele
 
 - [ ] 22.1 In a window (not fullscreen) move every stick and trigger in the **Controller test**: the dialog stays the same size and does not jump while the values change.
 
----
+## 23. The cores RomM's web player uses
 
+- [ ] 23.1 On a platform's manager page the **first** RetroArch core listed (marked default) is RomM's: NES FCEUmm, Atari 2600 Stella 2014, ColecoVision GearColeco, Saturn Yabause, PC Engine Beetle PCE, arcade MAME 2003-Plus. PlayStation, PSP and DS still default to DuckStation, PPSSPP and melonDS and also list RomM's cores (PCSX ReARMed, Beetle PSX HW, PPSSPP, DeSmuME ...).
+- [ ] 23.2 **Nothing already saved moves.** On an install that played NES with Mesen before this build: after starting, NES's emulator is still Mesen (the manager shows it *In use*), and the game's save and resume point are there. Choose FCEUmm: that game starts fresh (own folder `saves\retroarch\fceumm_libretro\<id>`); choose Mesen again and the old progress is back.
+- [ ] 23.3 On an install with no Mesen (or Stella, blueMSX, Beetle Saturn, Beetle PCE Fast, FBNeo) installed, those platforms use the new default and download its core on first play (a few MB once the cores archive is kept).
+- [ ] 23.4 A RomM platform with another name (Game Boy Pocket, Nintendo DSi, Sega Mega Jet, Super Famicom variants, Master System II, Swan Crystal ...) shows the same emulators as the system it is.
+- [ ] 23.5 **New systems** (try the ones you have games for): Amiga, Commodore 64 / 128, Amstrad CPC, ZX Spectrum, DOS, Doom, Atari 5200, PC-FX, CD-i. Each shows RetroArch with RomM's core, installs that core, starts a game (with firmware from the server where the system needs it), and saves and resume points sync. Note anything that needs a different file layout.
+
+---
 ## Reporting
 
 For each problem give me: the step number, what you did, what you expected, what happened.

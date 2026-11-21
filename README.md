@@ -164,7 +164,7 @@ inside its own install folder, so nothing is written to your home folder.
 | 3DS | Azahar |
 | DS | melonDS |
 | PSP | PPSSPP |
-| NES, SNES, N64, GB/GBC/GBA, Genesis/SMS/Game Gear/Sega CD, 32X, Saturn, Dreamcast, Atari, Lynx, Jaguar, PC Engine, Neo Geo, arcade, 3DO, WonderSwan, and more | RetroArch + libretro core |
+| NES, SNES, N64, GB/GBC/GBA, Genesis/SMS/Game Gear/Sega CD, 32X, Saturn, Dreamcast, Atari (2600, 5200, 7800, Lynx, Jaguar), PC Engine, PC-FX, Neo Geo, arcade, 3DO, CD-i, WonderSwan, ColecoVision, Intellivision, Commodore (64, 128, Plus/4, PET, VIC-20), Amstrad CPC, Amiga, ZX Spectrum, DOS, Doom, and more | RetroArch + libretro core |
 
 **Which builds are installed.** Always each project's own release channel, never a nightly or preview build: RetroArch and its cores come from
 libretro's **stable** release (its cores come in one archive of about 230 MB, kept after the first download so each further core is just unpacked);
@@ -172,6 +172,14 @@ PCSX2, PPSSPP, melonDS, Azahar, Cemu and xemu from the project's latest GitHub r
 channel; DuckStation from its `latest` release (its `preview` builds are not used). RPCS3 and Xenia Canary publish only continuous builds and have no
 stable release, so their newest published build is used. RetroArch installed before the stable builds were used is offered an update once, to move over.
 
+**The same cores as RomM's web player.** Where RomM plays a system in the browser (EmulatorJS), the first RetroArch core listed for it here is the
+one it uses, so progress made in the browser and here uses the same core. The other cores RomM offers are choices too (the platform manager lists
+them), and PlayStation, PSP and DS are played by their own emulators unless you choose RomM's core. Every other name RomM files a system under (for
+example Game Boy Pocket, Nintendo DSi, Sega Mega Jet or the Super Famicom variants) is recognised as that system. The computers, DOS, Doom, Atari
+5200, PC-FX and CD-i were added this way; they use the cores RomM uses and have not been tried by hand yet. Flash games (RomM plays them with
+Ruffle) are not covered. Where a default changed to match RomM's (NES, Atari 2600, ColecoVision, Saturn, PC Engine, arcade) the core that was the
+default before keeps the save folders and server name it always had, so nothing already saved moves; the new default's saves are kept apart, and a
+platform whose old core is already installed keeps using it until you choose otherwise.
 
 Add or change emulators in `Core/Emulators/EmulatorCatalog.cs` and platform aliases in `PlatformCatalog.cs`.
 PS3 games are usually kept on the server as one ZIP holding the game's folders; the app unpacks it once (removing the ZIP) and

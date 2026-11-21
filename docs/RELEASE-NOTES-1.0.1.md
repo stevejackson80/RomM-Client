@@ -36,7 +36,7 @@ Installed and configured automatically, each inside its own folder. Every one ha
 
 | Platforms | Emulator | Saves sync | Resume points |
 |---|---|---|---|
-| NES, SNES, N64, Game Boy / Color / Advance, Mega Drive, Master System, Game Gear, Mega CD, 32X, Saturn, Dreamcast, Atari, Lynx, Jaguar, PC Engine, Neo Geo, arcade, 3DO, WonderSwan and more | RetroArch + libretro cores | Yes | Yes |
+| NES, SNES, N64, Game Boy / Color / Advance, Mega Drive, Master System, Game Gear, Mega CD, 32X, Saturn, Dreamcast, Atari (2600, 5200, 7800, Lynx, Jaguar), PC Engine, PC-FX, Neo Geo, arcade, 3DO, CD-i, WonderSwan, ColecoVision, Intellivision, **(new)** Commodore 64 / 128 / Plus/4 / PET / VIC-20, Amstrad CPC, Amiga, ZX Spectrum, DOS, Doom and more | RetroArch + libretro cores | Yes | Yes |
 | PlayStation | DuckStation | Yes | Yes |
 | PlayStation 2 | PCSX2 | Yes | Yes |
 | PlayStation 3 | RPCS3 | Yes (by title ID) | No |
@@ -56,6 +56,7 @@ Nintendo Switch is intentionally not included.
   - **(new)** Cemu: graphics API, vsync, upscaling filter, volume, downscale filter, frame-rate overlay and Wii U language. xemu: **graphics renderer (OpenGL or Vulkan)**. melonDS: DS name, language, colour and birthday.
 - **(new) Top-bar pages and a platform manager:** the old menu is now four pages on the top bar. **Library** (sync, accounts, server), **Emulators** (updates, controller test, install or remove any emulator or RetroArch core), **Settings** (fullscreen, autoplay and, per account, Discord status and Button style) and **About** (updates, feedback, Quit). Press Options on a platform for its manager page: its settings, and every emulator that can play it to use, install, update or remove.
 - **(new) Emulator updates:** the app looks for newer emulators and RetroArch cores at start-up, at most once a week (a "Checking emulators" sign shows), from **Emulators → Check for emulator updates**, and from a platform's manager page. Tick what to update and they download side by side; settings and saves are kept.
+- **(new) The same cores as RomM's web player:** for each system RomM plays in the browser, the first core RetroArch uses here is the one the browser uses (so progress is the same kind of save), the other cores RomM offers are choices, and every name RomM files a system under is recognised. NES, Atari 2600, ColecoVision, Saturn, PC Engine and arcade changed default core to match; the core they used before keeps the saves it already had, and a platform whose old core is installed stays on it until you choose otherwise. PlayStation, PSP and DS keep their own emulators and also offer RomM's cores.
 - **(new) Stable builds:** RetroArch and its cores come from libretro's stable release, so you are not offered a new nightly every day. libretro publishes the cores as one large archive (about 230 MB), which is downloaded once and kept, and each core is unpacked from it. An existing install is offered a one-time move to the stable build.
 - **(new)** The emulators' own "an update is available" boxes are switched off, so only the app asks.
 - **(new) Cemu (Wii U)** gets its keys from your server, a controller profile for the pad you hold, sound on the default device, rumble, and Discord presence off so it does not clash with the app's own.
@@ -81,6 +82,7 @@ Nintendo Switch is intentionally not included.
 The Linux version is built and runs, but it has had far less testing than Windows. The controller setup in particular has only been tried on Windows, with Xbox-style and PlayStation pads. Games have been played with a pad in RetroArch, RPCS3, xemu, PPSSPP, melonDS, Dolphin, DuckStation, PCSX2, Xenia, Azahar and Cemu. If you try any of it on Linux, please tell us how it goes from About → Send feedback.
 
 ### Known issues
+- **New systems not yet tried by hand:** the computers (Commodore, Amiga, Amstrad CPC, ZX Spectrum), DOS, Doom, Atari 5200, PC-FX and CD-i were added from RomM's list of browser-playable systems and use the same cores RomM does. Some need firmware from your RomM server (the Amiga's Kickstart, for one). Flash (Ruffle) is not supported.
 - **Emulator's own controls:** a freshly installed PCSX2, DuckStation or Cemu has no controller bound until you bind one in the emulator's own input settings (or choose **Custom** for that platform). The first game on each platform says so.
 - **Steam running with a PlayStation pad (Windows):** Steam Input can make sticks and triggers laggy or stuck in emulators. Turn off *Enable Steam Input for PlayStation Controllers* in Steam's controller settings, or quit Steam before playing. See the README for details.
 - **Azahar (3DS)** will not open its window while a Bluetooth Nintendo pad (an N64 pad was seen) is connected: switch that pad off before starting a 3DS game.
