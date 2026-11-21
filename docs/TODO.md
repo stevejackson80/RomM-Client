@@ -6,18 +6,31 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 
 - [ ] **Publish the 1.0.1 release with the hand-written notes** in `docs/RELEASE-NOTES-1.0.1.md` (the generated list is every pull request title, including CI and website chores, and is what the update box would show). Everything else is tested; create the release first with `gh release create v1.0.1 --title "RomM Client v1.0.1" --notes-file docs/RELEASE-NOTES-1.0.1.md --prerelease` (drop `--prerelease` only if told it is stable). Creating the release also creates the tag on `main`, which starts the release run, and that run keeps notes that are already there.
 
+- [ ] **Redeploy the website** (the container) so the new pages and pictures from #130 go live.
+- [ ] Optionally walk the new test plan sections (17 to 22 in `docs/TEST-PLAN.md`) once on Windows before publishing: the top-bar pages, the platform manager, Controls, Button style, stable RetroArch and the weekly check. They are covered by automated tests but have only been tried by hand in part.
+
 ## Known gaps (from `docs/CONTROLLERS.md`)
 
 
-- [ ] PPSSPP on Linux, and PPSSPP with a pad that is neither Xbox-style nor PlayStation.
+- [ ] PPSSPP on Linux, and PPSSPP with a pad that is neither Xbox-style nor PlayStation. (PPSSPP on Windows reads pads through XInput/DirectInput, not SDL, so it never sees the controller database mapping either.)
 - [ ] melonDS cannot bind triggers or sticks as DS buttons.
 - [ ] Azahar sticks cannot be changed one direction at a time; xemu cannot move a stick or trigger to another axis.
 - [ ] Azahar does not open a window while a Bluetooth Nintendo (N64) pad is connected: SDL stalls listing it. Switching the pad off fixes it; a way to start Azahar without waiting on it is not found (turning off SDL's HID driver works but loses PlayStation pads).
 
+- [ ] The controller database mapping has never been tried in an emulator with a real unmapped pad (only checked in the app with a virtual joystick). Every emulator installed here except PPSSPP supports `SDL_GAMECONTROLLERCONFIG_FILE`; the Linux AppImages were not checked.
+- [ ] `SoundtrackTests.Leaving_the_home_page_stops_the_music_it_started` failed once on CI (passes locally every time); if it fails again, make it deterministic.
+
 ## Done
 
-- [x] A "Button style" row on the Controller screen (Auto, Xbox, PlayStation, Nintendo), stored per pad, for a pad the rules in `padstyles.txt` get wrong (#120).
-- [x] The time of the last sync shows beside "Sync library" in the main menu (it already did; the item was out of date).
+- [x] **The main menu is gone**: Library, Emulators, Settings and About pages on the top bar (#126), the tab names go icon-only on a narrow window, and Menu / Start no longer opens anything (#126 and its follow-ups).
+- [x] **Platform manager** (Options on a platform): the emulators and RetroArch cores that can play it, to use, install, update or remove; the Emulators page lists every emulator the same way (#126).
+- [x] **Controls: Emulator's own (default) or Custom** per platform, with a note on the first game; platforms already remapped stay Custom (#128).
+- [x] **Button style** is one setting per account on the Settings page (Automatic, Xbox, PlayStation, Nintendo); a chosen style holds whatever device is used. It replaced the per-pad row on the controller screen (#126 follow-ups).
+- [x] RetroArch and its cores come from libretro's **stable** release (a one-time move for nightly installs); RetroArch uses its SDL2 joypad driver and player 1's buttons are written into `retroarch.cfg` for Custom (#122, #123).
+- [x] The start-up emulator check runs at most **once a week** (#126 follow-ups); the controller test dialog no longer resizes while a pad moves (#127).
+- [x] The solution file is `RommFrontend.slnx` (#129); the website and screenshots show all of the above (#130).
+- [x] A "Button style" choice (Auto, Xbox, PlayStation, Nintendo) for a pad the rules in `padstyles.txt` get wrong (#120; now an account setting on the Settings page, see above).
+- [x] The time of the last sync shows beside "Sync library" (now on the Library page).
 - [x] **Controller database for the emulators** (first version, done): a pad SDL does not know as a gamepad, but the bundled SDL_GameControllerDB lists
   exactly, is given that mapping in the app and in every emulator it starts (`SDL_GAMECONTROLLERCONFIG_FILE`). Pads SDL already knows are never
   touched. Not yet tried in an emulator with a real unmapped pad (only checked in the app, with a virtual joystick; no such pad to hand). Open: whether
@@ -28,7 +41,7 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 - [x] The website says plainly that Linux has had far less testing (the controller setup only on Windows) on the Download, Getting started and Features pages, and the README does too.
 - [x] The Features page covers the controller screen and test, emulator updates, background sync and the problem report wizard, with new pictures.
 
-- [x] Emulator updates: a check at start-up (background), in the main menu and in a platform's options, a screen to update several at once, RetroArch cores included; the emulators' own update boxes are off.
+- [x] Emulator updates: a check at start-up (background, weekly), on the Emulators page and in a platform's manager page, a screen to update several at once, RetroArch cores included; the emulators' own update boxes are off.
 
 - [x] Cemu (Wii U): server keys, the pad profile (SDL by Cemu's own GUID, XInput as fallback), sound, rumble, Discord off and extra options (#112); played with an 8BitDo and a DualShock 4.
 
