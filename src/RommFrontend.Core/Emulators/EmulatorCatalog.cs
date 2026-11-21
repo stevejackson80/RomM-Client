@@ -108,12 +108,12 @@ public static class EmulatorCatalog
             cfg.Set("audio_mute_enable", "false");
             cfg.Set("audio_sync", "true");   // audio pacing keeps emulation at the correct speed
             cfg.Set("video_vsync", "true");
-            // The SDL3 joypad driver recognises real gamepads (Xbox, DualShock/DualSense, Switch Pro) and lists
+            // The SDL2 joypad driver (the stable build has no SDL3 one) recognises real gamepads (Xbox, DualShock/DualSense, Switch Pro) and lists
             // them ahead of other joystick-class devices such as vJoy, flight sticks and throttles. With the
             // default DirectInput driver those devices take player 1 and the actual pad ends up as player 2,
-            // so games appear to ignore it. RetroArch falls back to DirectInput if SDL3 can't start.
+            // so games appear to ignore it. RetroArch falls back to XInput/DirectInput if the driver can't start.
             // (Linux keeps its default, udev, which lists real gamepads in order and needs no extra library.)
-            if (!ctx.Host.IsLinux) cfg.Set("input_joypad_driver", "sdl3");
+            if (!ctx.Host.IsLinux) cfg.Set("input_joypad_driver", RetroArchControls.JoypadDriver);
             cfg.Set("input_autodetect_enable", "true");
             cfg.Set("config_save_on_exit", "false");
             cfg.Set("quit_press_twice", "false");
@@ -121,8 +121,8 @@ public static class EmulatorCatalog
             cfg.Set("input_quit_gamepad_combo", "2"); // Start+Select exits
             cfg.Set("libretro_directory", Path.Combine(ctx.InstallDir, "cores"));
             cfg.Set("libretro_info_path", Path.Combine(ctx.InstallDir, "info"));
+            RetroArchControls.Apply(ctx, cfg);
             cfg.Save();
-            RetroArchControls.Apply(ctx);
             Directory.CreateDirectory(RetroArchSaveDir(ctx));
             Directory.CreateDirectory(RetroArchStateDir(ctx));
         },

@@ -28,9 +28,9 @@ file is written) but has not been tried in the emulator.
 
 ## How each one is done
 
-- **RetroArch** (Windows): the app writes an SDL3 controller profile for the exact pad (`autoconfig/sdl3/RomM controller.cfg`: its name
-  and USB ids, and the player's choices in RetroArch's numbering), so a profile made for another driver is not picked. On Linux RetroArch
-  keeps its own drivers and profiles, so nothing is written.
+- **RetroArch** (Windows): the app uses RetroArch's SDL2 joypad driver (the stable build has no SDL3 one) and writes player 1's buttons
+  straight into `retroarch.cfg` (the pad's layout with the player's choices, in RetroArch's numbering) with autodetect off, so they apply
+  whatever the core. On Linux RetroArch keeps its own drivers and profiles, so nothing is written.
 - **RPCS3**: a profile called `romm` is written for the pad (named as RPCS3's own SDL names it) and used with `--input-config romm`.
 - **xemu**: the pad's entry in the inline `gamepad_mappings` array in `xemu.toml` is rewritten at every launch (only the values that differ
   from xemu's defaults). The original Xbox controller has four switches (invert left/right stick X/Y) instead of axis rows. xemu's auto

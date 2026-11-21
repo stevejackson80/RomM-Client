@@ -29,8 +29,11 @@ public static class RetroArchControls
         ("menu_toggle", PadControl.Guide),
     ];
 
-    /// <summary>The profile for this pad (name and ids as the SDL3 driver reports them), with the player's choices for the platform.</summary>
-    public static string ProfileText(GamepadInfo pad, string platformSlug = "", IReadOnlyDictionary<string, PadControl>? controls = null)
+    /// <summary>The joypad driver RetroArch is told to use on Windows. The stable build has no SDL3 driver (it quietly falls back to XInput/DirectInput); SDL2 is in every build.</summary>
+    public const string JoypadDriver = "sdl2";
+
+    /// <summary>The key/value lines for the pad: RetroArch's pad stem, kind (btn/axis) and value, with the player's choices for the platform.</summary>
+    public static IReadOnlyList<(string Stem, string Kind, string Value)> Binds(string platformSlug = "", IReadOnlyDictionary<string, PadControl>? controls = null)
     {
         // The player's choices, by RetroArch's key stem (a platform's controller slot says which RetroPad control it is).
         var chosen = new Dictionary<string, PadControl>();
@@ -39,28 +42,46 @@ public static class RetroArchControls
                 if (controls.TryGetValue(slot.Id, out var control) && PlatformControllers.RetroArchStem(PlatformControllers.RetroPadKey(slot.Id)) is { } stem)
                     chosen[stem] = control;
 
+        var list = new List<(string, string, string)>();
+        foreach (var (stem, standard) in Layout)
+        {
+            var (kind, value) = (chosen.TryGetValue(stem, out var c) ? c : standard).RetroArch();
+            list.Add((stem, kind, value));
+        }
+        return list;
+    }
+
+    /// <summary>The same layout as an autoconfig profile for the pad (name and ids as SDL3 reports them). Kept for reference and tests; the launch writes the binds into retroarch.cfg instead.</summary>
+    public static string ProfileText(GamepadInfo pad, string platformSlug = "", IReadOnlyDictionary<string, PadControl>? controls = null)
+    {
         var text = new StringBuilder();
         text.AppendLine("# Written by RomM Client for the controller in use.");
-        text.AppendLine("input_driver = \"sdl3\"");
+        text.AppendLine("input_driver = \"" + JoypadDriver + "\"");
         text.AppendLine("input_device = \"" + pad.Name.Replace("\"", "") + "\"");
         text.AppendLine("input_device_display_name = \"" + pad.Name.Replace("\"", "") + "\"");
         if (pad.VendorId != 0) text.AppendLine("input_vendor_id = \"" + pad.VendorId + "\"");
         if (pad.ProductId != 0) text.AppendLine("input_product_id = \"" + pad.ProductId + "\"");
-        foreach (var (stem, standard) in Layout)
-        {
-            var (kind, value) = (chosen.TryGetValue(stem, out var c) ? c : standard).RetroArch();
+        foreach (var (stem, kind, value) in Binds(platformSlug, controls))
             text.AppendLine($"input_{stem}_{kind} = \"{value}\"");
-        }
         return text.ToString();
     }
 
-    public static string ProfilePath(LaunchContext ctx) => Path.Combine(ctx.InstallDir, "autoconfig", "sdl3", ProfileFile);
-
-    /// <summary>Writes the profile for the connected pad (Windows only; Linux uses RetroArch's own drivers). With no pad nothing is written.</summary>
-    public static void Apply(LaunchContext ctx)
+    /// <summary>
+    /// Puts the pad's layout in retroarch.cfg as player 1's buttons (Windows; Linux uses RetroArch's own drivers). RetroArch's autoconfig
+    /// matches profiles by the pad's name, and the SDL2 driver names pads differently from this app's SDL3 ("PS4 Controller",
+    /// "Ultimate Wireless Controller"), so a profile would not be found and the player's choices would be lost. Binds written
+    /// here apply to whichever pad is player 1, whatever the core, so autodetect is off. With no pad it is left on.
+    /// </summary>
+    public static void Apply(LaunchContext ctx, FlatCfg cfg)
     {
-        if (ctx.Host.IsLinux || ctx.Gamepad is not { } pad) return;
-        Directory.CreateDirectory(Path.GetDirectoryName(ProfilePath(ctx))!);
-        File.WriteAllText(ProfilePath(ctx), ProfileText(pad, ctx.PlatformSlug, ctx.Controls), new UTF8Encoding(false));
+        if (ctx.Host.IsLinux) return;
+        cfg.Set("input_joypad_driver", JoypadDriver);
+        if (ctx.Gamepad is null) { cfg.Set("input_autodetect_enable", "true"); return; }
+        cfg.Set("input_autodetect_enable", "false");
+        // Player 1 reads the first joystick unless told otherwise, and virtual devices (vJoy) or another connected pad can be first.
+        // The SDL2 driver numbers joysticks the way this app does.
+        cfg.Set("input_player1_joypad_index", (ctx.Gamepad.JoystickIndex >= 0 ? ctx.Gamepad.JoystickIndex : 0).ToString());
+        foreach (var (stem, kind, value) in Binds(ctx.PlatformSlug, ctx.Controls))
+            cfg.Set(stem == "menu_toggle" ? $"input_{stem}_{kind}" : $"input_player1_{stem}_{kind}", value);
     }
 }

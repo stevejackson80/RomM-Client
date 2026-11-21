@@ -322,7 +322,7 @@ public sealed class LinuxEmulatorTests : IDisposable
         Assert.DoesNotContain("audio_driver", linux);
         Assert.DoesNotContain("input_joypad_driver", linux);
         Assert.Contains("audio_driver = \"xaudio\"", windows);
-        Assert.Contains("input_joypad_driver = \"sdl3\"", windows);
+        Assert.Contains("input_joypad_driver = \"sdl2\"", windows);
         // everything else is shared: fullscreen, our save folders, quit on Start+Select, resume where it stopped
         Assert.Contains("video_fullscreen = \"true\"", linux);
         Assert.Contains("savestate_auto_load = \"true\"", linux);

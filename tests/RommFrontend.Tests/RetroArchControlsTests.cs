@@ -16,13 +16,13 @@ public sealed class RetroArchControlsTests : IDisposable
         PlatformSlug = "genesis", BiosFiles = [], Paths = new AppPaths(_root), Host = host, Gamepad = pad,
     };
 
-    private static readonly GamepadInfo EightBitDo = new("XInput Controller", GamepadFamily.Xbox, 0x2DC8, 0x3106);
+    private static readonly GamepadInfo EightBitDo = new("XInput Controller", GamepadFamily.Xbox, 0x2DC8, 0x3106, JoystickIndex: 1);
 
     [Fact]
-    public void The_profile_is_for_the_sdl3_driver_and_names_the_exact_pad()
+    public void The_profile_is_for_the_sdl2_driver_and_names_the_exact_pad()
     {
         var text = RetroArchControls.ProfileText(EightBitDo);
-        Assert.Contains("input_driver = \"sdl3\"", text);
+        Assert.Contains("input_driver = \"sdl2\"", text);
         Assert.Contains("input_device = \"XInput Controller\"", text);
         Assert.Contains("input_vendor_id = \"11720\"", text);
         Assert.Contains("input_product_id = \"12550\"", text);
@@ -40,18 +40,36 @@ public sealed class RetroArchControlsTests : IDisposable
     }
 
     [Fact]
-    public void Windows_writes_the_profile_for_the_connected_pad()
+    public void Windows_writes_player_ones_buttons_into_the_config_whatever_the_core()
     {
         var ctx = Context(EmulatorHost.Windows, EightBitDo);
-        RetroArchControls.Apply(ctx);
-        Assert.Contains("input_vendor_id", File.ReadAllText(RetroArchControls.ProfilePath(ctx)));
+        var path = Path.Combine(_root, "retroarch.cfg");
+        var cfg = new FlatCfg(path);
+        RetroArchControls.Apply(ctx, cfg);
+        cfg.Save();
+        var text = File.ReadAllText(path);
+        Assert.Contains("input_joypad_driver = \"sdl2\"", text);
+        Assert.Contains("input_autodetect_enable = \"false\"", text);
+        Assert.Contains("input_player1_b_btn = \"0\"", text);
+        Assert.Contains("input_player1_l2_axis = \"+4\"", text);
+        Assert.Contains("input_menu_toggle_btn = \"5\"", text);
+        Assert.Contains("input_player1_joypad_index = \"1\"", text);   // not the first joystick (vJoy, another pad)
     }
 
     [Fact]
-    public void Nothing_is_written_on_Linux_or_with_no_pad()
+    public void Nothing_is_written_on_Linux_and_autodetect_stays_on_with_no_pad()
     {
-        RetroArchControls.Apply(Context(EmulatorHost.Linux, EightBitDo));
-        RetroArchControls.Apply(Context(EmulatorHost.Windows, null));
-        Assert.False(Directory.Exists(Path.Combine(_root, "ra")));
+        var path = Path.Combine(_root, "retroarch.cfg");
+        var linux = new FlatCfg(path);
+        RetroArchControls.Apply(Context(EmulatorHost.Linux, EightBitDo), linux);
+        linux.Save();
+        Assert.False(File.Exists(path) && File.ReadAllText(path).Contains("input_player1"));
+
+        var none = new FlatCfg(path);
+        RetroArchControls.Apply(Context(EmulatorHost.Windows, null), none);
+        none.Save();
+        var text = File.ReadAllText(path);
+        Assert.Contains("input_autodetect_enable = \"true\"", text);
+        Assert.DoesNotContain("input_player1", text);
     }
 }
