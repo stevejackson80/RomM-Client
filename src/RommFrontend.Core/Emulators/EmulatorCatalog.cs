@@ -152,7 +152,9 @@ public static class EmulatorCatalog
         SaveItems = RetroArchSaves,
         BuildArguments = ctx =>
         {
-            var args = $"-L {Q(ctx.CorePath!)} --fullscreen {Q(ctx.RomPath)}";
+            // Caprice32 only loads a cartridge as ".cpr", so a raw dump is wrapped as one first.
+            var game = CoreName(ctx) == "cap32_libretro" ? CpcCartridge.Launchable(ctx.RomPath) : ctx.RomPath;
+            var args = $"-L {Q(ctx.CorePath!)} --fullscreen {Q(game)}";
             // The Linux AppImage would otherwise read and write its settings under the user's home folder instead of ours.
             return ctx.Host.IsLinux ? $"--config {Q(Path.Combine(ctx.InstallDir, "retroarch.cfg"))} {args}" : args;
         },
