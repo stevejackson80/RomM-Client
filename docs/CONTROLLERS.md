@@ -26,7 +26,11 @@ file is written) but has not been tried in the emulator.
 | **Xenia Canary** | Xbox 360 | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4) |
 | **Cemu** | Wii U | buttons, D-pad, triggers, both sticks, rumble | nothing | yes (8BitDo, DualShock 4) |
 
-## How each one is done
+## Who sets the controller up
+
+Each platform has a **Controls** setting (platform manager page, Controls): **Emulator's own** (the default) or **Custom**. With the emulator's own, the app writes nothing about the pad into the emulator: it reads the controller itself, and the player sets it up in the emulator's own input settings (RetroArch is still started on its SDL2 driver with autodetect on, and the buttons an earlier Custom launch wrote are taken out of its config). With **Custom** the app does everything below: it maps the pad it detects and the player can remap each control. The first game started on a platform with the emulator's own controls shows a note, once, saying where to go if the controls are wrong. A platform the player had already remapped before this choice existed starts as Custom. The controller database mapping (`SDL_GAMECONTROLLERCONFIG_FILE`) is still passed to every emulator in both modes: it only makes a pad SDL did not know visible.
+
+## How each one is done (Custom)
 
 - **RetroArch** (Windows): the app uses RetroArch's SDL2 joypad driver (the stable build has no SDL3 one) and writes player 1's buttons
   straight into `retroarch.cfg` (the pad's layout with the player's choices, in RetroArch's numbering) with autodetect off, so they apply

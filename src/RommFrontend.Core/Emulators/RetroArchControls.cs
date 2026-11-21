@@ -76,7 +76,14 @@ public static class RetroArchControls
     {
         if (ctx.Host.IsLinux) return;
         cfg.Set("input_joypad_driver", JoypadDriver);
-        if (ctx.Gamepad is null) { cfg.Set("input_autodetect_enable", "true"); return; }
+        if (ctx.Gamepad is null)
+        {
+            // The emulator's own controls (or no pad): RetroArch finds the pad itself, so buttons an earlier launch wrote are taken out.
+            cfg.RemoveStartingWith("input_player1_");
+            cfg.RemoveStartingWith("input_menu_toggle_");
+            cfg.Set("input_autodetect_enable", "true");
+            return;
+        }
         cfg.Set("input_autodetect_enable", "false");
         // Player 1 reads the first joystick unless told otherwise, and virtual devices (vJoy) or another connected pad can be first.
         // The SDL2 driver numbers joysticks the way this app does.

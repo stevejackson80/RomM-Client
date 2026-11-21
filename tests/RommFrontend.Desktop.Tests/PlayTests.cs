@@ -241,6 +241,43 @@ public sealed class PlayTests
     });
 
     [Fact]
+    public void The_first_game_on_a_platform_with_the_emulators_own_controls_says_so_once() => Headless.Run(() =>
+    {
+        var w = Open();
+        var settings = Fixture.Services.Settings;
+        var genesis = Fixture.Services.Library.Current!.Platforms.First(p => p.Slug == "genesis");
+        var req = Fixture.Services.Emulators.GetRequirement("genesis")!;
+        try
+        {
+            settings.ControllerModes.Clear();
+            settings.ControllerHintShown.Clear();
+
+            var first = w.Play.TellAboutControlsAsync(genesis, req);
+            Settle();
+            Assert.True(w.HasDialogOpen);
+            var texts = Texts(w);
+            Assert.Contains("Controls", texts);
+            Assert.Contains(texts, t => t.Contains("own controller settings") && t.Contains("choose Custom"));
+            w.OnAction(InputAction.Accept);
+            Settle();
+            Assert.True(first.IsCompleted);
+            Assert.True(settings.ControllerHintSeen("genesis"));
+
+            var again = w.Play.TellAboutControlsAsync(genesis, req);                  // the second game: nothing to say
+            Settle();
+            Assert.True(again.IsCompleted);
+            Assert.False(w.HasDialogOpen);
+
+            settings.ControllerHintShown.Clear();
+            settings.SetControllerMode("genesis", RommFrontend.Core.Controllers.ControllerMode.Custom);
+            var custom = w.Play.TellAboutControlsAsync(genesis, req);                  // Custom: the app sets the pad up, so no note
+            Settle();
+            Assert.True(custom.IsCompleted);
+            Assert.False(w.HasDialogOpen);
+        }
+        finally { settings.ControllerModes.Clear(); settings.ControllerHintShown.Clear(); }
+    });
+    [Fact]
     public void A_game_whose_platform_is_missing_from_the_library_explains_that() => Headless.Run(() =>
     {
         var w = Open();

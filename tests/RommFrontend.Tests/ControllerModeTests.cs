@@ -1,0 +1,109 @@
+using RommFrontend.Core.Controllers;
+using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Storage;
+
+namespace RommFrontend.Tests;
+
+/// <summary>Who sets the controller up for a platform: the emulator itself (the default) or the app (Custom).</summary>
+public sealed class ControllerModeTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-mode-" + Guid.NewGuid().ToString("N"));
+
+    public ControllerModeTests() => Directory.CreateDirectory(_root);
+    public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
+
+    private static readonly GamepadInfo Pad = new("XInput Controller", GamepadFamily.Xbox, 0x2DC8, 0x3106, "0300fa67c82d0000631000001401780100", JoystickIndex: 1);
+
+    private EmulatorManager Manager(AppSettings settings) => new(new AppPaths(_root), settings, EmulatorHost.Windows);
+
+    [Fact]
+    public void A_platform_starts_with_the_emulators_own_controls_and_the_choice_is_kept_per_platform()
+    {
+        var settings = new AppSettings();
+        Assert.Equal(ControllerMode.EmulatorOwn, settings.ControllerModeFor("snes"));
+        settings.SetControllerMode("snes", ControllerMode.Custom);
+        Assert.Equal(ControllerMode.Custom, settings.ControllerModeFor("snes"));
+        Assert.Equal(ControllerMode.EmulatorOwn, settings.ControllerModeFor("genesis"));
+        settings.SetControllerMode("snes", ControllerMode.EmulatorOwn);
+        Assert.Equal(ControllerMode.EmulatorOwn, settings.ControllerModeFor("snes"));   // an explicit choice beats everything
+    }
+
+    [Fact]
+    public void A_platform_the_player_had_already_remapped_stays_Custom_so_nothing_is_lost()
+    {
+        var settings = new AppSettings();
+        settings.SetControllerChoice(Pad.Key, Pad.Name, "snes", "a", PadControl.North);
+        Assert.Equal(ControllerMode.Custom, settings.ControllerModeFor("snes"));
+        Assert.Equal(ControllerMode.EmulatorOwn, settings.ControllerModeFor("genesis"));
+    }
+
+    [Fact]
+    public void With_the_emulators_own_controls_the_launch_knows_no_pad_and_no_choices()
+    {
+        var settings = new AppSettings();
+        settings.SetControllerChoice(Pad.Key, Pad.Name, "snes", "a", PadControl.North);
+        settings.SetControllerMode("snes", ControllerMode.EmulatorOwn);
+        var manager = Manager(settings);
+        var req = manager.GetRequirement("snes")!;
+        var exe = Path.Combine(_root, "emulators", "retroarch", "retroarch.exe");
+
+        var own = manager.BuildContext(req, exe, Path.Combine(_root, "g.sfc"), [], 1, Pad);
+        Assert.Null(own.Gamepad);
+        Assert.False(own.ControlsCustomised);
+        Assert.False(own.ControlsRestore);
+
+        settings.SetControllerMode("snes", ControllerMode.Custom);
+        var custom = manager.BuildContext(req, exe, Path.Combine(_root, "g.sfc"), [], 1, Pad);
+        Assert.Same(Pad, custom.Gamepad);
+        Assert.True(custom.ControlsCustomised);
+    }
+
+    [Fact]
+    public void RetroArch_binds_are_written_for_Custom_and_taken_out_again_for_the_emulators_own_controls()
+    {
+        var settings = new AppSettings();
+        var manager = Manager(settings);
+        var req = manager.GetRequirement("snes")!;
+        var dir = Path.Combine(_root, "emulators", "retroarch");
+        var retroarch = EmulatorCatalog.RetroArch;
+        var cfg = Path.Combine(dir, "retroarch.cfg");
+
+        settings.SetControllerMode("snes", ControllerMode.Custom);
+        retroarch.Configure!(manager.BuildContext(req, Path.Combine(dir, "retroarch.exe"), Path.Combine(_root, "g.sfc"), [], 1, Pad));
+        var custom = File.ReadAllText(cfg);
+        Assert.Contains("input_player1_b_btn", custom);
+        Assert.Contains("input_autodetect_enable = \"false\"", custom);
+
+        settings.SetControllerMode("snes", ControllerMode.EmulatorOwn);
+        retroarch.Configure!(manager.BuildContext(req, Path.Combine(dir, "retroarch.exe"), Path.Combine(_root, "g.sfc"), [], 1, Pad));
+        var own = File.ReadAllText(cfg);
+        Assert.DoesNotContain("input_player1_", own);
+        Assert.DoesNotContain("input_menu_toggle_", own);
+        Assert.Contains("input_autodetect_enable = \"true\"", own);                  // RetroArch finds the pad itself
+    }
+
+    [Fact]
+    public void The_first_launch_note_names_the_emulator_and_both_ways_to_fix_the_controls()
+    {
+        var text = ControllerModes.FirstLaunchText("PCSX2", "PlayStation 2");
+        Assert.Contains("PCSX2's own controller settings", text);
+        Assert.Contains("PlayStation 2", text);
+        Assert.Contains("Custom", text);
+    }
+
+    [Fact]
+    public void The_hint_is_remembered_per_platform_and_the_mode_survives_a_restart()
+    {
+        var store = new SettingsStore(Path.Combine(_root, "settings.json"), Path.Combine(_root, "global.json"));
+        var settings = store.Load();
+        Assert.False(settings.ControllerHintSeen("snes"));
+        settings.MarkControllerHintSeen("snes");
+        settings.SetControllerMode("genesis", ControllerMode.Custom);
+        store.Save(settings);
+
+        var again = new SettingsStore(Path.Combine(_root, "settings.json"), Path.Combine(_root, "global.json")).Load();
+        Assert.True(again.ControllerHintSeen("snes"));
+        Assert.False(again.ControllerHintSeen("genesis"));
+        Assert.Equal(ControllerMode.Custom, again.ControllerModeFor("genesis"));
+    }
+}

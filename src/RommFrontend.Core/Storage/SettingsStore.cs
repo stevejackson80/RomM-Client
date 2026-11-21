@@ -145,6 +145,35 @@ public sealed class AppSettings
         KnownControllers[padKey] = padName;
     }
 
+    /// <summary>Platform -> "Custom" when the app sets up the controller for that platform's emulator. Missing = the emulator's own (but see <see cref="ControllerModeFor"/>).</summary>
+    public Dictionary<string, string> ControllerModes { get; set; } = new();
+
+    /// <summary>Platforms whose first game already showed the note about the emulator's own controls.</summary>
+    public List<string> ControllerHintShown { get; set; } = new();
+
+    /// <summary>
+    /// Who sets the controller up for a platform. A platform the player has already remapped (before there was a choice) stays Custom, so
+    /// nothing they set up is thrown away; everything else starts with the emulator's own.
+    /// </summary>
+    public Controllers.ControllerMode ControllerModeFor(string platformSlug)
+    {
+        var key = PlatformKey(platformSlug);
+        if (ControllerModes.TryGetValue(key, out var stored)) return stored == nameof(Controllers.ControllerMode.Custom) ? Controllers.ControllerMode.Custom : Controllers.ControllerMode.EmulatorOwn;
+        var marker = "|" + key + "|";
+        return ControllerChoices.Keys.Concat(ControllerToggles.Keys).Any(k => k.Contains(marker, StringComparison.Ordinal))
+            ? Controllers.ControllerMode.Custom : Controllers.ControllerMode.EmulatorOwn;
+    }
+
+    public void SetControllerMode(string platformSlug, Controllers.ControllerMode mode) =>
+        ControllerModes[PlatformKey(platformSlug)] = mode.ToString();
+
+    public bool ControllerHintSeen(string platformSlug) => ControllerHintShown.Contains(PlatformKey(platformSlug));
+
+    public void MarkControllerHintSeen(string platformSlug)
+    {
+        if (!ControllerHintSeen(platformSlug)) ControllerHintShown.Add(PlatformKey(platformSlug));
+    }
+
     /// <summary>How buttons are drawn on screen for this account: "Xbox", "PlayStation" or "Nintendo". Empty is Automatic, which follows the controller used last.</summary>
     public string ButtonStyle { get; set; } = "";
 
