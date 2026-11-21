@@ -141,6 +141,32 @@ public sealed class FolderGameFallbackTests : IDisposable
     }
 
     [Fact]
+    public void A_playlist_that_lists_the_files_of_one_disc_launches_the_cue_and_one_that_lists_several_discs_stays_a_playlist()
+    {
+        var content = Path.Combine(_dir, "content");
+        Directory.CreateDirectory(content);
+        var rom = new RommRom { FsName = "The Need for Speed" };
+        // The 3DO game from the issue: RomM's playlist names the .cue and the .iso it points to, which are one disc.
+        File.WriteAllText(Path.Combine(content, "The Need for Speed.cue"), "CATALOG 0000000000000\nFILE \"The Need for Speed.iso\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n");
+        File.WriteAllBytes(Path.Combine(content, "The Need for Speed.iso"), new byte[16]);
+        File.WriteAllText(Path.Combine(content, "The Need for Speed.m3u"), "The Need for Speed.cue\nThe Need for Speed.iso");
+        Assert.EndsWith("The Need for Speed.cue", RommFrontend.Core.Storage.CacheService.ResolveLaunchFile(rom, _dir));
+
+        // A .cue with several track files, all listed, is still one disc; the files need not be named like the .cue.
+        File.WriteAllText(Path.Combine(content, "The Need for Speed.cue"), "FILE \"track1.bin\" BINARY\nFILE \"track2.bin\" BINARY\n");
+        File.WriteAllBytes(Path.Combine(content, "track1.bin"), new byte[16]);
+        File.WriteAllBytes(Path.Combine(content, "track2.bin"), new byte[16]);
+        File.WriteAllText(Path.Combine(content, "The Need for Speed.m3u"), "The Need for Speed.cue\ntrack1.bin\ntrack2.bin\n");
+        Assert.EndsWith("The Need for Speed.cue", RommFrontend.Core.Storage.CacheService.ResolveLaunchFile(rom, _dir));
+
+        // Two discs, each with its track listed: the playlist is needed.
+        File.WriteAllText(Path.Combine(content, "Disc 2.cue"), "FILE \"disc2.bin\" BINARY\n");
+        File.WriteAllBytes(Path.Combine(content, "disc2.bin"), new byte[16]);
+        File.WriteAllText(Path.Combine(content, "The Need for Speed.m3u"), "The Need for Speed.cue\ntrack1.bin\ntrack2.bin\nDisc 2.cue\ndisc2.bin\n");
+        Assert.EndsWith("The Need for Speed.m3u", RommFrontend.Core.Storage.CacheService.ResolveLaunchFile(rom, _dir));
+    }
+
+    [Fact]
     public void Single_downloaded_file_launches_by_the_name_recorded_at_download_time()
     {
         Directory.CreateDirectory(_dir);

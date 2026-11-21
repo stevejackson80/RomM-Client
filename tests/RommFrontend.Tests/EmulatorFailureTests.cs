@@ -30,6 +30,25 @@ public sealed class EmulatorFailureTests : IDisposable
         Assert.Equal("", finding.Output);   // the reason already says it
     }
 
+    [Theory]
+    [InlineData("[libretro ERROR] [Opera]: no BIOS ROM found")]
+    [InlineData("[libretro ERROR] BIOS file bios_CD_U.bin not found")]
+    [InlineData("[libretro ERROR] Missing BIOS: scph5501.bin")]
+    [InlineData("[ERROR] Sega CD BIOS required")]
+    public void A_core_that_found_no_bios_says_to_add_the_firmware_to_romm(string line)
+    {
+        var finding = EmulatorFailure.Interpret("", "[INFO] start\n" + line);
+        Assert.Contains("Add it as firmware on this platform in your RomM server", finding.Reason);
+        Assert.Equal(line, finding.Output);   // what the core said is still shown
+    }
+
+    [Fact]
+    public void Ordinary_errors_are_not_mistaken_for_a_missing_bios()
+    {
+        Assert.Null(EmulatorFailure.Interpret("", "[libretro ERROR] [Opera]: failure opening image - x.m3u").Reason);
+        Assert.Null(EmulatorFailure.Interpret("", "[INFO] BIOS loaded from system folder").Reason);
+    }
+
     [Fact]
     public void A_long_list_of_missing_files_is_cut_short()
     {
@@ -48,13 +67,13 @@ public sealed class EmulatorFailureTests : IDisposable
         const string log = """
             [INFO] [Core] Loading dynamic libretro core from: "x"
             [ERROR] [Environ] GET_VARIABLE: some_option - Invalid value.
-            [libretro ERROR] Failed to load content: the BIOS file scph5501.bin is missing.
+            [libretro ERROR] Failed to load content: the disc image is damaged.
             [WARN] [SDL] Couldn't open haptic device of the joypad #2
             [INFO] all fine
             """;
         var finding = EmulatorFailure.Interpret("", log);
         Assert.Null(finding.Reason);
-        Assert.Equal("[libretro ERROR] Failed to load content: the BIOS file scph5501.bin is missing.", finding.Output);
+        Assert.Equal("[libretro ERROR] Failed to load content: the disc image is damaged.", finding.Output);
     }
 
     [Fact]
