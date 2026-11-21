@@ -23,7 +23,8 @@ public sealed class ProfilePickerView : UserControl, IView
     private readonly List<(Control Tile, Control Cover)> _covers = new();
     private readonly Control _title;
     private readonly Avalonia.Media.RotateTransform _spin = new();
-    private readonly Avalonia.Threading.DispatcherTimer _spinTimer = new() { Interval = TimeSpan.FromMilliseconds(40) };
+    private readonly System.Diagnostics.Stopwatch _spinClock = System.Diagnostics.Stopwatch.StartNew();
+    private readonly Avalonia.Threading.DispatcherTimer _spinTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
     private bool _busy;
     private int _index;
 
@@ -42,7 +43,7 @@ public sealed class ProfilePickerView : UserControl, IView
         _addAccount = addAccount;
         var activeId = services.ActiveAccount?.Id;
         _index = Math.Max(0, _accounts.ToList().FindIndex(a => a.Id == activeId));   // whoever played last
-        _spinTimer.Tick += (_, _) => _spin.Angle = (_spin.Angle + 15) % 360;
+        _spinTimer.Tick += (_, _) => _spin.Angle = Ui.Spinner.Angle(_spinClock);
 
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
         for (var i = 0; i < _accounts.Count; i++)
