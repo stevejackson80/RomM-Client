@@ -24,7 +24,7 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 ## Done
 
 - [x] A request that gets 401 after the access token ran out signs in again with the saved password and is sent once more (issue 137: a download failed with 401 after the app had been open for hours); several failing together renew it once.
-- [x] A playlist (.m3u) that names one disc launches that disc: RomM adds a one-line playlist to the zip of a multi-file game (a .cue and .bin files on the server), and Beetle PCE could not open it (\
+- [x] A playlist (.m3u) that names one disc launches that disc: RomM adds a one-line playlist to the zip of a multi-file game (a .cue and .bin files on the server), and Beetle PCE could not open it ("Error opening CD" on Lords of Thunder), so the disc itself is launched; a playlist of several discs is still launched as a playlist.
 - [x] RetroArch's saves and states are filed on the server under the core's plain name, as RomM's web player does (`stella2014`, not `retroarch-stella2014`), and old names are still recognised and re-filed when next uploaded. RetroArch states are named the way the web player names them (`<game> [date time].state`): one state per game from this app, updated in place and renamed, and a web-saved state is never overwritten.
 - [x] One switch for every RetroArch platform's controls (Emulator's own / Custom), and each console's own controller drawn on the controller screen (Atari, Lynx, PC Engine, PC-FX, Neo Geo, arcade, 3DO, Virtual Boy, Neo Geo Pocket, WonderSwan, ColecoVision, Saturn, Wii U Pro Controller, computers' joystick). The layouts follow each core's defaults and are not checked against every core; Intellivision, Vectrex and Pokemon Mini still use the generic pad.
 
