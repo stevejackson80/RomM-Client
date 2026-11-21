@@ -127,4 +127,39 @@ public sealed class PlatformsPageTests
         Press(w, InputAction.Back);
         Assert.Contains("Sega Genesis", Texts(w));                                     // and on the platforms page
     });
+
+    [Fact]
+    public void A_platforms_controls_are_the_emulators_own_until_Custom_is_chosen_and_Custom_opens_the_controller_screen() => Headless.Run(() =>
+    {
+        var settings = Fixture.Services.Settings;
+        try
+        {
+            settings.ControllerModes.Clear();
+            var w = Open();
+            Press(w, InputAction.Right, InputAction.Right);                               // Sega Genesis
+            Press(w, InputAction.Options);
+            var texts = Texts(w);
+            Assert.Contains("Controls", texts);
+            Assert.Contains("Emulator's own", texts);                                     // the default, shown beside the row
+
+            Press(w, InputAction.Down);                                                   // Resume points, then Controls
+            Press(w, InputAction.Accept);
+            var menu = Texts(w);
+            Assert.Contains("Emulator's own (default)", menu);
+            Assert.Contains("Custom", menu);
+            Assert.DoesNotContain("Change the controls", menu);                           // only once Custom
+
+            Press(w, InputAction.Down, InputAction.Accept);                               // Custom
+            Assert.Equal(RommFrontend.Core.Controllers.ControllerMode.Custom, settings.ControllerModeFor("genesis"));
+            Assert.True(w.HasDialogOpen);                                                 // straight into the controller screen
+            Press(w, InputAction.Back);
+
+            Press(w, InputAction.Accept);                                                 // back to the menu: now with the way to change
+            Assert.Contains("Change the controls", Texts(w));
+            Press(w, InputAction.Up, InputAction.Accept);                                 // Emulator's own again
+            Assert.Equal(RommFrontend.Core.Controllers.ControllerMode.EmulatorOwn, settings.ControllerModeFor("genesis"));
+            Press(w, InputAction.Back);
+        }
+        finally { settings.ControllerModes.Clear(); }
+    });
 }

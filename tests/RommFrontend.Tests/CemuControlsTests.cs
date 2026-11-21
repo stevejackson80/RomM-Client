@@ -79,7 +79,9 @@ public sealed class CemuControlsTests : IDisposable
     [Fact]
     public void The_profile_is_written_for_the_pad_in_use_and_left_alone_without_one()
     {
-        var manager = new EmulatorManager(new AppPaths(_root), new AppSettings(), EmulatorHost.Windows);
+        var settings = new AppSettings();
+        settings.SetControllerMode("wiiu", RommFrontend.Core.Controllers.ControllerMode.Custom);   // the emulator's own controls would write no profile at all
+        var manager = new EmulatorManager(new AppPaths(_root), settings, EmulatorHost.Windows);
         var req = manager.GetRequirement("wiiu")!;
         var exe = Path.Combine(_root, "emulators", "cemu", "Cemu.exe");
         var portable = Path.Combine(_root, "emulators", "cemu", "portable");

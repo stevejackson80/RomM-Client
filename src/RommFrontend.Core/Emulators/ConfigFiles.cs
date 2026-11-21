@@ -21,6 +21,9 @@ public sealed class FlatCfg
         if (i >= 0) _lines[i] = line; else _lines.Add(line);
     }
 
+    /// <summary>Takes out every setting whose name starts with <paramref name="prefix"/> (what an earlier launch wrote that is no longer wanted).</summary>
+    public void RemoveStartingWith(string prefix) => _lines.RemoveAll(l => l.StartsWith(prefix, StringComparison.Ordinal));
+
     public void Save()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
@@ -148,6 +151,9 @@ public sealed class IniFile
         }
         _lines.Insert(end, $"{key} = {value}");
     }
+
+    /// <summary>Takes out every setting whose name starts with <paramref name="prefix"/> (what an earlier launch wrote that is no longer wanted).</summary>
+    public void RemoveStartingWith(string prefix) => _lines.RemoveAll(l => l.StartsWith(prefix, StringComparison.Ordinal));
 
     public void Save()
     {

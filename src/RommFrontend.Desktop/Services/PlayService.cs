@@ -188,6 +188,20 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
         });
     }
 
+    /// <summary>
+    /// The first game on a platform whose controls are left to the emulator: says so once, and where to go if they are not right.
+    /// Nothing is said for an emulator the app does not set controls up for anyway, or once the player chose Custom.
+    /// </summary>
+    internal async Task TellAboutControlsAsync(RommPlatform platform, EmulatorRequirement req)
+    {
+        var settings = services.Settings;
+        if (!Core.Controllers.ControllerSupport.Uses(req.Emulator.Id)) return;
+        if (settings.ControllerModeFor(platform.Slug) != Core.Controllers.ControllerMode.EmulatorOwn || settings.ControllerHintSeen(platform.Slug)) return;
+        settings.MarkControllerHintSeen(platform.Slug);
+        services.SaveSettings();
+        await ui.ChoiceAsync("Controls", Core.Controllers.ControllerModes.FirstLaunchText(req.Emulator.Name, platform.Title), "OK");
+    }
+
     public async Task PlayAsync(RommRom rom)
     {
         var platform = services.Library.Current?.Platforms.FirstOrDefault(p => p.Id == rom.PlatformId);
@@ -222,6 +236,8 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                 using var install = ui.BeginProgress($"Installing {req.Emulator.Name}");
                 await services.Emulators.InstallAsync(req, install, install.Token);
             }
+
+            await TellAboutControlsAsync(platform, req);
 
             string romPath;
             IReadOnlyList<string> bios;

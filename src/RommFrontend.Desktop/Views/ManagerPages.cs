@@ -51,8 +51,7 @@ internal static class ManagerPages
             svc.Settings.SetResumeForPlatform(slug, ResumeMenu.Choices[chosen]);
             svc.SaveSettings();
         }));
-        settings.Add(new("menu", "Controller", () => ControllerConfigDialog.Summary(ControllerMap.Changed(svc.Settings, host.ActivePad, slug), host.ActivePad is not null),
-            () => host.ShowControllerConfigAsync(slug, title, emulator?.ShortName, emulator is null || ControllerSupport.Uses(emulator.Id))));
+        settings.Add(new("menu", "Controls", () => ControlsValue(svc, host, slug), () => ControlsAsync(svc, host, slug, title, emulator)));
         if (emulator is not null)
         {
             var menus = new EmulatorSettingsMenu(svc, host);
@@ -74,6 +73,42 @@ internal static class ManagerPages
         if (valid.Count == 0) emulators.Add(new("play", "No emulator for this system on this computer", null, () => Task.CompletedTask));
 
         return [new("Platform settings", settings), new("Emulators that can play it", emulators)];
+    }
+
+    /// <summary>The value beside "Controls": who sets the controller up, and for Custom how much was changed.</summary>
+    internal static string ControlsValue(AppServices svc, MainWindow host, string slug) =>
+        svc.Settings.ControllerModeFor(slug) == ControllerMode.Custom
+            ? "Custom \u00b7 " + ControllerConfigDialog.Summary(ControllerMap.Changed(svc.Settings, host.ActivePad, slug), host.ActivePad is not null)
+            : ControllerModes.Label(ControllerMode.EmulatorOwn);
+
+    /// <summary>
+    /// Choose who sets the controller up for this platform: the emulator itself (the default), or the app (Custom, where each control can be
+    /// remapped). Choosing Custom goes straight to the controller screen.
+    /// </summary>
+    private static async Task ControlsAsync(AppServices svc, MainWindow host, string slug, string title, EmulatorDefinition? emulator)
+    {
+        var mode = svc.Settings.ControllerModeFor(slug);
+        var entries = new List<MenuEntry>
+        {
+            new(mode == ControllerMode.EmulatorOwn ? "check" : "play", "Emulator's own (default)", "It reads the controller itself"),
+            new(mode == ControllerMode.Custom ? "check" : "play", "Custom", "RomM Client maps it; remap as you like"),
+        };
+        if (mode == ControllerMode.Custom) entries.Add(new("menu", "Change the controls"));
+        var pick = await host.ShowMenuAsync("Controls", entries,
+            $"{title} \u00b7 {ControllerModes.Explain(ControllerMode.EmulatorOwn)}\n{ControllerModes.Explain(ControllerMode.Custom)}");
+        if (pick < 0) return;
+        if (pick == 0)
+        {
+            svc.Settings.SetControllerMode(slug, ControllerMode.EmulatorOwn);
+            svc.SaveSettings();
+            return;
+        }
+        if (pick == 1 && mode != ControllerMode.Custom)
+        {
+            svc.Settings.SetControllerMode(slug, ControllerMode.Custom);
+            svc.SaveSettings();
+        }
+        await host.ShowControllerConfigAsync(slug, title, emulator?.ShortName, emulator is null || ControllerSupport.Uses(emulator.Id));
     }
 
     /// <summary>What can be done with one emulator (or core) for a platform: use it, install it, update it, take it off.</summary>

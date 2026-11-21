@@ -260,9 +260,11 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         }
     }
 
-    internal LaunchContext BuildContext(EmulatorRequirement req, string exe, string romPath, IReadOnlyList<string> biosFiles, int romId, GamepadInfo? gamepad = null)
+    internal LaunchContext BuildContext(EmulatorRequirement req, string exe, string romPath, IReadOnlyList<string> biosFiles, int romId, GamepadInfo? connectedPad = null)
     {
         var e = req.Emulator;
+        // With the emulator's own controls nothing about the pad is written into its settings: it is built as if no pad were connected.
+        var gamepad = settings.ControllerModeFor(req.PlatformSlug) == Controllers.ControllerMode.Custom ? connectedPad : null;
         return new LaunchContext
         {
             RomId = romId,
@@ -277,10 +279,10 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
             Controls = Controllers.ControllerMap.For(settings, gamepad, req.PlatformSlug),
             Toggles = Controllers.ControllerMap.Toggles(settings, gamepad, req.PlatformSlug),
             ControlsCustomised = Controllers.ControllerMap.Changed(settings, gamepad, req.PlatformSlug) > 0,
-            ControlsRestore = Controllers.ControllerMap.Changed(settings, gamepad, req.PlatformSlug) == 0 && settings.AppliedConfigOptions.ContainsKey(ControlsRecord(e.Id, req.PlatformSlug)),
+            ControlsRestore = gamepad is not null && Controllers.ControllerMap.Changed(settings, gamepad, req.PlatformSlug) == 0 && settings.AppliedConfigOptions.ContainsKey(ControlsRecord(e.Id, req.PlatformSlug)),
             WiiPointer = settings.WiiPointerFor(romId),
             ResumeEnabled = ResumePolicy.Resolve(settings, e, Host, req.PlatformSlug, romId).Enabled,
-            ProcessEnvironment = WithPadMapping(LinuxEnvironment(e, Path.GetDirectoryName(exe)!), gamepad),
+            ProcessEnvironment = WithPadMapping(LinuxEnvironment(e, Path.GetDirectoryName(exe)!), connectedPad),   // the emulator's own SDL still needs to see a pad SDL does not know
             PlayerName = settings.PlayerName,
             BiosFiles = biosFiles,
             Paths = paths,
