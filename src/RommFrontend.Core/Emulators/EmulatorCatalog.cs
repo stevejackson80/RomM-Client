@@ -31,6 +31,26 @@ public static class EmulatorCatalog
 
     // RetroArch keeps each game's saves in its own folder (by RomM id), so two games with the same file name can't clash
     // and the files are always where the sync expects them.
+    /// <summary>
+    /// The cores that read their firmware from a folder inside RetroArch's system folder, and that folder (checked against each core's
+    /// libretro documentation). Every other core reads the system folder itself.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, string> FirmwareFolders = new Dictionary<string, string>
+    {
+        ["flycast_libretro"] = "dc",
+        ["fuse_libretro"] = "fuse",
+        ["fbneo_libretro"] = "fbneo",
+        ["kronos_libretro"] = "kronos",
+        ["same_cdi_libretro"] = Path.Combine("same_cdi", "bios"),
+    };
+
+    /// <summary>The folder inside system a firmware file belongs in for a core ("" for system itself).</summary>
+    internal static string FirmwareFolder(string? core, string fileName) =>
+        core is not null && FirmwareFolders.TryGetValue(core, out var dir)
+            // Kronos's two cartridge ROMs (".ic1") are looked for in system itself, not its own folder.
+            && !(core == "kronos_libretro" && fileName.EndsWith(".ic1", StringComparison.OrdinalIgnoreCase))
+            ? dir : "";
+
     /// <summary>The libretro core a launch uses, without its extension ("picodrive_libretro"), or null.</summary>
     private static string? CoreName(LaunchContext ctx) => ctx.CorePath is null ? null : Path.GetFileNameWithoutExtension(ctx.CorePath);
 
@@ -88,11 +108,9 @@ public static class EmulatorCatalog
         Resume = ResumeSupport.Yes("Saves a state when you quit and loads it when the game starts."),
         Configure = ctx =>
         {
-            // SAME_CDi (Philips CD-i) looks only in system/same_cdi/bios, so its firmware (cdimono1.zip and so on) goes there and nowhere else.
-            // Every other core's BIOS is flattened by name into system (also for cores that look in a subfolder, e.g. Dreamcast "dc").
-            CopyBios(ctx.BiosFiles, CoreName(ctx) == "same_cdi_libretro"
-                ? Path.Combine(ctx.InstallDir, "system", "same_cdi", "bios")
-                : Path.Combine(ctx.InstallDir, "system"));
+            // Each core's firmware goes in the folder that core reads (see FirmwareFolders) and nowhere else; most read system itself.
+            foreach (var group in ctx.BiosFiles.GroupBy(f => FirmwareFolder(CoreName(ctx), Path.GetFileName(f))))
+                CopyBios(group, group.Key.Length == 0 ? Path.Combine(ctx.InstallDir, "system") : Path.Combine(ctx.InstallDir, "system", group.Key));
             var cfg = new FlatCfg(Path.Combine(ctx.InstallDir, "retroarch.cfg"));
             cfg.Set("video_fullscreen", "true");
             cfg.Set("video_windowed_fullscreen", "true");

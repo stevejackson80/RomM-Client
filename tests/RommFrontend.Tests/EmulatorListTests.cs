@@ -28,20 +28,45 @@ public sealed class EmulatorListTests : IDisposable
         Assert.Equal("retroarch", EmulatorList.Find("RetroArch")!.Emulator.Id);
     }
 
-    [Fact]
-    public void The_cd_i_core_gets_its_firmware_in_the_folder_it_reads()
+    private string Configure(string core, string platform, params string[] files)
     {
-        var bios = Path.Combine(_root, "cdimono1.zip");
-        File.WriteAllText(bios, "x");
-        var install = Path.Combine(_root, "ra");
+        var install = Path.Combine(_root, "ra-" + core);
+        var bios = files.Select(f => { var p = Path.Combine(_root, f); File.WriteAllText(p, "x"); return p; }).ToList();
         var ctx = new LaunchContext
         {
             RomPath = Path.Combine(_root, "game.chd"), InstallDir = install, ExePath = Path.Combine(install, "retroarch.exe"),
-            CorePath = Path.Combine(install, "cores", "same_cdi_libretro.dll"),
-            PlatformSlug = "philips-cd-i", BiosFiles = [bios], Paths = new AppPaths(_root), Host = EmulatorHost.Windows,
+            CorePath = Path.Combine(install, "cores", core + ".dll"),
+            PlatformSlug = platform, BiosFiles = bios, Paths = new AppPaths(_root), Host = EmulatorHost.Windows,
         };
         EmulatorCatalog.RetroArch.Configure!(ctx);
-        Assert.True(File.Exists(Path.Combine(install, "system", "same_cdi", "bios", "cdimono1.zip")));
-        Assert.False(File.Exists(Path.Combine(install, "system", "cdimono1.zip")));
+        return Path.Combine(install, "system");
+    }
+
+    [Theory]
+    [InlineData("same_cdi_libretro", "philips-cd-i", "cdimono1.zip", "same_cdi/bios")]
+    [InlineData("flycast_libretro", "dc", "dc_boot.bin", "dc")]
+    [InlineData("fuse_libretro", "zxs", "128p-0.rom", "fuse")]
+    [InlineData("fbneo_libretro", "neogeo", "neogeo.zip", "fbneo")]
+    [InlineData("kronos_libretro", "saturn", "saturn_bios.bin", "kronos")]
+    public void A_core_that_reads_a_firmware_folder_gets_its_firmware_only_there(string core, string platform, string file, string folder)
+    {
+        var system = Configure(core, platform, file);
+        Assert.True(File.Exists(Path.Combine(system, folder, file)));
+        Assert.False(File.Exists(Path.Combine(system, file)));
+    }
+
+    [Fact]
+    public void A_core_with_no_firmware_folder_gets_its_firmware_in_system()
+    {
+        var system = Configure("picodrive_libretro", "segacd", "bios_CD_U.bin");
+        Assert.True(File.Exists(Path.Combine(system, "bios_CD_U.bin")));
+    }
+
+    [Fact]
+    public void Kronos_cartridge_roms_stay_in_system_and_its_bios_goes_in_its_folder()
+    {
+        var system = Configure("kronos_libretro", "saturn", "saturn_bios.bin", "mpr-18811-mx.ic1");
+        Assert.True(File.Exists(Path.Combine(system, "kronos", "saturn_bios.bin")));
+        Assert.True(File.Exists(Path.Combine(system, "mpr-18811-mx.ic1")));
     }
 }
