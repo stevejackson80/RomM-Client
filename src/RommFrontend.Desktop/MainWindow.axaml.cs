@@ -222,18 +222,32 @@ public partial class MainWindow : Window
     /// <summary>Ask "Who's playing?" before opening the library whenever an account is saved, even if there is only one (set for a normal start-up).</summary>
     internal bool AskWhoIsPlaying { get; init; }
 
+    /// <summary>
+    /// True for the window opened when the program starts: it offers the app's own update first, before "Who's playing?" (and even with a single
+    /// account). A window opened later by changing account does not check again.
+    /// </summary>
+    internal bool CheckAppUpdateAtStart { get; init; }
+
+    /// <summary>The emulator update check is still to be made once the library is up; it passes on to the window an account change opens.</summary>
+    internal bool EmulatorCheckPending { get; set; }
+
+    private void StartEmulatorCheck()
+    {
+        if (!EmulatorCheckPending) return;
+        EmulatorCheckPending = false;
+        if (_svc.Settings.CheckForUpdates) _ = EmulatorUpdates.BackgroundAsync();
+    }
+
     private async Task StartAsync()
     {
+        if (CheckAppUpdateAtStart && _svc.Settings.CheckForUpdates) await Updates.CheckAsync(askedByUser: false);
         if (_svc.Settings.IsConfigured && AskWhoIsPlaying && _svc.Accounts.Accounts.Count >= 1)
         {
-            // The app's own update is offered before "Who's playing?", so a new version is not put off until someone has been chosen.
-            if (_svc.Settings.CheckForUpdates) await Updates.CheckAsync(askedByUser: false);
             Navigate(new ProfilePickerView(_svc, this, account => _ = ProfilePickedAsync(account), () => Navigate(new SetupView(_svc, this, addAccount: true))));
             return;   // the library starts once someone is chosen
         }
         await StartCoreAsync();
-        // In the background, once the library is up: a newer version is offered only if the player hasn't ignored it or asked to wait.
-        if (_svc.Settings.CheckForUpdates) _ = StartupChecksAsync();
+        StartEmulatorCheck();   // in the background, once the library is up
     }
 
     /// <summary>Someone was chosen on the start-up screen: carry on as them (reopening as another account if it is not the last one used).</summary>
@@ -241,7 +255,7 @@ public partial class MainWindow : Window
     {
         if (account.Id != _svc.ActiveAccount?.Id) { SwitchAccount(account.Id); return; }
         await StartCoreAsync();
-        if (_svc.Settings.CheckForUpdates) _ = EmulatorUpdates.BackgroundAsync();   // the app's own update was offered before the picker
+        StartEmulatorCheck();
     }
 
     private async Task StartCoreAsync()
@@ -670,12 +684,6 @@ public partial class MainWindow : Window
     /// <summary>True while an emulator is running a game: its files are in use, so it cannot be updated.</summary>
     internal bool GameRunning { get; private set; }
 
-    /// <summary>After start-up, one after the other so two questions never meet: the app's own update, then the emulators'.</summary>
-    private async Task StartupChecksAsync()
-    {
-        await Updates.CheckAsync(askedByUser: false);
-        await EmulatorUpdates.BackgroundAsync();
-    }
 
     /// <summary>The emulator updates screen (see <see cref="EmulatorUpdatesDialog"/>); dispose it to close it.</summary>
     internal EmulatorUpdatesDialog BeginEmulatorUpdates(IReadOnlyList<RommFrontend.Core.Emulators.EmulatorUpdate> updates)
