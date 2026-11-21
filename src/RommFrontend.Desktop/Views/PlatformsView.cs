@@ -119,7 +119,6 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
         new("Open", Glyph.Confirm),
         new("Page", Glyph.PageLeft, Glyph.PageRight),
         new("Options", Glyph.Options),
-        new("Menu", Glyph.Menu),
         new("Home", Glyph.Back),
     ];
 

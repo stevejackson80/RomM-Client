@@ -115,7 +115,18 @@ public partial class MainWindow : Window
     }
 
     /// <summary>The device the player last used; changes the button names and pictures shown.</summary>
-    public InputSource ActiveDevice => _device;
+    public InputSource ActiveDevice => GlyphDevice;
+
+    /// <summary>What buttons are drawn as: the account's Button style when it chose one, else the device used last.</summary>
+    internal InputSource GlyphDevice => _svc.Settings.ButtonStyleChoice ?? _device;
+
+    /// <summary>The Button style setting changed: draw every hint and picture again.</summary>
+    internal void ButtonStyleChanged()
+    {
+        ShowHints();
+        UpdateTabs();
+        (ViewHost.Content as IView)?.OnDeviceChanged(GlyphDevice);
+    }
 
     public bool UsingController => _device != InputSource.KeyboardMouse;
 
@@ -157,7 +168,6 @@ public partial class MainWindow : Window
         var pads = new GamepadInput(() => IsActive);
         if (!pads.Start()) { pads.Dispose(); return; }
         _pads = pads;
-        pads.StyleChoiceOf = key => _svc.Settings.ControllerStyle(key);
         pads.ActionRaised += OnAction;
         pads.QuitGameRequested += () => Play.StopRunningGame();   // hold Back + Start (Share + Options) to close a running game
         pads.DeviceUsed += SetDevice;
@@ -184,7 +194,7 @@ public partial class MainWindow : Window
         UiCursor.SetPadInUse(device != InputSource.KeyboardMouse);   // no pointer while a controller is in use
         ShowHints();
         UpdateTabs();
-        (ViewHost.Content as IView)?.OnDeviceChanged(device);
+        (ViewHost.Content as IView)?.OnDeviceChanged(GlyphDevice);
     }
 
     /// <summary>Feeds an action in as if it came from the keyboard or a controller (used by controller input and tests).</summary>
@@ -294,7 +304,7 @@ public partial class MainWindow : Window
         if (page >= 0) _tab = page;
         if (!OnMainPage) _barFocused = false;
         UpdateTabs();
-        if (view is IView v) { _hints = v.Hints; ShowHints(); v.OnDeviceChanged(_device); v.OnShown(); }
+        if (view is IView v) { _hints = v.Hints; ShowHints(); v.OnDeviceChanged(GlyphDevice); v.OnShown(); }
     }
 
     /// <summary>Switches to a main page, dropping anything opened on top of the current one.</summary>
@@ -309,12 +319,12 @@ public partial class MainWindow : Window
 
     private bool OnMainPage => _stack.Count == 1 && Array.IndexOf(_pages, _stack.Peek()) >= 0;
 
-    private void ShowHints() => HintBar.Render(_barFocused ? BarHints : _hints, _device);
+    private void ShowHints() => HintBar.Render(_barFocused ? BarHints : _hints, GlyphDevice);
 
     private void UpdateTabs()
     {
         Tabs.IsVisible = OnMainPage;
-        Tabs.Set(_tab, _barFocused && OnMainPage, _device);
+        Tabs.Set(_tab, _barFocused && OnMainPage, GlyphDevice);
     }
 
     private void FocusBar(bool on)
@@ -413,7 +423,7 @@ public partial class MainWindow : Window
     /// <param name="defaultIndex">Which option starts highlighted (use the safe choice for destructive questions).</param>
     public async Task<int> ChoiceAsync(string title, string message, int defaultIndex, string[] options)
     {
-        var dlg = new ChoiceDialog(title, message, options, _device, defaultIndex);
+        var dlg = new ChoiceDialog(title, message, options, GlyphDevice, defaultIndex);
         PushDialog(dlg);
         try { return await dlg.Result; }
         finally { PopDialog(); }
@@ -422,7 +432,7 @@ public partial class MainWindow : Window
     /// <summary>Shows the "Playing" dialog for a game that is starting; dispose it when the game has closed.</summary>
     public PlayingDialog BeginPlaying(PlayingInfo info, Action stop)
     {
-        var dlg = new PlayingDialog(info, stop, PopDialog, _device);
+        var dlg = new PlayingDialog(info, stop, PopDialog, GlyphDevice);
         PushDialog(dlg);
         return dlg;
     }
@@ -430,7 +440,7 @@ public partial class MainWindow : Window
     /// <summary>A question with notes that can be scrolled (see <see cref="NotesChoiceDialog"/>). Returns the chosen index, or -1.</summary>
     public async Task<int> ShowNotesChoiceAsync(string title, string header, IReadOnlyList<RommFrontend.Core.Updates.NoteBlock> notes, string[] options)
     {
-        var dlg = new NotesChoiceDialog(title, header, notes, options, _device, Bounds.Height - 430);   // leaves room for the title, header and buttons
+        var dlg = new NotesChoiceDialog(title, header, notes, options, GlyphDevice, Bounds.Height - 430);   // leaves room for the title, header and buttons
         PushDialog(dlg);
         try { return await dlg.Result; }
         finally { PopDialog(); }
@@ -452,7 +462,7 @@ public partial class MainWindow : Window
 
     public ProgressDialog BeginProgress(string title)
     {
-        var dlg = new ProgressDialog(title, PopDialog, _device);
+        var dlg = new ProgressDialog(title, PopDialog, GlyphDevice);
         PushDialog(dlg);
         return dlg;
     }
@@ -460,7 +470,7 @@ public partial class MainWindow : Window
     /// <summary>Shows the on-screen keyboard; completes with the text and, if one was picked, the suggestion.</summary>
     public async Task<KeyboardResult> ShowKeyboardAsync(KeyboardOptions options)
     {
-        var keyboard = new OnScreenKeyboard(options, _device);
+        var keyboard = new OnScreenKeyboard(options, GlyphDevice);
         PushDialog(keyboard);
         try { return await keyboard.Result; }
         finally { PopDialog(); }
@@ -482,7 +492,7 @@ public partial class MainWindow : Window
             await ChoiceAsync("Couldn't open the controller", "The system would not let this app read it. Another program may be using it exclusively.", "OK");
             return null;
         }
-        var dialog = new ControllerTestDialog(reader, entry.Title, _device);
+        var dialog = new ControllerTestDialog(reader, entry.Title, GlyphDevice);
         source.NavigationEnabled = false;
         PushDialog(dialog);
         try { return await dialog.Result; }
@@ -496,7 +506,7 @@ public partial class MainWindow : Window
 
     public async Task ShowControllerConfigAsync(string platformSlug, string platformTitle, string? emulatorName = null, bool emulatorUses = true)
     {
-        var dialog = new ControllerConfigDialog(_svc, platformSlug, platformTitle, (IPadProbe?)_pads ?? new NoPads(), _device, emulatorName, emulatorUses);
+        var dialog = new ControllerConfigDialog(_svc, platformSlug, platformTitle, (IPadProbe?)_pads ?? new NoPads(), GlyphDevice, emulatorName, emulatorUses);
         PushDialog(dialog);
         try { await dialog.Result; }
         finally { PopDialog(); }
@@ -508,7 +518,7 @@ public partial class MainWindow : Window
     /// <summary>Shows a vertical menu panel and returns the chosen index (-1 if closed).</summary>
     public async Task<int> ShowMenuAsync(string title, IReadOnlyList<MenuEntry> items, string? footer)
     {
-        var panel = new MenuPanel(title, items, footer, _device);
+        var panel = new MenuPanel(title, items, footer, GlyphDevice);
         PushDialog(panel);
         try { return await panel.Result; }
         finally { PopDialog(); }
@@ -670,7 +680,7 @@ public partial class MainWindow : Window
     /// <summary>The emulator updates screen (see <see cref="EmulatorUpdatesDialog"/>); dispose it to close it.</summary>
     internal EmulatorUpdatesDialog BeginEmulatorUpdates(IReadOnlyList<RommFrontend.Core.Emulators.EmulatorUpdate> updates)
     {
-        var dialog = new EmulatorUpdatesDialog(updates, PopDialog, _device);
+        var dialog = new EmulatorUpdatesDialog(updates, PopDialog, GlyphDevice);
         PushDialog(dialog);
         return dialog;
     }

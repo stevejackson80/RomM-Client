@@ -96,7 +96,7 @@ internal static class ManagerPages
         {
             case "use": await new EmulatorChoiceMenu(svc, host).SetForPlatformAsync(slug, info.Choice.Key); break;
             case "install": await InstallAsync(svc, host, req, info.Label, title); break;
-            case "update": await host.EmulatorUpdates.CheckPlatformAsync(slug, title, req with { Installed = true }); break;
+            case "update": await host.EmulatorUpdates.CheckPlatformAsync(slug, title, req with { Installed = true }, onlyThis: true); break;
             case "remove": await RemoveAsync(svc, host, info.Emulator, info.Choice.Core, info.Label); break;
         }
         changed?.Invoke();
@@ -137,7 +137,7 @@ internal static class ManagerPages
         switch (entries[pick].Item1)
         {
             case "install": await InstallAsync(svc, host, new EmulatorRequirement(e, "", core, false), label, label); break;
-            case "update": await host.EmulatorUpdates.CheckPlatformAsync("", label, new EmulatorRequirement(e, "", core, true)); break;
+            case "update": await host.EmulatorUpdates.CheckPlatformAsync("", label, new EmulatorRequirement(e, "", core, true), onlyThis: true); break;
             case "remove": await RemoveAsync(svc, host, e, core, label); break;
         }
     }

@@ -83,11 +83,11 @@ public partial class MainWindow
         return [new(null, rows), new(null, [new("power", "Quit", null, ConfirmQuitAsync, Danger: true)])];
     });
 
-    // ---------- the pad's button style (a setting of this account) ----------
+    // ---------- how buttons are drawn (a setting of this account) ----------
 
     private static readonly InputSource?[] ButtonStyles = [null, InputSource.Xbox, InputSource.PlayStation, InputSource.Nintendo];
 
-    private static string StyleName(InputSource? style) => style switch
+    internal static string StyleName(InputSource? style) => style switch
     {
         InputSource.Xbox => "Xbox",
         InputSource.PlayStation => "PlayStation",
@@ -95,21 +95,18 @@ public partial class MainWindow
         _ => "Automatic",
     };
 
-    private string ButtonStyleValue() => ActivePad is { } pad
-        ? $"{StyleName(pad.StyleChoice)} · {pad.DisplayName}"
-        : "Connect a controller to choose";
+    /// <summary>The value beside "Button style": the style chosen, or Automatic (which follows the controller used last).</summary>
+    internal string ButtonStyleValue() => StyleName(_svc.Settings.ButtonStyleChoice);
 
     private async Task ChooseButtonStyleAsync()
     {
-        if (ActivePad is not { } pad)
-        {
-            await ChoiceAsync("No controller", "Connect and press a button on the controller whose buttons are labelled wrongly, then choose its style here.", "OK");
-            return;
-        }
-        var entries = ButtonStyles.Select(s => new MenuEntry(s == pad.StyleChoice ? "check" : "play", s is null ? $"Automatic ({StyleName(pad.AutoGlyphs)})" : StyleName(s))).ToList();
-        var pick = await ShowMenuAsync("Button style", entries, $"How the buttons of {pad.DisplayName} are named on screen.");
+        var current = _svc.Settings.ButtonStyleChoice;
+        var entries = ButtonStyles.Select(s => new MenuEntry(s == current ? "check" : "play", s is null ? "Automatic" : StyleName(s))).ToList();
+        var pick = await ShowMenuAsync("Button style", entries,
+            "How buttons are named and drawn on screen. Automatic follows the controller you used last (and the keyboard); choose one to always see that style.");
         if (pick < 0) return;
-        _svc.Settings.SetControllerStyle(pad.Key, pad.Name, ButtonStyles[pick]);
+        _svc.Settings.ButtonStyle = ButtonStyles[pick]?.ToString() ?? "";
         _svc.SaveSettings();
+        ButtonStyleChanged();
     }
 }

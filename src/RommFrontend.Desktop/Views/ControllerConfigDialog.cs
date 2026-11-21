@@ -104,7 +104,7 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
         }
         else
         {
-            for (var i = 0; i < _controller.Slots.Count + _controller.Toggles.Count + 3; i++) _rows.Children.Add(BuildRow(i));
+            for (var i = 0; i < _controller.Slots.Count + _controller.Toggles.Count + 2; i++) _rows.Children.Add(BuildRow(i));
             _scroll = new ScrollViewer
             {
                 Content = _rows, Margin = new Thickness(0, 14, 0, 0), Padding = new Thickness(0, 0, 14, 0),
@@ -171,32 +171,6 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
 
     private ControllerToggle? SelectedToggle => _row > SlotCount && _row <= SlotCount + _controller.Toggles.Count ? _controller.Toggles[_row - SlotCount - 1] : null;
 
-    /// <summary>The row after the controls and switches: how this pad's buttons are labelled (Auto, Xbox, PlayStation or Nintendo).</summary>
-    private bool OnStyleRow => _row == SlotCount + _controller.Toggles.Count + 1;
-
-    private static readonly InputSource?[] StyleChoices = [null, InputSource.Xbox, InputSource.PlayStation, InputSource.Nintendo];
-
-    private static string StyleName(InputSource style) => style switch { InputSource.PlayStation => "PlayStation", InputSource.Nintendo => "Nintendo", _ => "Xbox" };
-
-    /// <summary>The value written on the "Button style" row.</summary>
-    internal static string StyleText(GamepadInfo pad) => pad.StyleChoice is { } chosen ? StyleName(chosen) : $"Auto ({StyleName(pad.AutoGlyphs)})";
-
-    private void SetStyle(InputSource? style)
-    {
-        if (Pad is not { } p) return;
-        _svc.Settings.SetControllerStyle(p.Info.Key, p.Info.Name, style);
-        _svc.SaveSettings();
-        _pads[0] = p with { Info = p.Info with { StyleChoice = style } };
-        Refresh();
-    }
-
-    private void StepStyle(int by)
-    {
-        if (Pad is not { } p) return;
-        var at = Array.IndexOf(StyleChoices, p.Info.StyleChoice);
-        SetStyle(StyleChoices[(at + by + StyleChoices.Length) % StyleChoices.Length]);
-    }
-
     private bool ToggleOn(ControllerToggle toggle) => Pad is { } p && ControllerMap.ToggleOn(_svc.Settings, p.Info, _platform, toggle.Id);
 
     private void FlipToggle(ControllerToggle toggle)
@@ -231,7 +205,7 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
         control == slot.Default ? PadGlyphs.Name(style, control) + " · default" : PadGlyphs.Name(style, control);
 
     /// <summary>The style the pad being set up is drawn in (its buttons are called A, Circle, B... accordingly).</summary>
-    private InputSource Style => Pad?.Info.Glyphs ?? InputSource.Xbox;
+    private InputSource Style => _svc.Settings.ButtonStyleChoice ?? Pad?.Info.Glyphs ?? InputSource.Xbox;
 
     // ------------------------------------------------------------------ drawing
 
@@ -283,11 +257,6 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
                 label.Text = toggle.Label;
                 value.Text = ToggleOn(toggle) ? "On" : "Off";
             }
-            else if (i == SlotCount + _controller.Toggles.Count + 1)
-            {
-                label.Text = "Button style";
-                value.Text = StyleText(pad.Info);
-            }
             else
             {
                 var changed = ControllerMap.Changed(_svc.Settings, pad.Info, _platform);
@@ -318,7 +287,6 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
                 ? "Press Select, then the button you want on your controller. Left and Right also step through the choices."
                 : "This controller is not connected, so use Left and Right to choose a control.";
         if (SelectedToggle is not null) return "Select, Left or Right turns it on or off. Y puts it back off.";
-        if (OnStyleRow) return "How the buttons of this controller are named and drawn: Xbox, PlayStation or Nintendo. Auto goes by what the controller is; pick one if it is wrong. Select, Left or Right changes it. Y puts it back to Auto.";
         return "Puts every control back to where this platform expects it, for this controller only.";
     }
 
@@ -412,7 +380,6 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
             case InputAction.Options:
                 if (SelectedSlot is { } slot) { Choose(slot, slot.Default); Refresh(); }
                 else if (SelectedToggle is { } toggleOff && ToggleOn(toggleOff)) FlipToggle(toggleOff);
-                else if (OnStyleRow) SetStyle(null);
                 break;
             case InputAction.Back or InputAction.Menu: Close(); break;
         }
@@ -425,7 +392,6 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
         if (_lines.Count == 0) return;
         if (_row == 0) return;
         if (SelectedToggle is { } toggle) { FlipToggle(toggle); return; }
-        if (OnStyleRow) { StepStyle(by); return; }
         if (SelectedSlot is not { } slot) return;
         var all = PadControls.All;
         var next = all[(all.ToList().IndexOf(ControlOf(slot)) + by + all.Count) % all.Count];

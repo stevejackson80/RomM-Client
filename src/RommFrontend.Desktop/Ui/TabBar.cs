@@ -21,7 +21,7 @@ public sealed class TabBar : Border
         ("Collections", "collections"),
         ("Search", "search"),
         ("Library", "server"),
-        ("Emulators", "download"),
+        ("Emulators", "chip"),
         ("Settings", "menu"),
         ("About", "status"),
     ];

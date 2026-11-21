@@ -62,7 +62,7 @@ Nintendo Switch is intentionally not included.
 ### Controllers
 - **Hints follow your pad:** the footer shows Xbox, PlayStation or Nintendo button names for whatever you used last.
 - **(new) Controller screen** for every platform (platform options → **Controller**): the console's own controller on one side, your pad's button for each control on the other. Change any control by pressing the button you want, or step through choices; each pad keeps its own choices per platform. Used by RetroArch, DuckStation, PCSX2, RPCS3, Dolphin, Azahar, melonDS, xemu, PPSSPP, Xenia and Cemu.
-- **(new) Button style** row: if a pad is labelled the wrong way, set it to Xbox, PlayStation or Nintendo yourself.
+- **(new) Button style** (Settings): choose Xbox, PlayStation or Nintendo and every hint and picture uses it whatever you press; leave it on Automatic and they follow the controller you used last.
 - **(new) Controller test** (Emulators page): press every button and move every stick and see each one register, with the pad's identity and raw inputs. Can be sent as a problem report.
 - **(new) Unknown pads:** a pad the system does not recognise is named and laid out from a built-in controller database, and given to the emulators too.
 - **(new)** Emulators are set up for the pad in use, not a default: pad profiles for Cemu, RetroArch, RPCS3, xemu, PPSSPP, melonDS, Xenia and the rest.

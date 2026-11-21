@@ -185,6 +185,42 @@ public sealed class PageTests
     });
 
     [Fact]
+    public void A_chosen_button_style_stays_whatever_device_is_used_and_Automatic_follows_it() => Headless.Run(() =>
+    {
+        var w = Open();
+        var settings = Fixture.Services.Settings;
+        try
+        {
+            w.ShowTab(MainWindow.SettingsTab);
+            Settle();
+            Assert.Contains("Automatic", Texts(w));                                    // the row says Automatic, not a pad
+            w.OnAction(InputAction.Down); Settle();
+            w.OnAction(InputAction.Down); Settle();
+            w.OnAction(InputAction.Down); Settle();                                    // Button style
+            w.OnAction(InputAction.Accept); Settle();
+            w.OnAction(InputAction.Down); Settle();
+            w.OnAction(InputAction.Down); Settle();
+            w.OnAction(InputAction.Down); Settle();                                    // Automatic, Xbox, PlayStation, then Nintendo
+            w.OnAction(InputAction.Accept); Settle();
+            Assert.Equal("Nintendo", settings.ButtonStyle);
+            Assert.Contains("Nintendo", Texts(w));                                     // just the style, no pad name
+
+            w.SetDevice(InputSource.Xbox);
+            Assert.Equal(InputSource.Nintendo, w.GlyphDevice);                         // another pad does not change it
+            w.SetDevice(InputSource.KeyboardMouse);
+            Assert.Equal(InputSource.Nintendo, w.GlyphDevice);                         // nor does the keyboard or mouse
+            Assert.Equal(InputSource.Nintendo, w.ActiveDevice);
+            Assert.False(w.UsingController);                                           // (the pointer still follows the real device)
+
+            settings.ButtonStyle = "";
+            w.ButtonStyleChanged();
+            Assert.Equal(InputSource.KeyboardMouse, w.GlyphDevice);                    // Automatic follows the device again
+            w.SetDevice(InputSource.PlayStation);
+            Assert.Equal(InputSource.PlayStation, w.GlyphDevice);
+        }
+        finally { settings.ButtonStyle = ""; w.SetDevice(InputSource.KeyboardMouse); }
+    });
+    [Fact]
     public void A_narrow_bar_keeps_only_the_current_pages_name_so_the_signs_are_not_hidden() => Headless.Run(() =>
     {
         var w = Open();

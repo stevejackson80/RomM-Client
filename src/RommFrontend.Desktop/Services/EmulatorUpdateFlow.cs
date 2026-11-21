@@ -73,7 +73,8 @@ internal sealed class EmulatorUpdateFlow(AppServices services, MainWindow ui)
     }
 
     /// <summary>From a platform's options: what plays this platform. A newer one is offered, and installed the way a first install is.</summary>
-    public async Task CheckPlatformAsync(string slug, string title, EmulatorRequirement? which = null)
+    /// <param name="onlyThis">Look at just <paramref name="which"/> (a RetroArch core by itself, say) and not at what it runs in.</param>
+    public async Task CheckPlatformAsync(string slug, string title, EmulatorRequirement? which = null, bool onlyThis = false)
     {
         if (_busy) return;
         if ((which ?? services.Emulators.GetRequirement(slug)) is not { Installed: true } req)
@@ -86,15 +87,18 @@ internal sealed class EmulatorUpdateFlow(AppServices services, MainWindow ui)
         try
         {
             UpdateCheckResult? result;
-            using (var progress = ui.BeginProgress($"Checking for an update to {req.Emulator.Name}"))
+            var what = onlyThis && req.Core is { } core ? PlatformCatalog.CoreLabel(core) : req.Emulator.Name;
+            using (var progress = ui.BeginProgress($"Checking for an update to {what}"))
             {
                 progress.Report(("Asking where it is published", double.NaN));
-                result = await RunCheckAsync(() => services.Emulators.CheckAsync(req, progress.Token));
+                result = await RunCheckAsync(() => onlyThis
+                    ? services.Emulators.CheckAsync([(req.Emulator, req.Core)], progress.Token)
+                    : services.Emulators.CheckAsync(req, progress.Token));
             }
             if (result is null) return;
             if (result.Updates.Count == 0)
             {
-                await ui.ChoiceAsync(result.Failed == result.Checked ? "Couldn't check for updates" : "Up to date", Nothing(result, req.Emulator.Name), "OK");
+                await ui.ChoiceAsync(result.Failed == result.Checked ? "Couldn't check for updates" : "Up to date", Nothing(result, what), "OK");
                 return;
             }
 

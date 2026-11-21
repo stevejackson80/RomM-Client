@@ -145,20 +145,13 @@ public sealed class AppSettings
         KnownControllers[padKey] = padName;
     }
 
-    /// <summary>Pad key -> how the player says its buttons are labelled ("Xbox", "PlayStation" or "Nintendo"). Missing = Auto (the rules in padstyles.txt).</summary>
-    public Dictionary<string, string> ControllerStyles { get; set; } = new();
+    /// <summary>How buttons are drawn on screen for this account: "Xbox", "PlayStation" or "Nintendo". Empty is Automatic, which follows the controller used last.</summary>
+    public string ButtonStyle { get; set; } = "";
 
-    /// <summary>The style the player chose for this pad, or null for Auto.</summary>
-    public Input.InputSource? ControllerStyle(string padKey) =>
-        ControllerStyles.TryGetValue(padKey, out var v) && Enum.TryParse<Input.InputSource>(v, out var style) && style != Input.InputSource.KeyboardMouse ? style : null;
-
-    /// <summary>Stores the style chosen for a pad; null goes back to Auto.</summary>
-    public void SetControllerStyle(string padKey, string padName, Input.InputSource? style)
-    {
-        if (style is null or Input.InputSource.KeyboardMouse) { ControllerStyles.Remove(padKey); return; }
-        ControllerStyles[padKey] = style.Value.ToString();
-        KnownControllers[padKey] = padName;
-    }
+    /// <summary>The style the player chose, or null for Automatic.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Input.InputSource? ButtonStyleChoice =>
+        Enum.TryParse<Input.InputSource>(ButtonStyle, out var style) && style is Input.InputSource.Xbox or Input.InputSource.PlayStation or Input.InputSource.Nintendo ? style : null;
 
     private static string ControllerKey(string padKey, string platformSlug, string slotId) => $"{padKey}|{PlatformKey(platformSlug)}|{slotId}";
 
