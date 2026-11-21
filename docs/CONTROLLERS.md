@@ -30,6 +30,10 @@ file is written) but has not been tried in the emulator.
 
 Each platform has a **Controls** setting (platform manager page, Controls): **Emulator's own** (the default) or **Custom**. With the emulator's own, the app writes nothing about the pad into the emulator: it reads the controller itself, and the player sets it up in the emulator's own input settings (RetroArch is still started on its SDL2 driver with autodetect on, and the buttons an earlier Custom launch wrote are taken out of its config). With **Custom** the app does everything below: it maps the pad it detects and the player can remap each control. The first game started on a platform with the emulator's own controls shows a note, once, saying where to go if the controls are wrong. A platform the player had already remapped before this choice existed starts as Custom. The controller database mapping (`SDL_GAMECONTROLLERCONFIG_FILE`) is still passed to every emulator in both modes: it only makes a pad SDL did not know visible.
 
+RetroArch also has **Controls for every RetroArch platform** (Emulators page, RetroArch): one switch that sets each platform RetroArch plays (not one another emulator plays) to the emulator's own controls or to Custom. It changes only the mode, never what was remapped.
+
+The controller screen draws each console's own controller (`Core/Controllers/PlatformControllers.cs` lists its controls, `Desktop/Views/ControllerArt.cs` draws it, and a test checks the two agree). The Atari 2600/5200/7800, Lynx, PC Engine/TurboGrafx-16, PC-FX, Neo Geo, arcade, 3DO, Virtual Boy, Neo Geo Pocket, WonderSwan, ColecoVision, Saturn, Wii U Pro Controller and the home computers' joystick were added with the RomM-matching cores; their button names and layouts follow each core's default mapping and have not been checked against every core. Intellivision, Vectrex and Pokemon Mini still use the generic RetroPad.
+
 ## How each one is done (Custom)
 
 - **RetroArch** (Windows): the app uses RetroArch's SDL2 joypad driver (the stable build has no SDL3 one) and writes player 1's buttons

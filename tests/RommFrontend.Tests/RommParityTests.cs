@@ -1,3 +1,4 @@
+using RommFrontend.Core.Controllers;
 using RommFrontend.Core.Emulators;
 using RommFrontend.Core.Storage;
 
@@ -173,5 +174,18 @@ public sealed class RommParityTests : IDisposable
         Assert.False(Manager(settings).KeepFormerDefaults(["nes", "saturn", "tg16"]));
         Assert.Null(settings.EmulatorForPlatform("nes"));
         Assert.Equal("fceumm_libretro", EmulatorCatalog.Resolve("nes", null, settings.EmulatorForPlatform("nes"), EmulatorHost.Windows)!.Choice.Core);
+    }
+
+    [Theory]
+    [InlineData("atari2600")] [InlineData("atari5200")] [InlineData("atari7800")] [InlineData("lynx")] [InlineData("tg16")] [InlineData("pc-fx")]
+    [InlineData("neogeo")] [InlineData("arcade")] [InlineData("3do")] [InlineData("virtualboy")] [InlineData("ngp")] [InlineData("wonderswan")]
+    [InlineData("colecovision")] [InlineData("saturn")] [InlineData("c64")] [InlineData("amiga")] [InlineData("zxs")] [InlineData("acpc")]
+    public void Each_consoles_own_controller_is_made_of_controls_RetroArch_can_bind(string platform)
+    {
+        Assert.True(PlatformControllers.HasOwn(platform));
+        var controller = PlatformControllers.For(platform);
+        Assert.NotEmpty(controller.Slots);
+        Assert.Equal(controller.Slots.Count, controller.Slots.Select(s => s.Id).Distinct().Count());   // no control twice
+        Assert.All(controller.Slots, s => Assert.NotNull(PlatformControllers.RetroArchStem(PlatformControllers.RetroPadKey(s.Id))));
     }
 }

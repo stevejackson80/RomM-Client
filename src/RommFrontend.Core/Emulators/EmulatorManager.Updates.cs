@@ -176,6 +176,32 @@ public sealed partial class EmulatorManager
         lock (RecordsLock) return ReadVersions().TryGetValue(core is null ? e.Id : CoreKey(e, core), out var v) ? v : null;
     }
 
+    /// <summary>
+    /// The platforms RetroArch is playing now (its default for them, or the core the player chose), by their canonical name: the ones the
+    /// RetroArch-wide Controls choice applies to. A platform another emulator plays (PlayStation with DuckStation, say) is left out.
+    /// </summary>
+    public IReadOnlyList<string> RetroArchPlatforms() =>
+        PlatformCatalog.RetroArchCoreOptions.Keys
+            .Where(key => EmulatorCatalog.Resolve(key, null, settings.EmulatorForPlatform(key), Host) is { Emulator.IsRetroArch: true })
+            .ToList();
+
+    /// <summary>How many of the RetroArch platforms are set to Custom controls, and how many there are.</summary>
+    public (int Custom, int Total) RetroArchControlsCount()
+    {
+        var all = RetroArchPlatforms();
+        return (all.Count(p => settings.ControllerModeFor(p) == Controllers.ControllerMode.Custom), all.Count);
+    }
+
+    /// <summary>
+    /// Sets every platform RetroArch plays to the emulator's own controls or to Custom, in one go. Nothing about the controls themselves
+    /// changes: what was remapped for a platform is kept for when it is Custom again.
+    /// </summary>
+    public void SetRetroArchControls(Controllers.ControllerMode mode)
+    {
+        foreach (var platform in RetroArchPlatforms()) settings.SetControllerMode(platform, mode);
+        settingsChanged?.Invoke();
+    }
+
     /// <summary>Whether this emulator (and for RetroArch this core, when one is given) is on this computer.</summary>
     public bool IsInstalled(EmulatorDefinition e, string? core = null) =>
         FindExe(e) is not null && (core is null || File.Exists(CorePath(e, core)));

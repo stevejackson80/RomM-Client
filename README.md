@@ -400,7 +400,7 @@ extra arguments at the top, and below them every emulator (and RetroArch core) t
 whether it is installed. Choose one to use it for the platform, install it, check it for an update or remove it. Removing keeps your
 saves and resume points; installing it again brings them back.
 
-**Controls** on that page says who sets the controller up for the platform. **Emulator's own** (the default) leaves it to the emulator: you set the controller up in the emulator's own input settings, and the first game on a platform shows a note saying so. **Custom** has RomM Client map your controller automatically and lets you remap each control on the controller screen.
+**Controls** on that page says who sets the controller up for the platform. **Emulator's own** (the default) leaves it to the emulator: you set the controller up in the emulator's own input settings, and the first game on a platform shows a note saying so. **Custom** has RomM Client map your controller automatically and lets you remap each control on the controller screen. RetroArch has one more switch: on its page of the Emulators list, **Controls for every RetroArch platform** sets every platform RetroArch plays to the emulator's own controls or to Custom in one go (it changes nothing you remapped), for a pad RetroArch never maps correctly itself. The controller screen draws each console's own controller: the Atari joysticks, Lynx, PC Engine, PC-FX, Neo Geo, arcade panel, 3DO, Virtual Boy, Neo Geo Pocket, WonderSwan, ColecoVision, Saturn and Wii U Pro Controller as well as Nintendo, Sega, Sony and Xbox ones; the home computers use a joystick.
 
 ## Emulator settings and arguments
 
