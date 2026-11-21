@@ -85,7 +85,8 @@ internal static class Icons
         ["collections"] = "M5,4 V20 M10,4 V20 M14.5,5 L19.5,19",
         ["search"] = "M10,4 A6,6 0 1 1 10,16 A6,6 0 1 1 10,4 M15,15 L20,20",
         ["menu"] = "M4,7 H20 M4,12 H20 M4,17 H20",
-        ["sync"] = "M4,12 A8,8 0 0 1 18,6 M18,3 V7 H14 M20,12 A8,8 0 0 1 6,18 M6,21 V17 H10",
+        // Both arcs lie on one circle centred on (12,12), the middle of the icon, so it turns without wobbling.
+        ["sync"] = "M3.5,12 A8.5,8.5 0 0 1 18,6 M18,3 V7 H14 M20.5,12 A8.5,8.5 0 0 1 6,18 M6,21 V17 H10",
         ["server"] = "M4,6 H20 V10 H4 Z M4,14 H20 V18 H4 Z M7,8 V8.1 M7,16 V16.1",
         ["fullscreen"] = "M4,9 V4 H9 M15,4 H20 V9 M20,15 V20 H15 M9,20 H4 V15",
         ["music"] = "M9,18 V6 L19,4 V16 M9,18 A3,3 0 1 1 3,18 A3,3 0 1 1 9,18 M19,16 A3,3 0 1 1 13,16 A3,3 0 1 1 19,16",
