@@ -113,6 +113,8 @@ public sealed class LaunchContext
     public string? CorePath { get; init; }
     /// <summary>The RomM id of the game being launched (0 when unknown); keeps each game's saves apart.</summary>
     public int RomId { get; init; }
+    /// <summary>The game's name as RomM has it (its file name without the extension), when known: what a state is named after on the server.</summary>
+    public string? GameName { get; init; }
     /// <summary>Name to use for emulators that need a player profile (the server login name, tidied up as needed).</summary>
     public string? PlayerName { get; init; }
     public required IReadOnlyList<string> BiosFiles { get; init; }

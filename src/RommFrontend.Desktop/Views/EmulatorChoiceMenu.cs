@@ -57,7 +57,7 @@ internal sealed class EmulatorChoiceMenu(AppServices services, MainWindow ui, Fu
             try
             {
                 var romPath = await services.Cache.EnsureRomAsync(rom, null, CancellationToken.None);   // already cached: no download
-                if (services.Emulators.SaveItemsFor(req, romPath, rom.Id).Any(i => i.Exists)) return true;
+                if (services.Emulators.SaveItemsFor(req, romPath, rom.Id, rom.FsNameNoExt).Any(i => i.Exists)) return true;
             }
             catch (Exception ex) when (ex is IOException or InvalidOperationException) { /* fall through to the server */ }
         }

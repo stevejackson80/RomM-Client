@@ -81,11 +81,18 @@ public sealed class SaveSyncService
                            .OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
             return s is null ? null : new ServerCopy(s.Id, s.Stamp, s.ContentHash, s.UpdatedAt, s.FileSizeBytes, s.OriginDeviceId, s.Emulator);
         }
+        if (item.ServerBaseName is not null)
+        {
+            // RomM's player and this app each file a state under its own dated name, so what is the resume point is the newest state of this
+            // game that this core made (whoever saved it), whatever it is called.
+            var newest = states?.Where(x => x.Emulator is not null && item.IsFiledAs(x.Emulator)).OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
+            return newest is null ? null : new ServerCopy(newest.Id, newest.Stamp, null, newest.UpdatedAt, newest.FileSizeBytes, null, newest.Emulator, newest.FileName);
+        }
         // A resume point belongs to the emulator (and RetroArch core) that made it: another one cannot load it, so a state
         // with the same file name from a different emulator is not this item's copy.
         var st = states?.Where(x => string.Equals(x.FileName, item.ServerFileName, StringComparison.OrdinalIgnoreCase) && item.IsFiledAs(x.Emulator))
                         .OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
-        return st is null ? null : new ServerCopy(st.Id, st.Stamp, null, st.UpdatedAt, st.FileSizeBytes, null, st.Emulator);
+        return st is null ? null : new ServerCopy(st.Id, st.Stamp, null, st.UpdatedAt, st.FileSizeBytes, null, st.Emulator, st.FileName);
     }
 
     /// <summary>This computer's copy, or null when there is none.</summary>
@@ -172,6 +179,25 @@ public sealed class SaveSyncService
                 var saved = status.Server is { } s && !NeedsRelabel(item, s)
                     ? await client.UpdateSaveAsync(s.Id, device ?? "", local.Hash, tmp, item.ServerFileName, ct)
                     : await client.UploadSaveAsync(romId, item.Slot, item.Emulator, device, local.Hash, tmp, item.ServerFileName, overwrite: true, ct);
+                SetRecord(romId, item, new SyncRecord { LocalHash = local.Hash, ServerStamp = saved.Stamp, ServerId = saved.Id, SyncedAt = DateTimeOffset.UtcNow });
+            }
+            else if (item.ServerBaseName is not null)
+            {
+                // A state named the way RomM names them. The one this app filed last time is updated in place and renamed to the new time, so
+                // the server keeps one resume point per game from here; a state somebody else saved (the web player) is never written over:
+                // this one goes up as a new state beside it.
+                var name = item.ServerFileName;
+                var ours = status.Server is { } known && GetRecord(romId, item) is { ServerId: > 0 } last && last.ServerId == known.Id;
+                RommState saved;
+                if (ours)
+                {
+                    var s = status.Server!;
+                    saved = NeedsRelabel(item, s)
+                        ? await client.UploadStateAsync(romId, item.Emulator, tmp, s.FileName ?? name, ct)   // the same file name again, under the new emulator name: the server moves it
+                        : await client.UpdateStateAsync(s.Id, tmp, name, ct);
+                    if (!string.Equals(saved.FileName, name, StringComparison.OrdinalIgnoreCase)) saved = await client.RenameStateAsync(saved.Id, name, ct);
+                }
+                else saved = await client.UploadStateAsync(romId, item.Emulator, tmp, name, ct);
                 SetRecord(romId, item, new SyncRecord { LocalHash = local.Hash, ServerStamp = saved.Stamp, ServerId = saved.Id, SyncedAt = DateTimeOffset.UtcNow });
             }
             else

@@ -1,5 +1,6 @@
 using RommFrontend.Core.Controllers;
 using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Saves;
 using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
@@ -187,5 +188,24 @@ public sealed class RommParityTests : IDisposable
         Assert.NotEmpty(controller.Slots);
         Assert.Equal(controller.Slots.Count, controller.Slots.Select(s => s.Id).Distinct().Count());   // no control twice
         Assert.All(controller.Slots, s => Assert.NotNull(PlatformControllers.RetroArchStem(PlatformControllers.RetroPadKey(s.Id))));
+    }
+
+    [Fact]
+    public void RetroArchs_state_is_filed_after_the_game_as_RomM_names_it_and_falls_back_to_this_computers_name()
+    {
+        var manager = Manager();
+        var req = new EmulatorRequirement(EmulatorCatalog.RetroArch, "genesis", "genesis_plus_gx_libretro", false);
+        var exe = Path.Combine(_root, "emulators", "retroarch", "retroarch.exe");
+
+        var named = EmulatorCatalog.RetroArchSaves(manager.BuildContext(req, exe, Path.Combine(_root, "cache", "Game.md"), [], 42, null, "Sonic The Hedgehog"));
+        var state = named.Single(i => i.Kind == SaveKind.State);
+        Assert.Equal("Sonic The Hedgehog", state.ServerBaseName);
+        Assert.Matches(@"^Sonic The Hedgehog \[\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2}-\d{3}\]\.state$", state.ServerFileName);
+        Assert.EndsWith("Game.state.auto", state.LocalPath);                               // RetroArch still writes its own file name here
+
+        var unnamed = EmulatorCatalog.RetroArchSaves(manager.BuildContext(req, exe, Path.Combine(_root, "cache", "Game.md"), [], 42)).Single(i => i.Kind == SaveKind.State);
+        Assert.Equal("Game", unnamed.ServerBaseName);                                      // no RomM name known: the file's own
+
+        Assert.Equal("Game.srm", named.Single(i => i.Kind == SaveKind.Save).ServerFileName);   // saves already carry the game's name
     }
 }

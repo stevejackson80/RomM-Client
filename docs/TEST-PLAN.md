@@ -444,6 +444,9 @@ Needs a few emulators installed. To make one look old without waiting for a rele
 
 - [ ] 24.1 Play a game in RetroArch (Atari 2600, say), quit, let it sync. On the RomM server the save state and save are listed under the core's plain name (**STELLA2014**), not `RETROARCH-STELLA2014`. Open the same game in RomM's browser player: it loads that state and, when it saves, files its own under the same name, so there is one group of saves, not two.
 - [ ] 24.2 A game whose progress is on the server under an older name (`retroarch-...`, or plain `retroarch`) is still found at the next start (no "saved progress" question when nothing changed). After you play and quit, its state shows under the new name on the server (moved, not duplicated).
+- [ ] 24.3 The state is named the way RomM's player names its states: on the server `<game> [yyyy-MM-dd HH-mm-ss-fff].state` (not `<game>.state.auto`). Play, quit and sync twice: still one state from this app for the game (updated in place), its name carrying the new time.
+- [ ] 24.4 Save a state in RomM's browser player for the same game, then start the game here: it asks about the saved progress (the web one is newer) and, if you take it, resumes from it. Play and quit: your state goes up as a new one beside it, and the web player's is untouched.
+
 ## 23. The cores RomM's web player uses
 
 - [ ] 23.1 On a platform's manager page the **first** RetroArch core listed (marked default) is RomM's: NES FCEUmm, Atari 2600 Stella 2014, ColecoVision GearColeco, Saturn Yabause, PC Engine Beetle PCE, arcade MAME 2003-Plus. PlayStation, PSP and DS still default to DuckStation, PPSSPP and melonDS and also list RomM's cores (PCSX ReARMed, Beetle PSX HW, PPSSPP, DeSmuME ...).

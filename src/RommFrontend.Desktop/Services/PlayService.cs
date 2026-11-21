@@ -260,7 +260,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
             }
 
             // Bring this game's saved progress up to date from the server (asks the player when it differs from this computer's).
-            var saveItems = services.Emulators.SaveItemsFor(req, romPath, rom.Id);
+            var saveItems = services.Emulators.SaveItemsFor(req, romPath, rom.Id, rom.FsNameNoExt);
             services.SaveGuard.Claim(saveItems);   // another account's saves in a shared emulator folder are set aside first
             if (saveItems.Count > 0 && !await PrepareSavesAsync(rom, saveItems, req, romPath)) return;
 

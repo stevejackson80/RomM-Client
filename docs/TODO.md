@@ -23,7 +23,7 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 
 ## Done
 
-- [x] RetroArch's saves and states are filed on the server under the core's plain name, as RomM's web player does (`stella2014`, not `retroarch-stella2014`), and old names are still recognised and re-filed when next uploaded. Open: the state's file name is still `<game>.state.auto` (one resume point) rather than the web player's `<game> [date time].state` history.
+- [x] RetroArch's saves and states are filed on the server under the core's plain name, as RomM's web player does (`stella2014`, not `retroarch-stella2014`), and old names are still recognised and re-filed when next uploaded. RetroArch states are named the way the web player names them (`<game> [date time].state`): one state per game from this app, updated in place and renamed, and a web-saved state is never overwritten.
 - [x] One switch for every RetroArch platform's controls (Emulator's own / Custom), and each console's own controller drawn on the controller screen (Atari, Lynx, PC Engine, PC-FX, Neo Geo, arcade, 3DO, Virtual Boy, Neo Geo Pocket, WonderSwan, ColecoVision, Saturn, Wii U Pro Controller, computers' joystick). The layouts follow each core's defaults and are not checked against every core; Intellivision, Vectrex and Pokemon Mini still use the generic pad.
 
 - [x] The Emulators page and the platform manager show the installed version (and an update names the one it replaces), RetroArch cores included; installing a RetroArch core no longer takes half a minute each time: the stable archive is decoded once and every core kept as a small zip.

@@ -51,7 +51,7 @@ public sealed class FakeRommServer : IDisposable
     }
     public readonly List<StoredAsset> Saves = new();
     public readonly List<StoredAsset> States = new();
-    public int SaveUploads, SaveUpdates, SaveDownloads, StateUploads, StateUpdates, StateDownloads;
+    public int SaveUploads, SaveUpdates, SaveDownloads, StateUploads, StateUpdates, StateDownloads, StateRenames;
     public string? LastSaveQuery;
     private int _nextAssetId = 100;
     private DateTime _clock = new(2026, 3, 1, 10, 0, 0, DateTimeKind.Utc);
@@ -345,7 +345,7 @@ public sealed class FakeRommServer : IDisposable
             {
                 var a = store.FirstOrDefault(x => x.Id == int.Parse(parts[2]));
                 if (a is null) { ctx.Response.StatusCode = 404; return; }
-                (a.Bytes, a.FileName) = FilePart(ctx); a.Updated = Tick(); a.Device = q["device_id"];
+                var (putBytes, putName) = FilePart(ctx); a.Bytes = putBytes; if (isSave) a.FileName = putName; a.Updated = Tick(); a.Device = q["device_id"];   // the real server keeps a state's own name
                 if (isSave) SaveUpdates++; else StateUpdates++;
                 json(Describe(a, isSave));
             }
@@ -356,6 +356,17 @@ public sealed class FakeRommServer : IDisposable
                 if (isSave) SaveDownloads++; else StateDownloads++;
                 ctx.Response.ContentType = "application/octet-stream";
                 ctx.Response.OutputStream.Write(a.Bytes);
+            }
+            else if (parts.Length == 4 && parts[3] == "file-name" && ctx.Request.HttpMethod == "PUT")
+            {
+                var a = store.FirstOrDefault(x => x.Id == int.Parse(parts[2]));
+                if (a is null) { ctx.Response.StatusCode = 404; return; }
+                using var doc = System.Text.Json.JsonDocument.Parse(new StreamReader(ctx.Request.InputStream).ReadToEnd());
+                var newName = doc.RootElement.GetProperty("file_name").GetString()!;
+                if (store.Any(x => x.Id != a.Id && x.RomId == a.RomId && string.Equals(x.FileName, newName, StringComparison.OrdinalIgnoreCase))) { ctx.Response.StatusCode = 409; return; }
+                a.FileName = newName;
+                StateRenames++;
+                json(Describe(a, isSave));
             }
             else if (parts.Length == 4 && parts[3] == "downloaded") json(new { });
             else ctx.Response.StatusCode = 404;

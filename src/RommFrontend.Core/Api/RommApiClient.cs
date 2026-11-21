@@ -372,6 +372,13 @@ public sealed class RommApiClient : IDisposable
     public Task<RommState> UpdateStateAsync(int stateId, string filePath, string serverName, CancellationToken ct = default) =>
         SendJsonAsync<RommState>(HttpMethod.Put, $"/api/states/{stateId}", () => FileForm("stateFile", serverName, filePath), ct);
 
+    /// <summary>Renames a state's file on the server (its picture follows). Fails with a conflict when another state of the game has the name.</summary>
+    public Task<RommState> RenameStateAsync(int stateId, string fileName, CancellationToken ct = default)
+    {
+        var json = "{\"file_name\":\"" + System.Text.Json.JsonEncodedText.Encode(fileName) + "\"}";   // by hand: the AOT build serialises only the types it knows
+        return SendJsonAsync<RommState>(HttpMethod.Put, $"/api/states/{stateId}/file-name", () => new StringContent(json, Encoding.UTF8, "application/json"), ct);
+    }
+
     public Task DownloadStateAsync(int stateId, string destination, CancellationToken ct = default) =>
         DownloadAsync($"/api/states/{stateId}/content", destination, null, ct);
 
