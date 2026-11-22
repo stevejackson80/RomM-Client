@@ -88,6 +88,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          # A runner keeps its workspace between jobs, and the small checkout of the What changed job (or a Runner check) leaves
+          # its sparse list behind. Naming everything here replaces it, so a full job never starts on a part of the repository.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
 
       # Each runner installs the SDK into a folder of its own. The four runners of a machine share one user (and so one .dotnet folder),
       # and two jobs installing there at the same moment collide ("file already exists").
@@ -165,6 +171,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          # A runner keeps its workspace between jobs, and the small checkout of the What changed job (or a Runner check) leaves
+          # its sparse list behind. Naming everything here replaces it, so a full job never starts on a part of the repository.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
 
       # Each runner installs the SDK into a folder of its own. The four runners of a machine share one user (and so one .dotnet folder),
       # and two jobs installing there at the same moment collide ("file already exists").
@@ -241,6 +253,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          # A runner keeps its workspace between jobs, and the small checkout of the What changed job (or a Runner check) leaves
+          # its sparse list behind. Naming everything here replaces it, so a full job never starts on a part of the repository.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
 
       # Each runner installs the SDK into a folder of its own. The four runners of a machine share one user (and so one .dotnet folder),
       # and two jobs installing there at the same moment collide ("file already exists").
@@ -278,6 +296,12 @@ jobs:
             exe: AotSmoke
     steps:
       - uses: actions/checkout@v7
+        with:
+          # A runner keeps its workspace between jobs, and the small checkout of the What changed job (or a Runner check) leaves
+          # its sparse list behind. Naming everything here replaces it, so a full job never starts on a part of the repository.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
 
       # Each runner installs the SDK into a folder of its own. The four runners of a machine share one user (and so one .dotnet folder),
       # and two jobs installing there at the same moment collide ("file already exists").

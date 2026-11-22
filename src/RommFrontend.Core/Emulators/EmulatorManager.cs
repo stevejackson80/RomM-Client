@@ -422,17 +422,18 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
 
     /// <summary>
     /// Downloads the game's downloadable content (if the server has any and the emulator can use it) and puts it where the
-    /// emulator looks. Content that is already here is not fetched again. Does nothing for a game or emulator without any.
+    /// emulator looks. Content that is already here is not fetched again. Does nothing for a game or emulator without any. Returns what
+    /// was done, including content that was left out because it was not right (null when there was nothing to do).
     /// </summary>
-    public async Task EnsureDlcAsync(EmulatorRequirement req, RommRom rom, string romPath, CacheService cache,
+    public async Task<DlcInstallResult?> EnsureDlcAsync(EmulatorRequirement req, RommRom rom, string romPath, CacheService cache,
         IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
     {
-        if (!SupportsDlc(req) || RomFiles.DlcFiles(rom).Count == 0) return;
+        if (!SupportsDlc(req) || RomFiles.DlcFiles(rom).Count == 0) return null;
         var exe = FindExe(req.Emulator) ?? throw new InvalidOperationException($"{req.Emulator.Name} is not installed.");
         var dir = await cache.EnsureDlcAsync(rom, progress, ct);
-        if (dir is null) return;
+        if (dir is null) return null;
         progress?.Report(("Installing extra content", double.NaN));
-        await req.Emulator.InstallDlc!(BuildContext(req, exe, romPath, [], rom.Id), dir, ct);
+        return await req.Emulator.InstallDlc!(BuildContext(req, exe, romPath, [], rom.Id), dir, ct);
     }
 
     // ---------- PlayStation 3 game updates ----------

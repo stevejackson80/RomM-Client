@@ -648,13 +648,18 @@ public sealed partial class GamesView : UserControl, IView
 
         // Extra content kept with the game (PSP downloadable content so far) comes with it, when the emulator can use it.
         if (_svc.Emulators.GetRequirement(g.Rom.PlatformSlug ?? "", g.Rom.Id) is not { Installed: true } req) return;
-        try { await _svc.Emulators.EnsureDlcAsync(req, g.Rom, romPath, _svc.Cache, progress, progress.Token); }
+        string? dlcProblems = null;
+        try { dlcProblems = (await _svc.Emulators.EnsureDlcAsync(req, g.Rom, romPath, _svc.Cache, progress, progress.Token))?.ProblemText(); }
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
             progress.Dispose();
             await _host.ShowProblemAsync("The game downloaded, but its extra content didn't", ex.Message + "\n\nIt is tried again the next time the game starts.", ProblemInfo.For(_svc, g.Rom));
+            return;
         }
+        if (dlcProblems is null) return;
+        progress.Dispose();
+        await _host.ShowProblemAsync("Some extra content was not installed", dlcProblems, ProblemInfo.For(_svc, g.Rom));
     }
 
     /// <summary>Edit status, completion, rating, difficulty and flags; each change is saved to the server straight away.</summary>

@@ -286,7 +286,7 @@ public static class EmulatorCatalog
             RestoreSaves = EmulatorSaves.PpssppRestore,
             ClearSaves = EmulatorSaves.PpssppClear,
             CaptureSaves = EmulatorSaves.PpssppCapture,
-            InstallDlc = PpssppDlc.InstallAsync,
+            InstallDlc = async (ctx, dir, ct) => { await PpssppDlc.InstallAsync(ctx, dir, ct); return null; },
             BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen",
         },
         new()
@@ -466,6 +466,8 @@ public static class EmulatorCatalog
             ClearSaves = EmulatorSaves.XeniaClear,
             CaptureSaves = EmulatorSaves.XeniaCapture,
             Prepare = (ctx, ct) => XeniaGameConfigs.EnsureAsync(Path.Combine(ctx.InstallDir, "config"), ct),
+            // Downloadable content from the server's dlc folder is unpacked into Xenia's content folder, after being checked (see XeniaDlc).
+            InstallDlc = XeniaDlc.InstallAsync,
             LaunchEnvironment = XeniaControls.Environment,
             BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen=true",
         },

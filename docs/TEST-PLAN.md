@@ -365,6 +365,15 @@ Needs a PSP game folder on the RomM server with a `dlc` subfolder holding the pa
 - [ ] 14.3 Starting it again does not copy anything again, and works with the network unplugged (DLC already downloaded). If the server can't be reached and some DLC was never downloaded, the game still starts.
 - [ ] 14.4 A PSP game with no `dlc` folder behaves exactly as before. Other consoles are unchanged.
 
+### 14b. Downloadable content (Xbox 360)
+
+Needs an Xbox 360 game on the RomM server with a `dlc` folder holding ZIPs of DLC packages (Project Gotham Racing 3's four packs were used). Rescan the library in RomM after moving files.
+
+- [ ] 14.5 Starting the game downloads the packs and installs them: each is under `content\0000000000000000\<title ID>\00000002\<package name>` in Xenia's folder with a `.header` file under `Headers\00000002`. In the game the extra cars and tracks are there.
+- [ ] 14.6 Starting again installs nothing and shows no message.
+- [ ] 14.7 A ZIP with a damaged package (change a byte inside it) is not installed; a message names the file and says it may be damaged, once. The game starts and the next start says nothing.
+- [ ] 14.8 DLC for another game in this game's `dlc` folder is left out with a message naming the game it belongs to.
+
 ## 15. Feedback and reports
 
 By default reports go to `https://api-romm-client.ijacks.co.uk`, which needs the service deployed. To try it against a local service (for example `dotnet run --project src/RommClient.AppHost`) set `"ReportsUrl": "http://localhost:5080"` in `app.json`. `"ReportsUrl": "off"` removes these options.
