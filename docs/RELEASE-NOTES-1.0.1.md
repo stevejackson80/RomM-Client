@@ -36,7 +36,7 @@ A fullscreen, controller-driven client for your [RomM](https://romm.app) server,
 - **(new) Window size:** in windowed mode the size you drag the window to is remembered, and a window opens in the middle of the screen.
 - **Game progress** (status, completion, rating) is set from the game's options and synced to the server.
 - **Discord status** (off by default) shows the game, the platform and the emulator, without repeating the platform.
-- **PSP extra content:** DLC held on the server in a game's `dlc` folder is installed into PPSSPP. **PS3 game updates** can be looked up, downloaded from Sony (or from your server's `update` folder), checked and installed into RPCS3.
+- **PSP and Xbox 360 extra content:** DLC held on the server in a game's `dlc` folder is installed into PPSSPP and Xenia Canary. Xbox 360 packages are checked first (header, size and every block against the package's hashes), must be for the game being started, and a bad one is reported once and left out. **PS3 game updates** can be looked up, downloaded from Sony (or from your server's `update` folder), checked and installed into RPCS3.
 
 ### Supported emulators
 Installed and configured automatically, each inside its own folder. Every one has been played with a real pad on Windows (an 8BitDo, and a DualShock 4 for all but melonDS; see `docs/CONTROLLERS.md`).

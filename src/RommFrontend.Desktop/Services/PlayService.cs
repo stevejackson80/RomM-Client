@@ -241,6 +241,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
 
             string romPath;
             IReadOnlyList<string> bios;
+            string? dlcProblems = null;   // extra content that was not installed because it was not right, to tell the player about
             using (var prep = ui.BeginProgress(rom.Title))
             {
                 bios = await services.Cache.EnsureFirmwareAsync(platform, prep, prep.Token);
@@ -256,9 +257,10 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                 await services.Emulators.PrepareRomAsync(req, romPath, bios, prep, prep.Token, rom.Id);
                 // Downloadable content kept with the game on the server, for emulators that can use it. A bonus: if it can't be
                 // fetched now (offline), the game still starts and it is tried again next time.
-                try { await services.Emulators.EnsureDlcAsync(req, rom, romPath, services.Cache, prep, prep.Token); }
+                try { dlcProblems = (await services.Emulators.EnsureDlcAsync(req, rom, romPath, services.Cache, prep, prep.Token))?.ProblemText(); }
                 catch (Exception ex) when (ex is not OperationCanceledException) { }
             }
+            if (dlcProblems is not null) await ui.ChoiceAsync("Some extra content was not installed", dlcProblems, "OK");
 
             // Bring this game's saved progress up to date from the server (asks the player when it differs from this computer's).
             var saveItems = services.Emulators.SaveItemsFor(req, romPath, rom.Id, rom.FsNameNoExt);

@@ -217,13 +217,21 @@ file of its own, and a Wii game's save folder is found from the game ID on its d
 image can't be read cheaply, so its saves aren't synced). Resume points aren't available for Dolphin yet (see Resume points).
 Nintendo Switch is intentionally not included.
 
-### Extra content (PSP downloadable content)
+### Extra content (downloadable content)
 
 Put a PSP game's downloadable content on your RomM server in the game's own folder, in a subfolder called `dlc` (RomM files it
 under the *dlc* category). It can be one folder per pack, or a ZIP per pack. When the game is downloaded or started, the app
 fetches the files and copies each pack into PPSSPP: a pack with a `PARAM.PBP` goes to `PSP/GAME`, one with a `PARAM.SFO` (such as
 WipEout's) to `PSP/SAVEDATA`. A pack that is already there is left alone. A game's folder on the server must hold the game and its
-`dlc` folder together, so RomM treats it as a multi-file game. Other emulators do not use extra content from the server yet.
+`dlc` folder together, so RomM treats it as a multi-file game.
+
+**Xbox 360** works the same way, with Xenia Canary. Keep each pack in the game's `dlc` folder as a ZIP holding the package (the file named
+by its content ID, with or without the folders it came in). Xenia can only install content from its own menu, so the app does what that
+menu does: it unpacks the package into Xenia's `content` folder and writes the header file beside it. Before that, every package is checked
+(its header, its size and every block against the hashes in the package), and it must be downloadable content for the game being
+started (the game's title ID is read from its `default.xex`). A package that fails is not installed; the app says which one and why,
+once, and the game still starts. Microsoft's signature can't be checked, so a package that was altered and re-hashed would pass.
+Other emulators do not use extra content from the server yet.
 
 ### Game updates (PlayStation 3)
 

@@ -217,9 +217,10 @@ public sealed class EmulatorDefinition
 
     /// <summary>
     /// Puts a game's downloadable content (the files the server keeps in the game's dlc folder, downloaded to the given folder)
-    /// where this emulator looks for it. Null when the emulator has nothing to install, in which case it is not downloaded.
+    /// where this emulator looks for it. Null when the emulator has nothing to install, in which case it is not downloaded. It may return
+    /// what it did, including pieces it left out because they were not right (see <see cref="DlcInstallResult"/>), or null.
     /// </summary>
-    public Func<LaunchContext, string, CancellationToken, Task>? InstallDlc { get; init; }
+    public Func<LaunchContext, string, CancellationToken, Task<DlcInstallResult?>>? InstallDlc { get; init; }
     /// <summary>Extra environment variables for the emulator process (e.g. to switch off a driver that hangs on some machines).</summary>
     public IReadOnlyDictionary<string, string>? Environment { get; init; }
     /// <summary>Environment variables that depend on the launch (for example SDL's rewritten mapping for the pad in use).</summary>
