@@ -1,0 +1,75 @@
+name: Runner check
+
+# Started by hand (Actions > Runner check > Run workflow). Checks the Linux build machine is set up as the README ("The build machines")
+# describes: who each runner is, what is installed (the install scripts' own check mode, so the list is in one place), whether the
+# machines can reach the sites the jobs download from, and whether actions/setup-dotnet works on them. It builds nothing, publishes
+# nothing and changes nothing on the machines apart from setup-dotnet's cache. Linux only: there is deliberately no Windows job yet.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  linux:
+    name: Linux runner (job ${{ matrix.slot }})
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # One job for each runner there should be. Each keeps its runner busy for a little while at the end, so that the jobs spread
+        # over different runners instead of one runner taking them one after another.
+        slot: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            deploy/build-machines
+            global.json
+
+      - name: Which runner is this
+        run: |
+          echo "runner:  $RUNNER_NAME ($RUNNER_OS, $RUNNER_ARCH)"
+          echo "machine: $(hostname), user $(id -un)"
+          echo "work:    $GITHUB_WORKSPACE"
+          { echo "### Linux job ${{ matrix.slot }}: runner \`$RUNNER_NAME\` on \`$(hostname)\`"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: What is installed (the install script, check only)
+        run: bash deploy/build-machines/install-linux.sh --check
+
+      - name: Memory and disk
+        run: |
+          echo "CPUs: $(nproc)"
+          free -h
+          df -h / /tmp "$GITHUB_WORKSPACE"
+          echo "/tmp is: $(findmnt -n -o FSTYPE --target /tmp)"
+          echo "swap: $(swapon --show --noheadings | wc -l) device(s)"
+
+      - name: Can it reach what the jobs download from
+        run: |
+          failed=0
+          for url in https://api.github.com https://github.com https://objects.githubusercontent.com https://api.nuget.org/v3/index.json \
+                     https://builds.dotnet.microsoft.com https://cli.github.com https://buildbot.libretro.com; do
+            code="$(curl -sS -o /dev/null -w '%{http_code}' -m 20 -I "$url" 2>/dev/null || echo fail)"
+            echo "$code  $url"
+            case "$code" in fail|000) failed=1 ;; esac
+          done
+          exit "$failed"
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: The .NET SDK
+        run: |
+          dotnet --version
+          dotnet --list-sdks
+          echo "- .NET SDK $(dotnet --version)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Hold the runner so the other jobs land elsewhere
+        run: sleep 45

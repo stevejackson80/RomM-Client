@@ -20,7 +20,7 @@ while IFS= read -r file; do
     # Nothing here is built or tested by this workflow.
     *.md|docs/*|.claude/*|LICENSE*|.gitignore|.gitattributes|installer/*|deploy/*|\
     .github/workflows/release.yml|.github/workflows/update-list.yml|.github/workflows/emulator-sources.yml|\
-    .github/workflows/artifact-retention.yml|.github/dependabot.yml|.github/ISSUE_TEMPLATE/*)
+    .github/workflows/artifact-retention.yml|.github/workflows/runner-check.yml|.github/dependabot.yml|.github/ISSUE_TEMPLATE/*)
       ;;
     # The website and the reports service (RommClient.Contracts is shared, so it is not here).
     src/RommClient.Web/*|src/RommClient.Api/*|src/RommClient.AppHost/*|src/RommClient.ServiceDefaults/*|tests/RommClient.*)
