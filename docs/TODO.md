@@ -1,6 +1,6 @@
 # To do
 
-Things worth doing that are not done yet. Move a line to "Done" (with the pull request) when it is finished.
+Things worth doing that are not done yet. Move a line to "Done" (with the pull request) when it is finished. Bigger plans (a signed installer, for one) are in [`ROADMAP.md`](ROADMAP.md).
 
 ## Before the final 1.0.1 release
 
