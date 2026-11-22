@@ -22,7 +22,6 @@ env:
 
 jobs:
   linux:
-    name: Linux runner (job ${{ matrix.slot }})
     if: inputs.system != 'windows'
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 15
@@ -88,7 +87,6 @@ jobs:
         run: sleep 45
 
   windows:
-    name: Windows runner (job ${{ matrix.slot }})
     if: inputs.system != 'linux'
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 30
