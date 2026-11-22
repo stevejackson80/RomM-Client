@@ -34,11 +34,12 @@ public static partial class EmulatorFailure
     /// <summary>The finding for what an emulator printed and what its fresh logs say (separate from the file reading, for testing).</summary>
     public static FailureFinding Interpret(string output, string logText)
     {
-        var reason = MissingRomReason(logText);
+        var romReason = MissingRomReason(logText);
+        var reason = romReason ?? MissingBiosReason(logText);
         var lines = new List<string>();
         foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()).Where(l => l.Length > 0))
             lines.Add(Clip(line));
-        if (lines.Count == 0 && reason is null)   // a known reason already says it
+        if (lines.Count == 0 && romReason is null)   // a missing ROM file is said in full by its reason; the other lines add something
             lines.AddRange(ErrorLines(logText).TakeLast(MaxLines));
         return new FailureFinding(reason, string.Join("\n", lines));
     }
@@ -72,10 +73,22 @@ public static partial class EmulatorFailure
         return sb.ToString();
     }
 
+    /// <summary>
+    /// A core saying it found no BIOS (Opera: "no BIOS ROM found"; others: "BIOS ... not found" or "missing"): the firmware has to be on the
+    /// RomM server, for the platform, which is said in words.
+    /// </summary>
+    internal static string? MissingBiosReason(string logText) =>
+        MissingBios().IsMatch(logText)
+            ? "A BIOS or firmware file this system needs was not found. Add it as firmware on this platform in your RomM server (the platforms page on the website lists the files each system needs), sync, and try again."
+            : null;
+
     private static string Clip(string line) => line.Length <= MaxLineLength ? line : line[..MaxLineLength] + "…";
 
     [GeneratedRegex(@"\[MAME 2003\+\]\s+(\S.*?)\s+NOT FOUND\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
     private static partial Regex MissingRom();
+
+    [GeneratedRegex(@"\bno\s+(\w+\s+)?bios\b|\bbios\b[^\n]*\b(not found|missing|could not|couldn't|failed to load|required)\b|\b(missing|required|need(ed|s)?)\b[^\n]*\bbios\b|\bfirmware\b[^\n]*\b(not found|missing)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex MissingBios();
 
     [GeneratedRegex(@"\b(error|errors|fail|failed|failure|missing|not found|cannot|can't|couldn't|could not|unable|invalid|fatal|critical|crash|crashed|exception|abort|no such file)\b|\bE\[|\bERR\b", RegexOptions.IgnoreCase)]
     private static partial Regex Trouble();

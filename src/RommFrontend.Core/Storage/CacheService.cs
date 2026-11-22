@@ -162,23 +162,43 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
 
     /// <summary>
     /// The disc a playlist names, when it names just one: a playlist of one disc adds nothing, and some cores cannot open one (Beetle PCE
-    /// stops at once with "Error opening CD" on a one-line .m3u that its own .cue opens without trouble). RomM adds such a playlist itself to the
-    /// zip of any multi-file game, so a game stored as a .cue and .bin files arrives with one. Null for a playlist of several
-    /// discs, or one whose disc is not there, which are launched as they are.
+    /// stops at once with "Error opening CD" on a one-line .m3u that its own .cue opens without trouble; Opera cannot open a playlist at all).
+    /// RomM adds such a playlist itself to the zip of any multi-file game, so a game stored as a .cue and .bin files arrives with one. That
+    /// playlist can list every file of the disc, not only the disc (a .cue and the .iso or .bin files it points to), so a file that a listed
+    /// .cue points to, or that shares a .cue's name, is the same disc and does not count. Null for a playlist of several discs, or one whose
+    /// files are not all there, which are launched as they are.
     /// </summary>
     internal static string? SingleDisc(string playlist)
     {
         try
         {
             var entries = File.ReadAllLines(playlist).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')).ToList();
-            if (entries.Count != 1) return null;
+            if (entries.Count == 0) return null;
             var folder = Path.GetFullPath(Path.GetDirectoryName(playlist)!) + Path.DirectorySeparatorChar;
-            var disc = Path.GetFullPath(Path.Combine(folder, entries[0].Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar)));
-            return disc.StartsWith(folder, StringComparison.OrdinalIgnoreCase) && File.Exists(disc) ? disc : null;   // never a file outside the game's folder
+            var files = new List<string>();
+            foreach (var entry in entries)
+            {
+                var file = Path.GetFullPath(Path.Combine(folder, entry.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar)));
+                if (!file.StartsWith(folder, StringComparison.OrdinalIgnoreCase) || !File.Exists(file)) return null;   // never a file outside the game's folder
+                files.Add(file);
+            }
+
+            // What the listed .cue sheets point to, and the names they carry, belong to those discs.
+            var cues = files.Where(f => f.EndsWith(".cue", StringComparison.OrdinalIgnoreCase)).ToList();
+            var tracks = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var cue in cues)
+                foreach (var line in File.ReadLines(cue))
+                    if (CueFile.Match(line) is { Success: true } m)
+                        tracks.Add(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(cue)!, m.Groups[1].Value.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar))));
+            var cueNames = cues.Select(c => Path.Combine(Path.GetDirectoryName(c)!, Path.GetFileNameWithoutExtension(c))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var discs = files.Where(f => f.EndsWith(".cue", StringComparison.OrdinalIgnoreCase)
+                || (!tracks.Contains(f) && !cueNames.Contains(Path.Combine(Path.GetDirectoryName(f)!, Path.GetFileNameWithoutExtension(f))))).Distinct().ToList();
+            return discs.Count == 1 ? discs[0] : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
     }
 
+    private static readonly System.Text.RegularExpressions.Regex CueFile = new("^\\s*FILE\\s+\"([^\"]+)\"", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     /// <summary>Unpacks an archive. With <paramref name="include"/> only the entries it accepts (by their path in the archive) are written.</summary>
     public static void ExtractArchive(string archive, string destination, CancellationToken ct = default, Func<string, bool>? include = null)
     {
