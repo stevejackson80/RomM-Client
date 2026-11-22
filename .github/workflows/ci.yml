@@ -89,7 +89,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Each runner installs the SDK into a folder of its own. The four runners of a machine share one user (and so one .dotnet folder),
+      # and two jobs installing there at the same moment collide ("file already exists").
       - uses: actions/setup-dotnet@v6
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet-sdk
         with:
           global-json-file: global.json
 
@@ -162,7 +166,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Each runner installs the SDK into a folder of its own. The four runners of a machine share one user (and so one .dotnet folder),
+      # and two jobs installing there at the same moment collide ("file already exists").
       - uses: actions/setup-dotnet@v6
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet-sdk
         with:
           global-json-file: global.json
 
@@ -234,7 +242,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Each runner installs the SDK into a folder of its own. The four runners of a machine share one user (and so one .dotnet folder),
+      # and two jobs installing there at the same moment collide ("file already exists").
       - uses: actions/setup-dotnet@v6
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet-sdk
         with:
           global-json-file: global.json
 
@@ -267,7 +279,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Each runner installs the SDK into a folder of its own. The four runners of a machine share one user (and so one .dotnet folder),
+      # and two jobs installing there at the same moment collide ("file already exists").
       - uses: actions/setup-dotnet@v6
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet-sdk
         with:
           global-json-file: global.json
 

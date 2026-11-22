@@ -22,6 +22,7 @@ expect "false false" src/RommClient.Web/README.md
 expect "false false" installer/windows/RommClient.iss installer/linux/package.sh
 expect "false false" deploy/docker-compose.yml
 expect "false false" .github/workflows/release.yml
+expect "false false" .github/workflows/runner-check.yml
 expect "false false" .gitignore .gitattributes
 expect "false false" .claude/launch.json
 

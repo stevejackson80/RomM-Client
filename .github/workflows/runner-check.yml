@@ -1,0 +1,156 @@
+name: Runner check
+
+# Started by hand (Actions > Runner check > Run workflow). Checks the build machines are set up as the README ("The build machines")
+# describes: who each runner is, what is installed (the install scripts' own check mode, so the list is in one place), whether the
+# machines can reach the sites the jobs download from, and whether actions/setup-dotnet works on them. It builds nothing, publishes
+# nothing and changes nothing on the machines apart from setup-dotnet's cache.
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        description: Which machines to check
+        type: choice
+        options: [linux, windows, both]
+        default: both
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  linux:
+    name: Linux runner (job ${{ matrix.slot }})
+    if: inputs.system != 'windows'
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # One job for each runner there should be. Each keeps its runner busy for a little while at the end, so that the jobs spread
+        # over different runners instead of one runner taking them one after another.
+        slot: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            deploy/build-machines
+            global.json
+
+      - name: Which runner is this
+        run: |
+          echo "runner:  $RUNNER_NAME ($RUNNER_OS, $RUNNER_ARCH)"
+          echo "machine: $(hostname), user $(id -un)"
+          echo "work:    $GITHUB_WORKSPACE"
+          { echo "### Linux job ${{ matrix.slot }}: runner \`$RUNNER_NAME\` on \`$(hostname)\`"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: What is installed (the install script, check only)
+        run: bash deploy/build-machines/install-linux.sh --check
+
+      - name: Memory and disk
+        run: |
+          echo "CPUs: $(nproc)"
+          free -h
+          df -h / /tmp "$GITHUB_WORKSPACE"
+          echo "/tmp is: $(findmnt -n -o FSTYPE --target /tmp)"
+          echo "swap: $(swapon --show --noheadings | wc -l) device(s)"
+
+      - name: Can it reach what the jobs download from
+        run: |
+          failed=0
+          for url in https://api.github.com https://github.com https://objects.githubusercontent.com https://api.nuget.org/v3/index.json \
+                     https://builds.dotnet.microsoft.com https://cli.github.com https://buildbot.libretro.com; do
+            code="$(curl -sS -o /dev/null -w '%{http_code}' -m 20 -I "$url" 2>/dev/null || echo fail)"
+            echo "$code  $url"
+            case "$code" in fail|000) failed=1 ;; esac
+          done
+          exit "$failed"
+
+      # Each runner installs the SDK into a folder of its own. The four runners of a machine share one user (and so one .dotnet folder),
+      # and two jobs installing there at the same moment collide ("file already exists").
+      - uses: actions/setup-dotnet@v6
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet-sdk
+        with:
+          global-json-file: global.json
+
+      - name: The .NET SDK
+        run: |
+          dotnet --version
+          dotnet --list-sdks
+          echo "- .NET SDK $(dotnet --version)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Hold the runner so the other jobs land elsewhere
+        run: sleep 45
+
+  windows:
+    name: Windows runner (job ${{ matrix.slot }})
+    if: inputs.system != 'linux'
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # As for Linux: one job for each runner there should be, each holding its runner for a little while at the end.
+        slot: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            deploy/build-machines
+            global.json
+
+      - name: Which runner is this
+        shell: powershell
+        run: |
+          "runner:  $env:RUNNER_NAME ($env:RUNNER_OS, $env:RUNNER_ARCH)"
+          "machine: $env:COMPUTERNAME, user $env:USERNAME"
+          "system:  $([Environment]::OSVersion.VersionString), PowerShell $($PSVersionTable.PSVersion)"
+          "work:    $env:GITHUB_WORKSPACE"
+          [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "### Windows job ${{ matrix.slot }}: runner ``$env:RUNNER_NAME`` on ``$env:COMPUTERNAME```n")
+
+      - name: What is installed (the install script, check only)
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File deploy/build-machines/install-windows.ps1 -CheckOnly
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Memory and disk
+        shell: powershell
+        run: |
+          $os = Get-CimInstance Win32_OperatingSystem
+          "CPUs: $((Get-CimInstance Win32_ComputerSystem).NumberOfLogicalProcessors)"
+          "Memory: $([math]::Round($os.TotalVisibleMemorySize / 1MB)) GB total, $([math]::Round($os.FreePhysicalMemory / 1MB)) GB free"
+          Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Used -ne $null } | ForEach-Object { "{0}: {1} GB free" -f $_.Name, [math]::Round($_.Free / 1GB) }
+
+      - name: Can it reach what the jobs download from
+        shell: powershell
+        run: |
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          $failed = $false
+          foreach ($url in 'https://api.github.com', 'https://github.com', 'https://objects.githubusercontent.com', 'https://api.nuget.org/v3/index.json',
+                           'https://builds.dotnet.microsoft.com', 'https://aka.ms/vs/17/release/vs_BuildTools.exe', 'https://buildbot.libretro.com') {
+            try { $r = Invoke-WebRequest -Uri $url -Method Head -UseBasicParsing -TimeoutSec 20; "{0}  {1}" -f $r.StatusCode, $url }
+            catch { "FAILED  $url  ($($_.Exception.Message))"; $failed = $true }
+          }
+          if ($failed) { exit 1 }
+
+      # Each runner installs the SDK into a folder of its own. The four runners of a machine share one user (and so one .dotnet folder),
+      # and two jobs installing there at the same moment collide ("file already exists").
+      - uses: actions/setup-dotnet@v6
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet-sdk
+        with:
+          global-json-file: global.json
+
+      - name: The .NET SDK
+        shell: powershell
+        run: |
+          dotnet --version
+          dotnet --list-sdks
+
+      - name: Hold the runner so the other jobs land elsewhere
+        shell: powershell
+        run: Start-Sleep -Seconds 45
