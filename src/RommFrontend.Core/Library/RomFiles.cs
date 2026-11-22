@@ -2,13 +2,6 @@ using RommFrontend.Core.Api;
 
 namespace RommFrontend.Core.Library;
 
-/// <summary>How to fetch a ROM from the server: which files, and whether the result is an archive.</summary>
-/// <param name="ContentName">File-name segment of the content URL.</param>
-/// <param name="FileIds">Restrict the download to these file ids (null = whatever the server packages by default).</param>
-/// <param name="IsArchive">The server will send a zip that must be extracted.</param>
-/// <param name="LocalName">File name to save a non-archive download as.</param>
-public sealed record DownloadPlan(string ContentName, IReadOnlyList<int>? FileIds, bool IsArchive, string LocalName);
-
 /// <summary>Decides which of a ROM's files are the game, which are extras (soundtrack, manuals...), and how to download.</summary>
 public static class RomFiles
 {
@@ -33,9 +26,9 @@ public static class RomFiles
     /// </summary>
     public static string DlcRelativePath(RommRomFile f)
     {
-        var parts = (f.FilePath ?? "").Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
-        var at = Array.FindLastIndex(parts, p => p.Equals("dlc", StringComparison.OrdinalIgnoreCase));
-        var below = at < 0 ? [] : parts[(at + 1)..];
+        string[] parts = (f.FilePath ?? "").Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        int at = Array.FindLastIndex(parts, p => p.Equals("dlc", StringComparison.OrdinalIgnoreCase));
+        string[] below = at < 0 ? [] : parts[(at + 1)..];
         return string.Join('/', below.Append(f.FileName));
     }
 
@@ -56,7 +49,7 @@ public static class RomFiles
     /// </summary>
     public static long GameSizeBytes(RommRom rom)
     {
-        var game = GameFiles(rom);
+        IReadOnlyList<RommRomFile> game = GameFiles(rom);
         return game.Count > 0 && game.Count != rom.Files.Count ? game.Sum(f => f.FileSizeBytes) : rom.FsSizeBytes;
     }
 
@@ -77,17 +70,17 @@ public static class RomFiles
     /// </summary>
     public static DownloadPlan PlanDownload(RommRom rom)
     {
-        var game = GameFiles(rom);
-        var hasExtras = game.Count != rom.Files.Count;
+        IReadOnlyList<RommRomFile> game = GameFiles(rom);
+        bool hasExtras = game.Count != rom.Files.Count;
 
         if (rom.Files.Count == 0 || game.Count == 0 || !hasExtras)
         {
             // A folder game whose file list we couldn't read is sent by the server as a zip of the whole folder.
-            var archive = rom.HasMultipleFiles || rom.Files.Count > 1 || (rom.Files.Count == 0 && rom.HasNestedSingleFile);
+            bool archive = rom.HasMultipleFiles || rom.Files.Count > 1 || (rom.Files.Count == 0 && rom.HasNestedSingleFile);
             return new DownloadPlan(rom.FsName, null, archive, archive ? "_download.zip" : rom.FsName);
         }
 
-        var ids = game.Select(f => f.Id).ToList();
+        List<int> ids = game.Select(f => f.Id).ToList();
         return game.Count == 1
             ? new DownloadPlan(game[0].FileName, ids, false, game[0].FileName) // the file itself, not a zip
             : new DownloadPlan(rom.FsName, ids, true, "_download.zip");

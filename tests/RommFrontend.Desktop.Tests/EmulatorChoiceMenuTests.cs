@@ -9,11 +9,12 @@ using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for emulator choice menu.</summary>
 public sealed class EmulatorChoiceMenuTests
 {
     private static MainWindow Open()
     {
-        var window = new MainWindow(Fixture.Services, new Services.SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
+        MainWindow window = new(Fixture.Services, new Services.SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(1);
         Settle();
@@ -22,7 +23,7 @@ public sealed class EmulatorChoiceMenuTests
 
     private static void Settle()
     {
-        for (var i = 0; i < 4; i++)
+        for (int i = 0; i < 4; i++)
         {
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -34,7 +35,7 @@ public sealed class EmulatorChoiceMenuTests
 
     private static void Press(MainWindow w, params InputAction[] actions)
     {
-        foreach (var a in actions) { w.OnAction(a); Settle(); }
+        foreach (InputAction a in actions) { w.OnAction(a); Settle(); }
     }
 
     private static Core.Storage.AppSettings Settings => Fixture.Services.Settings;
@@ -56,23 +57,23 @@ public sealed class EmulatorChoiceMenuTests
     [Fact]
     public void The_rows_say_where_the_emulator_came_from_and_the_list_ticks_what_is_chosen()
     {
-        var plus = Genesis[0];
-        var pico = Genesis[1];
+        EmulatorChoiceInfo plus = Genesis[0];
+        EmulatorChoiceInfo pico = Genesis[1];
         Assert.Equal("RetroArch · Genesis Plus GX", EmulatorChoiceMenu.Value(plus, false, false, forGame: true));
         Assert.Equal("RetroArch · PicoDrive · this game", EmulatorChoiceMenu.Value(pico, true, true, forGame: true));
         Assert.Equal("RetroArch · PicoDrive · from the platform", EmulatorChoiceMenu.Value(pico, false, true, forGame: true));
         Assert.Equal("RetroArch · PicoDrive", EmulatorChoiceMenu.Value(pico, false, true, forGame: false));
 
-        var forGame = EmulatorChoiceMenu.Entries(Genesis, pico, null, forGame: true);
+        IReadOnlyList<MenuEntry> forGame = EmulatorChoiceMenu.Entries(Genesis, pico, null, forGame: true);
         Assert.Equal("Same as the platform (RetroArch · PicoDrive)", forGame[0].Label);
         Assert.Equal("check", forGame[0].Icon);                                        // not chosen for the game: it follows
         Assert.Equal(1 + Genesis.Count, forGame.Count);
 
-        var own = EmulatorChoiceMenu.Entries(Genesis, plus, pico.Choice, forGame: true);
+        IReadOnlyList<MenuEntry> own = EmulatorChoiceMenu.Entries(Genesis, plus, pico.Choice, forGame: true);
         Assert.Equal("play", own[0].Icon);
         Assert.Equal("check", own[2].Icon);                                            // PicoDrive is ticked
 
-        var platform = EmulatorChoiceMenu.Entries(Genesis, plus, null, forGame: false);
+        IReadOnlyList<MenuEntry> platform = EmulatorChoiceMenu.Entries(Genesis, plus, null, forGame: false);
         Assert.Equal("Default (RetroArch · Genesis Plus GX)", platform[0].Label);
         Assert.Equal("RetroArch · Genesis Plus GX · default", platform[1].Label);
     }
@@ -80,7 +81,7 @@ public sealed class EmulatorChoiceMenuTests
     [Fact]
     public void The_warnings_say_what_will_be_lost_and_that_nothing_is_deleted()
     {
-        var game = EmulatorChoiceMenu.GameWarning("Sonic 2", "RetroArch · Genesis Plus GX", "RetroArch · PicoDrive");
+        string game = EmulatorChoiceMenu.GameWarning("Sonic 2", "RetroArch · Genesis Plus GX", "RetroArch · PicoDrive");
         Assert.Contains("Sonic 2 has saved progress with RetroArch · Genesis Plus GX", game);
         Assert.Contains("RetroArch · PicoDrive will start without them", game);
         Assert.Contains("Nothing is deleted", game);
@@ -98,11 +99,11 @@ public sealed class EmulatorChoiceMenuTests
         try
         {
             Clean();
-            var w = Open();
+            MainWindow w = Open();
             Press(w, InputAction.Right, InputAction.Right);                                     // Sega Genesis: the page behind says RetroArch, not Dolphin
-            var task = Menu(w, progress: false).ChooseForGameAsync(Altered);
+            Task<bool> task = Menu(w, progress: false).ChooseForGameAsync(Altered);
             Settle();
-            var list = Texts(w);
+            List<string> list = Texts(w);
             Assert.Contains("Emulator", list);
             Assert.Contains("Same as the platform (RetroArch · Genesis Plus GX)", list);
             Assert.Contains("RetroArch · PicoDrive", list);
@@ -126,12 +127,12 @@ public sealed class EmulatorChoiceMenuTests
         try
         {
             Clean();
-            var w = Open();
-            var task = Menu(w, progress: true).ChooseForGameAsync(Altered);
+            MainWindow w = Open();
+            Task<bool> task = Menu(w, progress: true).ChooseForGameAsync(Altered);
             Settle();
             Press(w, InputAction.Down, InputAction.Down, InputAction.Accept);                    // PicoDrive
 
-            var warning = Texts(w);
+            List<string> warning = Texts(w);
             Assert.Contains("Change emulator?", warning);
             Assert.Contains(warning, t => t.Contains("Altered Beast has saved progress with RetroArch · Genesis Plus GX"));
             Assert.Contains(warning, t => t.Contains("Nothing is deleted"));
@@ -153,8 +154,8 @@ public sealed class EmulatorChoiceMenuTests
         try
         {
             Clean();
-            var w = Open();
-            var task = Menu(w, progress: true).ChooseForGameAsync(Altered);
+            MainWindow w = Open();
+            Task<bool> task = Menu(w, progress: true).ChooseForGameAsync(Altered);
             Settle();
             Press(w, InputAction.Down, InputAction.Down, InputAction.Accept);
             Press(w, InputAction.Left, InputAction.Accept);                                       // Switch
@@ -170,9 +171,9 @@ public sealed class EmulatorChoiceMenuTests
         try
         {
             Clean();
-            var w = Open();
+            MainWindow w = Open();
             // choosing the core the game already uses (explicitly) changes nothing, so there is nothing to lose
-            var same = Menu(w, progress: true).ChooseForGameAsync(Altered);
+            Task<bool> same = Menu(w, progress: true).ChooseForGameAsync(Altered);
             Settle();
             Press(w, InputAction.Down, InputAction.Accept);                                       // Genesis Plus GX, which it follows anyway
             Assert.True(same.IsCompleted);
@@ -180,7 +181,7 @@ public sealed class EmulatorChoiceMenuTests
             Assert.Equal("retroarch/genesis_plus_gx_libretro", Settings.EmulatorForGame(101));
 
             // and going back to "same as the platform" never warns either
-            var back = Menu(w, progress: true).ChooseForGameAsync(Altered);
+            Task<bool> back = Menu(w, progress: true).ChooseForGameAsync(Altered);
             Settle();
             Press(w, InputAction.Accept);                                                          // Same as the platform (first row)
             Assert.True(back.IsCompleted);
@@ -214,26 +215,26 @@ public sealed class EmulatorChoiceMenuTests
         try
         {
             Clean();
-            var w = Open();
-            var menu = new EmulatorChoiceMenu(Fixture.Services, w);
+            MainWindow w = Open();
+            EmulatorChoiceMenu menu = new(Fixture.Services, w);
             Assert.Equal(1, menu.PlayedGamesFollowing("genesis"));                                 // Desert Strike has been played
             Settings.SetEmulatorForGame(102, "retroarch/blastem_libretro");
             Assert.Equal(0, menu.PlayedGamesFollowing("genesis"));                                 // now it has an emulator of its own
             Settings.SetEmulatorForGame(102, null);
 
-            var task = menu.ChooseForPlatformAsync("genesis", "Sega Genesis");
+            Task<bool> task = menu.ChooseForPlatformAsync("genesis", "Sega Genesis");
             Settle();
             Assert.Contains("Default (RetroArch · Genesis Plus GX)", Texts(w));
             Press(w, InputAction.Down, InputAction.Down, InputAction.Down, InputAction.Accept);   // Default, Genesis Plus GX, PicoDrive, then BlastEm
 
-            var warning = Texts(w);
+            List<string> warning = Texts(w);
             Assert.Contains("Change emulator?", warning);
             Assert.Contains(warning, t => t.Contains("1 game here has been played with RetroArch · Genesis Plus GX"));
             Press(w, InputAction.Accept);                                                          // Cancel
             Assert.False(task.Result);
             Assert.Null(Settings.EmulatorForPlatform("genesis"));
 
-            var again = menu.ChooseForPlatformAsync("genesis", "Sega Genesis");
+            Task<bool> again = menu.ChooseForPlatformAsync("genesis", "Sega Genesis");
             Settle();
             Press(w, InputAction.Down, InputAction.Down, InputAction.Accept);                      // PicoDrive
             Press(w, InputAction.Left, InputAction.Accept);                                        // Switch
@@ -249,10 +250,10 @@ public sealed class EmulatorChoiceMenuTests
         try
         {
             Clean();
-            var w = Open();
-            var task = new EmulatorChoiceMenu(Fixture.Services, w).ChooseForPlatformAsync("wii", "Nintendo Wii");
+            MainWindow w = Open();
+            Task<bool> task = new EmulatorChoiceMenu(Fixture.Services, w).ChooseForPlatformAsync("wii", "Nintendo Wii");
             Settle();
-            var list = Texts(w);
+            List<string> list = Texts(w);
             Assert.Contains("Default (Dolphin)", list);
             Assert.Contains("Dolphin · default", list);
             Assert.DoesNotContain(list, t => t.StartsWith("RetroArch"));
@@ -271,10 +272,10 @@ public sealed class EmulatorChoiceMenuTests
         {
             Clean();
             Settings.SetEmulatorForPlatform("genesis", "retroarch/picodrive_libretro");
-            var w = Open();
+            MainWindow w = Open();
             Press(w, InputAction.Right, InputAction.Right);                                        // Sega Genesis (after Nintendo's two)
             Press(w, InputAction.Options);
-            var platform = Texts(w);
+            List<string> platform = Texts(w);
             Assert.Contains("RetroArch · PicoDrive", platform);
             Assert.Contains(platform, t => t.StartsWith("In use · ", StringComparison.Ordinal));   // the one in use is marked
             Press(w, InputAction.Back);

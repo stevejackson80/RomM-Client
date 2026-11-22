@@ -23,7 +23,7 @@ public sealed class YamlSettings
     /// <summary>The line after the last indented line of a section.</summary>
     private int EndOfSection(int start)
     {
-        var end = start + 1;
+        int end = start + 1;
         while (end < _lines.Count && (_lines[end].StartsWith("  ") || _lines[end].StartsWith('\t') || _lines[end].Length == 0)) end++;
         while (end > start + 1 && _lines[end - 1].Length == 0) end--;
         return end;
@@ -31,18 +31,18 @@ public sealed class YamlSettings
 
     public string? Get(string section, string key)
     {
-        var s = FindSection(section);
+        int s = FindSection(section);
         if (s < 0) return null;
-        var prefix = "  " + key + ":";
-        for (var i = s + 1; i < EndOfSection(s); i++)
+        string prefix = "  " + key + ":";
+        for (int i = s + 1; i < EndOfSection(s); i++)
             if (_lines[i].StartsWith(prefix, StringComparison.Ordinal)) return _lines[i][prefix.Length..].Trim();
         return null;
     }
 
     public void Set(string section, string key, string value)
     {
-        var line = $"  {key}: {value}";
-        var s = FindSection(section);
+        string line = $"  {key}: {value}";
+        int s = FindSection(section);
         if (s < 0)
         {
             if (_lines.Count > 0 && _lines[^1].Length > 0) _lines.Add("");
@@ -50,9 +50,9 @@ public sealed class YamlSettings
             _lines.Add(line);
             return;
         }
-        var end = EndOfSection(s);
-        var prefix = "  " + key + ":";
-        for (var i = s + 1; i < end; i++)
+        int end = EndOfSection(s);
+        string prefix = "  " + key + ":";
+        for (int i = s + 1; i < end; i++)
         {
             if (!_lines[i].StartsWith(prefix, StringComparison.Ordinal)) continue;
             _lines[i] = line;

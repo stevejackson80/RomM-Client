@@ -2,6 +2,7 @@ using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for ASCII launch path.</summary>
 public sealed class AsciiLaunchPathTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "romm-ascii-" + Guid.NewGuid().ToString("N"));
@@ -22,7 +23,7 @@ public sealed class AsciiLaunchPathTests : IDisposable
     [WindowsFact]
     public void A_plain_path_is_handed_over_untouched()
     {
-        var file = Path.Combine(_dir, "Plain Game.gba");
+        string file = Path.Combine(_dir, "Plain Game.gba");
         File.WriteAllText(file, "rom");
         Assert.Equal(file, AsciiLaunchPath.Resolve(file));
         Assert.Single(Directory.GetFiles(_dir));
@@ -31,10 +32,10 @@ public sealed class AsciiLaunchPathTests : IDisposable
     [WindowsFact]
     public void An_accented_file_gets_a_plain_alias_beside_it_with_the_same_content()
     {
-        var file = Path.Combine(_dir, "Pokémon Emerald Version.gba");
+        string file = Path.Combine(_dir, "Pokémon Emerald Version.gba");
         File.WriteAllText(file, "emerald");
 
-        var launch = AsciiLaunchPath.Resolve(file);
+        string launch = AsciiLaunchPath.Resolve(file);
 
         Assert.Equal(Path.Combine(_dir, "Pokemon Emerald Version.gba"), launch);
         Assert.True(AsciiLaunchPath.IsAscii(launch));
@@ -45,11 +46,11 @@ public sealed class AsciiLaunchPathTests : IDisposable
     [WindowsFact]
     public void Launching_twice_reuses_the_alias()
     {
-        var file = Path.Combine(_dir, "Pokémon.gba");
+        string file = Path.Combine(_dir, "Pokémon.gba");
         File.WriteAllText(file, "x");
 
-        var a = AsciiLaunchPath.Resolve(file);
-        var b = AsciiLaunchPath.Resolve(file);
+        string a = AsciiLaunchPath.Resolve(file);
+        string b = AsciiLaunchPath.Resolve(file);
 
         Assert.Equal(a, b);
         Assert.Equal(2, Directory.GetFiles(_dir).Length);
@@ -58,7 +59,7 @@ public sealed class AsciiLaunchPathTests : IDisposable
     [WindowsFact]
     public void A_stale_alias_of_a_different_file_is_replaced()
     {
-        var file = Path.Combine(_dir, "Pokémon.gba");
+        string file = Path.Combine(_dir, "Pokémon.gba");
         File.WriteAllText(file, "new version");
         File.WriteAllText(Path.Combine(_dir, "Pokemon.gba"), "old");
 
@@ -69,10 +70,10 @@ public sealed class AsciiLaunchPathTests : IDisposable
     public void A_cue_sheet_alias_still_finds_the_tracks_beside_it()
     {
         File.WriteAllText(Path.Combine(_dir, "Track 01.bin"), "data");
-        var cue = Path.Combine(_dir, "Pokémon Stadium.cue");
+        string cue = Path.Combine(_dir, "Pokémon Stadium.cue");
         File.WriteAllText(cue, "FILE \"Track 01.bin\" BINARY");
 
-        var launch = AsciiLaunchPath.Resolve(cue);
+        string launch = AsciiLaunchPath.Resolve(cue);
 
         Assert.Equal(_dir, Path.GetDirectoryName(launch));          // same folder, so the relative track name still resolves
         Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(launch)!, "Track 01.bin")));

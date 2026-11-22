@@ -36,11 +36,11 @@ internal sealed class EmulatorSettingsMenu(AppServices services, MainWindow host
     /// <summary>The value beside the "Emulator options" row: how many are set, and for a game how many of those it chose itself.</summary>
     public static string Summary(IReadOnlyList<ResolvedOption> options, bool forGame)
     {
-        var fromPlatform = options.Count(o => o.Source == OptionSource.Platform);
-        var fromGame = options.Count(o => o.Source == OptionSource.Game);
+        int fromPlatform = options.Count(o => o.Source == OptionSource.Platform);
+        int fromGame = options.Count(o => o.Source == OptionSource.Game);
         if (!forGame) return fromPlatform == 0 ? "All default" : $"{fromPlatform} set";
         if (fromGame == 0 && fromPlatform == 0) return "All default";
-        var parts = new List<string>();
+        List<string> parts = new();
         if (fromGame > 0) parts.Add($"{fromGame} for this game");
         if (fromPlatform > 0) parts.Add($"{fromPlatform} from the platform");
         return string.Join(", ", parts);
@@ -49,12 +49,12 @@ internal sealed class EmulatorSettingsMenu(AppServices services, MainWindow host
     /// <summary>The choices offered for one option: the level's own way of saying "not chosen" first, then the values (the emulator's default marked), with the current one ticked.</summary>
     public static IReadOnlyList<MenuEntry> Choices(ResolvedOption r, EmulatorHost host, bool forGame)
     {
-        var current = forGame ? r.GameChoice : r.PlatformChoice;
-        var notChosen = forGame
+        OptionChoice? current = forGame ? r.GameChoice : r.PlatformChoice;
+        string notChosen = forGame
             ? $"Same as the platform ({r.PlatformChoice?.Label ?? DefaultName(r)})"
             : r.DefaultChoice is { } d ? $"Default: {d.Label}" : "Default (the emulator's own setting)";
-        var entries = new List<MenuEntry> { new(current is null ? "check" : "play", notChosen) };
-        foreach (var c in r.Option.ChoicesFor(host))
+        List<MenuEntry> entries = new() { new(current is null ? "check" : "play", notChosen) };
+        foreach (OptionChoice c in r.Option.ChoicesFor(host))
             entries.Add(new(current?.Value == c.Value ? "check" : "play", c.Value == r.Option.DefaultValue ? c.Label + " \u00b7 default" : c.Label));
         return entries;
     }
@@ -90,23 +90,23 @@ internal sealed class EmulatorSettingsMenu(AppServices services, MainWindow host
     /// <summary>The list of options with their values; choosing one opens its choices. Pass romId 0 for a platform's own settings.</summary>
     public async Task ShowOptionsAsync(EmulatorDefinition emulator, string platformSlug, int romId, string subject)
     {
-        var forGame = romId > 0;
-        var hostSystem = services.Emulators.Host;
+        bool forGame = romId > 0;
+        EmulatorHost hostSystem = services.Emulators.Host;
         while (true)
         {
-            var resolved = Resolve(emulator, platformSlug, romId);
-            var entries = resolved.Select(r => new MenuEntry(r.Source == OptionSource.Default ? "play" : "check", r.Option.Label, Value(r, forGame))).ToList();
-            var pick = await host.ShowMenuAsync("Emulator options", entries,
+            IReadOnlyList<ResolvedOption> resolved = Resolve(emulator, platformSlug, romId);
+            List<MenuEntry> entries = resolved.Select(r => new MenuEntry(r.Source == OptionSource.Default ? "play" : "check", r.Option.Label, Value(r, forGame))).ToList();
+            int pick = await host.ShowMenuAsync("Emulator options", entries,
                 forGame
                     ? $"{subject} · {emulator.Name}. A game follows its platform's choices unless you pick its own here."
                     : $"{subject} · {emulator.Name}. These apply to every game here unless a game has its own choice.");
             if (pick < 0) return;
 
-            var r = resolved[pick];
-            var choices = r.Option.ChoicesFor(hostSystem);
-            var chosen = await host.ShowMenuAsync(r.Option.Label, Choices(r, hostSystem, forGame), Footer(r));
+            ResolvedOption r = resolved[pick];
+            IReadOnlyList<OptionChoice> choices = r.Option.ChoicesFor(hostSystem);
+            int chosen = await host.ShowMenuAsync(r.Option.Label, Choices(r, hostSystem, forGame), Footer(r));
             if (chosen < 0) continue;
-            var value = chosen == 0 ? null : choices[chosen - 1].Value;
+            string? value = chosen == 0 ? null : choices[chosen - 1].Value;
             if (forGame) services.Settings.SetOptionForGame(romId, emulator.Id, r.Option.Id, value);
             else services.Settings.SetOptionForPlatform(platformSlug, emulator.Id, r.Option.Id, value);
             services.SaveSettings();
@@ -116,8 +116,8 @@ internal sealed class EmulatorSettingsMenu(AppServices services, MainWindow host
     /// <summary>The on-screen keyboard for text arguments (for anything the lists above don't cover); closing it saves, empty removes them.</summary>
     public async Task EditTextAsync(EmulatorDefinition emulator, string platformSlug, int romId, string? gameTitle, string platformName)
     {
-        var forGame = romId > 0;
-        var result = await host.ShowKeyboardAsync(new KeyboardOptions
+        bool forGame = romId > 0;
+        KeyboardResult result = await host.ShowKeyboardAsync(new KeyboardOptions
         {
             Title = KeyboardTitle(emulator.Name, forGame ? gameTitle ?? "this game" : null, platformName),
             Initial = forGame ? services.Settings.ExtraArgsForGame(romId, emulator.Id) : services.Settings.ExtraArgsForPlatform(platformSlug, emulator.Id),

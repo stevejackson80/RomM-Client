@@ -7,7 +7,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using RommFrontend.Core;
@@ -17,45 +16,10 @@ using RommFrontend.Core.Input;
 using RommFrontend.Core.Library;
 using RommFrontend.Core.Stats;
 using RommFrontend.Desktop.Input;
+using RommFrontend.Desktop.Services;
 using RommFrontend.Desktop.Ui;
 
 namespace RommFrontend.Desktop.Views;
-
-/// <summary>A game shown as a cover card on the Home page.</summary>
-public sealed class CardItem : INotifyPropertyChanged
-{
-    private Bitmap? _cover;
-    private bool _selected;
-
-    public CardItem(RommRom rom, RommPlatform? platform, string? caption = null)
-    {
-        Rom = rom;
-        Caption = caption ?? platform?.Title ?? "";
-        AccentBrush = Palette.Brush(Palette.ParseAccent(PlatformStyle.AccentHex(platform?.Slug ?? "", platform?.FamilyName)));
-    }
-
-    public RommRom Rom { get; }
-    public IBrush AccentBrush { get; }
-    public string Title => Rom.Title;
-    public string Caption { get; }
-    public string Initial => Title.Length > 0 ? Title[..1].ToUpperInvariant() : "?";
-
-    public Bitmap? Cover
-    {
-        get => _cover;
-        set { _cover = value; Raise(nameof(Cover)); }
-    }
-
-    public bool Selected
-    {
-        get => _selected;
-        set { if (_selected == value) return; _selected = value; Raise(nameof(Selected)); }
-    }
-
-    private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-}
 
 /// <summary>The Home page: library totals, then rows of games to carry on with, try next, or that were just added.</summary>
 public sealed class HomeView : UserControl, IView, IReloadable
@@ -91,11 +55,11 @@ public sealed class HomeView : UserControl, IView, IReloadable
         _recommendedSection = Section("Recommended", _recommended);
         _addedSection = Section("Recently added", _added);
 
-        var page = new StackPanel { Margin = new Thickness(48, 12, 48, 24), Children = { _statTiles, _recentSection, _recommendedSection, _addedSection } };
+        StackPanel page = new() { Margin = new Thickness(48, 12, 48, 24), Children = { _statTiles, _recentSection, _recommendedSection, _addedSection } };
         _scroller.Content = page;
         Content = new Grid { Children = { _scroller, _emptyText } };
 
-        foreach (var list in _rows)
+        foreach (ListBox list in _rows)
             list.AddHandler(PointerReleasedEvent, OnRowClick, RoutingStrategies.Tunnel);
     }
 
@@ -117,13 +81,13 @@ public sealed class HomeView : UserControl, IView, IReloadable
     /// <summary>A cover with its title and a line underneath (platform, or why it is suggested); ring in the platform's colour when selected.</summary>
     private static Control BuildCard(CardItem c)
     {
-        var ring = new Border
+        Border ring = new()
         {
             CornerRadius = new CornerRadius(12), BorderBrush = c.AccentBrush, BorderThickness = new Thickness(3.5), Opacity = 0,
             Transitions = [new DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(120) }],
         };
-        var image = new Image { Stretch = Stretch.UniformToFill, Source = c.Cover };
-        var card = new Border
+        Image image = new() { Stretch = Stretch.UniformToFill, Source = c.Cover };
+        Border card = new()
         {
             Width = 164, Height = 218, CornerRadius = new CornerRadius(12), Background = Palette.PanelHi, ClipToBounds = true,
             RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
@@ -136,7 +100,7 @@ public sealed class HomeView : UserControl, IView, IReloadable
                 },
             },
         };
-        var root = new StackPanel
+        StackPanel root = new()
         {
             Width = 164, Margin = new Thickness(8, 8, 8, 2),
             Children =
@@ -175,22 +139,22 @@ public sealed class HomeView : UserControl, IView, IReloadable
 
     public void Reload()
     {
-        var snap = _svc.Library.Current;
-        var byId = (snap?.AllRoms ?? Enumerable.Empty<RommRom>()).GroupBy(r => r.Id).ToDictionary(g => g.Key, g => g.First());
-        var platforms = (snap?.Platforms ?? new()).ToDictionary(p => p.Id);
+        LibrarySnapshot? snap = _svc.Library.Current;
+        Dictionary<int, RommRom> byId = (snap?.AllRoms ?? Enumerable.Empty<RommRom>()).GroupBy(r => r.Id).ToDictionary(g => g.Key, g => g.First());
+        Dictionary<int, RommPlatform> platforms = (snap?.Platforms ?? new()).ToDictionary(p => p.Id);
         RommPlatform? PlatformOf(RommRom r) => platforms.GetValueOrDefault(r.PlatformId);
 
-        var recent = _svc.History.Recent(14)
+        List<CardItem> recent = _svc.History.Recent(14)
             .Where(e => byId.ContainsKey(e.RomId))
             .Select(e => byId[e.RomId])
             .Select(r => new CardItem(r, PlatformOf(r)))
             .ToList();
 
-        var recommended = snap is null ? new() : LibraryViews.Recommended(snap, 20)
+        List<CardItem> recommended = snap is null ? new() : LibraryViews.Recommended(snap, 20)
             .Select(x => new CardItem(x.Rom, PlatformOf(x.Rom), x.Recommendation.Why.Length > 0 ? x.Recommendation.Why : PlatformOf(x.Rom)?.Title ?? ""))
             .ToList();
 
-        var added = snap is null ? new() : LibraryViews.RecentlyAdded(snap, 20)
+        List<CardItem> added = snap is null ? new() : LibraryViews.RecentlyAdded(snap, 20)
             .Select(r => new CardItem(r, PlatformOf(r)))
             .ToList();
 
@@ -199,7 +163,7 @@ public sealed class HomeView : UserControl, IView, IReloadable
         Fill(_added, _addedSection, added);
 
         BuildStats(snap);
-        var empty = snap is null || snap.Roms.Count == 0;
+        bool empty = snap is null || snap.Roms.Count == 0;
         _emptyText.Text = EmptyLibraryText.Games(_device, _host.IsSyncing);
         _emptyText.IsVisible = empty;
         _scroller.IsVisible = !empty;
@@ -208,7 +172,7 @@ public sealed class HomeView : UserControl, IView, IReloadable
         // The rows were just refilled; bring the selected card (and its row) into view again once laid out.
         Dispatcher.UIThread.Post(() =>
         {
-            var vis = Visible;
+            List<ListBox> vis = Visible;
             if (_row < 0 || _row >= vis.Count) return;
             if (vis[_row].SelectedItem is CardItem card) vis[_row].ScrollIntoView(card);
             (vis[_row].Parent as Control)?.BringIntoView();
@@ -229,9 +193,9 @@ public sealed class HomeView : UserControl, IView, IReloadable
         _statTiles.Children.Clear();
         if (snap is null) return;
 
-        var played = snap.Roms.Sum(r => _svc.Stats.TotalMs(snap, r.Id));
-        var downloaded = snap.Roms.Count(r => _svc.Cache.IsRomCached(r));
-        var stats = snap.Stats;
+        long played = snap.Roms.Sum(r => _svc.Stats.TotalMs(snap, r.Id));
+        int downloaded = snap.Roms.Count(r => _svc.Cache.IsRomCached(r));
+        RommStats? stats = snap.Stats;
 
         Tile((stats?.Roms ?? snap.Roms.Count).ToString("N0"), "games");
         Tile((stats?.Platforms ?? snap.Platforms.Count).ToString("N0"), "platforms");
@@ -259,14 +223,14 @@ public sealed class HomeView : UserControl, IView, IReloadable
     {
         _coverCts?.Cancel();
         _coverCts = new CancellationTokenSource();
-        var ct = _coverCts.Token;
-        foreach (var item in items)
+        CancellationToken ct = _coverCts.Token;
+        foreach (CardItem item in items)
         {
             if (ct.IsCancellationRequested) return;
             if (item.Cover != null) continue;
             try
             {
-                var file = await _svc.Cache.GetCoverAsync(item.Rom, ct);
+                string? file = await _svc.Cache.GetCoverAsync(item.Rom, ct);
                 if (file != null && !ct.IsCancellationRequested && Images.Load(file, 330) is { } bmp) item.Cover = bmp;
             }
             catch (Exception) { /* no cover: the initial placeholder stays */ }
@@ -277,12 +241,12 @@ public sealed class HomeView : UserControl, IView, IReloadable
 
     private void Select(int row, int col)
     {
-        var visible = Visible;
+        List<ListBox> visible = Visible;
         if (visible.Count == 0) return;
         _row = Math.Clamp(row, 0, visible.Count - 1);
-        var list = visible[_row];
+        ListBox list = visible[_row];
         _col = Math.Clamp(col, 0, list.ItemCount - 1);
-        foreach (var other in _rows.Where(r => r != list)) Deselect(other);
+        foreach (ListBox? other in _rows.Where(r => r != list)) Deselect(other);
         Deselect(list);
         list.SelectedIndex = _col;
         if (list.SelectedItem is CardItem item) { item.Selected = true; list.ScrollIntoView(item); }
@@ -302,16 +266,16 @@ public sealed class HomeView : UserControl, IView, IReloadable
     private void ApplyAutoplay()
     {
         _autoplayCts?.Cancel();
-        var player = _host.Soundtrack;
-        var card = SelectedCard;
+        SoundtrackPlayer player = _host.Soundtrack;
+        CardItem? card = SelectedCard;
 
         if (SoundtrackAutoplay.ShouldStop(player.IsActive, player.Rom?.Id, card?.Rom.Id)) { player.Stop(); _musicRomId = -1; }
         if (card is null) return;
 
-        var hasSoundtrack = card.Rom.HasSoundtrack || RomFiles.Soundtrack(card.Rom).Count > 0;
+        bool hasSoundtrack = card.Rom.HasSoundtrack || RomFiles.Soundtrack(card.Rom).Count > 0;
         if (!SoundtrackAutoplay.ShouldStart(_svc.Settings.AutoplaySoundtrack, hasSoundtrack, stoppedByUser: false, alreadyPlaying: player.IsFor(card.Rom))) return;
 
-        var cts = _autoplayCts = new CancellationTokenSource();
+        CancellationTokenSource cts = _autoplayCts = new CancellationTokenSource();
         _ = StartAutoplayAfterSettlingAsync(card, cts.Token);
     }
 
@@ -341,7 +305,7 @@ public sealed class HomeView : UserControl, IView, IReloadable
     {
         _autoplayCts?.Cancel();
         // Leaving this page (another page, a game list, a game): the music it started goes with it.
-        var player = _host.Soundtrack;
+        SoundtrackPlayer player = _host.Soundtrack;
         if (_musicRomId != -1 && player.IsActive && player.Rom?.Id == _musicRomId) player.Stop();
         _musicRomId = -1;
         base.OnDetachedFromVisualTree(e);
@@ -349,7 +313,7 @@ public sealed class HomeView : UserControl, IView, IReloadable
 
     private static void Deselect(ListBox list)
     {
-        foreach (var item in list.Items.OfType<CardItem>()) item.Selected = false;
+        foreach (CardItem item in list.Items.OfType<CardItem>()) item.Selected = false;
         list.SelectedIndex = -1;
     }
 
@@ -362,8 +326,8 @@ public sealed class HomeView : UserControl, IView, IReloadable
             return;
         }
 
-        var snap = _svc.Library.Current;
-        var platform = snap?.Platforms.FirstOrDefault(p => p.Id == item.Rom.PlatformId);
+        LibrarySnapshot? snap = _svc.Library.Current;
+        RommPlatform? platform = snap?.Platforms.FirstOrDefault(p => p.Id == item.Rom.PlatformId);
         if (platform is null) return;
         _host.Navigate(new GamesView(_svc, _host, GameListSource.ForPlatform(snap, platform, item.Rom.Id)));
     }
@@ -371,7 +335,7 @@ public sealed class HomeView : UserControl, IView, IReloadable
     private void OnRowClick(object? sender, PointerReleasedEventArgs e)
     {
         if (sender is not ListBox list || e.InitialPressMouseButton != MouseButton.Left) return;
-        for (var v = e.Source as Visual; v != null; v = v.GetVisualParent())
+        for (Visual? v = e.Source as Visual; v != null; v = v.GetVisualParent())
         {
             if (v is ListBoxItem { DataContext: CardItem item })
             {
@@ -385,7 +349,7 @@ public sealed class HomeView : UserControl, IView, IReloadable
 
     public bool Handle(InputAction action)
     {
-        var visible = Visible;
+        List<ListBox> visible = Visible;
         if (visible.Count == 0) return false;
         switch (action)
         {

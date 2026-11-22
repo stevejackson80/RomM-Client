@@ -72,33 +72,33 @@ public sealed class AppServices
     /// </summary>
     public static AppServices Create(string? accountId = null)
     {
-        var originalFile = SettingsStore.DefaultFile;
-        var bootstrap = new SettingsStore(originalFile).Load();
-        var sharedRoot = string.IsNullOrWhiteSpace(bootstrap.DataRoot) ? new AppPaths().Root : bootstrap.DataRoot;
+        string originalFile = SettingsStore.DefaultFile;
+        AppSettings bootstrap = new SettingsStore(originalFile).Load();
+        string sharedRoot = string.IsNullOrWhiteSpace(bootstrap.DataRoot) ? new AppPaths().Root : bootstrap.DataRoot;
         return CreateAt(sharedRoot, originalFile, accountId);
     }
 
     /// <summary>The same with the folders given (so tests can use their own).</summary>
     internal static AppServices CreateAt(string sharedRoot, string originalFile, string? accountId)
     {
-        var bootstrap = new SettingsStore(originalFile).Load();
-        var accounts = new AccountStore(sharedRoot);
+        AppSettings bootstrap = new SettingsStore(originalFile).Load();
+        AccountStore accounts = new(sharedRoot);
 
         if (accounts.Accounts.Count == 0 && bootstrap.IsConfigured)
             accounts.Add(bootstrap.ServerUrl, bootstrap.Username, original: true);
 
-        var active = accountId is not null ? accounts.Find(accountId) : null;
+        AccountEntry? active = accountId is not null ? accounts.Find(accountId) : null;
         active ??= accounts.Active;
         if (active is not null && accounts.Index.ActiveId != active.Id) accounts.SetActive(active.Id);
 
         // No account yet: the first one made will be the original, so it starts in the same files the app always used.
-        var paths = active is null ? new AppPaths(sharedRoot) : accounts.PathsFor(active);
-        var settingsFile = active is null ? originalFile : accounts.SettingsFile(active, originalFile);
-        var store = new SettingsStore(settingsFile, accounts.GlobalSettingsFile);
-        var settings = store.Load();
+        AppPaths paths = active is null ? new AppPaths(sharedRoot) : accounts.PathsFor(active);
+        string settingsFile = active is null ? originalFile : accounts.SettingsFile(active, originalFile);
+        SettingsStore store = new(settingsFile, accounts.GlobalSettingsFile);
+        AppSettings settings = store.Load();
         paths.EnsureCreated();
 
-        var svc = new AppServices(store, settings, paths, accounts, active) { _originalSettingsFile = originalFile };
+        AppServices svc = new(store, settings, paths, accounts, active) { _originalSettingsFile = originalFile };
         svc.Library.LoadCached();
         if (settings.IsConfigured) svc.Connect();
         return svc;
@@ -107,7 +107,7 @@ public sealed class AppServices
     /// <summary>Tells the account list who is signed in now (called after a successful connection).</summary>
     public AccountEntry RegisterSignIn()
     {
-        var entry = ActiveAccount;
+        AccountEntry? entry = ActiveAccount;
         if (entry is null)
         {
             entry = Accounts.Add(Settings.ServerUrl, Settings.Username, original: Accounts.Accounts.Count == 0);
@@ -127,8 +127,8 @@ public sealed class AppServices
     /// </summary>
     public AccountEntry AddAccount(string serverUrl, string username, string secret, bool isToken)
     {
-        var entry = Accounts.Add(RommApiClient.NormalizeUrl(serverUrl), username);
-        var settings = new SettingsStore(Accounts.SettingsFile(entry, _originalSettingsFile), Accounts.GlobalSettingsFile).Load();
+        AccountEntry entry = Accounts.Add(RommApiClient.NormalizeUrl(serverUrl), username);
+        AppSettings settings = new SettingsStore(Accounts.SettingsFile(entry, _originalSettingsFile), Accounts.GlobalSettingsFile).Load();
         settings.ServerUrl = entry.ServerUrl;
         settings.Username = username;
         settings.SecretIsToken = isToken;
@@ -159,7 +159,7 @@ public sealed class AppServices
     public async Task<bool> RefreshProfileAsync(RommApiClient client, CancellationToken ct = default)
     {
         if (ActiveAccount is not { } account) return false;
-        var key = client.BaseUrl + "|" + Settings.Username + "|" + Settings.ProtectedSecret?.Length;
+        string key = client.BaseUrl + "|" + Settings.Username + "|" + Settings.ProtectedSecret?.Length;
         if (_profileCheckedFor == key) return false;
         UserProfile? profile;
         try { profile = await client.GetCurrentUserAsync(ct); }
@@ -168,9 +168,9 @@ public sealed class AppServices
         if (profile is null) return false;
         _profileCheckedFor = key;
 
-        var changed = false;
+        bool changed = false;
         if (!string.IsNullOrWhiteSpace(profile.Username) && account.DisplayName != profile.Username) { account.DisplayName = profile.Username; changed = true; }
-        var hasPicture = false;
+        bool hasPicture = false;
         try { hasPicture = await client.DownloadAvatarAsync(profile, Paths.AvatarFile, ct); }
         catch (Exception ex) when (ex is not OperationCanceledException) { /* keep the old picture */ hasPicture = account.HasAvatar; }
         if (account.HasAvatar != hasPicture) { account.HasAvatar = hasPicture; changed = true; }
@@ -192,7 +192,7 @@ public sealed class AppServices
     public async Task NoteSessionAsync(int romId, DateTime startUtc, DateTime endUtc)
     {
         if (!Stats.Record(romId, startUtc, endUtc)) return;
-        var rom = Library.Current?.AllRoms.FirstOrDefault(r => r.Id == romId);
+        RommRom? rom = Library.Current?.AllRoms.FirstOrDefault(r => r.Id == romId);
         if (rom is not null)
         {
             rom.RomUser ??= new RommRomUser { Id = -1 };
@@ -205,7 +205,7 @@ public sealed class AppServices
     /// <summary>Sends any waiting play sessions and re-reads the server's totals. Safe to call at any time.</summary>
     public async Task SyncStatsAsync()
     {
-        var client = Client;
+        RommApiClient? client = Client;
         if (client is null) return;
         try
         {
@@ -222,7 +222,7 @@ public sealed class AppServices
     /// <summary>Learns the account's username from the server (once per connection) for emulators that need a player name.</summary>
     public async Task RefreshUserNameAsync(RommApiClient client)
     {
-        var key = client.BaseUrl + "|" + Settings.Username + "|" + Settings.ProtectedSecret?.Length;
+        string key = client.BaseUrl + "|" + Settings.Username + "|" + Settings.ProtectedSecret?.Length;
         if (_userCheckedFor == key) return;
         if (await client.GetCurrentUsernameAsync() is not { Length: > 0 } name) return; // offline: keep what we knew
         _userCheckedFor = key;
@@ -234,11 +234,11 @@ public sealed class AppServices
     /// <summary>Registers this computer with the server (once per connection) so play sessions are filed under it.</summary>
     public async Task EnsureDeviceAsync(RommApiClient client)
     {
-        var owner = $"{client.BaseUrl}|{Settings.Username}|{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Settings.ProtectedSecret ?? "")))[..12]}";
+        string owner = $"{client.BaseUrl}|{Settings.Username}|{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Settings.ProtectedSecret ?? "")))[..12]}";
         if (_deviceCheckedFor == owner) return;
-        var saved = Settings.DeviceOwner == owner ? Settings.DeviceId : null; // issued to a different server or login: don't reuse
-        var version = typeof(AppServices).Assembly.GetName().Version?.ToString(3);
-        var id = await StatsService.EnsureDeviceAsync(client, saved, DeviceRegistration.ForThisComputer(version), CancellationToken.None);
+        string? saved = Settings.DeviceOwner == owner ? Settings.DeviceId : null; // issued to a different server or login: don't reuse
+        string? version = typeof(AppServices).Assembly.GetName().Version?.ToString(3);
+        string? id = await StatsService.EnsureDeviceAsync(client, saved, DeviceRegistration.ForThisComputer(version), CancellationToken.None);
         if (id is null) return; // couldn't reach the server; try again next time
         _deviceCheckedFor = owner;
         if (Settings.DeviceId != id || Settings.DeviceOwner != owner)
@@ -254,9 +254,11 @@ public sealed class AppServices
         if (Client is not { } client) return;
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            await Library.RefreshSaveCountsAsync(client, cts.Token);
-            StatsChanged?.Invoke();
+            using (CancellationTokenSource cts = new(TimeSpan.FromSeconds(10)))
+            {
+                await Library.RefreshSaveCountsAsync(client, cts.Token);
+                StatsChanged?.Invoke();
+            }
         }
         catch (Exception ex) when (ex is OperationCanceledException or IOException) { /* the counts are corrected at the next sync */ }
     }

@@ -2,8 +2,6 @@ using RommFrontend.Desktop.Services;
 using RommFrontend.Core;
 using RommFrontend.Core.Controllers;
 using RommFrontend.Core.Emulators;
-using RommFrontend.Core.Input;
-using RommFrontend.Desktop.Ui;
 
 namespace RommFrontend.Desktop.Views;
 
@@ -33,14 +31,14 @@ internal static class ManagerPages
 
     private static IReadOnlyList<PageSection> PlatformSections(AppServices svc, MainWindow host, string slug, string title, Action? changed)
     {
-        var valid = EmulatorCatalog.ChoicesFor(slug, svc.Emulators.Host);
-        var inUse = EmulatorCatalog.Resolve(slug, null, svc.Settings.EmulatorForPlatform(slug), svc.Emulators.Host);
-        var emulator = inUse?.Emulator;
+        IReadOnlyList<EmulatorChoiceInfo> valid = EmulatorCatalog.ChoicesFor(slug, svc.Emulators.Host);
+        EmulatorChoiceInfo? inUse = EmulatorCatalog.Resolve(slug, null, svc.Settings.EmulatorForPlatform(slug), svc.Emulators.Host);
+        EmulatorDefinition? emulator = inUse?.Emulator;
 
-        var settings = new List<PageRow>();
-        var resumeEmulator = ResumeMenu.EmulatorFor(svc, slug);
-        var choice = svc.Settings.ResumeForPlatform(slug);
-        var resume = ResumePolicy.Resolve(svc.Settings, resumeEmulator, svc.Emulators.Host, slug, -1);
+        List<PageRow> settings = new();
+        EmulatorDefinition? resumeEmulator = ResumeMenu.EmulatorFor(svc, slug);
+        ResumeChoice choice = svc.Settings.ResumeForPlatform(slug);
+        ResumeStatus resume = ResumePolicy.Resolve(svc.Settings, resumeEmulator, svc.Emulators.Host, slug, -1);
         settings.Add(new("play", "Resume points", () => ResumeMenu.PlatformValue(resume, choice), async () =>
         {
             if (!resume.Available)
@@ -48,7 +46,7 @@ internal static class ManagerPages
                 await host.ChoiceAsync("Resume points aren't available", ResumeMenu.WhyNot(resume), "OK");
                 return;
             }
-            var chosen = await host.ShowMenuAsync("Resume points", ResumeMenu.PlatformChoices(choice), ResumeMenu.Explain(resume));
+            int chosen = await host.ShowMenuAsync("Resume points", ResumeMenu.PlatformChoices(choice), ResumeMenu.Explain(resume));
             if (chosen < 0) return;
             svc.Settings.SetResumeForPlatform(slug, ResumeMenu.Choices[chosen]);
             svc.SaveSettings();
@@ -56,17 +54,17 @@ internal static class ManagerPages
         settings.Add(new("menu", "Controls", () => ControlsValue(svc, host, slug), () => ControlsAsync(svc, host, slug, title, emulator)));
         if (emulator is not null)
         {
-            var menus = new EmulatorSettingsMenu(svc, host);
+            EmulatorSettingsMenu menus = new(svc, host);
             if (menus.OptionsRowValue(emulator, slug, 0) is not null)
                 settings.Add(new("menu", "Emulator options", () => menus.OptionsRowValue(emulator, slug, 0), () => menus.ShowOptionsAsync(emulator, slug, 0, title)));
             settings.Add(new("menu", "Extra arguments", () => menus.TextRowValue(emulator, slug, 0), () => menus.EditTextAsync(emulator, slug, 0, null, title)));
         }
 
-        var emulators = new List<PageRow>();
-        foreach (var c in valid)
+        List<PageRow> emulators = new();
+        foreach (EmulatorChoiceInfo c in valid)
         {
-            var info = c;
-            var current = inUse is not null && inUse.Choice == info.Choice;
+            EmulatorChoiceInfo info = c;
+            bool current = inUse is not null && inUse.Choice == info.Choice;
             emulators.Add(new(current ? "check" : "play", info.IsDefault ? info.Label + " · default" : info.Label,
                 () => Status(current, svc.Emulators.IsInstalled(info.Emulator, info.Choice.Core), svc.Emulators.InstalledSince(info.Emulator, info.Choice.Core),
                     svc.Emulators.DownloadSize(new EmulatorRequirement(info.Emulator, slug, info.Choice.Core, false)), svc.Emulators.InstalledVersion(info.Emulator, info.Choice.Core)),
@@ -89,14 +87,14 @@ internal static class ManagerPages
     /// </summary>
     private static async Task ControlsAsync(AppServices svc, MainWindow host, string slug, string title, EmulatorDefinition? emulator)
     {
-        var mode = svc.Settings.ControllerModeFor(slug);
-        var entries = new List<MenuEntry>
+        ControllerMode mode = svc.Settings.ControllerModeFor(slug);
+        List<MenuEntry> entries = new()
         {
             new(mode == ControllerMode.EmulatorOwn ? "check" : "play", "Emulator's own (default)", "It reads the controller itself"),
             new(mode == ControllerMode.Custom ? "check" : "play", "Custom", "RomM Client maps it; remap as you like"),
         };
         if (mode == ControllerMode.Custom) entries.Add(new("menu", "Change the controls"));
-        var pick = await host.ShowMenuAsync("Controls", entries,
+        int pick = await host.ShowMenuAsync("Controls", entries,
             $"{title} \u00b7 {ControllerModes.Explain(ControllerMode.EmulatorOwn)}\n{ControllerModes.Explain(ControllerMode.Custom)}");
         if (pick < 0) return;
         if (pick == 0)
@@ -116,7 +114,7 @@ internal static class ManagerPages
     /// <summary>The value beside the RetroArch-wide Controls row: one mode when every platform has it, otherwise how many are Custom.</summary>
     internal static string AllControlsValue(AppServices svc)
     {
-        var (custom, total) = svc.Emulators.RetroArchControlsCount();
+        (int custom, int total) = svc.Emulators.RetroArchControlsCount();
         return custom == 0 ? ControllerModes.Label(ControllerMode.EmulatorOwn)
             : custom == total ? ControllerModes.Label(ControllerMode.Custom)
             : $"Mixed \u00b7 {custom} of {total} platforms Custom";
@@ -125,13 +123,13 @@ internal static class ManagerPages
     /// <summary>Flips every platform RetroArch plays between the emulator's own controls and Custom; it does not touch how any control is mapped.</summary>
     private static async Task AllControlsAsync(AppServices svc, MainWindow host)
     {
-        var (custom, total) = svc.Emulators.RetroArchControlsCount();
-        var entries = new List<MenuEntry>
+        (int custom, int total) = svc.Emulators.RetroArchControlsCount();
+        List<MenuEntry> entries = new()
         {
             new(custom == 0 ? "check" : "play", "Emulator's own (default)", "RetroArch finds the controller itself"),
             new(custom == total ? "check" : "play", "Custom", "RomM Client maps it"),
         };
-        var pick = await host.ShowMenuAsync("Controls for every RetroArch platform", entries,
+        int pick = await host.ShowMenuAsync("Controls for every RetroArch platform", entries,
             $"Applies to the {total} platforms RetroArch plays (one played by another emulator is not changed). " +
             "It only switches each between the two: what you have remapped for a platform is kept, and each platform's manager page can still be set on its own.");
         if (pick < 0) return;
@@ -141,9 +139,9 @@ internal static class ManagerPages
     /// <summary>What can be done with one emulator (or core) for a platform: use it, install it, update it, take it off.</summary>
     private static async Task EmulatorActionsAsync(AppServices svc, MainWindow host, EmulatorChoiceInfo info, string slug, string title, bool inUse, Action? changed)
     {
-        var req = new EmulatorRequirement(info.Emulator, slug, info.Choice.Core, false);
-        var installed = svc.Emulators.IsInstalled(info.Emulator, info.Choice.Core);
-        var entries = new List<(string Key, MenuEntry Entry)>();
+        EmulatorRequirement req = new(info.Emulator, slug, info.Choice.Core, false);
+        bool installed = svc.Emulators.IsInstalled(info.Emulator, info.Choice.Core);
+        List<(string Key, MenuEntry Entry)> entries = new();
         if (!inUse) entries.Add(("use", new("check", "Use for " + title)));
         if (!installed) entries.Add(("install", new("download", "Install", svc.Emulators.DownloadSize(req))));
         else
@@ -152,7 +150,7 @@ internal static class ManagerPages
             entries.Add(("remove", new("power", "Remove", null, Danger: true)));
         }
         if (entries.Count == 0) return;
-        var pick = await host.ShowMenuAsync(info.Label, entries.Select(e => e.Entry).ToList(), title);
+        int pick = await host.ShowMenuAsync(info.Label, entries.Select(e => e.Entry).ToList(), title);
         if (pick < 0) return;
         switch (entries[pick].Key)
         {
@@ -173,12 +171,12 @@ internal static class ManagerPages
     {
         PageRow RowFor(string label, string? core)
         {
-            var req = new EmulatorRequirement(e, "", core, false);
+            EmulatorRequirement req = new(e, "", core, false);
             return new(core is null ? "play" : "menu", label,
                 () => Status(false, svc.Emulators.IsInstalled(e, core), svc.Emulators.InstalledSince(e, core), core is null ? e.ApproxSizeFor(svc.Emulators.Host) : svc.Emulators.DownloadSize(req), svc.Emulators.InstalledVersion(e, core)),
                 () => EmulatorOnlyActionsAsync(svc, host, e, core, label));
         }
-        var sections = new List<PageSection>();
+        List<PageSection> sections = new();
         if (e.IsRetroArch)
         {
             // One switch for every platform RetroArch plays: the emulator's own controls (RetroArch finds the pad itself) or Custom (this app maps it).
@@ -187,7 +185,7 @@ internal static class ManagerPages
         sections.Add(new(null, [RowFor(e.Name, null)]));
         if (e.IsRetroArch)
         {
-            var cores = PlatformCatalog.RetroArchCoreOptions.Values.SelectMany(c => c).Distinct()
+            List<string> cores = PlatformCatalog.RetroArchCoreOptions.Values.SelectMany(c => c).Distinct()
                 .OrderBy(c => PlatformCatalog.CoreLabel(c), StringComparer.OrdinalIgnoreCase).ToList();
             sections.Add(new("Cores", cores.Select(c => RowFor(PlatformCatalog.CoreLabel(c), c)).ToList()));
         }
@@ -196,11 +194,11 @@ internal static class ManagerPages
 
     private static async Task EmulatorOnlyActionsAsync(AppServices svc, MainWindow host, EmulatorDefinition e, string? core, string label)
     {
-        var installed = svc.Emulators.IsInstalled(e, core);
-        var entries = installed
+        bool installed = svc.Emulators.IsInstalled(e, core);
+        List<(string, MenuEntry)> entries = installed
             ? new List<(string, MenuEntry)> { ("update", new("download", "Check for an update")), ("remove", new("power", "Remove", null, Danger: true)) }
             : [("install", new("download", "Install", svc.Emulators.DownloadSize(new EmulatorRequirement(e, "", core, false))))];
-        var pick = await host.ShowMenuAsync(label, entries.Select(x => x.Item2).ToList(), null);
+        int pick = await host.ShowMenuAsync(label, entries.Select(x => x.Item2).ToList(), null);
         if (pick < 0) return;
         switch (entries[pick].Item1)
         {
@@ -214,20 +212,22 @@ internal static class ManagerPages
 
     private static async Task InstallAsync(AppServices svc, MainWindow host, EmulatorRequirement req, string label, string forWhat)
     {
-        var go = await host.ChoiceAsync("Install " + label + "?",
+        int go = await host.ChoiceAsync("Install " + label + "?",
             $"{label} ({svc.Emulators.DownloadSize(req)}) will be downloaded from its official source and set up.", 0, ["Install", "Cancel"]);
         if (go != 0) return;
-        using var install = host.BeginProgress($"Installing {req.Emulator.Name}");
-        try { await svc.Emulators.InstallAsync(req, install, install.Token); }
-        catch (OperationCanceledException) { return; }
-        catch (Exception ex)
+        using (ProgressDialog install = host.BeginProgress($"Installing {req.Emulator.Name}"))
         {
+            try { await svc.Emulators.InstallAsync(req, install, install.Token); }
+            catch (OperationCanceledException) { return; }
+            catch (Exception ex)
+            {
+                install.Dispose();
+                await host.ShowProblemAsync("Couldn't install the emulator", ex.Message, new ProblemInfo(forWhat, label));
+                return;
+            }
             install.Dispose();
-            await host.ShowProblemAsync("Couldn't install the emulator", ex.Message, new ProblemInfo(forWhat, label));
-            return;
+            await host.ChoiceAsync("Installed", $"{label} is ready.", "OK");
         }
-        install.Dispose();
-        await host.ChoiceAsync("Installed", $"{label} is ready.", "OK");
     }
 
     private static async Task RemoveAsync(AppServices svc, MainWindow host, EmulatorDefinition e, string? core, string label)
@@ -237,7 +237,7 @@ internal static class ManagerPages
             await host.ChoiceAsync("A game is running", "Close it before taking an emulator off this computer.", "OK");
             return;
         }
-        var go = await host.ChoiceAsync("Remove " + label + "?", RemoveText(label, core is not null), 1, ["Remove", "Cancel"]);
+        int go = await host.ChoiceAsync("Remove " + label + "?", RemoveText(label, core is not null), 1, ["Remove", "Cancel"]);
         if (go != 0) return;
         try { svc.Emulators.Uninstall(e, core); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

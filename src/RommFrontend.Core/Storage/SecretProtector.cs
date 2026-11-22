@@ -18,7 +18,7 @@ public static class SecretProtector
 
     private static string DefaultKeyFile()
     {
-        var config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+        string? config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
         if (string.IsNullOrWhiteSpace(config))
             config = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
         return Path.Combine(config, "romm-frontend", "secret.key");
@@ -46,23 +46,28 @@ public static class SecretProtector
 
     internal static string EncryptWithKeyFile(string secret, string keyFile)
     {
-        var plain = Encoding.UTF8.GetBytes(secret);
-        var nonce = RandomNumberGenerator.GetBytes(AesGcm.NonceByteSizes.MaxSize);
-        var tag = new byte[AesGcm.TagByteSizes.MaxSize];
-        var cipher = new byte[plain.Length];
-        using (var aes = new AesGcm(LoadOrCreateKey(keyFile), tag.Length)) aes.Encrypt(nonce, plain, cipher, tag);
+        byte[] plain = Encoding.UTF8.GetBytes(secret);
+        byte[] nonce = RandomNumberGenerator.GetBytes(AesGcm.NonceByteSizes.MaxSize);
+        byte[] tag = new byte[AesGcm.TagByteSizes.MaxSize];
+        byte[] cipher = new byte[plain.Length];
+        using (AesGcm aes = new(LoadOrCreateKey(keyFile), tag.Length))
+        {
+            aes.Encrypt(nonce, plain, cipher, tag);
+        }
         return Prefix + Convert.ToBase64String([.. nonce, .. tag, .. cipher]);
     }
 
     internal static string? DecryptWithKeyFile(string protectedValue, string keyFile)
     {
-        var data = Convert.FromBase64String(protectedValue[Prefix.Length..]);
+        byte[] data = Convert.FromBase64String(protectedValue[Prefix.Length..]);
         int nonceLen = AesGcm.NonceByteSizes.MaxSize, tagLen = AesGcm.TagByteSizes.MaxSize;
         if (data.Length < nonceLen + tagLen || !File.Exists(keyFile)) return null;
-        var plain = new byte[data.Length - nonceLen - tagLen];
-        using var aes = new AesGcm(File.ReadAllBytes(keyFile), tagLen);
-        aes.Decrypt(data.AsSpan(0, nonceLen), data.AsSpan(nonceLen + tagLen), data.AsSpan(nonceLen, tagLen), plain);
-        return Encoding.UTF8.GetString(plain);
+        byte[] plain = new byte[data.Length - nonceLen - tagLen];
+        using (AesGcm aes = new(File.ReadAllBytes(keyFile), tagLen))
+        {
+            aes.Decrypt(data.AsSpan(0, nonceLen), data.AsSpan(nonceLen + tagLen), data.AsSpan(nonceLen, tagLen), plain);
+            return Encoding.UTF8.GetString(plain);
+        }
     }
 
     private static byte[] LoadOrCreateKey(string keyFile)
@@ -70,11 +75,14 @@ public static class SecretProtector
         if (File.Exists(keyFile)) return File.ReadAllBytes(keyFile);
 
         Directory.CreateDirectory(Path.GetDirectoryName(keyFile)!);
-        var key = RandomNumberGenerator.GetBytes(32);
+        byte[] key = RandomNumberGenerator.GetBytes(32);
         // Create the file readable by its owner only before any key bytes are written to it.
-        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+        FileStreamOptions options = new() { Mode = FileMode.CreateNew, Access = FileAccess.Write };
         if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        using (var f = new FileStream(keyFile, options)) f.Write(key);
+        using (FileStream f = new(keyFile, options))
+        {
+            f.Write(key);
+        }
         return key;
     }
 }

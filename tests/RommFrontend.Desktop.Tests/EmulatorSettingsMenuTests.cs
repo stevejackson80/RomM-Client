@@ -8,11 +8,12 @@ using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for emulator settings menu.</summary>
 public sealed class EmulatorSettingsMenuTests
 {
     private static MainWindow Open(int tab)
     {
-        var window = new MainWindow(Fixture.Services, new Services.SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
+        MainWindow window = new(Fixture.Services, new Services.SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(tab);
         Settle();
@@ -21,7 +22,7 @@ public sealed class EmulatorSettingsMenuTests
 
     private static void Settle()
     {
-        for (var i = 0; i < 4; i++)
+        for (int i = 0; i < 4; i++)
         {
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -35,10 +36,10 @@ public sealed class EmulatorSettingsMenuTests
 
     private static void Press(MainWindow w, params InputAction[] actions)
     {
-        foreach (var a in actions) { w.OnAction(a); Settle(); }
+        foreach (InputAction a in actions) { w.OnAction(a); Settle(); }
     }
 
-    private static void Down(MainWindow w, int times) { for (var i = 0; i < times; i++) Press(w, InputAction.Down); }
+    private static void Down(MainWindow w, int times) { for (int i = 0; i < times; i++) Press(w, InputAction.Down); }
 
     /// <summary>Saves a picture when ROMM_SCREENSHOT_DIR is set (for looking at the result; asserts nothing).</summary>
     private static void Shot(MainWindow w, string name)
@@ -104,7 +105,7 @@ public sealed class EmulatorSettingsMenuTests
         try
         {
             Clean();
-            var all = () => EmulatorOptionPolicy.Resolve(Settings, Dolphin, EmulatorHost.Windows, "wii", 301);
+            Func<IReadOnlyList<ResolvedOption>> all = () => EmulatorOptionPolicy.Resolve(Settings, Dolphin, EmulatorHost.Windows, "wii", 301);
             Assert.Equal("All default", EmulatorSettingsMenu.Summary(all(), forGame: true));
 
             Settings.SetOptionForPlatform("wii", "dolphin", "vsync", "on");
@@ -125,17 +126,17 @@ public sealed class EmulatorSettingsMenuTests
         {
             Clean();
             Settings.SetOptionForPlatform("wii", "dolphin", "vsync", "on");
-            var follow = EmulatorSettingsMenu.Choices(Resolved("vsync", 301), EmulatorHost.Windows, forGame: true);
+            IReadOnlyList<MenuEntry> follow = EmulatorSettingsMenu.Choices(Resolved("vsync", 301), EmulatorHost.Windows, forGame: true);
             Assert.Equal("Same as the platform (On)", follow[0].Label);
             Assert.Equal("check", follow[0].Icon);                      // not chosen for this game: it follows
             Assert.Equal(["On", "Off · default"], follow.Skip(1).Select(e => e.Label));   // the emulator's own default is marked
 
             Settings.SetOptionForGame(301, "dolphin", "vsync", "off");
-            var own = EmulatorSettingsMenu.Choices(Resolved("vsync", 301), EmulatorHost.Windows, forGame: true);
+            IReadOnlyList<MenuEntry> own = EmulatorSettingsMenu.Choices(Resolved("vsync", 301), EmulatorHost.Windows, forGame: true);
             Assert.Equal("play", own[0].Icon);
             Assert.Equal("check", own[2].Icon);                         // Off is ticked
 
-            var platform = EmulatorSettingsMenu.Choices(Resolved("vsync", 0), EmulatorHost.Windows, forGame: false);
+            IReadOnlyList<MenuEntry> platform = EmulatorSettingsMenu.Choices(Resolved("vsync", 0), EmulatorHost.Windows, forGame: false);
             Assert.Equal("Default: Off", platform[0].Label);                             // and named in place of the bare "Default"
             Assert.Equal("check", platform[1].Icon);                    // the platform chose On
         }
@@ -161,17 +162,17 @@ public sealed class EmulatorSettingsMenuTests
         try
         {
             Clean();
-            var w = Open(1);                                          // the platforms page
+            MainWindow w = Open(1);                                          // the platforms page
             // Nintendo Wii, played with Dolphin, is the first platform
             Press(w, InputAction.Options);
-            var menu = Texts(w);
+            List<string> menu = Texts(w);
             Assert.Contains("Emulator options", menu);
             Assert.Contains("All default", menu);
             Assert.Contains("Extra arguments", menu);
 
             Down(w, 2);                                               // Resume points, Controller, then Emulator options
             Press(w, InputAction.Accept);
-            var options = Texts(w);
+            List<string> options = Texts(w);
             Assert.Contains("Internal resolution", options);
             Assert.Contains("Widescreen hack", options);
             Assert.Contains("Dual core", options);
@@ -194,17 +195,17 @@ public sealed class EmulatorSettingsMenuTests
         {
             Clean();
             Settings.SetOptionForPlatform("wii", "dolphin", "resolution", "2x");
-            var w = Open(1);
+            MainWindow w = Open(1);
             Press(w, InputAction.Accept);                             // Nintendo Wii (the first platform): Wii Sports is selected
             Press(w, InputAction.Options);
-            var menu = Texts(w);
+            List<string> menu = Texts(w);
             Assert.Contains("Emulator options", menu);
             Assert.Contains("1 from the platform", menu);             // it inherits the platform's choice
             Shot(w, "emulator-settings-game-options");
 
             Down(w, 9);                                               // six progress rows, Emulator, Resume point, Wii pointer, then Emulator options
             Press(w, InputAction.Accept);
-            var options = Texts(w);
+            List<string> options = Texts(w);
             Assert.Contains("2x · from the platform", options);   // the inherited value is shown as inherited
             Shot(w, "emulator-settings-game-list");
 
@@ -230,14 +231,14 @@ public sealed class EmulatorSettingsMenuTests
             Clean();
             Settings.SetExtraArgsForPlatform("wii", "dolphin", "--platform-wide");
             Settings.SetExtraArgsForGame(301, "dolphin", "--just-this -C Graphics.Settings.InternalResolution=3 -C Dolphin.Core.OverclockEnable=True -C Dolphin.Core.Overclock=1.5 --video_backend=Vulkan");
-            var w = Open(1);
+            MainWindow w = Open(1);
             Press(w, InputAction.Accept);                             // Nintendo Wii, the first platform
             Press(w, InputAction.Options);
             Assert.Contains(Texts(w), t => t.StartsWith("--just-this") && t.Contains("this game (platform: --platform-wide)"));
 
             Down(w, 10);                                              // ... Emulator options, then Extra arguments
             Press(w, InputAction.Accept);
-            var keyboard = Texts(w);
+            List<string> keyboard = Texts(w);
             Assert.Contains(keyboard, t => t.StartsWith("Extra arguments for Dolphin"));
             Assert.Contains(keyboard, t => t.Contains("--just-this"));        // the game's own text, not the platform's
             Shot(w, "emulator-settings-keyboard-long");

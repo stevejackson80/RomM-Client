@@ -2,6 +2,7 @@ using RommFrontend.Core.Audio;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for soundtrack autoplay.</summary>
 public sealed class SoundtrackAutoplayTests
 {
     [Fact]

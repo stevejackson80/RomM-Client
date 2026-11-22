@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -89,7 +88,7 @@ public sealed class TabBar : Border
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        var compact = e.NewSize.Width < CompactBelow;
+        bool compact = e.NewSize.Width < CompactBelow;
         if (compact == _compact) return;
         _compact = compact;
         Render();
@@ -136,11 +135,11 @@ public sealed class TabBar : Border
     private void Render()
     {
         (_sync.Parent as Panel)?.Children.Remove(_sync);   // it lives on across redraws
-        var row = new DockPanel();
+        DockPanel row = new();
 
         if (_accountLabel.Length > 0)
         {
-            var who = new Border
+            Border who = new Border
             {
                 Margin = new Thickness(0, 0, 14, 0), Padding = new Thickness(10, 4, 16, 4), CornerRadius = new CornerRadius(22),
                 Background = Palette.PanelHi, VerticalAlignment = VerticalAlignment.Center,
@@ -162,15 +161,15 @@ public sealed class TabBar : Border
         DockPanel.SetDock(_sync, Dock.Right);   // after the account, so it sits to its left
         row.Children.Add(_sync);
 
-        var tabs = new StackPanel { Orientation = Orientation.Horizontal };
+        StackPanel tabs = new() { Orientation = Orientation.Horizontal };
         if (_device != InputSource.KeyboardMouse) tabs.Children.Add(Shoulder(Glyph.PageLeft, new Thickness(0, 0, 14, 0)));
 
-        for (var i = 0; i < Pages.Length; i++)
+        for (int i = 0; i < Pages.Length; i++)
         {
-            var index = i;
-            var on = i == _selected;
-            var ring = on && _focused;
-            var content = new StackPanel { Orientation = Orientation.Horizontal };
+            int index = i;
+            bool on = i == _selected;
+            bool ring = on && _focused;
+            StackPanel content = new() { Orientation = Orientation.Horizontal };
             content.Children.Add(Icons.Make(Pages[i].Icon, 20, on ? Palette.Accent : Palette.Muted, 1.8));
             if (!_compact || on)
                 content.Children.Add(new TextBlock
@@ -179,7 +178,7 @@ public sealed class TabBar : Border
                     Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
                     Foreground = on ? Palette.Fg : Palette.Muted,
                 });
-            var pill = new Border
+            Border pill = new Border
             {
                 CornerRadius = new CornerRadius(20), Padding = new Thickness(14, 8, 14, 8), Margin = new Thickness(0, 0, 4, 0),
                 Background = on ? Palette.PanelHi : Brushes.Transparent,
@@ -198,7 +197,7 @@ public sealed class TabBar : Border
 
     private Control Shoulder(Glyph glyph, Thickness margin)
     {
-        var v = HintBar.ButtonVisual(_device, glyph);
+        Control v = HintBar.ButtonVisual(_device, glyph);
         v.Margin = margin;
         v.VerticalAlignment = VerticalAlignment.Center;
         return v;

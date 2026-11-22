@@ -43,24 +43,24 @@ public sealed class ProgressiveDownload : IDisposable
     /// </summary>
     public static ProgressiveDownload Start(Func<CancellationToken, Task<(Stream body, long? length)>> open, string destination, CancellationToken ct)
     {
-        var download = new ProgressiveDownload(destination, ct);
+        ProgressiveDownload download = new(destination, ct);
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         // Readers may open the file while it is being written, and the rename at the end must work while they hold it.
-        var file = new FileStream(download._part, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.None);
+        FileStream file = new(download._part, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.None);
         download.Completion = Task.Run(() => download.RunAsync(open, file));
         return download;
     }
 
     private async Task RunAsync(Func<CancellationToken, Task<(Stream body, long? length)>> open, FileStream file)
     {
-        var finished = false;
+        bool finished = false;
         try
         {
-            var (body, length) = await open(_cts.Token);
+            (Stream? body, long? length) = await open(_cts.Token);
             await using (body)
             {
                 Total = length;
-                var buffer = new byte[16 * 1024];
+                byte[] buffer = new byte[16 * 1024];
                 int n;
                 while ((n = await body.ReadAsync(buffer, _cts.Token)) > 0)
                 {
@@ -91,12 +91,12 @@ public sealed class ProgressiveDownload : IDisposable
     /// <summary>Waits until at least <paramref name="bytes"/> have arrived (or the download is over). False on failure or timeout.</summary>
     public bool WaitForBytes(long bytes, TimeSpan timeout)
     {
-        var until = DateTime.UtcNow + timeout;
+        DateTime until = DateTime.UtcNow + timeout;
         lock (_gate)
         {
             while (_written < bytes && !_complete && _error == null)
             {
-                var left = until - DateTime.UtcNow;
+                TimeSpan left = until - DateTime.UtcNow;
                 if (left <= TimeSpan.Zero || _cts.IsCancellationRequested) return false;
                 Monitor.Wait(_gate, left < TimeSpan.FromMilliseconds(200) ? left : TimeSpan.FromMilliseconds(200));
             }
@@ -110,11 +110,11 @@ public sealed class ProgressiveDownload : IDisposable
     /// </summary>
     private FileStream OpenForReading()
     {
-        for (var attempt = 0; ; attempt++)
+        for (int attempt = 0; ; attempt++)
         {
-            var first = IsComplete ? _destination : _part;
-            var second = first == _part ? _destination : _part;
-            foreach (var path in new[] { first, second })
+            string first = IsComplete ? _destination : _part;
+            string second = first == _part ? _destination : _part;
+            foreach (string? path in new[] { first, second })
             {
                 try { return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); }
                 catch (FileNotFoundException) { }
@@ -128,17 +128,19 @@ public sealed class ProgressiveDownload : IDisposable
     /// <summary>The first bytes of the file (up to <paramref name="count"/>), for reading headers.</summary>
     public byte[] PeekHead(int count)
     {
-        var available = (int)Math.Min(count, Written);
-        using var file = OpenForReading();
-        var buffer = new byte[available];
-        var read = 0;
-        while (read < available)
+        int available = (int)Math.Min(count, Written);
+        using (FileStream file = OpenForReading())
         {
-            var n = file.Read(buffer, read, available - read);
-            if (n == 0) break;
-            read += n;
+            byte[] buffer = new byte[available];
+            int read = 0;
+            while (read < available)
+            {
+                int n = file.Read(buffer, read, available - read);
+                if (n == 0) break;
+                read += n;
+            }
+            return read == available ? buffer : buffer[..read];
         }
-        return read == available ? buffer : buffer[..read];
     }
 
     /// <summary>A forward-only stream over what has been downloaded; reads wait for bytes that haven't arrived yet.</summary>
@@ -153,6 +155,7 @@ public sealed class ProgressiveDownload : IDisposable
 
     public void Dispose() => Cancel();
 
+    /// <summary>A stream over the file while it is still being downloaded: a read waits for the bytes it needs and ends at the true end.</summary>
     private sealed class Reader(ProgressiveDownload owner, FileStream file) : Stream
     {
         private long _position;
@@ -189,7 +192,7 @@ public sealed class ProgressiveDownload : IDisposable
             }
             if (available <= 0) return 0;   // the end of the file
 
-            var n = file.Read(buffer[..(int)Math.Min(buffer.Length, available)]);
+            int n = file.Read(buffer[..(int)Math.Min(buffer.Length, available)]);
             _position += n;
             return n;
         }

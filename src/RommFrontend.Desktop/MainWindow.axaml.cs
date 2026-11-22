@@ -8,14 +8,16 @@ using Avalonia.Media;
 using RommFrontend.Core;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Input;
-using RommFrontend.Core.Library;
 using RommFrontend.Desktop.Input;
 using RommFrontend.Desktop.Services;
 using RommFrontend.Desktop.Ui;
 using RommFrontend.Desktop.Views;
+using Avalonia.Platform;
+using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Desktop;
 
+/// <summary>The app's window: holds the stack of screens and dialogs and passes input to the one on top.</summary>
 public partial class MainWindow : Window
 {
     private readonly AppServices _svc;
@@ -81,7 +83,7 @@ public partial class MainWindow : Window
         // Moving the mouse brings the pointer back; a nudge of a pixel or two (a hand resting on it) does not.
         AddHandler(PointerMovedEvent, (_, e) =>
         {
-            var at = e.GetPosition(this);
+            Point at = e.GetPosition(this);
             if (_lastPointer is { } last && Math.Abs(at.X - last.X) + Math.Abs(at.Y - last.Y) < 3) return;
             _lastPointer = at;
             SetDevice(InputSource.KeyboardMouse);
@@ -117,7 +119,7 @@ public partial class MainWindow : Window
     internal void UpdateAccountChip()
     {
         if (_svc.ActiveAccount is not { } a) { Tabs.SetAccount("", null); return; }
-        var picture = a.HasAvatar ? AccountsMenu.PictureFor(_svc, a) : null;
+        string? picture = a.HasAvatar ? AccountsMenu.PictureFor(_svc, a) : null;
         Tabs.SetAccount(a.Label, picture);
     }
 
@@ -149,9 +151,9 @@ public partial class MainWindow : Window
         if (e.Key == Key.F11) { ToggleFullscreen(); e.Handled = true; return; }
         SetDevice(InputSource.KeyboardMouse);
 
-        var inText = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox;
+        bool inText = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox;
         // While the on-screen keyboard is open, a physical keyboard types into it.
-        var sink = _dialogs.Count > 0 ? _dialogs.Peek() as ITextSink : null;
+        ITextSink? sink = _dialogs.Count > 0 ? _dialogs.Peek() as ITextSink : null;
         if (sink != null && e.Key == Key.Back) { sink.Backspace(); e.Handled = true; return; }
         if (KeyMap.Map(e, inText, inText || sink != null) is { } action)
         {
@@ -172,7 +174,7 @@ public partial class MainWindow : Window
     /// <summary>Starts reading game controllers. Without the SDL library the app still works with keyboard and mouse.</summary>
     internal void StartControllers()
     {
-        var pads = new GamepadInput(() => IsActive);
+        GamepadInput pads = new(() => IsActive);
         if (!pads.Start()) { pads.Dispose(); return; }
         _pads = pads;
         pads.ActionRaised += OnAction;
@@ -185,8 +187,8 @@ public partial class MainWindow : Window
     // Right-click or the mouse "back" button acts like Esc (but leave text boxes alone).
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        var button = e.InitialPressMouseButton;
-        var inText = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox;
+        MouseButton button = e.InitialPressMouseButton;
+        bool inText = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox;
         if (button == MouseButton.XButton1 || (button == MouseButton.Right && !inText))
         {
             e.Handled = true;
@@ -209,7 +211,7 @@ public partial class MainWindow : Window
     {
         if (_dialogs.Count > 0) { ((IInputHandler)_dialogs.Peek()).Handle(action); return; }
         if (OnMainPage && _barFocused) { HandleBar(action); return; }
-        var handled = (ViewHost.Content as IInputHandler)?.Handle(action) ?? false;
+        bool handled = (ViewHost.Content as IInputHandler)?.Handle(action) ?? false;
         if (!handled && OnMainPage) HandleMainPage(action);
 
         // The soundtrack button works on every screen: a view that doesn't use it leaves it to pause/resume.
@@ -218,7 +220,7 @@ public partial class MainWindow : Window
 
     private void ToggleFullscreen()
     {
-        var on = WindowState != WindowState.FullScreen;
+        bool on = WindowState != WindowState.FullScreen;
         if (on) { SaveWindowSize(); WindowState = WindowState.FullScreen; }
         else
         {
@@ -238,12 +240,12 @@ public partial class MainWindow : Window
     internal void CenterOnScreen()
     {
         if (WindowState != WindowState.Normal) return;
-        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        Screen? screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
         if (screen is null) return;
-        var area = screen.WorkingArea;
-        var size = FrameSize ?? ClientSize;
-        var w = (int)Math.Round(size.Width * RenderScaling);
-        var h = (int)Math.Round(size.Height * RenderScaling);
+        PixelRect area = screen.WorkingArea;
+        Size size = FrameSize ?? ClientSize;
+        int w = (int)Math.Round(size.Width * RenderScaling);
+        int h = (int)Math.Round(size.Height * RenderScaling);
         Position = new PixelPoint(area.X + Math.Max(0, (area.Width - w) / 2), area.Y + Math.Max(0, (area.Height - h) / 2));
     }
 
@@ -261,7 +263,7 @@ public partial class MainWindow : Window
     {
         _sizeTimer.Stop();
         if (WindowState != WindowState.Normal || !IsLoaded) return;
-        var size = ClientSize;
+        Size size = ClientSize;
         if (Math.Abs(size.Width - _svc.Settings.WindowWidth) < 0.5 && Math.Abs(size.Height - _svc.Settings.WindowHeight) < 0.5) return;
         _svc.Settings.WindowWidth = size.Width;
         _svc.Settings.WindowHeight = size.Height;
@@ -300,7 +302,7 @@ public partial class MainWindow : Window
         if (CheckAppUpdateAtStart && _svc.Settings.CheckForUpdates) await Updates.CheckAsync(askedByUser: false);
         if (_svc.Settings.IsConfigured && SyncProfileId is { } chosen && _svc.Accounts.Accounts.Any(a => a.Id == chosen))
         {
-            var picker = NewPicker();
+            ProfilePickerView picker = NewPicker();
             Navigate(picker);
             await OpenLibraryAsync(picker, chosen);
             return;
@@ -327,7 +329,7 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task OpenLibraryAsync(ProfilePickerView? picker, string accountId)
     {
-        var sync = _svc.Settings.IsConfigured && _svc.Settings.AutoSyncOnStart && _svc.Client is not null;
+        bool sync = _svc.Settings.IsConfigured && _svc.Settings.AutoSyncOnStart && _svc.Client is not null;
         if (sync && picker is not null)
         {
             picker.ShowBusy(accountId, () => _syncCts?.Cancel());
@@ -395,7 +397,7 @@ public partial class MainWindow : Window
     private void Show(Control view)
     {
         ViewHost.Content = view;
-        var page = Array.IndexOf(_pages, view);
+        int page = Array.IndexOf(_pages, view);
         if (page >= 0) _tab = page;
         if (!OnMainPage) _barFocused = false;
         UpdateTabs();
@@ -460,7 +462,7 @@ public partial class MainWindow : Window
 
     private void UpdateNowPlaying()
     {
-        var s = Soundtrack;
+        SoundtrackPlayer s = Soundtrack;
         if (!s.IsActive)
         {
             NowPlaying.IsVisible = false;
@@ -468,9 +470,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        var name = s.Rom is null ? "" : s.Rom.Title;
-        var track = s.TrackCount > 1 ? $"  ·  track {s.TrackIndex + 1}/{s.TrackCount}" : "";
-        var time = s.Duration > TimeSpan.Zero ? $"  {Clock(s.Position)} / {Clock(s.Duration)}" : s.State == SoundtrackState.Loading ? $"  {s.Source.ToLowerInvariant()}…" : "";
+        string name = s.Rom is null ? "" : s.Rom.Title;
+        string track = s.TrackCount > 1 ? $"  ·  track {s.TrackIndex + 1}/{s.TrackCount}" : "";
+        string time = s.Duration > TimeSpan.Zero ? $"  {Clock(s.Position)} / {Clock(s.Duration)}" : s.State == SoundtrackState.Loading ? $"  {s.Source.ToLowerInvariant()}…" : "";
         NowPlayingIcon.Content = Icons.Make(s.State == SoundtrackState.Paused ? "pause" : s.State == SoundtrackState.Playing ? "volume" : "music", 18, Palette.Accent, 1.8);
         NowPlayingText.Text = $"{name}{track}{time}";
         NowPlayingBar.Value = s.Duration > TimeSpan.Zero ? Math.Clamp(s.Position.TotalSeconds / s.Duration.TotalSeconds, 0, 1) : 0;
@@ -496,13 +498,13 @@ public partial class MainWindow : Window
 
     private void ShowTopDialog()
     {
-        var top = _dialogs.Count > 0 ? _dialogs.Peek() : null;
+        ContentControl? top = _dialogs.Count > 0 ? _dialogs.Peek() : null;
         DialogHost.Content = top;
         DialogLayer.IsVisible = top is not null;
 
-        var menu = top is MenuPanel;   // the menu is a full-height panel docked to the right edge
-        var keyboard = top is OnScreenKeyboard;   // the keyboard sits at the bottom with a lighter scrim so the list behind stays visible
-        var playing = top is PlayingDialog;       // the "Playing" screen fills the window
+        bool menu = top is MenuPanel;   // the menu is a full-height panel docked to the right edge
+        bool keyboard = top is OnScreenKeyboard;   // the keyboard sits at the bottom with a lighter scrim so the list behind stays visible
+        bool playing = top is PlayingDialog;       // the "Playing" screen fills the window
         DialogHost.HorizontalAlignment = menu ? HorizontalAlignment.Right : playing ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
         DialogHost.VerticalAlignment = menu || playing ? VerticalAlignment.Stretch : keyboard ? VerticalAlignment.Bottom : VerticalAlignment.Center;
         DialogHost.Margin = keyboard ? new Thickness(0, 0, 0, 24) : new Thickness(0);
@@ -516,7 +518,7 @@ public partial class MainWindow : Window
     /// <param name="defaultIndex">Which option starts highlighted (use the safe choice for destructive questions).</param>
     public async Task<int> ChoiceAsync(string title, string message, int defaultIndex, string[] options)
     {
-        var dlg = new ChoiceDialog(title, message, options, GlyphDevice, defaultIndex);
+        ChoiceDialog dlg = new(title, message, options, GlyphDevice, defaultIndex);
         PushDialog(dlg);
         try { return await dlg.Result; }
         finally { PopDialog(); }
@@ -525,7 +527,7 @@ public partial class MainWindow : Window
     /// <summary>Shows the "Playing" dialog for a game that is starting; dispose it when the game has closed.</summary>
     public PlayingDialog BeginPlaying(PlayingInfo info, Action stop)
     {
-        var dlg = new PlayingDialog(info, stop, PopDialog, GlyphDevice);
+        PlayingDialog dlg = new(info, stop, PopDialog, GlyphDevice);
         PushDialog(dlg);
         return dlg;
     }
@@ -533,7 +535,7 @@ public partial class MainWindow : Window
     /// <summary>A question with notes that can be scrolled (see <see cref="NotesChoiceDialog"/>). Returns the chosen index, or -1.</summary>
     public async Task<int> ShowNotesChoiceAsync(string title, string header, IReadOnlyList<RommFrontend.Core.Updates.NoteBlock> notes, string[] options)
     {
-        var dlg = new NotesChoiceDialog(title, header, notes, options, GlyphDevice, Bounds.Height - 430);   // leaves room for the title, header and buttons
+        NotesChoiceDialog dlg = new(title, header, notes, options, GlyphDevice, Bounds.Height - 430);   // leaves room for the title, header and buttons
         PushDialog(dlg);
         try { return await dlg.Result; }
         finally { PopDialog(); }
@@ -549,13 +551,13 @@ public partial class MainWindow : Window
     {
         _svc.Activity.Add($"{title}: {message}");
         if (!_svc.Reports.IsAvailable) { await ChoiceAsync(title, message, "OK"); return; }
-        var pick = await ChoiceAsync(title, message, 0, ["OK", "Send error report"]);
+        int pick = await ChoiceAsync(title, message, 0, ["OK", "Send error report"]);
         if (pick == 1) await new ReportingFlow(_svc, this).ErrorAsync(title, message, info);
     }
 
     public ProgressDialog BeginProgress(string title)
     {
-        var dlg = new ProgressDialog(title, PopDialog, GlyphDevice);
+        ProgressDialog dlg = new(title, PopDialog, GlyphDevice);
         PushDialog(dlg);
         return dlg;
     }
@@ -563,7 +565,7 @@ public partial class MainWindow : Window
     /// <summary>Shows the on-screen keyboard; completes with the text and, if one was picked, the suggestion.</summary>
     public async Task<KeyboardResult> ShowKeyboardAsync(KeyboardOptions options)
     {
-        var keyboard = new OnScreenKeyboard(options, GlyphDevice);
+        OnScreenKeyboard keyboard = new(options, GlyphDevice);
         PushDialog(keyboard);
         try { return await keyboard.Result; }
         finally { PopDialog(); }
@@ -579,13 +581,13 @@ public partial class MainWindow : Window
     /// </summary>
     internal async Task<ControllerCapture?> ShowControllerTestAsync(IJoystickSource source, JoystickEntry entry)
     {
-        var reader = source.Open(entry);
+        IJoystickReader? reader = source.Open(entry);
         if (reader is null)
         {
             await ChoiceAsync("Couldn't open the controller", "The system would not let this app read it. Another program may be using it exclusively.", "OK");
             return null;
         }
-        var dialog = new ControllerTestDialog(reader, entry.Title, GlyphDevice);
+        ControllerTestDialog dialog = new(reader, entry.Title, GlyphDevice);
         source.NavigationEnabled = false;
         PushDialog(dialog);
         try { return await dialog.Result; }
@@ -599,7 +601,7 @@ public partial class MainWindow : Window
 
     public async Task ShowControllerConfigAsync(string platformSlug, string platformTitle, string? emulatorName = null, bool emulatorUses = true)
     {
-        var dialog = new ControllerConfigDialog(_svc, platformSlug, platformTitle, (IPadProbe?)_pads ?? new NoPads(), GlyphDevice, emulatorName, emulatorUses);
+        ControllerConfigDialog dialog = new(_svc, platformSlug, platformTitle, (IPadProbe?)_pads ?? new NoPads(), GlyphDevice, emulatorName, emulatorUses);
         PushDialog(dialog);
         try { await dialog.Result; }
         finally { PopDialog(); }
@@ -611,7 +613,7 @@ public partial class MainWindow : Window
     /// <summary>Shows a vertical menu panel and returns the chosen index (-1 if closed).</summary>
     public async Task<int> ShowMenuAsync(string title, IReadOnlyList<MenuEntry> items, string? footer)
     {
-        var panel = new MenuPanel(title, items, footer, GlyphDevice);
+        MenuPanel panel = new(title, items, footer, GlyphDevice);
         PushDialog(panel);
         try { return await panel.Result; }
         finally { PopDialog(); }
@@ -638,60 +640,66 @@ public partial class MainWindow : Window
 
     public async Task ConnectAsync(string url, string user, string secret, bool isToken)
     {
-        var previous = (_svc.Settings.ServerUrl, _svc.Settings.Username, _svc.Settings.ProtectedSecret, _svc.Settings.SecretIsToken);
+        (string ServerUrl, string Username, string? ProtectedSecret, bool SecretIsToken) previous = (_svc.Settings.ServerUrl, _svc.Settings.Username, _svc.Settings.ProtectedSecret, _svc.Settings.SecretIsToken);
         _svc.Settings.ServerUrl = RommApiClient.NormalizeUrl(url);
         _svc.Settings.Username = user;
         _svc.Settings.SecretIsToken = isToken;
         _svc.Settings.SetSecret(secret);
         _svc.Connect();
 
-        using var progress = BeginProgress("Connecting");
-        try
+        using (ProgressDialog progress = BeginProgress("Connecting"))
         {
-            progress.Report(("Contacting " + _svc.Settings.ServerUrl, double.NaN));
-            await _svc.Client!.TestConnectionAsync(progress.Token);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            (_svc.Settings.ServerUrl, _svc.Settings.Username, _svc.Settings.ProtectedSecret, _svc.Settings.SecretIsToken) = previous;
+            try
+            {
+                progress.Report(("Contacting " + _svc.Settings.ServerUrl, double.NaN));
+                await _svc.Client!.TestConnectionAsync(progress.Token);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                (_svc.Settings.ServerUrl, _svc.Settings.Username, _svc.Settings.ProtectedSecret, _svc.Settings.SecretIsToken) = previous;
+                progress.Dispose();
+                await ShowProblemAsync("Connection failed", ex.Message);
+                return;
+            }
+            catch (OperationCanceledException) { return; }
+
+            _svc.RegisterSignIn();   // the first sign-in becomes the first account
+            _svc.SaveSettings();
             progress.Dispose();
-            await ShowProblemAsync("Connection failed", ex.Message);
-            return;
+
+            CreatePages();
+            ShowTab(0);
+            UpdateAccountChip();
+            _ = RefreshProfileAsync();
+            await SyncAsync(silentOnFailure: false);
         }
-        catch (OperationCanceledException) { return; }
-
-        _svc.RegisterSignIn();   // the first sign-in becomes the first account
-        _svc.SaveSettings();
-        progress.Dispose();
-
-        CreatePages();
-        ShowTab(0);
-        UpdateAccountChip();
-        _ = RefreshProfileAsync();
-        await SyncAsync(silentOnFailure: false);
     }
 
     /// <summary>Checks the details work, saves them as another account and reopens the app as it.</summary>
     public async Task AddAccountAsync(string url, string user, string secret, bool isToken)
     {
-        using var progress = BeginProgress("Connecting");
-        try
+        using (ProgressDialog progress = BeginProgress("Connecting"))
         {
-            progress.Report(("Contacting " + RommApiClient.NormalizeUrl(url), double.NaN));
-            using var probe = new RommApiClient(url, user, secret, isToken);
-            await probe.TestConnectionAsync(progress.Token);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            progress.Dispose();
-            await ShowProblemAsync("Connection failed", ex.Message);
-            return;
-        }
-        catch (OperationCanceledException) { return; }
+            try
+            {
+                progress.Report(("Contacting " + RommApiClient.NormalizeUrl(url), double.NaN));
+                using (RommApiClient probe = new(url, user, secret, isToken))
+                {
+                    await probe.TestConnectionAsync(progress.Token);
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                progress.Dispose();
+                await ShowProblemAsync("Connection failed", ex.Message);
+                return;
+            }
+            catch (OperationCanceledException) { return; }
 
-        var entry = _svc.AddAccount(url, user, secret, isToken);
-        progress.Dispose();
-        SwitchAccount(entry.Id);
+            AccountEntry entry = _svc.AddAccount(url, user, secret, isToken);
+            progress.Dispose();
+            SwitchAccount(entry.Id);
+        }
     }
 
     private Task? _syncTask;
@@ -719,12 +727,12 @@ public partial class MainWindow : Window
         if (_dialogs.Count > 0) return;
         if (IsSyncing)
         {
-            var pick = await ChoiceAsync("Stop syncing?", "The library stays as it was until a sync finishes.", 0, ["Keep syncing", "Stop"]);
+            int pick = await ChoiceAsync("Stop syncing?", "The library stays as it was until a sync finishes.", 0, ["Keep syncing", "Stop"]);
             if (pick == 1) _syncCts?.Cancel();
         }
         else if (_checkingEmulators)
         {
-            var pick = await ChoiceAsync("Stop looking for emulator updates?", "Nothing is changed. You can look again from the menu.", 0, ["Keep looking", "Stop"]);
+            int pick = await ChoiceAsync("Stop looking for emulator updates?", "Nothing is changed. You can look again from the menu.", 0, ["Keep looking", "Stop"]);
             if (pick == 1) _emulatorCheckCts?.Cancel();
         }
     }
@@ -738,7 +746,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void RefreshSign(bool? syncing = null)
     {
-        var sync = syncing ?? _syncing;
+        bool sync = syncing ?? _syncing;
         Tabs.SetSyncing(sync || _checkingEmulators, null, sync ? "Syncing" : "Checking emulators");
     }
 
@@ -767,7 +775,7 @@ public partial class MainWindow : Window
     /// <summary>The emulator updates screen (see <see cref="EmulatorUpdatesDialog"/>); dispose it to close it.</summary>
     internal EmulatorUpdatesDialog BeginEmulatorUpdates(IReadOnlyList<RommFrontend.Core.Emulators.EmulatorUpdate> updates)
     {
-        var dialog = new EmulatorUpdatesDialog(updates, PopDialog, GlyphDevice);
+        EmulatorUpdatesDialog dialog = new(updates, PopDialog, GlyphDevice);
         PushDialog(dialog);
         return dialog;
     }
@@ -783,37 +791,39 @@ public partial class MainWindow : Window
 
     private async Task RunSyncAsync(bool silentOnFailure)
     {
-        using var cts = _syncCts = new CancellationTokenSource();
-        var ct = cts.Token;
-        _syncing = true;
-        RefreshSign();
-        if (_svc.Library.Current?.Roms.Count is null or 0) ReloadPages();   // an empty library says it is syncing rather than asking for a sync
-        try
+        using (CancellationTokenSource cts = _syncCts = new CancellationTokenSource())
         {
-            var status = new Progress<string>(OnSyncStatus);
-            await _svc.RefreshUserNameAsync(_svc.Client!).WaitAsync(ct);   // (these two take no token, so stopping stops waiting for them)
-            await _svc.RefreshProfileAsync(_svc.Client!, ct);
-            await _svc.EnsureDeviceAsync(_svc.Client!).WaitAsync(ct);
-            await _svc.Stats.FlushAsync(_svc.Client!, ct);   // send any play sessions saved while offline first
-            await _svc.Library.SyncAsync(_svc.Client!, status, ct);
-            _svc.Cache.RemoveGamesNotIn(_svc.Library.Current!.AllRoms.Select(r => r.Id).ToList());   // games deleted from the server
-            try { await _svc.Saves.PushPendingAsync(ct); } catch (Exception ex) when (ex is not OperationCanceledException) { /* saves are retried next time */ }
-            StatusText.Text = $"Synced {_svc.Library.Current!.Roms.Count} games" + (_svc.Library.Current.CollectionsProblem is null ? "" : " · couldn't read the collections");
-            _svc.Activity.Add($"Synced the library: {_svc.Library.Current.Roms.Count} games");
-        }
-        catch (OperationCanceledException) { _svc.Activity.Add("Stopped syncing the library"); }
-        catch (Exception ex)
-        {
-            StatusText.Text = "Offline – showing cached library";
-            RefreshSign(syncing: false);
-            if (!silentOnFailure) await ShowProblemAsync("Sync failed", ex.Message);
-        }
-        finally
-        {
-            _syncCts = null;
-            _syncing = false;
+            CancellationToken ct = cts.Token;
+            _syncing = true;
             RefreshSign();
-            ReloadPages();
+            if (_svc.Library.Current?.Roms.Count is null or 0) ReloadPages();   // an empty library says it is syncing rather than asking for a sync
+            try
+            {
+                Progress<string> status = new(OnSyncStatus);
+                await _svc.RefreshUserNameAsync(_svc.Client!).WaitAsync(ct);   // (these two take no token, so stopping stops waiting for them)
+                await _svc.RefreshProfileAsync(_svc.Client!, ct);
+                await _svc.EnsureDeviceAsync(_svc.Client!).WaitAsync(ct);
+                await _svc.Stats.FlushAsync(_svc.Client!, ct);   // send any play sessions saved while offline first
+                await _svc.Library.SyncAsync(_svc.Client!, status, ct);
+                _svc.Cache.RemoveGamesNotIn(_svc.Library.Current!.AllRoms.Select(r => r.Id).ToList());   // games deleted from the server
+                try { await _svc.Saves.PushPendingAsync(ct); } catch (Exception ex) when (ex is not OperationCanceledException) { /* saves are retried next time */ }
+                StatusText.Text = $"Synced {_svc.Library.Current!.Roms.Count} games" + (_svc.Library.Current.CollectionsProblem is null ? "" : " · couldn't read the collections");
+                _svc.Activity.Add($"Synced the library: {_svc.Library.Current.Roms.Count} games");
+            }
+            catch (OperationCanceledException) { _svc.Activity.Add("Stopped syncing the library"); }
+            catch (Exception ex)
+            {
+                StatusText.Text = "Offline – showing cached library";
+                RefreshSign(syncing: false);
+                if (!silentOnFailure) await ShowProblemAsync("Sync failed", ex.Message);
+            }
+            finally
+            {
+                _syncCts = null;
+                _syncing = false;
+                RefreshSign();
+                ReloadPages();
+            }
         }
     }
 
@@ -821,18 +831,18 @@ public partial class MainWindow : Window
     private void ReloadPages()
     {
         if (_pages.Length == 0) return;
-        foreach (var page in _pages) (page as IReloadable)?.Reload();
+        foreach (Control page in _pages) (page as IReloadable)?.Reload();
 
         // The Search page lists every game, so it is simply rebuilt (and swapped in if it is the page underneath).
-        var old = _pages[SearchTab];
-        var fresh = NewSearchPage();
+        Control old = _pages[SearchTab];
+        GamesView fresh = NewSearchPage();
         _pages[SearchTab] = fresh;
         if (_stack.Count > 0 && _stack.Last() == old)
         {
-            var items = _stack.Reverse().ToList();   // bottom first
+            List<Control> items = _stack.Reverse().ToList();   // bottom first
             items[0] = fresh;
             _stack.Clear();
-            foreach (var item in items) _stack.Push(item);
+            foreach (Control item in items) _stack.Push(item);
             if (_stack.Count == 1) Show(fresh);
         }
     }
@@ -857,7 +867,7 @@ public partial class MainWindow : Window
     /// <summary>Asks one question only: quit or stay. Starts on "Stay" so a stray press can't exit.</summary>
     public async Task ConfirmQuitAsync()
     {
-        var pick = await ChoiceAsync("Quit RomM Frontend?", "Your library and downloaded games are kept for next time.", 1, ["Quit", "Stay"]);
+        int pick = await ChoiceAsync("Quit RomM Frontend?", "Your library and downloaded games are kept for next time.", 1, ["Quit", "Stay"]);
         if (pick == 0) Close();
     }
 

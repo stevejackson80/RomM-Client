@@ -14,8 +14,10 @@ namespace RommFrontend.Desktop.Tests;
 /// </summary>
 internal static class DemoLibrary
 {
+    /// <summary>A made-up platform for the demo library.</summary>
     private sealed record Platform(int Id, string Slug, string Name, string Family, int Generation, string Tag);
 
+    /// <summary>A made-up game for the demo library.</summary>
     private sealed record Game(int Id, string Platform, string Title, string Blurb, string? Status = null, int Completion = 0, int Rating = 0,
         int Minutes = 0, int AddedDaysAgo = 40, bool Downloaded = false, bool Soundtrack = false, int GigaBytesX10 = 5);
 
@@ -90,8 +92,8 @@ internal static class DemoLibrary
     public static AppServices Build(string root, string? realDataDir = null)
     {
         Directory.CreateDirectory(root);
-        var file = Path.Combine(root, "settings.json");
-        var settings = new AppSettings
+        string file = Path.Combine(root, "settings.json");
+        AppSettings settings = new()
         {
             ServerUrl = "https://romm.example.org", Username = "alex", ServerUser = "alex",
             AutoSyncOnStart = false, CheckForUpdates = false, Fullscreen = false,
@@ -99,17 +101,17 @@ internal static class DemoLibrary
         settings.SetSecret("demo-password");
         new SettingsStore(file).Save(settings);
 
-        var svc = AppServices.CreateAt(root, file, null);
-        var original = svc.Accounts.Original!;
+        AppServices svc = AppServices.CreateAt(root, file, null);
+        AccountEntry original = svc.Accounts.Original!;
         original.DisplayName = "Alex";
-        var people = new List<(AccountEntry Handle, string Name, float Hue)> { new(original, "Alex", 210) };
-        foreach (var (name, hue) in new[] { ("Sam", 20f), ("Jordan", 140f) })
+        List<(AccountEntry Handle, string Name, float Hue)> people = new() { new(original, "Alex", 210) };
+        foreach ((string? name, float hue) in new[] { ("Sam", 20f), ("Jordan", 140f) })
             people.Add((svc.AddAccount("https://romm.example.org", name.ToLowerInvariant(), "pw", isToken: false), name, hue));
-        foreach (var (entry, name, hue) in people)
+        foreach ((AccountEntry? entry, string? name, float hue) in people)
         {
             entry.DisplayName = name;
             if (realDataDir is not null) continue;   // with a real library the people have no picture at all: the app shows its own initial-letter circle
-            var file2 = svc.Accounts.PathsFor(entry).AvatarFile;
+            string file2 = svc.Accounts.PathsFor(entry).AvatarFile;
             Directory.CreateDirectory(Path.GetDirectoryName(file2)!);
             File.WriteAllBytes(file2, Avatar(hue));
             entry.HasAvatar = true;
@@ -133,14 +135,14 @@ internal static class DemoLibrary
     /// </summary>
     private static void WriteRealLibrary(AppServices svc, string realDir)
     {
-        var snapshot = CoreJson.Deserialize<LibrarySnapshot>(File.ReadAllText(Path.Combine(realDir, "library.json")))
+        LibrarySnapshot snapshot = CoreJson.Deserialize<LibrarySnapshot>(File.ReadAllText(Path.Combine(realDir, "library.json")))
             ?? throw new InvalidOperationException("The real library could not be read.");
         snapshot.ServerUrl = svc.Settings.ServerUrl;
         snapshot.SyncedAt = DateTimeOffset.UtcNow.AddMinutes(-12);
         // A game with no cover picture (a test file, something since removed from the server) would show as a grey letter tile on a picture
         // of the app, so only games with artwork are kept.
-        var coverDir = Path.Combine(realDir, "covers");
-        var withCover = Directory.Exists(coverDir)
+        string coverDir = Path.Combine(realDir, "covers");
+        HashSet<int> withCover = Directory.Exists(coverDir)
             ? Directory.GetFiles(coverDir).Select(f => Path.GetFileNameWithoutExtension(f)).Where(n => int.TryParse(n, out _)).Select(int.Parse).ToHashSet()
             : [];
         snapshot.Roms.RemoveAll(r => !withCover.Contains(r.Id));
@@ -148,33 +150,33 @@ internal static class DemoLibrary
         File.WriteAllText(svc.Paths.LibraryFile, CoreJson.Serialize(snapshot));
 
         Directory.CreateDirectory(svc.Paths.Covers);
-        var covers = Path.Combine(realDir, "covers");
+        string covers = Path.Combine(realDir, "covers");
         // Only cover pictures (<game id>.<ext> and platform-<slug>.<ext>) are taken: nothing else in a real install's folders, such as a
         // profile picture, is ever loaded; the demo people keep their own.
         if (Directory.Exists(covers))
-            foreach (var file in Directory.GetFiles(covers).Where(f => System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(f), @"^(\d+|platform-[a-z0-9\-]+)\.[A-Za-z0-9]+$")))
+            foreach (string? file in Directory.GetFiles(covers).Where(f => System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(f), @"^(\d+|platform-[a-z0-9\-]+)\.[A-Za-z0-9]+$")))
                 File.Copy(file, Path.Combine(svc.Paths.Covers, Path.GetFileName(file)), overwrite: true);
 
         svc.Library.LoadCached();
         // Downloaded games show as downloaded (the files are not copied, only the marker that says they are there).
-        foreach (var rom in svc.Library.Current!.Roms)
+        foreach (RommRom rom in svc.Library.Current!.Roms)
         {
-            var real = Path.Combine(realDir, "cache", "roms", Path.GetRelativePath(svc.Paths.Roms, svc.Cache.RomDirectory(rom)));
+            string real = Path.Combine(realDir, "cache", "roms", Path.GetRelativePath(svc.Paths.Roms, svc.Cache.RomDirectory(rom)));
             if (!File.Exists(Path.Combine(real, ".complete"))) continue;
-            var dir = svc.Cache.RomDirectory(rom);
+            string dir = svc.Cache.RomDirectory(rom);
             Directory.CreateDirectory(dir);
             File.WriteAllText(Path.Combine(dir, ".complete"), "demo");
             File.WriteAllText(Path.Combine(dir, ".launch"), rom.FsName);
         }
 
-        var history = Path.Combine(realDir, "history.json");
+        string history = Path.Combine(realDir, "history.json");
         if (File.Exists(history)) File.Copy(history, svc.Paths.HistoryFile, overwrite: true);
     }
 
     private static void WriteLibrary(AppServices svc)
     {
-        var now = DateTimeOffset.UtcNow;
-        var snapshot = new LibrarySnapshot
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        LibrarySnapshot snapshot = new()
         {
             SyncedAt = now.AddMinutes(-12),
             ServerUrl = svc.Settings.ServerUrl,
@@ -185,9 +187,9 @@ internal static class DemoLibrary
             }).ToList(),
         };
 
-        foreach (var g in Games)
+        foreach (Game g in Games)
         {
-            var platform = Platforms.Single(p => p.Slug == g.Platform);
+            Platform platform = Platforms.Single(p => p.Slug == g.Platform);
             snapshot.Roms.Add(new RommRom
             {
                 Id = g.Id, PlatformId = platform.Id, PlatformSlug = platform.Slug, Name = g.Title, FsName = g.Title + ".zip", FsNameNoExt = g.Title,
@@ -219,23 +221,23 @@ internal static class DemoLibrary
         File.WriteAllText(svc.Paths.LibraryFile, CoreJson.Serialize(snapshot));
 
         Directory.CreateDirectory(svc.Paths.Covers);
-        foreach (var g in Games)
+        foreach (Game g in Games)
             File.WriteAllBytes(Path.Combine(svc.Paths.Covers, $"{g.Id}.png"), Cover(g.Title, Platforms.Single(p => p.Slug == g.Platform).Tag, g.Id));
-        foreach (var p in Platforms)
+        foreach (Platform p in Platforms)
             File.WriteAllBytes(Path.Combine(svc.Paths.Covers, $"platform-{p.Slug}.ico"), PlatformIcon(p));
 
         svc.Library.LoadCached();
-        foreach (var rom in svc.Library.Current!.Roms.Where(r => Games.Single(g => g.Id == r.Id).Downloaded))
+        foreach (RommRom? rom in svc.Library.Current!.Roms.Where(r => Games.Single(g => g.Id == r.Id).Downloaded))
         {
-            var dir = svc.Cache.RomDirectory(rom);
+            string dir = svc.Cache.RomDirectory(rom);
             Directory.CreateDirectory(dir);
             File.WriteAllText(Path.Combine(dir, ".complete"), "demo");
             File.WriteAllText(Path.Combine(dir, ".launch"), rom.FsName);
         }
 
         // "Continue playing": the most recent first.
-        var recent = new[] { 140, 103, 132, 112, 120, 135, 106, 110 };
-        for (var i = recent.Length - 1; i >= 0; i--) svc.History.Record(recent[i], now.AddHours(-(i * 7 + 2)));
+        int[] recent = new[] { 140, 103, 132, 112, 120, 135, 106, 110 };
+        for (int i = recent.Length - 1; i >= 0; i--) svc.History.Record(recent[i], now.AddHours(-(i * 7 + 2)));
     }
 
     private static int _collectionId;
@@ -251,9 +253,13 @@ internal static class DemoLibrary
 
     private static byte[] Encode(SKBitmap bitmap)
     {
-        using var image = SKImage.FromBitmap(bitmap);
-        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
-        return data.ToArray();
+        using (SKImage image = SKImage.FromBitmap(bitmap))
+        {
+            using (SKData data = image.Encode(SKEncodedImageFormat.Png, 100))
+            {
+                return data.ToArray();
+            }
+        }
     }
 
     private static SKColor Hsv(float h, float s, float v) => SKColor.FromHsv(((h % 360) + 360) % 360, s, v);
@@ -264,103 +270,130 @@ internal static class DemoLibrary
     private static byte[] Cover(string title, string tag, int seed)
     {
         const int W = 300, H = 420;
-        using var bitmap = new SKBitmap(W, H);
-        using var canvas = new SKCanvas(bitmap);
-        var hue = (seed * 53) % 360;
-
-        using (var paint = new SKPaint { IsAntialias = true })
+        using (SKBitmap bitmap = new(W, H))
         {
-            paint.Shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(W, H), [Hsv(hue, 72, 92), Hsv(hue + 45, 85, 42)], SKShaderTileMode.Clamp);
-            canvas.DrawRect(0, 0, W, H, paint);
-            paint.Shader = null;
-
-            switch (seed % 4)
+            using (SKCanvas canvas = new(bitmap))
             {
-                case 0:   // a sun over waves
-                    paint.Color = new SKColor(255, 255, 255, 70);
-                    canvas.DrawCircle(W / 2f, 150, 80, paint);
-                    paint.Color = new SKColor(0, 0, 0, 55);
-                    for (var i = 0; i < 5; i++) canvas.DrawOval(W / 2f, 250 + i * 28, 190 - i * 14, 22, paint);
-                    break;
-                case 1:   // diagonal stripes
-                    paint.Color = new SKColor(255, 255, 255, 45);
-                    for (var i = -2; i < 9; i++)
+                int hue = (seed * 53) % 360;
+
+                using (SKPaint paint = new()
+                { IsAntialias = true })
+                {
+                    paint.Shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(W, H), [Hsv(hue, 72, 92), Hsv(hue + 45, 85, 42)], SKShaderTileMode.Clamp);
+                    canvas.DrawRect(0, 0, W, H, paint);
+                    paint.Shader = null;
+
+                    switch (seed % 4)
                     {
-                        using var path = new SKPath();
-                        path.MoveTo(i * 60, 0); path.LineTo(i * 60 + 30, 0); path.LineTo(i * 60 + 30 + 260, 260); path.LineTo(i * 60 + 260, 260); path.Close();
-                        canvas.DrawPath(path, paint);
+                        case 0:   // a sun over waves
+                            paint.Color = new SKColor(255, 255, 255, 70);
+                            canvas.DrawCircle(W / 2f, 150, 80, paint);
+                            paint.Color = new SKColor(0, 0, 0, 55);
+                            for (int i = 0; i < 5; i++) canvas.DrawOval(W / 2f, 250 + i * 28, 190 - i * 14, 22, paint);
+                            break;
+                        case 1:   // diagonal stripes
+                            paint.Color = new SKColor(255, 255, 255, 45);
+                            for (int i = -2; i < 9; i++)
+                            {
+                                using (SKPath path = new())
+                                {
+                                    path.MoveTo(i * 60, 0); path.LineTo(i * 60 + 30, 0); path.LineTo(i * 60 + 30 + 260, 260); path.LineTo(i * 60 + 260, 260); path.Close();
+                                    canvas.DrawPath(path, paint);
+                                }
+                            }
+                            paint.Color = new SKColor(255, 255, 255, 90);
+                            canvas.DrawCircle(210, 120, 38, paint);
+                            break;
+                        case 2:   // rings
+                            for (int i = 0; i < 6; i++)
+                            {
+                                paint.Color = new SKColor(255, 255, 255, (byte)(28 + i * 8));
+                                canvas.DrawCircle(80, 120, 140 - i * 22, paint);
+                            }
+                            break;
+                        default:  // mountains
+                            paint.Color = new SKColor(0, 0, 0, 60);
+                            foreach ((float x, float s) in new[] { (60f, 150f), (160f, 200f), (250f, 130f) })
+                            {
+                                using (SKPath path = new())
+                                {
+                                    path.MoveTo(x - s, 330); path.LineTo(x, 330 - s); path.LineTo(x + s, 330); path.Close();
+                                    canvas.DrawPath(path, paint);
+                                }
+                            }
+                            paint.Color = new SKColor(255, 255, 255, 110);
+                            canvas.DrawCircle(215, 90, 30, paint);
+                            break;
                     }
-                    paint.Color = new SKColor(255, 255, 255, 90);
-                    canvas.DrawCircle(210, 120, 38, paint);
-                    break;
-                case 2:   // rings
-                    for (var i = 0; i < 6; i++)
+
+                    // The name on a dark band, over one or two lines.
+                    paint.Color = new SKColor(0, 0, 0, 150);
+                    canvas.DrawRect(0, 300, W, 120, paint);
+                    paint.Color = SKColors.White;
+                    using (SKFont font = new(Face(), title.Length > 15 ? 30 : 36))
                     {
-                        paint.Color = new SKColor(255, 255, 255, (byte)(28 + i * 8));
-                        canvas.DrawCircle(80, 120, 140 - i * 22, paint);
+                        string[] words = title.Split(' ');
+                        string[] lines = words.Length < 2 || title.Length <= 14 ? [title] : new[] { string.Join(' ', words.Take((words.Length + 1) / 2)), string.Join(' ', words.Skip((words.Length + 1) / 2)) };
+                        float y = lines.Length == 1 ? 372f : 346f;
+                        foreach (string? line in lines) { canvas.DrawText(line, W / 2f, y, SKTextAlign.Center, font, paint); y += 40; }
+
+                        // The platform, top left.
+                        paint.Color = new SKColor(0, 0, 0, 140);
+                        canvas.DrawRoundRect(14, 14, 62, 28, 8, 8, paint);
+                        paint.Color = SKColors.White;
+                        using (SKFont small = new(Face(), 17))
+                        {
+                            canvas.DrawText(tag, 45, 34, SKTextAlign.Center, small, paint);
+                        }
                     }
-                    break;
-                default:  // mountains
-                    paint.Color = new SKColor(0, 0, 0, 60);
-                    foreach (var (x, s) in new[] { (60f, 150f), (160f, 200f), (250f, 130f) })
-                    {
-                        using var path = new SKPath();
-                        path.MoveTo(x - s, 330); path.LineTo(x, 330 - s); path.LineTo(x + s, 330); path.Close();
-                        canvas.DrawPath(path, paint);
-                    }
-                    paint.Color = new SKColor(255, 255, 255, 110);
-                    canvas.DrawCircle(215, 90, 30, paint);
-                    break;
+                }
+                return Encode(bitmap);
             }
-
-            // The name on a dark band, over one or two lines.
-            paint.Color = new SKColor(0, 0, 0, 150);
-            canvas.DrawRect(0, 300, W, 120, paint);
-            paint.Color = SKColors.White;
-            using var font = new SKFont(Face(), title.Length > 15 ? 30 : 36);
-            var words = title.Split(' ');
-            var lines = words.Length < 2 || title.Length <= 14 ? [title] : new[] { string.Join(' ', words.Take((words.Length + 1) / 2)), string.Join(' ', words.Skip((words.Length + 1) / 2)) };
-            var y = lines.Length == 1 ? 372f : 346f;
-            foreach (var line in lines) { canvas.DrawText(line, W / 2f, y, SKTextAlign.Center, font, paint); y += 40; }
-
-            // The platform, top left.
-            paint.Color = new SKColor(0, 0, 0, 140);
-            canvas.DrawRoundRect(14, 14, 62, 28, 8, 8, paint);
-            paint.Color = SKColors.White;
-            using var small = new SKFont(Face(), 17);
-            canvas.DrawText(tag, 45, 34, SKTextAlign.Center, small, paint);
         }
-        return Encode(bitmap);
     }
 
     private static byte[] PlatformIcon(Platform p)
     {
-        using var bitmap = new SKBitmap(128, 128);
-        using var canvas = new SKCanvas(bitmap);
-        var color = SKColor.Parse(PlatformStyle.AccentHex(p.Slug, p.Family));
-        using var paint = new SKPaint { IsAntialias = true };
-        paint.Shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(128, 128), [color, color.WithAlpha(255).Darker()], SKShaderTileMode.Clamp);
-        canvas.DrawRoundRect(4, 4, 120, 120, 26, 26, paint);
-        paint.Shader = null;
-        paint.Color = SKColors.White;
-        using var font = new SKFont(Face(), p.Tag.Length > 3 ? 38 : 46);
-        canvas.DrawText(p.Tag, 64, 64 + font.Size * 0.35f, SKTextAlign.Center, font, paint);
-        return Encode(bitmap);
+        using (SKBitmap bitmap = new(128, 128))
+        {
+            using (SKCanvas canvas = new(bitmap))
+            {
+                SKColor color = SKColor.Parse(PlatformStyle.AccentHex(p.Slug, p.Family));
+                using (SKPaint paint = new() { IsAntialias = true })
+                {
+                    paint.Shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(128, 128), [color, color.WithAlpha(255).Darker()], SKShaderTileMode.Clamp);
+                    canvas.DrawRoundRect(4, 4, 120, 120, 26, 26, paint);
+                    paint.Shader = null;
+                    paint.Color = SKColors.White;
+                    using (SKFont font = new(Face(), p.Tag.Length > 3 ? 38 : 46))
+                    {
+                        canvas.DrawText(p.Tag, 64, 64 + font.Size * 0.35f, SKTextAlign.Center, font, paint);
+                        return Encode(bitmap);
+                    }
+                }
+            }
+        }
     }
 
     /// <summary>An abstract profile picture: a coloured background with a head and shoulders.</summary>
     private static byte[] Avatar(float hue)
     {
-        using var bitmap = new SKBitmap(256, 256);
-        using var canvas = new SKCanvas(bitmap);
-        using var paint = new SKPaint { IsAntialias = true };
-        paint.Shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(256, 256), [Hsv(hue, 60, 95), Hsv(hue + 30, 80, 55)], SKShaderTileMode.Clamp);
-        canvas.DrawRect(0, 0, 256, 256, paint);
-        paint.Shader = null;
-        paint.Color = new SKColor(255, 255, 255, 215);
-        canvas.DrawCircle(128, 100, 44, paint);
-        canvas.DrawOval(128, 250, 96, 72, paint);
-        return Encode(bitmap);
+        using (SKBitmap bitmap = new(256, 256))
+        {
+            using (SKCanvas canvas = new(bitmap))
+            {
+                using (SKPaint paint = new() { IsAntialias = true })
+                {
+                    paint.Shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(256, 256), [Hsv(hue, 60, 95), Hsv(hue + 30, 80, 55)], SKShaderTileMode.Clamp);
+                    canvas.DrawRect(0, 0, 256, 256, paint);
+                    paint.Shader = null;
+                    paint.Color = new SKColor(255, 255, 255, 215);
+                    canvas.DrawCircle(128, 100, 44, paint);
+                    canvas.DrawOval(128, 250, 96, 72, paint);
+                    return Encode(bitmap);
+                }
+            }
+        }
     }
 
     private static SKColor Darker(this SKColor c) => new((byte)(c.Red * 0.6), (byte)(c.Green * 0.6), (byte)(c.Blue * 0.6), c.Alpha);

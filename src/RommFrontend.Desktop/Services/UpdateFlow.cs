@@ -1,5 +1,6 @@
 using RommFrontend.Core;
 using RommFrontend.Core.Updates;
+using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Services;
 
@@ -36,9 +37,11 @@ internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<Cance
             UpdateInfo? update;
             try
             {
-                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-                var fetch = check ?? DefaultCheck;
-                update = fetch is null ? await UpdateService.CheckAsync(Http, UpdateService.CurrentVersion, IsLinux, cts.Token) : await fetch(cts.Token);
+                using (CancellationTokenSource cts = new(TimeSpan.FromSeconds(20)))
+                {
+                    Func<CancellationToken, Task<UpdateInfo?>>? fetch = check ?? DefaultCheck;
+                    update = fetch is null ? await UpdateService.CheckAsync(Http, UpdateService.CurrentVersion, IsLinux, cts.Token) : await fetch(cts.Token);
+                }
             }
             catch (UpdateRateLimitedException limited)
             {
@@ -66,12 +69,12 @@ internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<Cance
 
     private async Task OfferAsync(UpdateInfo update)
     {
-        var header = $"Version {update.Version} is available (you have {UpdateService.CurrentVersion})." +
+        string header = $"Version {update.Version} is available (you have {UpdateService.CurrentVersion})." +
                      (update.Published == default ? "" : $"\nReleased {update.Published.LocalDateTime:d MMM yyyy}" + (update.Prerelease ? " (pre-release)" : "") + ".") +
                      (update.Size > 0 ? $"\nDownload: {update.Size / 1024.0 / 1024.0:0.#} MB." : "");
 
         const int Install = 0, Later = 1, Ignore = 2;
-        var pick = await ui.ShowNotesChoiceAsync("Update available", header, UpdateNotes.Blocks(update.Notes), ["Download and install", "Remind me later", "Ignore this version"]);
+        int pick = await ui.ShowNotesChoiceAsync("Update available", header, UpdateNotes.Blocks(update.Notes), ["Download and install", "Remind me later", "Ignore this version"]);
         switch (pick)
         {
             case Install: await (install is null ? InstallAsync(update) : install(update)); break;
@@ -92,10 +95,12 @@ internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<Cance
         string file;
         try
         {
-            using var progress = ui.BeginProgress($"Downloading version {update.Version}");
-            var report = new Progress<(long done, long? total)>(x =>
-                progress.Report(("Downloading " + update.AssetName, x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
-            file = await UpdateInstaller.DownloadAsync(Http, update, Path.Combine(services.Paths.Downloads, "update-" + update.Version), report, progress.Token);
+            using (ProgressDialog progress = ui.BeginProgress($"Downloading version {update.Version}"))
+            {
+                Progress<(long done, long? total)> report = new(x =>
+                    progress.Report(("Downloading " + update.AssetName, x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
+                file = await UpdateInstaller.DownloadAsync(Http, update, Path.Combine(services.Paths.Downloads, "update-" + update.Version), report, progress.Token);
+            }
         }
         catch (OperationCanceledException) { return; }
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException)
@@ -106,7 +111,7 @@ internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<Cance
 
         try
         {
-            var outcome = UpdateInstaller.Apply(file, IsLinux, AppContext.BaseDirectory, Environment.GetEnvironmentVariable("APPIMAGE"));
+            UpdateInstaller.Outcome outcome = UpdateInstaller.Apply(file, IsLinux, AppContext.BaseDirectory, Environment.GetEnvironmentVariable("APPIMAGE"));
             if (outcome == UpdateInstaller.Outcome.SavedForManualInstall)
             {
                 await ui.ChoiceAsync("Update downloaded", $"This copy can't update itself. The new version was saved as:\n{file}", "OK");

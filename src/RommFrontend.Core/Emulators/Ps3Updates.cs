@@ -1,37 +1,11 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using RommFrontend.Core.Api;
 
 namespace RommFrontend.Core.Emulators;
-
-/// <summary>One update (patch) Sony offers for a PlayStation 3 game.</summary>
-public sealed record Ps3Patch(string Version, long Size, string Sha1, string Url, RommRomFile? ServerFile = null)
-{
-    /// <summary>The update's file name: what Sony serves it as, or what it is called on the RomM server.</summary>
-    public string FileName => ServerFile?.FileName ?? Path.GetFileName(new Uri(Url).LocalPath);
-}
-
-/// <summary>What Sony's servers have for a game, set against what RPCS3 already has installed.</summary>
-public sealed record Ps3UpdateStatus(string TitleId, string? InstalledVersion, IReadOnlyList<Ps3Patch> Patches)
-{
-    /// <summary>The newest version Sony has.</summary>
-    public Ps3Patch? Latest => Patches.Count == 0 ? null : Patches.MaxBy(p => Ps3Updates.VersionNumber(p.Version));
-
-    /// <summary>
-    /// The updates to install, oldest first. Sony's updates build on each other (RPCS3 refuses 02.51 unless 02.50 is already
-    /// installed), so every update newer than the installed version is needed, in order.
-    /// </summary>
-    public IReadOnlyList<Ps3Patch> Pending => Patches
-        .Where(p => Ps3Updates.VersionNumber(p.Version) > Ps3Updates.VersionNumber(InstalledVersion))
-        .OrderBy(p => Ps3Updates.VersionNumber(p.Version)).ToList();
-
-    public bool UpdateAvailable => Pending.Count > 0;
-
-    /// <summary>The total download for <see cref="Pending"/>.</summary>
-    public long PendingBytes => Pending.Sum(p => p.Size);
-}
 
 /// <summary>
 /// Game updates for the PlayStation 3. Sony publishes a small XML list of updates per game (the same list a real console and
@@ -50,18 +24,18 @@ public static class Ps3Updates
     /// </summary>
     public static HttpClient CreateHttpClient()
     {
-        var handler = new SocketsHttpHandler();
+        SocketsHttpHandler handler = new();
         handler.SslOptions.RemoteCertificateValidationCallback = (sender, _, _, errors) =>
             errors == System.Net.Security.SslPolicyErrors.None ||
             (sender is System.Net.Security.SslStream { TargetHostName: { } host } && host.EndsWith(".playstation.net", StringComparison.OrdinalIgnoreCase));
-        var http = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(10) };
+        HttpClient http = new(handler) { Timeout = TimeSpan.FromMinutes(10) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("RommFrontend/1.0");
         return http;
     }
 
     /// <summary>"02.51" as a number to compare ("02.50" is older than "02.51", and "01.05" is older than "02.00").</summary>
     internal static double VersionNumber(string? version) =>
-        double.TryParse(version, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
+        double.TryParse(version, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : 0;
 
     /// <summary>
     /// The version an update file brings, from its name ("...-A0251-V0100-PE.pkg" is 02.51: the A is the game's version), or null
@@ -69,7 +43,7 @@ public static class Ps3Updates
     /// </summary>
     public static string? VersionFromFileName(string fileName)
     {
-        var m = System.Text.RegularExpressions.Regex.Match(fileName, @"-A(\d{2})(\d{2})-", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        Match m = System.Text.RegularExpressions.Regex.Match(fileName, @"-A(\d{2})(\d{2})-", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
         return m.Success ? $"{m.Groups[1].Value}.{m.Groups[2].Value}" : null;
     }
 
@@ -80,11 +54,11 @@ public static class Ps3Updates
     /// </summary>
     public static List<Ps3Patch> Merge(IEnumerable<Ps3Patch> sony, IEnumerable<RommRomFile> serverFiles)
     {
-        var byVersion = sony.ToDictionary(p => p.Version);
-        foreach (var file in serverFiles)
+        Dictionary<string, Ps3Patch> byVersion = sony.ToDictionary(p => p.Version);
+        foreach (RommRomFile file in serverFiles)
         {
             if (VersionFromFileName(file.FileName) is not { } version) continue;
-            byVersion[version] = byVersion.TryGetValue(version, out var known)
+            byVersion[version] = byVersion.TryGetValue(version, out Ps3Patch? known)
                 ? known with { ServerFile = file }
                 : new Ps3Patch(version, file.FileSizeBytes, "", "", file);
         }
@@ -99,14 +73,14 @@ public static class Ps3Updates
         try { doc = XDocument.Parse(xml); }
         catch (System.Xml.XmlException) { return []; }
 
-        var patches = new List<Ps3Patch>();
-        foreach (var package in doc.Descendants("package"))
+        List<Ps3Patch> patches = new();
+        foreach (XElement package in doc.Descendants("package"))
         {
-            var version = (string?)package.Attribute("version");
-            var url = (string?)package.Attribute("url");
-            var sha1 = (string?)package.Attribute("sha1sum");
+            string? version = (string?)package.Attribute("version");
+            string? url = (string?)package.Attribute("url");
+            string? sha1 = (string?)package.Attribute("sha1sum");
             if (string.IsNullOrEmpty(version) || string.IsNullOrEmpty(url) || string.IsNullOrEmpty(sha1)) continue;
-            _ = long.TryParse((string?)package.Attribute("size"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var size);
+            _ = long.TryParse((string?)package.Attribute("size"), NumberStyles.Integer, CultureInfo.InvariantCulture, out long size);
             patches.Add(new Ps3Patch(version, size, sha1, url));
         }
         return patches.OrderBy(p => VersionNumber(p.Version)).ToList();
@@ -117,10 +91,12 @@ public static class Ps3Updates
     {
         try
         {
-            using var response = await http.GetAsync(InfoUrl(titleId), ct);
-            if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return [];
-            response.EnsureSuccessStatusCode();
-            return ParsePatches(await response.Content.ReadAsStringAsync(ct));
+            using (HttpResponseMessage response = await http.GetAsync(InfoUrl(titleId), ct))
+            {
+                if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return [];
+                response.EnsureSuccessStatusCode();
+                return ParsePatches(await response.Content.ReadAsStringAsync(ct));
+            }
         }
         catch (HttpRequestException ex)
         {
@@ -135,7 +111,7 @@ public static class Ps3Updates
     public static string? InstalledVersion(string rpcs3Dir, string titleId, string? discVersion)
     {
         string? patched = null;
-        var sfo = Path.Combine(rpcs3Dir, "dev_hdd0", "game", titleId, "PARAM.SFO");
+        string sfo = Path.Combine(rpcs3Dir, "dev_hdd0", "game", titleId, "PARAM.SFO");
         if (File.Exists(sfo)) patched = Sfo.ReadString(sfo, "APP_VER");
         return VersionNumber(patched) > VersionNumber(discVersion) ? patched : discVersion ?? patched;
     }
@@ -147,20 +123,24 @@ public static class Ps3Updates
     public static bool IsIntact(string file, string sha1)
     {
         const int Trailer = 0x20;
-        var length = new FileInfo(file).Length;
+        long length = new FileInfo(file).Length;
         if (length <= Trailer) return false;
-        using var stream = File.OpenRead(file);
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
-        var buffer = new byte[1 << 20];
-        var left = length - Trailer;
-        while (left > 0)
+        using (FileStream stream = File.OpenRead(file))
         {
-            var read = stream.Read(buffer, 0, (int)Math.Min(buffer.Length, left));
-            if (read == 0) return false;
-            hash.AppendData(buffer, 0, read);
-            left -= read;
+            using (IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA1))
+            {
+                byte[] buffer = new byte[1 << 20];
+                long left = length - Trailer;
+                while (left > 0)
+                {
+                    int read = stream.Read(buffer, 0, (int)Math.Min(buffer.Length, left));
+                    if (read == 0) return false;
+                    hash.AppendData(buffer, 0, read);
+                    left -= read;
+                }
+                return Convert.ToHexString(hash.GetHashAndReset()).Equals(sha1, StringComparison.OrdinalIgnoreCase);
+            }
         }
-        return Convert.ToHexString(hash.GetHashAndReset()).Equals(sha1, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Downloads one update to <paramref name="file"/> and checks it. A damaged download is deleted and reported.</summary>
@@ -169,9 +149,11 @@ public static class Ps3Updates
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         try
         {
-            using var response = await http.GetAsync(patch.Url, HttpCompletionOption.ResponseHeadersRead, ct);
-            response.EnsureSuccessStatusCode();
-            await HttpDownload.CopyToFileAsync(response, file, progress, ct);
+            using (HttpResponseMessage response = await http.GetAsync(patch.Url, HttpCompletionOption.ResponseHeadersRead, ct))
+            {
+                response.EnsureSuccessStatusCode();
+                await HttpDownload.CopyToFileAsync(response, file, progress, ct);
+            }
         }
         catch (HttpRequestException ex)
         {
@@ -190,29 +172,33 @@ public static class Ps3Updates
     /// </summary>
     public static async Task InstallAsync(LaunchContext ctx, string pkg, string titleId, Ps3Patch patch, string? discVersion, CancellationToken ct, TimeSpan? timeout = null)
     {
-        var psi = new ProcessStartInfo(ctx.ExePath) { WorkingDirectory = ctx.InstallDir, UseShellExecute = false, CreateNoWindow = true };
+        ProcessStartInfo psi = new(ctx.ExePath) { WorkingDirectory = ctx.InstallDir, UseShellExecute = false, CreateNoWindow = true };
         psi.ArgumentList.Add("--headless");
         psi.ArgumentList.Add("--installpkg");
         psi.ArgumentList.Add(pkg);
-        foreach (var (key, value) in ctx.ProcessEnvironment) psi.Environment[key] = value;
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException("RPCS3 could not be started to install the update.");
-
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(timeout ?? TimeSpan.FromMinutes(10));
-        try { await process.WaitForExitAsync(limit.Token); }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        foreach ((string? key, string? value) in ctx.ProcessEnvironment) psi.Environment[key] = value;
+        using (Process process = Process.Start(psi) ?? throw new InvalidOperationException("RPCS3 could not be started to install the update."))
         {
-            try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
-            throw new InvalidOperationException("Installing the update took too long and was stopped. Try again.");
-        }
-        catch (OperationCanceledException)
-        {
-            try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
-            throw;
-        }
 
-        var now = InstalledVersion(ctx.InstallDir, titleId, discVersion);
-        if (VersionNumber(now) < VersionNumber(patch.Version))
-            throw new InvalidOperationException($"RPCS3 could not install the update (version {patch.Version}). Its own log (log/RPCS3.log in its folder) says why.");
+            using (CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                limit.CancelAfter(timeout ?? TimeSpan.FromMinutes(10));
+                try { await process.WaitForExitAsync(limit.Token); }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+                    throw new InvalidOperationException("Installing the update took too long and was stopped. Try again.");
+                }
+                catch (OperationCanceledException)
+                {
+                    try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+                    throw;
+                }
+
+                string? now = InstalledVersion(ctx.InstallDir, titleId, discVersion);
+                if (VersionNumber(now) < VersionNumber(patch.Version))
+                    throw new InvalidOperationException($"RPCS3 could not install the update (version {patch.Version}). Its own log (log/RPCS3.log in its folder) says why.");
+            }
+        }
     }
 }

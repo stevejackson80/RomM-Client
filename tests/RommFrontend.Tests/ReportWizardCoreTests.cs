@@ -6,6 +6,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for report wizard core.</summary>
 public sealed class ReportWizardCoreTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "romm-wizard-" + Guid.NewGuid().ToString("N"));
@@ -19,7 +20,7 @@ public sealed class ReportWizardCoreTests : IDisposable
     [Fact]
     public void A_reference_is_eight_capitals_and_digits_in_two_groups_of_four()
     {
-        for (var i = 0; i < 200; i++)
+        for (int i = 0; i < 200; i++)
             Assert.Matches("^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$", ReportReference.New());
         Assert.Equal(200, Enumerable.Range(0, 200).Select(_ => ReportReference.New()).Distinct().Count());
     }
@@ -27,7 +28,7 @@ public sealed class ReportWizardCoreTests : IDisposable
     [Fact]
     public void A_reference_can_be_worked_out_from_an_id_and_the_same_id_always_gives_the_same_one()
     {
-        var id = Guid.NewGuid();
+        Guid id = Guid.NewGuid();
         Assert.Equal(ReportReference.FromId(id), ReportReference.FromId(id));
         Assert.Matches("^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$", ReportReference.FromId(id));
         Assert.Equal(ReportReference.FromId(id), new ReportReceipt(id, null).ReferenceText);
@@ -63,8 +64,8 @@ public sealed class ReportWizardCoreTests : IDisposable
     public void The_newest_log_files_of_an_emulator_are_found_and_their_ends_kept()
     {
         Directory.CreateDirectory(Path.Combine(_dir, "User", "Logs"));
-        var old = Path.Combine(_dir, "User", "Logs", "dolphin.log");
-        var recent = Path.Combine(_dir, "emulog.txt");
+        string old = Path.Combine(_dir, "User", "Logs", "dolphin.log");
+        string recent = Path.Combine(_dir, "emulog.txt");
         File.WriteAllText(old, "old line\n");
         File.WriteAllText(recent, string.Join('\n', Enumerable.Range(1, 400).Select(i => $"line {i}")));
         File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-2));
@@ -72,7 +73,7 @@ public sealed class ReportWizardCoreTests : IDisposable
         File.WriteAllText(Path.Combine(_dir, "ancient.log"), "very old");
         File.SetLastWriteTimeUtc(Path.Combine(_dir, "ancient.log"), DateTime.UtcNow.AddDays(-60));
 
-        var logs = EmulatorLogs.Find(_dir, files: 2, tailBytes: 200);
+        IReadOnlyList<EmulatorLogs.LogFile> logs = EmulatorLogs.Find(_dir, files: 2, tailBytes: 200);
         Assert.Equal(["emulog.txt", Path.Combine("User", "Logs", "dolphin.log")], logs.Select(l => l.Name));
         Assert.EndsWith("line 400", logs[0].Text);
         Assert.True(logs[0].Text.Length <= 200);
@@ -83,7 +84,7 @@ public sealed class ReportWizardCoreTests : IDisposable
     [Fact]
     public void What_an_emulator_printed_last_time_is_kept_by_emulator()
     {
-        var logs = new EmulatorLogs();
+        EmulatorLogs logs = new();
         Assert.Equal("", logs.LastOutput("dolphin"));
         logs.Remember("dolphin", "  crashed here \n");
         logs.Remember("pcsx2", "");
@@ -98,19 +99,19 @@ public sealed class ReportWizardCoreTests : IDisposable
     [Fact]
     public void The_attachments_hold_the_controller_the_emulators_output_and_log_and_the_recent_activity()
     {
-        var activity = new ActivityLog();
+        ActivityLog activity = new();
         activity.Add("Starting a GameCube game in Dolphin");
-        var logs = new EmulatorLogs();
+        EmulatorLogs logs = new();
         logs.Remember("dolphin", "last words");
         Directory.CreateDirectory(Path.Combine(_dir, "Logs"));
         File.WriteAllText(Path.Combine(_dir, "Logs", "dolphin.log"), "log text");
-        var pad = new GamepadInfo("XInput Controller", GamepadFamily.Xbox, 0x2DC8, 0x3106, "0300fa67c82d00000631000014017801", "guid,*,a:b0,", 1);
+        GamepadInfo pad = new("XInput Controller", GamepadFamily.Xbox, 0x2DC8, 0x3106, "0300fa67c82d00000631000014017801", "guid,*,a:b0,", 1);
 
-        var sections = ReportAttachments.Gather(activity, logs, Settings(), pad, EmulatorCatalog.ById("dolphin"), _dir, "It closed at once");
+        IReadOnlyList<ReportSection> sections = ReportAttachments.Gather(activity, logs, Settings(), pad, EmulatorCatalog.ById("dolphin"), _dir, "It closed at once");
 
         Assert.Equal(["What the app showed", "Controller", "Dolphin: what it printed when it last closed", $"Dolphin: log file {Path.Combine("Logs", "dolphin.log")}", "What the app has been doing recently"],
             sections.Select(s => s.Heading));
-        var controller = sections.Single(s => s.Heading == "Controller").Text;
+        string controller = sections.Single(s => s.Heading == "Controller").Text;
         Assert.Contains("Controller database: 8BitDo Ultimate (same GUID)", controller);
         Assert.Contains("UID (SDL GUID): 0300fa67c82d00000631000014017801", controller);
         Assert.Contains("USB vendor:product: 2dc8:3106", controller);
@@ -120,23 +121,23 @@ public sealed class ReportWizardCoreTests : IDisposable
     [Fact]
     public void With_no_emulator_and_no_controller_only_what_there_is_is_attached()
     {
-        var sections = ReportAttachments.Gather(new ActivityLog(), new EmulatorLogs(), Settings(), null);
+        IReadOnlyList<ReportSection> sections = ReportAttachments.Gather(new ActivityLog(), new EmulatorLogs(), Settings(), null);
         Assert.Equal("No controller was connected.", Assert.Single(sections).Text);
     }
 
     [Fact]
     public void A_problem_report_carries_the_area_emulator_title_steps_and_cleaned_sections_inside_the_limits()
     {
-        var settings = new AppSettings { ReportsUrl = "https://reports.example.test", ServerUrl = "http://192.168.1.5:8080" };
-        var service = new ReportService(settings, new ActivityLog());
-        var sections = new List<ReportSection>
+        AppSettings settings = new() { ReportsUrl = "https://reports.example.test", ServerUrl = "http://192.168.1.5:8080" };
+        ReportService service = new(settings, new ActivityLog());
+        List<ReportSection> sections = new()
         {
             new("Controller", "Name: Pad", 6000),
             new("Dolphin: log file a.log", "connecting to http://192.168.1.5:8080/api\n" + new string('x', 20_000), 5000),
             new("Empty", "   ", 100),
         };
 
-        var report = service.NewProblem("An emulator", "GameCube", "Dolphin", "Game closes", "1. start\n2. wait", "me@example.com", sections);
+        IssueReport report = service.NewProblem("An emulator", "GameCube", "Dolphin", "Game closes", "1. start\n2. wait", "me@example.com", sections);
 
         Assert.Equal(("An emulator", "Dolphin", "GameCube"), (report.Area, report.Emulator, report.Platform));
         Assert.Equal("Game closes", report.Title);
@@ -153,7 +154,7 @@ public sealed class ReportWizardCoreTests : IDisposable
     [Fact]
     public void The_attachment_budgets_fit_inside_the_details_limit_with_room_for_headings()
     {
-        var most = ReportAttachments.ActivityChars + ReportAttachments.OutputChars + 2 * ReportAttachments.LogChars + ReportAttachments.ControllerChars + ReportAttachments.ErrorChars;
+        int most = ReportAttachments.ActivityChars + ReportAttachments.OutputChars + 2 * ReportAttachments.LogChars + ReportAttachments.ControllerChars + ReportAttachments.ErrorChars;
         Assert.True(most + 500 < ReportLimits.Details, $"{most} is too much");
     }
 

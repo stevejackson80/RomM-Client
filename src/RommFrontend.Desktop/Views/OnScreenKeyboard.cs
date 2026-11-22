@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using RommFrontend.Core.Input;
@@ -10,55 +9,18 @@ using RommFrontend.Desktop.Ui;
 
 namespace RommFrontend.Desktop.Views;
 
-/// <summary>One dropdown/side-list entry offered while typing.</summary>
-public sealed record Suggestion(string Title, string? Detail, object? Tag);
-
-/// <param name="Cancelled">The player backed out (Esc, or the Back button) instead of choosing Done. Callers that do not care still get the text typed so far.</param>
-public sealed record KeyboardResult(string Text, Suggestion? Picked, bool Cancelled = false);
-
-public sealed class KeyboardOptions
-{
-    public string Title { get; init; } = "";
-    public string Initial { get; init; } = "";
-
-    /// <summary>A line or two under the title saying what is wanted (wraps).</summary>
-    public string Subtitle { get; init; } = "";
-
-    /// <summary>The most characters that can be typed.</summary>
-    public int MaxLength { get; init; } = 200;
-
-    /// <summary>Show how many characters have been typed out of <see cref="MaxLength"/>.</summary>
-    public bool ShowCount { get; init; }
-
-    /// <summary>Several lines: a key adds a new line (for text such as steps to repeat a problem).</summary>
-    public bool Multiline { get; init; }
-
-    /// <summary>Show dots instead of characters (passwords / tokens).</summary>
-    public bool Masked { get; init; }
-
-    /// <summary>Matches for the text typed so far, best first. Null = no suggestion list.</summary>
-    public Func<string, IReadOnlyList<Suggestion>>? Suggest { get; init; }
-
-    /// <summary>Called on every edit so the screen behind can update live.</summary>
-    public Action<string>? TextChanged { get; init; }
-}
-
-/// <summary>Receives typed characters when a physical keyboard is used while a dialog is open.</summary>
-public interface ITextSink
-{
-    void TypeText(string text);
-    void Backspace();
-}
-
 /// <summary>
 /// Controller-driven on-screen keyboard with a live suggestion list.
 /// D-pad moves, A types, X backspace, Y space, LB shift, Start done, B close. Mouse clicks work too.
 /// </summary>
 public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
 {
+    /// <summary>What a key on the on-screen keyboard does.</summary>
     private enum Kind { Char, Space, Newline, Backspace, Clear, Shift, Done }
+    /// <summary>Whether the selection is on the keys or on the suggestions.</summary>
     private enum Zone { Keys, Suggestions }
 
+    /// <summary>One key on the on-screen keyboard, with its characters and its place on screen.</summary>
     private sealed class Key
     {
         public string Label = "";
@@ -123,7 +85,7 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
         _centers = _rows.Select(r =>
         {
             double acc = 0;
-            return r.Select(k => { var c = acc + k.Weight / 2; acc += k.Weight; return c; }).ToArray();
+            return r.Select(k => { double c = acc + k.Weight / 2; acc += k.Weight; return c; }).ToArray();
         }).ToArray();
 
         Content = Build(device);
@@ -135,14 +97,14 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
 
     private Control Build(InputSource device)
     {
-        var keys = new StackPanel { Width = 700 };
-        foreach (var row in _rows)
+        StackPanel keys = new() { Width = 700 };
+        foreach (Key[] row in _rows)
         {
-            var grid = new Grid { Margin = new Thickness(0, 0, 0, 6) };
-            for (var c = 0; c < row.Length; c++)
+            Grid grid = new() { Margin = new Thickness(0, 0, 0, 6) };
+            for (int c = 0; c < row.Length; c++)
             {
                 grid.ColumnDefinitions.Add(new ColumnDefinition(row[c].Weight, GridUnitType.Star));
-                var key = row[c];
+                Key key = row[c];
                 key.Text = new TextBlock
                 {
                     Text = key.Label, FontSize = key.Kind == Kind.Char ? 24 : 18, FontWeight = FontWeight.SemiBold,
@@ -160,8 +122,8 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
                     Height = 52, Margin = new Thickness(3, 0, 3, 0), CornerRadius = new CornerRadius(8),
                     BorderThickness = new Thickness(2), Child = key.Text,
                 }.Hand();
-                var captured = key;
-                var (r, col) = (_rows.IndexOf(row), c);
+                Key captured = key;
+                (int r, int col) = (_rows.IndexOf(row), c);
                 key.Visual.PointerReleased += (_, _) => { _zone = Zone.Keys; _row = r; _col = col; Press(captured); Refresh(); };
                 Grid.SetColumn(key.Visual, c);
                 grid.Children.Add(key.Visual);
@@ -169,20 +131,20 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
             keys.Children.Add(grid);
         }
 
-        var queryBox = new Border
+        Border queryBox = new()
         {
             Background = Palette.Bg, CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 10, 16, 10),
             Margin = new Thickness(3, 0, 3, 12), Child = _query, MinHeight = 28,
             MaxWidth = 760,   // about the width of the keys: longer text wraps onto more lines instead of running off the screen
         };
 
-        var hints = new HintBar { Margin = new Thickness(3, 8, 0, 0) };
+        HintBar hints = new() { Margin = new Thickness(3, 8, 0, 0) };
         hints.Render(device == InputSource.KeyboardMouse
             ? [new("Done", Glyph.Menu), new("Back", Glyph.Back)]
             : [new("Type", Glyph.Confirm), new("Backspace", Glyph.Search), new("Space", Glyph.Options), new("Shift", Glyph.PageLeft), new("Done", Glyph.Menu), new("Back", Glyph.Back)],
             device);
 
-        var left = new StackPanel();
+        StackPanel left = new();
         left.Children.Add(new TextBlock { Text = _options.Title, FontSize = 22, FontWeight = FontWeight.SemiBold, Margin = new Thickness(3, 0, 0, _options.Subtitle.Length > 0 ? 4 : 10), Foreground = Palette.Fg, TextWrapping = TextWrapping.Wrap, MaxWidth = 700 });
         if (_options.Subtitle.Length > 0)
             left.Children.Add(new TextBlock { Text = _options.Subtitle, FontSize = 15, Foreground = Palette.Muted, Margin = new Thickness(3, 0, 0, 10), TextWrapping = TextWrapping.Wrap, MaxWidth = 700 });
@@ -191,13 +153,13 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
         left.Children.Add(keys);
         left.Children.Add(hints);
 
-        var root = new Grid();
+        Grid root = new();
         root.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
         if (_options.Suggest != null)
         {
             root.ColumnDefinitions.Add(new ColumnDefinition(28, GridUnitType.Pixel));
             root.ColumnDefinitions.Add(new ColumnDefinition(380, GridUnitType.Pixel));
-            var right = new StackPanel
+            StackPanel right = new()
             {
                 Children =
                 {
@@ -228,11 +190,11 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
 
     private void Refresh()
     {
-        foreach (var (row, r) in _rows.Select((row, i) => (row, i)))
-            foreach (var (key, c) in row.Select((k, i) => (k, i)))
+        foreach ((Key[]? row, int r) in _rows.Select((row, i) => (row, i)))
+            foreach ((Key? key, int c) in row.Select((k, i) => (k, i)))
             {
-                var selected = _zone == Zone.Keys && r == _row && c == _col;
-                var shiftOn = key.Kind == Kind.Shift && _shift;
+                bool selected = _zone == Zone.Keys && r == _row && c == _col;
+                bool shiftOn = key.Kind == Kind.Shift && _shift;
                 key.Visual.Background = selected ? Palette.Accent : Palette.PanelHi;
                 key.Visual.BorderBrush = shiftOn ? Palette.Accent : Brushes.Transparent;
                 key.Text.Foreground = selected ? Brushes.Black : Palette.Fg;
@@ -253,7 +215,7 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
             _query.Inlines.Add(new Run("Start typing…") { Foreground = Palette.Muted });
             return;
         }
-        var shown = _options.Masked ? new string('●', _text.Length) : _text;
+        string shown = _options.Masked ? new string('●', _text.Length) : _text;
         _query.Inlines.Add(new Run(shown) { Foreground = Palette.Fg });
         _query.Inlines.Add(new Run("▏") { Foreground = Palette.Accent });
     }
@@ -273,24 +235,24 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
             return;
         }
 
-        for (var i = 0; i < _suggestions.Count; i++)
+        for (int i = 0; i < _suggestions.Count; i++)
         {
-            var s = _suggestions[i];
-            var selected = _zone == Zone.Suggestions && i == _suggestionIndex;
-            var dock = new DockPanel();
+            Suggestion s = _suggestions[i];
+            bool selected = _zone == Zone.Suggestions && i == _suggestionIndex;
+            DockPanel dock = new();
             if (!string.IsNullOrEmpty(s.Detail))
             {
-                var detail = new TextBlock { Text = s.Detail, FontSize = 14, Foreground = selected ? Brushes.Black : Palette.Muted, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                TextBlock detail = new() { Text = s.Detail, FontSize = 14, Foreground = selected ? Brushes.Black : Palette.Muted, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
                 DockPanel.SetDock(detail, Dock.Right);
                 dock.Children.Add(detail);
             }
             dock.Children.Add(new TextBlock { Text = s.Title, FontSize = 19, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = selected ? Brushes.Black : Palette.Fg });
-            var row = new Border
+            Border row = new Border
             {
                 Child = dock, Padding = new Thickness(12, 7), CornerRadius = new CornerRadius(6),
                 Background = selected ? Palette.Accent : _suggestionIndex == i ? Palette.PanelHi : Brushes.Transparent,
             }.Hand();
-            var picked = s;
+            Suggestion picked = s;
             row.PointerReleased += (_, _) => Complete(picked);
             _suggestionPanel.Children.Add(row);
         }
@@ -307,7 +269,7 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
 
     private void Append(string s)
     {
-        var room = _options.MaxLength - _text.Length;   // what does not fit is dropped (a long paste is cut, not refused)
+        int room = _options.MaxLength - _text.Length;   // what does not fit is dropped (a long paste is cut, not refused)
         if (room <= 0) return;
         if (s.Length > room) s = s[..room];
         _text += s;
@@ -317,7 +279,7 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
 
     public void TypeText(string text)
     {
-        var printable = new string(text.Replace("\r\n", "\n").Where(c => !char.IsControl(c) || (c == '\n' && _options.Multiline)).ToArray());
+        string printable = new(text.Replace("\r\n", "\n").Where(c => !char.IsControl(c) || (c == '\n' && _options.Multiline)).ToArray());
         if (printable.Length > 0) Append(printable);
     }
 
@@ -355,16 +317,16 @@ public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
 
     private void MoveVertical(int dir)
     {
-        var next = _row + dir;
+        int next = _row + dir;
         if (next < 0 || next >= _rows.Count) return;
-        var x = _centers[_row][_col];
+        double x = _centers[_row][_col];
         _row = next;
         _col = Enumerable.Range(0, _centers[next].Length).MinBy(i => Math.Abs(_centers[next][i] - x));
     }
 
     private void MoveHorizontal(int dir)
     {
-        var next = _col + dir;
+        int next = _col + dir;
         if (next < 0) return;
         if (next >= _rows[_row].Length)
         {   // off the right edge: hop into the suggestion list if there is one

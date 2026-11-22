@@ -12,11 +12,11 @@ public static class PpssppDlc
     /// <summary>The folders under <paramref name="root"/> that are content packs (they hold a PARAM.SFO or PARAM.PBP), however deep they sit.</summary>
     public static IReadOnlyList<string> FindPacks(string root)
     {
-        var packs = new List<string>();
+        List<string> packs = new();
         void Walk(string dir)
         {
             if (IsPack(dir)) { packs.Add(dir); return; }   // a pack's own folders are part of it
-            foreach (var sub in Directory.EnumerateDirectories(dir)) Walk(sub);
+            foreach (string sub in Directory.EnumerateDirectories(dir)) Walk(sub);
         }
         if (Directory.Exists(root)) Walk(root);
         return packs;
@@ -37,20 +37,20 @@ public static class PpssppDlc
         if (!Directory.Exists(dlcDir)) return;
 
         // ZIPs are unpacked beside themselves (once), so a pack can come as an archive.
-        foreach (var zip in Directory.EnumerateFiles(dlcDir, "*.zip", SearchOption.AllDirectories).ToList())
+        foreach (string? zip in Directory.EnumerateFiles(dlcDir, "*.zip", SearchOption.AllDirectories).ToList())
         {
-            var unpacked = Path.Combine(Path.GetDirectoryName(zip)!, Path.GetFileNameWithoutExtension(zip) + ".unpacked");
+            string unpacked = Path.Combine(Path.GetDirectoryName(zip)!, Path.GetFileNameWithoutExtension(zip) + ".unpacked");
             if (Directory.Exists(unpacked)) continue;
-            var partial = unpacked + ".partial";
+            string partial = unpacked + ".partial";
             if (Directory.Exists(partial)) Directory.Delete(partial, true);
             await Task.Run(() => Storage.CacheService.ExtractArchive(zip, partial, ct), ct);
             Directory.Move(partial, unpacked);
         }
 
-        foreach (var pack in FindPacks(dlcDir))
+        foreach (string pack in FindPacks(dlcDir))
         {
             ct.ThrowIfCancellationRequested();
-            var target = TargetFor(ctx, pack);
+            string target = TargetFor(ctx, pack);
             if (SameContent(pack, target)) continue;
             CopyDirectory(pack, target);
         }
@@ -59,9 +59,9 @@ public static class PpssppDlc
     private static bool SameContent(string from, string to)
     {
         if (!Directory.Exists(to)) return false;
-        foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+        foreach (string file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
         {
-            var other = Path.Combine(to, Path.GetRelativePath(from, file));
+            string other = Path.Combine(to, Path.GetRelativePath(from, file));
             if (!File.Exists(other) || new FileInfo(other).Length != new FileInfo(file).Length) return false;
         }
         return true;
@@ -69,9 +69,9 @@ public static class PpssppDlc
 
     private static void CopyDirectory(string from, string to)
     {
-        foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+        foreach (string file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
         {
-            var target = Path.Combine(to, Path.GetRelativePath(from, file));
+            string target = Path.Combine(to, Path.GetRelativePath(from, file));
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Copy(file, target, overwrite: true);
         }

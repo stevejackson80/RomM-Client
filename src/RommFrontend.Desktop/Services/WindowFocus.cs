@@ -18,15 +18,15 @@ internal static class WindowFocus
     public static async Task BringToFrontAsync(Process process, TimeSpan? timeout = null, CancellationToken ct = default)
     {
         if (!OperatingSystem.IsWindows()) return;   // other systems' window managers put a newly started window in front themselves
-        var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(15));
-        var settleUntil = DateTime.MinValue;
+        DateTime deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(15));
+        DateTime settleUntil = DateTime.MinValue;
         try
         {
             while (DateTime.UtcNow < deadline && !ct.IsCancellationRequested)
             {
                 if (process.HasExited) return;
                 process.Refresh();
-                var h = process.MainWindowHandle;
+                nint h = process.MainWindowHandle;
                 if (h != IntPtr.Zero && IsWindowVisible(h))
                 {
                     if (GetForegroundWindow() != h) Force(h);
@@ -51,10 +51,10 @@ internal static class WindowFocus
         keybd_event(VkMenu, 0, 0, UIntPtr.Zero);
         try
         {
-            var foreground = GetForegroundWindow();
-            var foregroundThread = foreground == IntPtr.Zero ? 0 : GetWindowThreadProcessId(foreground, out _);
-            var thisThread = GetCurrentThreadId();
-            var attached = foregroundThread != 0 && foregroundThread != thisThread && AttachThreadInput(thisThread, foregroundThread, true);
+            nint foreground = GetForegroundWindow();
+            uint foregroundThread = foreground == IntPtr.Zero ? 0 : GetWindowThreadProcessId(foreground, out _);
+            uint thisThread = GetCurrentThreadId();
+            bool attached = foregroundThread != 0 && foregroundThread != thisThread && AttachThreadInput(thisThread, foregroundThread, true);
             try
             {
                 BringWindowToTop(window);

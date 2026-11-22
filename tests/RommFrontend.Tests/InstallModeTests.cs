@@ -2,6 +2,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for install mode.</summary>
 public sealed class InstallModeTests : IDisposable
 {
     private readonly string _app = Path.Combine(Path.GetTempPath(), "romm-install-" + Guid.NewGuid().ToString("N"));
@@ -29,7 +30,7 @@ public sealed class InstallModeTests : IDisposable
     public void The_environment_variable_wins_over_everything()
     {
         File.WriteAllText(Path.Combine(_app, AppPaths.InstalledMarker), "");
-        var custom = Path.Combine(Path.GetTempPath(), "custom-data");
+        string custom = Path.Combine(Path.GetTempPath(), "custom-data");
         Assert.Equal(custom, AppPaths.ResolveRoot(_app, n => n == AppPaths.DataDirVariable ? custom : null, LocalData));
     }
 

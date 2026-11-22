@@ -15,7 +15,7 @@ public static class ReportPreview
 
     public static IReadOnlyList<NoteBlock> For(ErrorReport r)
     {
-        var blocks = Start("Error report", r.Client);
+        List<NoteBlock> blocks = Start("Error report", r.Client);
         Field(blocks, "Title", r.Title);
         Field(blocks, "What the app said", r.Message);
         Field(blocks, "Platform", r.Platform);
@@ -27,7 +27,7 @@ public static class ReportPreview
 
     public static IReadOnlyList<NoteBlock> For(FeedbackReport r)
     {
-        var blocks = Start("Feedback", r.Client);
+        List<NoteBlock> blocks = Start("Feedback", r.Client);
         Field(blocks, "Rating", r.Rating is { } stars ? $"{stars} out of 5" : null);
         Field(blocks, "Your message", r.Message);
         Field(blocks, "Email, so we can reply (kept private)", r.Contact);
@@ -37,7 +37,7 @@ public static class ReportPreview
     /// <param name="controller">The report is a controller test: its details are what the test saw, not the app's recent events.</param>
     public static IReadOnlyList<NoteBlock> For(IssueReport r, bool controller = false)
     {
-        var blocks = Start(controller ? "Controller report" : "Problem report", r.Client);
+        List<NoteBlock> blocks = Start(controller ? "Controller report" : "Problem report", r.Client);
         Field(blocks, "Title", r.Title);
         if (r.Area is not null)
         {
@@ -61,7 +61,7 @@ public static class ReportPreview
 
     private static List<NoteBlock> Start(string what, ClientInfo client)
     {
-        var blocks = new List<NoteBlock> { new(NoteKind.Paragraph, Intro) };
+        List<NoteBlock> blocks = new() { new(NoteKind.Paragraph, Intro) };
         Field(blocks, "Kind", what);
         Field(blocks, "App version", client.AppVersion);
         Field(blocks, "System", string.Join(", ", new[] { client.Os, client.Architecture }.Where(s => !string.IsNullOrWhiteSpace(s))));

@@ -12,21 +12,21 @@ public static class ReportText
     public static string? Clean(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
-        var sb = new StringBuilder(text.Length);
-        for (var i = 0; i < text.Length; i++)
+        StringBuilder sb = new(text.Length);
+        for (int i = 0; i < text.Length; i++)
         {
-            var c = text[i];
+            char c = text[i];
             if (c == '\r') { if (i + 1 < text.Length && text[i + 1] == '\n') continue; c = '\n'; }
             if (c is '\n' or '\t' || !char.IsControl(c)) sb.Append(c);
         }
-        var cleaned = sb.ToString().Trim();
+        string cleaned = sb.ToString().Trim();
         return cleaned.Length == 0 ? null : cleaned;
     }
 
     /// <summary>The last <paramref name="max"/> characters (the end of a log is the part that matters), with a note that it was cut.</summary>
     public static string? Tail(string? text, int max)
     {
-        var cleaned = Clean(text);
+        string? cleaned = Clean(text);
         if (cleaned is null || cleaned.Length <= max) return cleaned;
         return "…(earlier lines left out)\n" + cleaned[^max..];
     }
@@ -34,7 +34,7 @@ public static class ReportText
     /// <summary>True for something shaped like an email address (a check for typing slips, not proof that it works).</summary>
     public static bool LooksLikeEmail(string text)
     {
-        var at = text.IndexOf('@');
+        int at = text.IndexOf('@');
         return at > 0 && at == text.LastIndexOf('@') && !text.Any(char.IsWhiteSpace) && text.IndexOf('.', at) > at + 1 && !text.EndsWith('.');
     }
 }

@@ -29,7 +29,7 @@ public static class PlatformStyle
     /// <summary>"#RRGGBB" accent for the platform. Always valid and stable between runs.</summary>
     public static string AccentHex(string slug, string? family = null)
     {
-        if (BySlug.TryGetValue(PlatformCatalog.Canonical(slug), out var hex)) return hex;
+        if (BySlug.TryGetValue(PlatformCatalog.Canonical(slug), out string? hex)) return hex;
         if (!string.IsNullOrWhiteSpace(family) && ByFamily.TryGetValue(family.Trim(), out hex)) return hex;
         return FromHash(slug);
     }
@@ -38,7 +38,7 @@ public static class PlatformStyle
     private static string FromHash(string text)
     {
         uint h = 2166136261;
-        foreach (var c in text.ToLowerInvariant()) h = (h ^ c) * 16777619;
+        foreach (char c in text.ToLowerInvariant()) h = (h ^ c) * 16777619;
         return HslToHex(h % 360, 0.55, 0.58);
     }
 
@@ -47,7 +47,7 @@ public static class PlatformStyle
         double chroma = (1 - Math.Abs(2 * l - 1)) * s;
         double x = chroma * (1 - Math.Abs(hue / 60 % 2 - 1));
         double m = l - chroma / 2;
-        var (r, g, b) = hue switch
+        (double r, double g, double b) = hue switch
         {
             < 60 => (chroma, x, 0.0),
             < 120 => (x, chroma, 0.0),

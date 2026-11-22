@@ -3,6 +3,7 @@ using RommClient.Contracts;
 
 namespace RommClient.Api.Data;
 
+/// <summary>The reports API's database: the reports people have sent.</summary>
 public sealed class ReportsDb(DbContextOptions<ReportsDb> options) : DbContext(options)
 {
     public DbSet<Report> Reports => Set<Report>();

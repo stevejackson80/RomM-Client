@@ -3,28 +3,6 @@ using System.Text;
 
 namespace RommFrontend.Core.Controllers;
 
-/// <summary>What a joystick is, as far as SDL can say: enough to work out what a device really is when a player reports a problem with it.</summary>
-/// <param name="Name">The name the system gives it.</param>
-/// <param name="Guid">SDL's identifier for it (32 hex digits): its bus, USB ids, version and name, so two different devices rarely share one.</param>
-/// <param name="IsGamepad">Whether SDL has a mapping that turns its raw buttons into a standard gamepad's.</param>
-/// <param name="GamepadType">What SDL thinks it is (Xbox 360, PS4, Switch Pro, standard...); empty when it is not a gamepad.</param>
-/// <param name="JoystickIndex">Its place in the list of every joystick (flight sticks and virtual joysticks count).</param>
-/// <param name="Mapping">SDL's mapping line for it; empty when there is none.</param>
-/// <param name="Known">What the controller database says it is; null when it is not in the database.</param>
-public sealed record PadDetails(
-    string Name, string Guid, int VendorId, int ProductId, int ProductVersion, bool IsGamepad, string GamepadType,
-    int JoystickIndex, int Buttons, int Axes, int Hats, string Mapping, string SdlVersion, KnownController? Known = null)
-{
-    /// <summary>The database's name for the device (with the system's after it when different), or the system's name.</summary>
-    public string DisplayName => ControllerDb.DisplayName(Name, Guid);
-}
-
-/// <summary>One look at a joystick: the gamepad controls held down, the six gamepad axes, and every raw button, axis and hat.</summary>
-public sealed record PadSnapshot(IReadOnlySet<PadControl> Controls, IReadOnlyList<short> GamepadAxes, IReadOnlyList<bool> Buttons, IReadOnlyList<short> Axes, IReadOnlyList<byte> Hats)
-{
-    public static readonly PadSnapshot Empty = new(new HashSet<PadControl>(), [], [], [], []);
-}
-
 /// <summary>
 /// Watches one joystick while the player presses every button and moves every stick and trigger, and writes down what it saw: which
 /// controls and raw buttons were pressed, how far each axis moved, and the order things happened in. The result, with the device's
@@ -71,7 +49,7 @@ public sealed class ControllerCapture(PadDetails details)
     {
         get
         {
-            var listed = Details.Known?.Controls;
+            IReadOnlySet<PadControl>? listed = Details.Known?.Controls;
             return listed is { Count: > 0 } ? listed : PadControls.All.ToHashSet();
         }
     }
@@ -106,40 +84,40 @@ public sealed class ControllerCapture(PadDetails details)
     {
         if (!_started) Start(now);
         Updates++;
-        var t = $"+{at.TotalSeconds.ToString("0.00", CultureInfo.InvariantCulture)}s";
+        string t = $"+{at.TotalSeconds.ToString("0.00", CultureInfo.InvariantCulture)}s";
 
-        foreach (var control in now.Controls.Where(c => !_previous.Controls.Contains(c)).OrderBy(c => c))
+        foreach (PadControl control in now.Controls.Where(c => !_previous.Controls.Contains(c)).OrderBy(c => c))
         {
             _presses[control] = _presses.GetValueOrDefault(control) + 1;
             Add($"{t} {control.Label()} pressed");
         }
 
-        for (var i = 0; i < now.Buttons.Count && i < _buttonPresses.Length; i++)
+        for (int i = 0; i < now.Buttons.Count && i < _buttonPresses.Length; i++)
             if (now.Buttons[i] && !(i < _previous.Buttons.Count && _previous.Buttons[i]))
             {
                 _buttonPresses[i]++;
                 Add($"{t} raw button {i} pressed");
             }
 
-        for (var i = 0; i < now.Axes.Count && i < _axisMin.Length; i++)
+        for (int i = 0; i < now.Axes.Count && i < _axisMin.Length; i++)
         {
-            var v = now.Axes[i];
+            short v = now.Axes[i];
             _axisMin[i] = Math.Min(_axisMin[i], v);
             _axisMax[i] = Math.Max(_axisMax[i], v);
-            var delta = v - _axisRest[i];
+            int delta = v - _axisRest[i];
             if (!_axisPast[i * 2 + 1] && delta >= LogAt) { _axisPast[i * 2 + 1] = true; Add($"{t} raw axis {i} went up to {v}"); }
             if (!_axisPast[i * 2] && -delta >= LogAt) { _axisPast[i * 2] = true; Add($"{t} raw axis {i} went down to {v}"); }
         }
 
-        for (var i = 0; i < now.Hats.Count && i < _hatSeen.Length; i++)
+        for (int i = 0; i < now.Hats.Count && i < _hatSeen.Length; i++)
         {
-            var h = now.Hats[i];
+            byte h = now.Hats[i];
             if (h == 0 || (i < _previous.Hats.Count && _previous.Hats[i] == h)) continue;
             _hatSeen[i] |= h;
             Add($"{t} raw hat {i} {HatName(h)}");
         }
 
-        for (var i = 0; i < now.GamepadAxes.Count && i < _gamepadMin.Length; i++)
+        for (int i = 0; i < now.GamepadAxes.Count && i < _gamepadMin.Length; i++)
         {
             _gamepadMin[i] = Math.Min(_gamepadMin[i], now.GamepadAxes[i]);
             _gamepadMax[i] = Math.Max(_gamepadMax[i], now.GamepadAxes[i]);
@@ -151,9 +129,9 @@ public sealed class ControllerCapture(PadDetails details)
     {
         _started = true;
         _buttonPresses = new int[Math.Max(Details.Buttons, first.Buttons.Count)];
-        var axes = Math.Max(Details.Axes, first.Axes.Count);
+        int axes = Math.Max(Details.Axes, first.Axes.Count);
         _axisMin = new short[axes]; _axisMax = new short[axes]; _axisRest = new short[axes];
-        for (var i = 0; i < first.Axes.Count; i++) { _axisMin[i] = _axisMax[i] = _axisRest[i] = first.Axes[i]; }
+        for (int i = 0; i < first.Axes.Count; i++) { _axisMin[i] = _axisMax[i] = _axisRest[i] = first.Axes[i]; }
         _axisPast = new bool[axes * 2];
         _hatSeen = new int[Math.Max(Details.Hats, first.Hats.Count)];
         _gamepadMin = [.. first.GamepadAxes]; _gamepadMax = [.. first.GamepadAxes]; _gamepadRest = [.. first.GamepadAxes];
@@ -168,7 +146,7 @@ public sealed class ControllerCapture(PadDetails details)
 
     public static string HatName(byte mask)
     {
-        var parts = new List<string>();
+        List<string> parts = new();
         if ((mask & 1) != 0) parts.Add("up");
         if ((mask & 2) != 0) parts.Add("right");
         if ((mask & 4) != 0) parts.Add("down");
@@ -179,8 +157,8 @@ public sealed class ControllerCapture(PadDetails details)
     /// <summary>The identity of the device and everything seen, as plain text for a report.</summary>
     public string ReportText()
     {
-        var d = Details;
-        var text = new StringBuilder();
+        PadDetails d = Details;
+        StringBuilder text = new();
         text.AppendLine("DEVICE");
         text.AppendLine($"Name: {d.Name}");
         text.AppendLine($"UID (SDL GUID): {d.Guid}");
@@ -197,12 +175,12 @@ public sealed class ControllerCapture(PadDetails details)
             text.AppendLine($"Known as: {known.Name} ({(known.Exact ? "same GUID" : "same USB vendor:product only, so a guess")}, entry for {(known.Platform.Length > 0 ? known.Platform : "any system")})");
             text.AppendLine($"Entry GUID: {known.Guid}");
             text.AppendLine($"Database mapping: {known.Mapping}");
-            var has = PadControls.All.Where(known.Controls.Contains).Select(c => c.Label()).ToList();
-            var lacks = PadControls.All.Where(c => !known.Controls.Contains(c)).Select(c => c.Label()).ToList();
+            List<string> has = PadControls.All.Where(known.Controls.Contains).Select(c => c.Label()).ToList();
+            List<string> lacks = PadControls.All.Where(c => !known.Controls.Contains(c)).Select(c => c.Label()).ToList();
             text.AppendLine($"Database says it has: {(has.Count > 0 ? string.Join(", ", has) : "nothing listed")}");
             text.AppendLine($"Database says it lacks: {(lacks.Count > 0 ? string.Join(", ", lacks) : "nothing")}");
             if (known.Extras.Count > 0) text.AppendLine($"Database also lists: {string.Join(", ", known.Extras)}");
-            var surprise = _presses.Keys.Where(c => !known.Controls.Contains(c)).OrderBy(c => c).Select(c => c.Label()).ToList();
+            List<string> surprise = _presses.Keys.Where(c => !known.Controls.Contains(c)).OrderBy(c => c).Select(c => c.Label()).ToList();
             if (surprise.Count > 0) text.AppendLine($"Seen although the database says it lacks them: {string.Join(", ", surprise)}");
         }
         else text.AppendLine("Not in the controller database.");
@@ -210,37 +188,37 @@ public sealed class ControllerCapture(PadDetails details)
         text.AppendLine();
         text.AppendLine("GAMEPAD CONTROLS PRESSED");
         text.AppendLine(d.Known is null ? $"{ControlsSeen} of {ControlsTotal} seen" : $"{ExpectedSeen} of {ControlsExpected} seen that the database says the pad has");
-        foreach (var control in PadControls.All)
-            text.AppendLine($"  {control.Label()}: {(_presses.TryGetValue(control, out var n) ? $"pressed {n} time(s)" : d.Known is not null && AbsentPerDatabase(control) ? "not on this pad (per the database)" : "NOT SEEN")}");
+        foreach (PadControl control in PadControls.All)
+            text.AppendLine($"  {control.Label()}: {(_presses.TryGetValue(control, out int n) ? $"pressed {n} time(s)" : d.Known is not null && AbsentPerDatabase(control) ? "not on this pad (per the database)" : "NOT SEEN")}");
 
         text.AppendLine();
         text.AppendLine("GAMEPAD AXES");
-        for (var i = 0; i < _gamepadMin.Length && i < GamepadAxisNames.Length; i++)
+        for (int i = 0; i < _gamepadMin.Length && i < GamepadAxisNames.Length; i++)
             text.AppendLine($"  {GamepadAxisNames[i]}: from {_gamepadMin[i]} to {_gamepadMax[i]} (at rest {_gamepadRest[i]})");
 
         text.AppendLine();
         text.AppendLine("RAW BUTTONS");
         text.AppendLine($"{RawButtonsSeen} of {_buttonPresses.Length} seen");
-        for (var i = 0; i < _buttonPresses.Length; i++) text.AppendLine($"  button {i}: {(_buttonPresses[i] > 0 ? $"pressed {_buttonPresses[i]} time(s)" : "NOT SEEN")}");
+        for (int i = 0; i < _buttonPresses.Length; i++) text.AppendLine($"  button {i}: {(_buttonPresses[i] > 0 ? $"pressed {_buttonPresses[i]} time(s)" : "NOT SEEN")}");
 
         text.AppendLine();
         text.AppendLine("RAW AXES");
         text.AppendLine($"{RawAxesMoved} of {_axisMin.Length} moved");
-        for (var i = 0; i < _axisMin.Length; i++)
+        for (int i = 0; i < _axisMin.Length; i++)
             text.AppendLine($"  axis {i}: from {_axisMin[i]} to {_axisMax[i]} (at rest {_axisRest[i]}){(AxisMoved(i) ? "" : " NOT MOVED")}");
 
         text.AppendLine();
         text.AppendLine("RAW HATS");
-        for (var i = 0; i < _hatSeen.Length; i++)
+        for (int i = 0; i < _hatSeen.Length; i++)
         {
-            var seen = new List<string>();
-            foreach (var (bit, name) in new[] { (1, "up"), (2, "right"), (4, "down"), (8, "left") }) if ((_hatSeen[i] & bit) != 0) seen.Add(name);
+            List<string> seen = new();
+            foreach ((int bit, string? name) in new[] { (1, "up"), (2, "right"), (4, "down"), (8, "left") }) if ((_hatSeen[i] & bit) != 0) seen.Add(name);
             text.AppendLine($"  hat {i}: {(seen.Count > 0 ? string.Join(", ", seen) : "NOT SEEN")}");
         }
 
         text.AppendLine();
         text.AppendLine("WHAT HAPPENED, IN ORDER");
-        foreach (var line in _log) text.AppendLine("  " + line);
+        foreach (string line in _log) text.AppendLine("  " + line);
         return text.ToString().TrimEnd();
     }
 }

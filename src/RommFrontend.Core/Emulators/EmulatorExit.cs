@@ -1,46 +1,6 @@
-using System.Diagnostics;
-using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace RommFrontend.Core.Emulators;
-
-/// <summary>Keeps the last lines an emulator printed, so the player can be told why it stopped.</summary>
-public sealed class OutputTail
-{
-    private readonly object _gate = new();
-    private readonly Queue<string> _lines = new();
-    private const int Keep = 12;
-
-    private static readonly ConditionalWeakTable<Process, OutputTail> Tails = new();
-
-    /// <summary>Starts reading the process's output and error streams (they must be redirected) into a small ring.</summary>
-    public static void Attach(Process process)
-    {
-        var tail = new OutputTail();
-        Tails.Add(process, tail);
-        process.OutputDataReceived += (_, e) => tail.Add(e.Data);
-        process.ErrorDataReceived += (_, e) => tail.Add(e.Data);
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-    }
-
-    public static string Of(Process process) => Tails.TryGetValue(process, out var tail) ? tail.Text() : "";
-
-    internal void Add(string? line)
-    {
-        if (string.IsNullOrWhiteSpace(line)) return;
-        lock (_gate)
-        {
-            _lines.Enqueue(line.Trim());
-            while (_lines.Count > Keep) _lines.Dequeue();
-        }
-    }
-
-    internal string Text()
-    {
-        lock (_gate) return string.Join("\n", _lines);
-    }
-}
 
 /// <summary>Decides whether an emulator closing was a failure, and words the explanation shown to the player.</summary>
 public static class EmulatorExit
@@ -56,10 +16,10 @@ public static class EmulatorExit
     public static string? Describe(string emulator, int exitCode, TimeSpan ran, bool stoppedByPlayer, string output, string? reason = null)
     {
         if (stoppedByPlayer) return null;
-        var quick = ran < QuickExit;
+        bool quick = ran < QuickExit;
         if (exitCode == 0 && !quick) return null;
 
-        var sb = new StringBuilder();
+        StringBuilder sb = new();
         if (exitCode != 0)
         {
             sb.Append(quick ? $"{emulator} stopped with an error straight after starting" : $"{emulator} stopped with an error after {Duration(ran)}");
@@ -73,10 +33,10 @@ public static class EmulatorExit
 
         if (reason is not null) sb.Append("\n\n").Append(reason);
 
-        var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries).TakeLast(6).ToList();
+        List<string> lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries).TakeLast(6).ToList();
         if (lines.Count > 0)
         {
-            var text = string.Join("\n", lines);
+            string text = string.Join("\n", lines);
             if (text.Length > 900) text = text[^900..];
             sb.Append("\n\nIt said:\n").Append(text);
         }

@@ -1,5 +1,8 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Net;
+using System.Net.Sockets;
+using System.Text.RegularExpressions;
 using RommFrontend.Core.Emulators;
 using RommFrontend.Core.Storage;
 
@@ -61,11 +64,11 @@ public sealed class LinuxEmulatorTests : IDisposable
     [Fact]
     public void Xenia_on_linux_is_the_plain_canary_binary_that_keeps_its_data_beside_itself()
     {
-        var xenia = EmulatorCatalog.ById("xenia")!;
+        EmulatorDefinition xenia = EmulatorCatalog.ById("xenia")!;
         Assert.Equal("xenia_canary", xenia.ExeNameFor(EmulatorHost.Linux));
         Assert.Null(xenia.Linux!.AppImage);        // a bare binary in a tar.xz, not an AppImage
         Assert.Null(xenia.Linux.DataLinks);        // portable.txt keeps config and content in its own folder
-        var pattern = new System.Text.RegularExpressions.Regex(((GitHubAsset)xenia.Linux.Source).AssetPattern);
+        Regex pattern = new(((GitHubAsset)xenia.Linux.Source).AssetPattern);
         Assert.Matches(pattern, "xenia_canary_linux.tar_.xz");      // the names the releases really use
         Assert.Matches(pattern, "xenia_canary_linux.tar.xz");
         Assert.Matches(pattern, "xenia_canary_linux.tar.gz");
@@ -76,7 +79,7 @@ public sealed class LinuxEmulatorTests : IDisposable
     [Fact]
     public void Every_standalone_linux_build_is_an_unpacked_appimage_that_keeps_its_data_in_the_install()
     {
-        foreach (var e in EmulatorCatalog.Standalone.Where(e => e.Linux is not null && e.Id != "xenia"))
+        foreach (EmulatorDefinition? e in EmulatorCatalog.Standalone.Where(e => e.Linux is not null && e.Id != "xenia"))
         {
             Assert.Equal("AppRun", e.ExeNameFor(EmulatorHost.Linux));
             Assert.NotNull(e.Linux!.AppImage);
@@ -89,16 +92,16 @@ public sealed class LinuxEmulatorTests : IDisposable
     [LinuxFact]
     public void An_emulators_own_folders_are_linked_into_its_install_and_the_xdg_variables_point_at_them()
     {
-        var manager = Manager(EmulatorHost.Linux);
-        var install = Path.Combine(_root, "emulators", "azahar");
+        EmulatorManager manager = Manager(EmulatorHost.Linux);
+        string install = Path.Combine(_root, "emulators", "azahar");
         Directory.CreateDirectory(install);
-        var azahar = EmulatorCatalog.ById("azahar")!;
+        EmulatorDefinition azahar = EmulatorCatalog.ById("azahar")!;
 
         manager.PrepareLinuxData(azahar, install);
         manager.PrepareLinuxData(azahar, install);   // repeating is harmless
 
-        var configLink = new DirectoryInfo(Path.Combine(install, ".xdg", "config", "azahar-emu"));
-        var dataLink = new DirectoryInfo(Path.Combine(install, ".xdg", "data", "azahar-emu"));
+        DirectoryInfo configLink = new(Path.Combine(install, ".xdg", "config", "azahar-emu"));
+        DirectoryInfo dataLink = new(Path.Combine(install, ".xdg", "data", "azahar-emu"));
         Assert.Equal(Path.Combine(install, "user", "config"), Path.GetFullPath(configLink.LinkTarget!));
         Assert.Equal(Path.Combine(install, "user"), Path.GetFullPath(dataLink.LinkTarget!));
 
@@ -106,7 +109,7 @@ public sealed class LinuxEmulatorTests : IDisposable
         File.WriteAllText(Path.Combine(configLink.FullName, "qt-config.ini"), "x");
         Assert.True(File.Exists(Path.Combine(install, "user", "config", "qt-config.ini")));
 
-        var env = manager.LinuxEnvironment(azahar, install);
+        IReadOnlyDictionary<string, string> env = manager.LinuxEnvironment(azahar, install);
         Assert.Equal(Path.Combine(install, ".xdg", "config"), env["XDG_CONFIG_HOME"]);
         Assert.Equal(Path.Combine(install, ".xdg", "data"), env["XDG_DATA_HOME"]);
         Assert.Equal(Path.Combine(install, ".xdg", "home"), env["HOME"]);   // nothing is written to the player's own home folder
@@ -116,9 +119,9 @@ public sealed class LinuxEmulatorTests : IDisposable
     [LinuxFact]
     public void A_link_to_the_install_itself_does_not_confuse_finding_the_program()
     {
-        var manager = Manager(EmulatorHost.Linux);
-        var duck = EmulatorCatalog.ById("duckstation")!;
-        var install = manager.InstallDir(duck);
+        EmulatorManager manager = Manager(EmulatorHost.Linux);
+        EmulatorDefinition duck = EmulatorCatalog.ById("duckstation")!;
+        string install = manager.InstallDir(duck);
         Directory.CreateDirectory(Path.Combine(install, "usr", "bin"));
         File.WriteAllText(Path.Combine(install, "usr", "bin", "AppRun"), "");
 
@@ -130,12 +133,12 @@ public sealed class LinuxEmulatorTests : IDisposable
     [LinuxFact]
     public void Nested_names_and_windows_hosts_are_handled()
     {
-        var install = Path.Combine(_root, "emulators", "xemu");
+        string install = Path.Combine(_root, "emulators", "xemu");
         Directory.CreateDirectory(install);
         Manager(EmulatorHost.Linux).PrepareLinuxData(EmulatorCatalog.ById("xemu")!, install);
         Assert.NotNull(new DirectoryInfo(Path.Combine(install, ".xdg", "data", "xemu", "xemu")).LinkTarget);
 
-        var windowsInstall = Path.Combine(_root, "emulators", "win");
+        string windowsInstall = Path.Combine(_root, "emulators", "win");
         Directory.CreateDirectory(windowsInstall);
         Manager(EmulatorHost.Windows).PrepareLinuxData(EmulatorCatalog.ById("xemu")!, windowsInstall);
         Assert.False(Directory.Exists(Path.Combine(windowsInstall, ".xdg")));   // Windows is left alone
@@ -145,7 +148,7 @@ public sealed class LinuxEmulatorTests : IDisposable
     [Fact]
     public void Retroarch_on_linux_is_the_unpacked_appimage_and_windows_keeps_its_own()
     {
-        var ra = EmulatorCatalog.RetroArch;
+        EmulatorDefinition ra = EmulatorCatalog.RetroArch;
         Assert.Equal("AppRun", ra.ExeNameFor(EmulatorHost.Linux));
         Assert.Equal("RetroArch-Linux-x86_64.AppImage", ra.Linux!.AppImage);
         Assert.Equal("retroarch.exe", ra.ExeNameFor(EmulatorHost.Windows));
@@ -168,11 +171,11 @@ public sealed class LinuxEmulatorTests : IDisposable
     [Fact]
     public void An_install_is_recognised_by_the_program_and_a_dot_so_core()
     {
-        var linux = Manager(EmulatorHost.Linux);
-        var ra = EmulatorCatalog.RetroArch;
+        EmulatorManager linux = Manager(EmulatorHost.Linux);
+        EmulatorDefinition ra = EmulatorCatalog.RetroArch;
         Assert.False(linux.GetRequirement("nes")!.Installed);
 
-        var dir = linux.InstallDir(ra);
+        string dir = linux.InstallDir(ra);
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "AppRun"), "x");
         Assert.False(linux.GetRequirement("nes")!.Installed);                   // the program is there but not the NES core
@@ -187,6 +190,7 @@ public sealed class LinuxEmulatorTests : IDisposable
 
     // ------------------------------------------------------------------ the install itself
 
+    /// <summary>A small web server that serves one package file for the test.</summary>
     private sealed class PackageServer : IDisposable
     {
         private readonly HttpListener _listener = new();
@@ -194,9 +198,9 @@ public sealed class LinuxEmulatorTests : IDisposable
 
         public PackageServer(byte[] zip)
         {
-            var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+            TcpListener probe = new(IPAddress.Loopback, 0);
             probe.Start();
-            var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+            int port = ((IPEndPoint)probe.LocalEndpoint).Port;
             probe.Stop();
             Url = $"http://127.0.0.1:{port}/pkg.zip";
             _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
@@ -219,22 +223,28 @@ public sealed class LinuxEmulatorTests : IDisposable
 
     private static byte[] ZipOf(params (string path, string content)[] files)
     {
-        using var ms = new MemoryStream();
-        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
-            foreach (var (path, content) in files)
+        using (MemoryStream ms = new())
+        {
+            using (ZipArchive zip = new(ms, ZipArchiveMode.Create, leaveOpen: true))
             {
-                var entry = zip.CreateEntry(path);
-                using var w = new StreamWriter(entry.Open());
-                w.Write(content);
+                    foreach ((string? path, string? content) in files)
+                    {
+                        ZipArchiveEntry entry = zip.CreateEntry(path);
+                        using (StreamWriter w = new(entry.Open()))
+                        {
+                            w.Write(content);
+                        }
+                    }
             }
-        return ms.ToArray();
+            return ms.ToArray();
+        }
     }
 
     [LinuxFact]
     public async Task Installing_on_linux_unpacks_the_appimage_into_the_install_folder_and_keeps_its_portable_home()
     {
         // A stand-in AppImage: a script that, like a real one, unpacks itself into squashfs-root when asked to.
-        var Script = """
+        string Script = """
             #!/bin/sh
             if [ "$1" = "--appimage-extract" ]; then
               mkdir -p squashfs-root/usr/bin
@@ -243,25 +253,27 @@ public sealed class LinuxEmulatorTests : IDisposable
               ln -s usr/bin/fake squashfs-root/AppRun
             fi
             """.Replace("\r\n", "\n") + "\n";   // Windows line endings would break the shebang ("#!/bin/sh\r")
-        using var server = new PackageServer(ZipOf(("Fake-1/Fake.AppImage", Script), ("Fake-1/Fake.AppImage.home/.config/readme", "assets")));
-        var fake = new EmulatorDefinition
+        using (PackageServer server = new(ZipOf(("Fake-1/Fake.AppImage", Script), ("Fake-1/Fake.AppImage.home/.config/readme", "assets"))))
         {
-            Id = "fake", Name = "Fake", Source = new DirectUrl("http://unused.invalid/x.zip"), ExeName = "fake.exe", Platforms = ["nes"],
-            Linux = new LinuxBuild(new DirectUrl(server.Url), "AppRun", AppImage: "Fake.AppImage"),
-            BuildArguments = _ => "",
-        };
-        var manager = Manager(EmulatorHost.Linux);
-        await manager.InstallAsync(new EmulatorRequirement(fake, "nes", null, false), null, default);
+            EmulatorDefinition fake = new()
+            {
+                Id = "fake", Name = "Fake", Source = new DirectUrl("http://unused.invalid/x.zip"), ExeName = "fake.exe", Platforms = ["nes"],
+                Linux = new LinuxBuild(new DirectUrl(server.Url), "AppRun", AppImage: "Fake.AppImage"),
+                BuildArguments = _ => "",
+            };
+            EmulatorManager manager = Manager(EmulatorHost.Linux);
+            await manager.InstallAsync(new EmulatorRequirement(fake, "nes", null, false), null, default);
 
-        var exe = manager.FindExe(fake);
-        Assert.NotNull(exe);
-        var root = Path.GetDirectoryName(exe)!;
-        Assert.Equal(manager.InstallDir(fake), root);                                          // the program sits at the top of the install folder
-        Assert.False(File.Exists(Path.Combine(root, "Fake.AppImage")));                       // the image itself is gone once unpacked
-        Assert.False(Directory.Exists(Path.Combine(root, "squashfs-root")));
-        Assert.True(File.Exists(Path.Combine(root, "usr", "bin", "fake")));
-        Assert.NotNull(EmulatorManager.PortableHome(root));                                    // the portable home came too
-        Assert.True(File.Exists(Path.Combine(EmulatorManager.PortableHome(root)!, ".config", "readme")));
+            string? exe = manager.FindExe(fake);
+            Assert.NotNull(exe);
+            string root = Path.GetDirectoryName(exe)!;
+            Assert.Equal(manager.InstallDir(fake), root);                                          // the program sits at the top of the install folder
+            Assert.False(File.Exists(Path.Combine(root, "Fake.AppImage")));                       // the image itself is gone once unpacked
+            Assert.False(Directory.Exists(Path.Combine(root, "squashfs-root")));
+            Assert.True(File.Exists(Path.Combine(root, "usr", "bin", "fake")));
+            Assert.NotNull(EmulatorManager.PortableHome(root));                                    // the portable home came too
+            Assert.True(File.Exists(Path.Combine(EmulatorManager.PortableHome(root)!, ".config", "readme")));
+        }
     }
 
     // ------------------------------------------------------------------ starting it
@@ -280,12 +292,12 @@ public sealed class LinuxEmulatorTests : IDisposable
     [Fact]
     public void On_linux_retroarch_is_pointed_at_our_own_config_and_its_portable_home()
     {
-        var manager = Manager(EmulatorHost.Linux);
-        var ra = EmulatorCatalog.RetroArch;
-        var ctx = Context(EmulatorHost.Linux, Path.Combine(_root, "ra"));
-        var home = Path.Combine(ctx.InstallDir, "RetroArch-Linux-x86_64.AppImage.home");
+        EmulatorManager manager = Manager(EmulatorHost.Linux);
+        EmulatorDefinition ra = EmulatorCatalog.RetroArch;
+        LaunchContext ctx = Context(EmulatorHost.Linux, Path.Combine(_root, "ra"));
+        string home = Path.Combine(ctx.InstallDir, "RetroArch-Linux-x86_64.AppImage.home");
         Directory.CreateDirectory(home);
-        var psi = manager.BuildStartInfo(ra, ctx.ExePath, ctx);
+        ProcessStartInfo psi = manager.BuildStartInfo(ra, ctx.ExePath, ctx);
 
         Assert.StartsWith("--config ", psi.Arguments);
         Assert.Contains("retroarch.cfg", psi.Arguments);
@@ -299,25 +311,25 @@ public sealed class LinuxEmulatorTests : IDisposable
     [Fact]
     public void On_windows_retroarch_is_started_as_before()
     {
-        var manager = Manager(EmulatorHost.Windows);
-        var ctx = Context(EmulatorHost.Windows, Path.Combine(_root, "raw"));
-        var psi = manager.BuildStartInfo(EmulatorCatalog.RetroArch, ctx.ExePath, ctx);
+        EmulatorManager manager = Manager(EmulatorHost.Windows);
+        LaunchContext ctx = Context(EmulatorHost.Windows, Path.Combine(_root, "raw"));
+        ProcessStartInfo psi = manager.BuildStartInfo(EmulatorCatalog.RetroArch, ctx.ExePath, ctx);
 
         Assert.DoesNotContain("--config", psi.Arguments);
-        Assert.Equal(Environment.GetEnvironmentVariable("HOME"), psi.Environment.TryGetValue("HOME", out var h) ? h : null);   // untouched
+        Assert.Equal(Environment.GetEnvironmentVariable("HOME"), psi.Environment.TryGetValue("HOME", out string? h) ? h : null);   // untouched
         Assert.StartsWith("-L ", psi.Arguments);
     }
 
     [Fact]
     public void The_windows_only_audio_and_controller_drivers_are_left_alone_on_linux()
     {
-        var linuxDir = Path.Combine(_root, "cfg-linux");
-        var windowsDir = Path.Combine(_root, "cfg-windows");
+        string linuxDir = Path.Combine(_root, "cfg-linux");
+        string windowsDir = Path.Combine(_root, "cfg-windows");
         EmulatorCatalog.RetroArch.Configure!(Context(EmulatorHost.Linux, linuxDir));
         EmulatorCatalog.RetroArch.Configure!(Context(EmulatorHost.Windows, windowsDir));
 
-        var linux = File.ReadAllText(Path.Combine(linuxDir, "retroarch.cfg"));
-        var windows = File.ReadAllText(Path.Combine(windowsDir, "retroarch.cfg"));
+        string linux = File.ReadAllText(Path.Combine(linuxDir, "retroarch.cfg"));
+        string windows = File.ReadAllText(Path.Combine(windowsDir, "retroarch.cfg"));
 
         Assert.DoesNotContain("audio_driver", linux);
         Assert.DoesNotContain("input_joypad_driver", linux);
@@ -333,22 +345,24 @@ public sealed class LinuxEmulatorTests : IDisposable
     [Fact]
     public void Closing_a_game_that_has_already_exited_does_not_throw()
     {
-        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-            OperatingSystem.IsWindows() ? "cmd.exe" : "true", OperatingSystem.IsWindows() ? "/c exit" : "") { UseShellExecute = false })!;
-        p.WaitForExit();
-        ProcessControl.RequestClose(p);
+        using (Process p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            OperatingSystem.IsWindows() ? "cmd.exe" : "true", OperatingSystem.IsWindows() ? "/c exit" : "") { UseShellExecute = false })!)
+        {
+            p.WaitForExit();
+            ProcessControl.RequestClose(p);
+        }
     }
 
     [Fact]
     public void The_xenia_linux_package_format_unpacks_and_the_binary_is_found_inside_its_build_folder()
     {
         // a tar.xz laid out like the real package: build/bin/Linux/Release/xenia_canary plus a LICENSE at the top
-        var bytes = Convert.FromBase64String("/Td6WFoAAATm1rRGBMDOAYBQIQEWAAAAAAAAAMfueH3gJ/8Axl0AMR1JVmJ9t69PHZuwGHFsoFi2LAdwAC2u4ESh19hLuhkTc8Soc/4/SRj/CFuT729qBS/ZCzEaWP83UvDo18IlZmNSpu/stO89FJQNP2G8oiM1HbAI5Qx/XoMePDx0lvUQ39tBzjJe0pepfV2KIdOvRxf4RUnGfopa9nTgNkVHBkLyOrAekzMQWueW3jXU1MmEky3N2ZbA1a+Vs4/wMax+acyKfvFhxghUuYGujlZMd2aydhy4/YkcvPMxcUsT0eTRI6hCzckAAAAAdikbvcCVR3IAAeoBgFAAAAJdD8ixxGf7AgAAAAAEWVo=");
-        var dir = Path.Combine(Path.GetTempPath(), "romm-xenia-" + Guid.NewGuid().ToString("N"));
+        byte[] bytes = Convert.FromBase64String("/Td6WFoAAATm1rRGBMDOAYBQIQEWAAAAAAAAAMfueH3gJ/8Axl0AMR1JVmJ9t69PHZuwGHFsoFi2LAdwAC2u4ESh19hLuhkTc8Soc/4/SRj/CFuT729qBS/ZCzEaWP83UvDo18IlZmNSpu/stO89FJQNP2G8oiM1HbAI5Qx/XoMePDx0lvUQ39tBzjJe0pepfV2KIdOvRxf4RUnGfopa9nTgNkVHBkLyOrAekzMQWueW3jXU1MmEky3N2ZbA1a+Vs4/wMax+acyKfvFhxghUuYGujlZMd2aydhy4/YkcvPMxcUsT0eTRI6hCzckAAAAAdikbvcCVR3IAAeoBgFAAAAJdD8ixxGf7AgAAAAAEWVo=");
+        string dir = Path.Combine(Path.GetTempPath(), "romm-xenia-" + Guid.NewGuid().ToString("N"));
         try
         {
             Directory.CreateDirectory(dir);
-            var archive = Path.Combine(dir, "xenia_canary_linux.tar_.xz");
+            string archive = Path.Combine(dir, "xenia_canary_linux.tar_.xz");
             File.WriteAllBytes(archive, bytes);
             RommFrontend.Core.Storage.CacheService.ExtractArchive(archive, Path.Combine(dir, "x"));
             Assert.True(File.Exists(Path.Combine(dir, "x", "build", "bin", "Linux", "Release", "xenia_canary")));

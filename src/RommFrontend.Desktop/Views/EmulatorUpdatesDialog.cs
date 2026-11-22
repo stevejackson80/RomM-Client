@@ -17,8 +17,10 @@ namespace RommFrontend.Desktop.Views;
 /// </summary>
 public sealed class EmulatorUpdatesDialog : ContentControl, IInputHandler, IDisposable
 {
+    /// <summary>Which part of the emulator updates dialog is showing.</summary>
     private enum Mode { Choose, Running, Done }
 
+    /// <summary>One emulator update in the dialog, with the controls that show its progress.</summary>
     private sealed class Row
     {
         public required EmulatorUpdate Update { get; init; }
@@ -68,10 +70,10 @@ public sealed class EmulatorUpdatesDialog : ContentControl, IInputHandler, IDisp
     {
         _device = device;
         _onClose = onClose;
-        var list = new StackPanel();
-        foreach (var update in updates)
+        StackPanel list = new();
+        foreach (EmulatorUpdate update in updates)
         {
-            var row = BuildRow(update);
+            Row row = BuildRow(update);
             _rows.Add(row);
             list.Children.Add(row.Holder);
         }
@@ -84,7 +86,7 @@ public sealed class EmulatorUpdatesDialog : ContentControl, IInputHandler, IDisp
         _later.PointerMoved += (_, _) => { if (_mode == Mode.Choose && _index != _rows.Count + 1) { _index = _rows.Count + 1; Highlight(); } };
         _legend = new HintBar { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0), Children = { _go, _later } };
+        StackPanel buttons = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0), Children = { _go, _later } };
         _scroll = new ScrollViewer
         {
             Content = list, MaxHeight = 460, Margin = new Thickness(0, 4, 0, 0),
@@ -102,36 +104,36 @@ public sealed class EmulatorUpdatesDialog : ContentControl, IInputHandler, IDisp
 
     private Row BuildRow(EmulatorUpdate update)
     {
-        var tick = Icons.Make("check", 22, Brushes.Black, 3);
-        var box = new Border
+        Control tick = Icons.Make("check", 22, Brushes.Black, 3);
+        Border box = new()
         {
             Width = 30, Height = 30, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(2), BorderBrush = Palette.Muted,
             Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Center, Child = tick,
         };
-        var name = new TextBlock { Text = update.Name, FontSize = 24, Foreground = Palette.Fg, VerticalAlignment = VerticalAlignment.Center };
-        var detail = new TextBlock
+        TextBlock name = new() { Text = update.Name, FontSize = 24, Foreground = Palette.Fg, VerticalAlignment = VerticalAlignment.Center };
+        TextBlock detail = new()
         {
             Text = update.Detail, FontSize = 16, Foreground = Palette.Muted, VerticalAlignment = VerticalAlignment.Center, TextAlignment = Avalonia.Media.TextAlignment.Right,
             Margin = new Thickness(24, 0, 0, 0),
         };
-        var bar = new ProgressBar { Height = 10, Minimum = 0, Maximum = 1, IsIndeterminate = true, IsVisible = false, Foreground = Palette.Accent, Margin = new Thickness(0, 8, 0, 0) };
-        var status = new TextBlock { FontSize = 15, Foreground = Palette.Muted, IsVisible = false, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+        ProgressBar bar = new() { Height = 10, Minimum = 0, Maximum = 1, IsIndeterminate = true, IsVisible = false, Foreground = Palette.Accent, Margin = new Thickness(0, 8, 0, 0) };
+        TextBlock status = new() { FontSize = 15, Foreground = Palette.Muted, IsVisible = false, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
 
-        var top = new DockPanel();
+        DockPanel top = new();
         DockPanel.SetDock(box, Dock.Left);
         DockPanel.SetDock(detail, Dock.Right);
         top.Children.Add(box);
         top.Children.Add(detail);
         top.Children.Add(name);
 
-        var row = new Row { Update = update, Box = box, Tick = tick, Name = name, Detail = detail, Bar = bar, Status = status };
-        var holder = new Border
+        Row row = new() { Update = update, Box = box, Tick = tick, Name = name, Detail = detail, Bar = bar, Status = status };
+        Border holder = new Border
         {
             CornerRadius = new CornerRadius(10), Padding = new Thickness(18, 12), Margin = new Thickness(0, 3), Background = Brushes.Transparent,
             Child = new StackPanel { Children = { top, bar, status } },
         }.Hand();
         row.Holder = holder;
-        holder.PointerMoved += (_, _) => { var i = _rows.IndexOf(row); if (_mode == Mode.Choose && _index != i) { _index = i; Highlight(); } };
+        holder.PointerMoved += (_, _) => { int i = _rows.IndexOf(row); if (_mode == Mode.Choose && _index != i) { _index = i; Highlight(); } };
         holder.PointerReleased += (_, _) => { if (_mode == Mode.Choose) { _index = _rows.IndexOf(row); Toggle(row); } };
         return row;
     }
@@ -151,10 +153,10 @@ public sealed class EmulatorUpdatesDialog : ContentControl, IInputHandler, IDisp
 
     private void Highlight()
     {
-        for (var i = 0; i < _rows.Count; i++)
+        for (int i = 0; i < _rows.Count; i++)
         {
-            var row = _rows[i];
-            var on = _mode == Mode.Choose && i == _index;
+            Row row = _rows[i];
+            bool on = _mode == Mode.Choose && i == _index;
             row.Holder.Background = on ? Palette.Accent : Brushes.Transparent;
             row.Name.Foreground = on ? Brushes.Black : Palette.Fg;
             row.Detail.Foreground = on ? Brushes.Black : Palette.Muted;
@@ -163,7 +165,7 @@ public sealed class EmulatorUpdatesDialog : ContentControl, IInputHandler, IDisp
             row.Tick.IsVisible = row.On;
             ((Avalonia.Controls.Shapes.Path)row.Tick).Stroke = on ? Palette.Accent : Brushes.Black;
         }
-        var count = Selected.Count;
+        int count = Selected.Count;
         _go.Content = count == 0 ? "Update" : count == _rows.Count ? "Update all" : $"Update {count}";
         _go.IsEnabled = count > 0;
         DialogUi.Paint(_go, _index == _rows.Count ? Palette.Accent : Palette.PanelHi, _index == _rows.Count ? Brushes.Black : Palette.Fg);
@@ -185,8 +187,8 @@ public sealed class EmulatorUpdatesDialog : ContentControl, IInputHandler, IDisp
     public void BeginRunning()
     {
         _mode = Mode.Running;
-        var chosen = Selected;
-        foreach (var row in _rows)
+        IReadOnlyList<EmulatorUpdate> chosen = Selected;
+        foreach (Row row in _rows)
         {
             if (!row.On) { row.Holder.IsVisible = false; continue; }
             row.Box.IsVisible = false;
@@ -218,16 +220,16 @@ public sealed class EmulatorUpdatesDialog : ContentControl, IInputHandler, IDisp
     public void Finish(IReadOnlyList<UpdateOutcome> outcomes, bool stopped)
     {
         _mode = Mode.Done;
-        foreach (var row in _rows.Where(r => r.On))
+        foreach (Row? row in _rows.Where(r => r.On))
         {
             row.Bar.IsVisible = false;
-            var outcome = outcomes.FirstOrDefault(o => o.Update == row.Update);
+            UpdateOutcome? outcome = outcomes.FirstOrDefault(o => o.Update == row.Update);
             row.Failed = outcome?.Error is not null and not OperationCanceledException;
             row.Status.Text = outcome is null || outcome.Error is OperationCanceledException ? "Stopped" : outcome.Error is null ? "Updated" : "Couldn't update: " + outcome.Error.Message;
             row.Status.Foreground = row.Failed ? Palette.Hex("#F85149") : Palette.Muted;
         }
-        var done = outcomes.Count(o => o.Error is null);
-        var failed = outcomes.Count(o => o.Error is not null and not OperationCanceledException);
+        int done = outcomes.Count(o => o.Error is null);
+        int failed = outcomes.Count(o => o.Error is not null and not OperationCanceledException);
         _title.Text = failed == 0 && !stopped ? "Emulators updated" : stopped ? "Updating stopped" : "Some updates failed";
         _summary.Text = (done > 0 ? $"{done} updated. " : "") + (failed > 0 ? $"{failed} could not be updated; your existing version is still there. " : "") + (stopped ? "The rest were stopped." : "");
         RenderLegend();
@@ -236,7 +238,7 @@ public sealed class EmulatorUpdatesDialog : ContentControl, IInputHandler, IDisp
     /// <summary>Up and Down move the list a row at a time while no row is being chosen (while updating, and on the result), as a mouse wheel would.</summary>
     private void ScrollList(InputAction action)
     {
-        var by = action == InputAction.Up ? -86 : action == InputAction.Down ? 86 : 0;
+        int by = action == InputAction.Up ? -86 : action == InputAction.Down ? 86 : 0;
         if (by != 0) _scroll.Offset = new Vector(0, Math.Max(0, _scroll.Offset.Y + by));
     }
 
@@ -256,8 +258,8 @@ public sealed class EmulatorUpdatesDialog : ContentControl, IInputHandler, IDisp
                         else Pick(_index == _rows.Count);
                         break;
                     case InputAction.Options:
-                        var all = _rows.Any(r => !r.On);
-                        foreach (var r in _rows) r.On = all;
+                        bool all = _rows.Any(r => !r.On);
+                        foreach (Row r in _rows) r.On = all;
                         Highlight();
                         break;
                     case InputAction.Back: _choice.TrySetResult(false); break;

@@ -10,17 +10,6 @@ using RommFrontend.Desktop.Ui;
 
 namespace RommFrontend.Desktop.Views;
 
-/// <summary>Where a game is up to, as the "Playing" screen tells it.</summary>
-public enum PlayingStage { Starting, Playing, Closing }
-
-/// <summary>What the "Playing" screen shows about a game.</summary>
-/// <param name="Game">The game's title.</param>
-/// <param name="Emulator">What plays it ("RetroArch · Genesis Plus GX", "Dolphin").</param>
-/// <param name="Chips">Short facts shown as chips under the title (platform, emulator, resume).</param>
-/// <param name="TotalPlayed">"4h 20m", or "Not played".</param>
-/// <param name="LastPlayed">"Yesterday", "3 days ago", "Never".</param>
-public sealed record PlayingInfo(string Game, string Emulator, IReadOnlyList<string> Chips, string TotalPlayed, string LastPlayed);
-
 /// <summary>
 /// Fills the window while a game runs in its emulator (this window stays where it is, so it is already there, with the answer
 /// to "is it starting?", the moment the emulator closes): the game's cover, its name and what plays it, how long this session
@@ -55,7 +44,7 @@ public sealed class PlayingDialog : ContentControl, IInputHandler, IDisposable
         _onClose = onClose;
 
         // ---- the cover, with a ring that breathes while the game runs
-        var letter = new TextBlock
+        TextBlock letter = new()
         {
             Text = info.Game.Length > 0 ? char.ToUpperInvariant(info.Game[0]).ToString() : "?", FontSize = 56, FontWeight = FontWeight.SemiBold,
             Foreground = Palette.Accent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
@@ -72,14 +61,14 @@ public sealed class PlayingDialog : ContentControl, IInputHandler, IDisposable
         };
 
         _heading = new TextBlock { FontSize = 18, Foreground = Palette.Muted, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 2) };
-        var title = new TextBlock
+        TextBlock title = new()
         {
             Text = info.Game, FontSize = 38, FontWeight = FontWeight.SemiBold, Foreground = Palette.Fg, TextWrapping = TextWrapping.Wrap,
             TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 12),
         };
 
-        var chips = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 16) };
-        foreach (var chip in info.Chips.Where(c => c.Length > 0))
+        WrapPanel chips = new() { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 16) };
+        foreach (string? chip in info.Chips.Where(c => c.Length > 0))
             chips.Children.Add(new Border
             {
                 Background = Palette.PanelHi, CornerRadius = new CornerRadius(14), Padding = new Thickness(13, 4), Margin = new Thickness(4, 3),
@@ -88,43 +77,43 @@ public sealed class PlayingDialog : ContentControl, IInputHandler, IDisposable
 
         // ---- a row that shows something is happening: a bar while it starts or closes, lively bars while it plays
         _bars = Enumerable.Range(0, 5).Select(_ => new Border { Width = 5, Height = 8, CornerRadius = new CornerRadius(2), Background = Palette.Accent, VerticalAlignment = VerticalAlignment.Bottom }).ToArray();
-        var equalizer = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Height = 24, HorizontalAlignment = HorizontalAlignment.Center };
-        foreach (var b in _bars) equalizer.Children.Add(b);
+        StackPanel equalizer = new() { Orientation = Orientation.Horizontal, Spacing = 4, Height = 24, HorizontalAlignment = HorizontalAlignment.Center };
+        foreach (Border b in _bars) equalizer.Children.Add(b);
         _bar = new ProgressBar { Width = 240, Height = 6, IsIndeterminate = true, Foreground = Palette.Accent, HorizontalAlignment = HorizontalAlignment.Center };
-        var activity = new Grid { Height = 24, Margin = new Thickness(0, 0, 0, 18), Children = { _bar, equalizer } };
+        Grid activity = new() { Height = 24, Margin = new Thickness(0, 0, 0, 18), Children = { _bar, equalizer } };
 
         // ---- three tiles: this session, total, last time
         _session = new TextBlock { FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = Palette.Fg, HorizontalAlignment = HorizontalAlignment.Center };
-        var tiles = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 12, Margin = new Thickness(0, 0, 0, 22) };
+        StackPanel tiles = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 12, Margin = new Thickness(0, 0, 0, 22) };
         tiles.Children.Add(Tile(_session, "This session"));
         tiles.Children.Add(Tile(new TextBlock { Text = info.TotalPlayed, FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = Palette.Fg, HorizontalAlignment = HorizontalAlignment.Center }, "Total played"));
         tiles.Children.Add(Tile(new TextBlock { Text = info.LastPlayed, FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = Palette.Fg, HorizontalAlignment = HorizontalAlignment.Center }, "Last played"));
 
         // ---- the stages, which follow what is really happening
         _parts = [new StagePart(), new StagePart(), new StagePart()];
-        var stages = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 30 };
-        foreach (var p in _parts) stages.Children.Add(p.Panel);
+        StackPanel stages = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 30 };
+        foreach (StagePart p in _parts) stages.Children.Add(p.Panel);
 
-        var centre = new StackPanel { MaxWidth = 820, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var c in new Control[] { _ring, _heading, title, chips, activity, tiles, stages }) centre.Children.Add(c);
+        StackPanel centre = new() { MaxWidth = 820, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        foreach (Control c in new Control[] { _ring, _heading, title, chips, activity, tiles, stages }) centre.Children.Add(c);
 
         // ---- the bottom bar: how to close the game
         _stop = DialogUi.PlainButton("Stop game", stop);
         _stop.Margin = new Thickness(0);
-        var hint = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        StackPanel hint = new() { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         hint.Children.Add(Muted("To close the game from your controller, hold"));
         hint.Children.Add(HintBar.QuitButton(device, second: false));
         hint.Children.Add(Muted("and"));
         hint.Children.Add(HintBar.QuitButton(device, second: true));
         hint.Children.Add(Muted("together."));
-        var bottom = new DockPanel { LastChildFill = true };
+        DockPanel bottom = new() { LastChildFill = true };
         DockPanel.SetDock(_stop, Dock.Right);
         bottom.Children.Add(_stop);
         bottom.Children.Add(hint);
 
-        var root = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
+        Grid root = new() { RowDefinitions = new RowDefinitions("*,Auto") };
         root.Children.Add(centre);
-        var bar = new Border { Background = Palette.Panel, Padding = new Thickness(36, 16), Child = bottom };
+        Border bar = new() { Background = Palette.Panel, Padding = new Thickness(36, 16), Child = bottom };
         Grid.SetRow(bar, 1);
         root.Children.Add(bar);
         Content = new Border { Background = Palette.Bg, Child = root };
@@ -170,6 +159,7 @@ public sealed class PlayingDialog : ContentControl, IInputHandler, IDisposable
         }
     }
 
+    /// <summary>Whether a step of the playing dialog is waiting, in progress or finished.</summary>
     public enum StageState { Pending, Active, Done }
 
     // ------------------------------------------------------------------ state
@@ -224,10 +214,10 @@ public sealed class PlayingDialog : ContentControl, IInputHandler, IDisposable
     private void Refresh()
     {
         _heading.Text = Heading(Stage, _info.Emulator);
-        var line = StageLine(Stage, _info.Emulator, _detail, Played());
-        for (var i = 0; i < 3; i++) _parts[i].Show(line[i].State, line[i].Text);
+        IReadOnlyList<(StageState State, string Text)> line = StageLine(Stage, _info.Emulator, _detail, Played());
+        for (int i = 0; i < 3; i++) _parts[i].Show(line[i].State, line[i].Text);
         _bar.IsVisible = Stage != PlayingStage.Playing;     // a bar while something is starting or closing
-        foreach (var b in _bars) b.IsVisible = Stage == PlayingStage.Playing;   // lively bars while you play
+        foreach (Border b in _bars) b.IsVisible = Stage == PlayingStage.Playing;   // lively bars while you play
         _stop.IsVisible = Stage != PlayingStage.Closing;
         _session.Text = Elapsed() is { } t ? Clock(t) : "—";
     }
@@ -240,7 +230,7 @@ public sealed class PlayingDialog : ContentControl, IInputHandler, IDisposable
         if (Stage == PlayingStage.Playing)
         {
             _ring.Opacity = 0.65 + 0.35 * Math.Sin(_phase * 0.6);   // the ring breathes
-            for (var i = 0; i < _bars.Length; i++) _bars[i].Height = 12 + 10 * Math.Sin(_phase + i * 0.9);
+            for (int i = 0; i < _bars.Length; i++) _bars[i].Height = 12 + 10 * Math.Sin(_phase + i * 0.9);
         }
         else _ring.Opacity = 0.5;
         if (Elapsed() is { } t) _session.Text = Clock(t);

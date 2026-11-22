@@ -50,9 +50,9 @@ internal sealed class ControllerTestDialog : ContentControl, IInputHandler
         _reader = reader;
         _capture = new ControllerCapture(reader.Details);
         _now = clock ?? (() => _clock.Elapsed);
-        var d = reader.Details;
+        PadDetails d = reader.Details;
 
-        var stack = new StackPanel { Width = 1000 };
+        StackPanel stack = new() { Width = 1000 };
         stack.Children.Add(new TextBlock { Text = "Controller test", FontSize = 34, FontWeight = FontWeight.SemiBold, Foreground = Palette.Fg });
         stack.Children.Add(new TextBlock { Text = title, FontSize = 20, Foreground = Palette.Muted, Margin = new Thickness(0, 2, 0, 10), TextWrapping = TextWrapping.Wrap });
         stack.Children.Add(new TextBlock
@@ -77,10 +77,10 @@ internal sealed class ControllerTestDialog : ContentControl, IInputHandler
         if (d.IsGamepad)
         {
             stack.Children.Add(Heading("Gamepad controls (as the app sees them)"));
-            var wrap = new WrapPanel();
-            foreach (var control in PadControls.All)
+            WrapPanel wrap = new();
+            foreach (PadControl control in PadControls.All)
             {
-                wrap.Children.Add(Chip(control.Label(), out var chip, out _, _controlChips, control));
+                wrap.Children.Add(Chip(control.Label(), out Border? chip, out _, _controlChips, control));
                 if (d.Known is not null && _capture.AbsentPerDatabase(control)) { chip.Opacity = 0.35; _absent++; }
             }
             if (_absent > 0) stack.Children.Add(new TextBlock { Text = "Dimmed controls are not on this pad, according to the controller database (press them anyway if you can).", FontSize = 14, Foreground = Palette.Muted });
@@ -99,7 +99,7 @@ internal sealed class ControllerTestDialog : ContentControl, IInputHandler
         }
 
         stack.Children.Add(_hold);
-        var done = DialogUi.PlainButton("Done", Finish);
+        Button done = DialogUi.PlainButton("Done", Finish);
         done.HorizontalAlignment = HorizontalAlignment.Right;
         done.Margin = new Thickness(0, 6, 0, 0);
         stack.Children.Add(done);
@@ -129,12 +129,12 @@ internal sealed class ControllerTestDialog : ContentControl, IInputHandler
 
     private static WrapPanel RawRow(int count, string prefix, List<(Border, TextBlock)> into)
     {
-        var wrap = new WrapPanel();
+        WrapPanel wrap = new();
         if (count == 0) wrap.Children.Add(new TextBlock { Text = "none", FontSize = 16, Foreground = Palette.Muted });
-        for (var i = 0; i < count; i++)
+        for (int i = 0; i < count; i++)
         {
             // buttons never change their text; an axis shows its value and range, a hat where it points and where it has been
-            wrap.Children.Add(Chip(prefix + i, out var chip, out var label, width: prefix == "A" ? 262 : prefix == "H" ? 420 : 0));
+            wrap.Children.Add(Chip(prefix + i, out Border? chip, out TextBlock? label, width: prefix == "A" ? 262 : prefix == "H" ? 420 : 0));
             into.Add((chip, label));
         }
         return wrap;
@@ -143,40 +143,40 @@ internal sealed class ControllerTestDialog : ContentControl, IInputHandler
     /// <summary>Reads the joystick once and updates what is shown.</summary>
     internal void Poll()
     {
-        var look = _reader.Read();
-        var at = _now();
+        PadSnapshot look = _reader.Read();
+        TimeSpan at = _now();
         _capture.Update(look, at);
         _last = look;
 
-        foreach (var (control, chip) in _controlChips)
+        foreach ((PadControl control, Border? chip) in _controlChips)
             chip.Background = look.Controls.Contains(control) ? NowBrush : _capture.Seen(control) ? SeenBrush : Unseen;
 
-        for (var i = 0; i < _buttonChips.Count; i++)
+        for (int i = 0; i < _buttonChips.Count; i++)
             _buttonChips[i].Chip.Background = i < look.Buttons.Count && look.Buttons[i] ? NowBrush : _capture.ButtonSeen(i) ? SeenBrush : Unseen;
 
-        for (var i = 0; i < _axisChips.Count; i++)
+        for (int i = 0; i < _axisChips.Count; i++)
         {
-            var (min, max) = _capture.AxisRange(i);
-            var value = i < look.Axes.Count ? look.Axes[i] : (short)0;
+            (short min, short max) = _capture.AxisRange(i);
+            short value = i < look.Axes.Count ? look.Axes[i] : (short)0;
             _axisChips[i].Text.Text = $"A{i}  {value}   ({min} to {max})";
             _axisChips[i].Chip.Background = _capture.AxisMoved(i) ? SeenBrush : Unseen;
         }
 
-        for (var i = 0; i < _hatChips.Count; i++)
+        for (int i = 0; i < _hatChips.Count; i++)
         {
-            var now = i < look.Hats.Count ? look.Hats[i] : (byte)0;
+            byte now = i < look.Hats.Count ? look.Hats[i] : (byte)0;
             _hatChips[i].Text.Text = $"H{i}  {HatText(now)}  seen: {HatText((byte)_capture.HatMask(i))}";
             _hatChips[i].Chip.Background = now != 0 ? NowBrush : _capture.HatMask(i) != 0 ? SeenBrush : Unseen;
         }
 
-        var gamepad = _reader.Details.IsGamepad ? $"Controls {_capture.ExpectedSeen} of {_capture.ControlsExpected}  ·  " : "";
+        string gamepad = _reader.Details.IsGamepad ? $"Controls {_capture.ExpectedSeen} of {_capture.ControlsExpected}  ·  " : "";
         _progress.Text = $"{gamepad}Raw buttons {_capture.RawButtonsSeen} of {_buttonChips.Count}  ·  axes {_capture.RawAxesMoved} of {_axisChips.Count}" + (_hatChips.Count > 0 ? $"  ·  hats {_capture.HatsSeen} of {_hatChips.Count}" : "");
 
         // Holding any button for a few seconds finishes the test (the way out for someone with only a controller).
-        var held = look.Buttons.Any(b => b) || look.Controls.Count > 0 && look.Controls.Any(c => !c.IsAxis());
+        bool held = look.Buttons.Any(b => b) || look.Controls.Count > 0 && look.Controls.Any(c => !c.IsAxis());
         if (!held) { _holdSince = null; _hold.Text = ""; return; }
         _holdSince ??= at;
-        var left = HoldToFinish - (at - _holdSince.Value);
+        TimeSpan left = HoldToFinish - (at - _holdSince.Value);
         if (left <= TimeSpan.Zero) { Finish(); return; }
         _hold.Text = at - _holdSince.Value >= TimeSpan.FromSeconds(1) ? $"Keep holding to finish… {Math.Ceiling(left.TotalSeconds)}" : "";
     }

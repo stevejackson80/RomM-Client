@@ -8,9 +8,6 @@ using RommFrontend.Core.Input;
 
 namespace RommFrontend.Desktop.Ui;
 
-/// <summary>One footer entry: an action label and the button(s) that trigger it.</summary>
-public sealed record Hint(string Label, params Glyph[] Buttons);
-
 /// <summary>
 /// Footer legend showing the controls for whatever the player is using: coloured A/B/X/Y for Xbox,
 /// Cross/Circle/Square/Triangle for PlayStation, keycaps for keyboard.
@@ -21,13 +18,13 @@ public sealed class HintBar : ContentControl
 
     public void Render(IReadOnlyList<Hint> hints, InputSource device)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var hint in hints)
+        StackPanel row = new() { Orientation = Orientation.Horizontal };
+        foreach (Hint hint in hints)
         {
-            var item = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 30, 0) };
-            foreach (var glyph in hint.Buttons)
+            StackPanel item = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 30, 0) };
+            foreach (Glyph glyph in hint.Buttons)
             {
-                var visual = ButtonVisual(device, glyph);
+                Control visual = ButtonVisual(device, glyph);
                 visual.Margin = new Thickness(0, 0, 4, 0);
                 item.Children.Add(visual);
             }
@@ -63,7 +60,7 @@ public sealed class HintBar : ContentControl
     /// <summary>Button/label content such as "Play [Enter]" with the real glyph instead of text in brackets.</summary>
     public static StackPanel Caption(string text, Glyph glyph, InputSource device, string? icon = null, double fontSize = 22, IBrush? foreground = null, Control? iconControl = null)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        StackPanel row = new() { Orientation = Orientation.Horizontal };
         TextBlock Label(string s, Thickness margin) => new()
         {
             Text = s, FontSize = fontSize, Margin = margin, VerticalAlignment = VerticalAlignment.Center,
@@ -77,7 +74,7 @@ public sealed class HintBar : ContentControl
         }
         else if (icon != null) row.Children.Add(Label(icon, new Thickness(0, 0, 10, 0)));
         row.Children.Add(Label(text, new Thickness(0)));
-        var visual = ButtonVisual(device, glyph);
+        Control visual = ButtonVisual(device, glyph);
         visual.Margin = new Thickness(12, 0, 0, 0);
         visual.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(visual);
@@ -150,7 +147,7 @@ public sealed class HintBar : ContentControl
     /// <summary>Dark disc with a coloured symbol, like the face buttons on a PlayStation pad.</summary>
     private static Control PlayStation(Action<Canvas> draw)
     {
-        var canvas = new Canvas { Width = Size, Height = Size };
+        Canvas canvas = new() { Width = Size, Height = Size };
         draw(canvas);
         return new Grid
         {

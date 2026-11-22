@@ -24,34 +24,36 @@ public static class XboxDiscImage
         {
             if (Directory.Exists(path))
             {
-                var xex = Directory.EnumerateFiles(path, "default.xex", new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive, RecurseSubdirectories = false }).FirstOrDefault();
+                string? xex = Directory.EnumerateFiles(path, "default.xex", new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive, RecurseSubdirectories = false }).FirstOrDefault();
                 return xex is null ? null : TitleIdFromXex(File.ReadAllBytes(xex).AsSpan(0, (int)Math.Min(new FileInfo(xex).Length, 0x10000)));
             }
             if (!File.Exists(path)) return null;
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var magic = new byte[4];
-            if (Read(stream, 0, magic) == 4 && Encoding.ASCII.GetString(magic) == "XEX2")
-                return TitleIdFromXex(ReadAll(stream, 0, 0x10000));
-            return TitleIdFromImage(stream);
+            using (FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                byte[] magic = new byte[4];
+                if (Read(stream, 0, magic) == 4 && Encoding.ASCII.GetString(magic) == "XEX2")
+                    return TitleIdFromXex(ReadAll(stream, 0, 0x10000));
+                return TitleIdFromImage(stream);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException) { return null; }
     }
 
     private static uint? TitleIdFromImage(FileStream stream)
     {
-        foreach (var partition in PartitionOffsets)
+        foreach (long partition in PartitionOffsets)
         {
-            var descriptor = new byte[SectorSize];
+            byte[] descriptor = new byte[SectorSize];
             if (Read(stream, partition + 32L * SectorSize, descriptor) < descriptor.Length) continue;
             if (Encoding.ASCII.GetString(descriptor, 0, VolumeMagic.Length) != VolumeMagic) continue;
 
-            var rootSector = LittleEndian32(descriptor, 0x14);
-            var rootSize = LittleEndian32(descriptor, 0x18);
+            uint rootSector = LittleEndian32(descriptor, 0x14);
+            uint rootSize = LittleEndian32(descriptor, 0x18);
             if (rootSize == 0 || rootSize > 0x400000) return null;
-            var table = new byte[rootSize];
+            byte[] table = new byte[rootSize];
             if (Read(stream, partition + (long)rootSector * SectorSize, table) < table.Length) return null;
 
-            var (sector, size) = FindFile(table, "default.xex");
+            (uint sector, uint size) = FindFile(table, "default.xex");
             if (size == 0) return null;
             return TitleIdFromXex(ReadAll(stream, partition + (long)sector * SectorSize, Math.Min(size, 0x10000u)));
         }
@@ -61,21 +63,21 @@ public static class XboxDiscImage
     /// <summary>Finds a file in a directory table: a binary tree of entries (left, right, first sector, size, flags, name length, name).</summary>
     private static (uint Sector, uint Size) FindFile(byte[] table, string name)
     {
-        var pending = new Stack<int>();
-        var seen = new HashSet<int>();
+        Stack<int> pending = new();
+        HashSet<int> seen = new();
         pending.Push(0);
         while (pending.Count > 0)
         {
-            var offset = pending.Pop() * 4;
+            int offset = pending.Pop() * 4;
             if (offset < 0 || offset + 14 > table.Length || !seen.Add(offset)) continue;
-            var left = table[offset] | (table[offset + 1] << 8);
-            var right = table[offset + 2] | (table[offset + 3] << 8);
+            int left = table[offset] | (table[offset + 1] << 8);
+            int right = table[offset + 2] | (table[offset + 3] << 8);
             if (left == 0xFFFF && right == 0xFFFF) continue;   // the padding at the end of a table
-            var sector = LittleEndian32(table, offset + 4);
-            var size = LittleEndian32(table, offset + 8);
-            var nameLength = table[offset + 13];
+            uint sector = LittleEndian32(table, offset + 4);
+            uint size = LittleEndian32(table, offset + 8);
+            byte nameLength = table[offset + 13];
             if (offset + 14 + nameLength > table.Length) continue;
-            var entryName = Encoding.ASCII.GetString(table, offset + 14, nameLength);
+            string entryName = Encoding.ASCII.GetString(table, offset + 14, nameLength);
             if (entryName.Equals(name, StringComparison.OrdinalIgnoreCase)) return (sector, size);
             if (left != 0) pending.Push(left);
             if (right != 0) pending.Push(right);
@@ -87,14 +89,14 @@ public static class XboxDiscImage
     private static uint? TitleIdFromXex(ReadOnlySpan<byte> xex)
     {
         if (xex.Length < 0x18 || Encoding.ASCII.GetString(xex[..4]) != "XEX2") return null;
-        var count = BigEndian32(xex, 0x14);
+        uint count = BigEndian32(xex, 0x14);
         if (count > 0x100) return null;
-        for (var i = 0; i < count; i++)
+        for (int i = 0; i < count; i++)
         {
-            var at = 0x18 + i * 8;
+            int at = 0x18 + i * 8;
             if (at + 8 > xex.Length) return null;
             if (BigEndian32(xex, at) != ExecutionInfoKey) continue;
-            var info = (int)BigEndian32(xex, at + 4);
+            int info = (int)BigEndian32(xex, at + 4);
             return info >= 0 && info + 0x10 <= xex.Length ? BigEndian32(xex, info + 12) : null;
         }
         return null;
@@ -108,10 +110,10 @@ public static class XboxDiscImage
     {
         if (offset < 0 || offset >= s.Length) return 0;
         s.Seek(offset, SeekOrigin.Begin);
-        var total = 0;
+        int total = 0;
         while (total < buffer.Length)
         {
-            var n = s.Read(buffer, total, buffer.Length - total);
+            int n = s.Read(buffer, total, buffer.Length - total);
             if (n <= 0) break;
             total += n;
         }
@@ -120,8 +122,8 @@ public static class XboxDiscImage
 
     private static byte[] ReadAll(Stream s, long offset, long length)
     {
-        var buffer = new byte[Math.Max(0, Math.Min(length, Math.Max(0, s.Length - offset)))];
-        var read = Read(s, offset, buffer);
+        byte[] buffer = new byte[Math.Max(0, Math.Min(length, Math.Max(0, s.Length - offset)))];
+        int read = Read(s, offset, buffer);
         return read == buffer.Length ? buffer : buffer[..read];
     }
 }

@@ -14,10 +14,10 @@ public sealed class ReportMapper(TimeProvider clock)
 
     public Result Map(ErrorReport? body)
     {
-        var errors = new Errors();
+        Errors errors = new();
         if (body is null) return errors.Missing();
 
-        var report = Start(ReportKind.Error, body.Client, errors);
+        Report report = Start(ReportKind.Error, body.Client, errors);
         report.Title = errors.Required("title", body.Title, ReportLimits.Title);
         report.Message = errors.Required("message", body.Message, ReportLimits.Message) ?? "";
         report.Details = ReportText.Tail(body.Details, ReportLimits.Details);
@@ -29,10 +29,10 @@ public sealed class ReportMapper(TimeProvider clock)
 
     public Result Map(FeedbackReport? body)
     {
-        var errors = new Errors();
+        Errors errors = new();
         if (body is null) return errors.Missing();
 
-        var report = Start(ReportKind.Feedback, body.Client, errors);
+        Report report = Start(ReportKind.Feedback, body.Client, errors);
         report.Message = errors.Required("message", body.Message, ReportLimits.Message) ?? "";
         if (body.Rating is { } rating)
         {
@@ -45,10 +45,10 @@ public sealed class ReportMapper(TimeProvider clock)
 
     public Result Map(IssueReport? body)
     {
-        var errors = new Errors();
+        Errors errors = new();
         if (body is null) return errors.Missing();
 
-        var report = Start(ReportKind.Issue, body.Client, errors);
+        Report report = Start(ReportKind.Issue, body.Client, errors);
         report.Title = errors.Required("title", body.Title, ReportLimits.Title);
         report.Message = errors.Required("description", body.Description, ReportLimits.Description) ?? "";
         report.Steps = errors.Optional("stepsToReproduce", body.StepsToReproduce, ReportLimits.Steps);
@@ -77,19 +77,20 @@ public sealed class ReportMapper(TimeProvider clock)
         };
     }
 
+    /// <summary>The problems found in one report, kept by field name so they can be returned together.</summary>
     private sealed class Errors
     {
         private readonly Dictionary<string, List<string>> _errors = new();
 
         public void Add(string field, string message)
         {
-            if (!_errors.TryGetValue(field, out var list)) _errors[field] = list = [];
+            if (!_errors.TryGetValue(field, out List<string>? list)) _errors[field] = list = [];
             list.Add(message);
         }
 
         public string? Required(string field, string? value, int max)
         {
-            var text = ReportText.Clean(value);
+            string? text = ReportText.Clean(value);
             if (text is null) { Add(field, "This is needed."); return null; }
             if (text.Length > max) { Add(field, $"This is too long (at most {max} characters)."); return null; }
             return text;
@@ -97,14 +98,14 @@ public sealed class ReportMapper(TimeProvider clock)
 
         public string? Optional(string field, string? value, int max)
         {
-            var text = ReportText.Clean(value);
+            string? text = ReportText.Clean(value);
             if (text is not null && text.Length > max) { Add(field, $"This is too long (at most {max} characters)."); return null; }
             return text;
         }
 
         public string? Contact(string? value)
         {
-            var text = Optional("contact", value, ReportLimits.Contact);
+            string? text = Optional("contact", value, ReportLimits.Contact);
             if (text is not null && !ReportText.LooksLikeEmail(text)) { Add("contact", "That doesn't look like an email address."); return null; }
             return text;
         }

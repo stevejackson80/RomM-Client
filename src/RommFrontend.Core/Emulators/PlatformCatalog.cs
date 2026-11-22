@@ -43,7 +43,7 @@ public static class PlatformCatalog
         ["commodore-64c"] = "c64", ["commmodore-128"] = "c128", ["commodore-64"] = "c64", ["commodore-128"] = "c128",
     };
 
-    public static string Canonical(string slug) => Aliases.TryGetValue(slug, out var c) ? c : slug.ToLowerInvariant();
+    public static string Canonical(string slug) => Aliases.TryGetValue(slug, out string? c) ? c : slug.ToLowerInvariant();
 
     /// <summary>
     /// Canonical platform key -> the libretro cores that can play it (without extension), the one used unless the player
@@ -106,7 +106,7 @@ public static class PlatformCatalog
         RetroArchCoreOptions.ToDictionary(kv => kv.Key, kv => kv.Value[0]);
 
     /// <summary>The core a platform uses unless another is chosen, or null when RetroArch doesn't play it.</summary>
-    public static string? DefaultCore(string platformSlug) => RetroArchCores.TryGetValue(Canonical(platformSlug), out var c) ? c : null;
+    public static string? DefaultCore(string platformSlug) => RetroArchCores.TryGetValue(Canonical(platformSlug), out string? c) ? c : null;
 
     /// <summary>
     /// Platforms whose default core was changed to the one RomM's web player uses, and the core that was the default before. That core
@@ -123,7 +123,7 @@ public static class PlatformCatalog
     /// The core whose saves and resume points live in the platform's original (unnamed) folders and under the plain "retroarch" name on
     /// the server: the former default where it was changed, otherwise the default. Null when RetroArch doesn't play the platform.
     /// </summary>
-    public static string? LegacyCore(string platformSlug) => FormerDefaults.TryGetValue(Canonical(platformSlug), out var c) ? c : DefaultCore(platformSlug);
+    public static string? LegacyCore(string platformSlug) => FormerDefaults.TryGetValue(Canonical(platformSlug), out string? c) ? c : DefaultCore(platformSlug);
 
     private static readonly Dictionary<string, string> CoreNames = new()
     {
@@ -152,5 +152,5 @@ public static class PlatformCatalog
     };
 
     /// <summary>What a core is called to the player ("Genesis Plus GX"); an unknown core is shown by its file name.</summary>
-    public static string CoreLabel(string core) => CoreNames.TryGetValue(core, out var n) ? n : core.Replace("_libretro", "");
+    public static string CoreLabel(string core) => CoreNames.TryGetValue(core, out string? n) ? n : core.Replace("_libretro", "");
 }

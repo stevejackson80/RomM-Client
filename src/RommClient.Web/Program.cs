@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using RommClient.Web.Components;
 using RommClient.Web.Services;
 
-var builder = WebApplication.CreateBuilder(args);
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 
 builder.Services.AddRazorComponents();
@@ -18,7 +18,7 @@ builder.Services.AddHttpClient<IReportsClient, ReportsClient>(http =>
     http.Timeout = TimeSpan.FromSeconds(15);
 });
 
-var trustForwarded = builder.Configuration.GetValue<bool>("Web:TrustForwardedHeaders");
+bool trustForwarded = builder.Configuration.GetValue<bool>("Web:TrustForwardedHeaders");
 
 // Behind a reverse proxy the visitor's address is in X-Forwarded-For (used to limit the feedback form). Only trusted when asked.
 if (trustForwarded)
@@ -31,7 +31,7 @@ if (trustForwarded)
     });
 }
 
-var app = builder.Build();
+WebApplication app = builder.Build();
 
 if (trustForwarded) app.UseForwardedHeaders();
 

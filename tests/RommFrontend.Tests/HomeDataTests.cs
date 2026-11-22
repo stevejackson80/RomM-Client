@@ -4,6 +4,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for home data.</summary>
 public sealed class HomeDataTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-home-" + Guid.NewGuid().ToString("N"));
@@ -25,7 +26,7 @@ public sealed class HomeDataTests : IDisposable
     [Fact]
     public async Task Sync_brings_in_the_servers_totals_suggestions_and_collections_and_keeps_them_offline()
     {
-        var snap = await SyncAsync();
+        LibrarySnapshot snap = await SyncAsync();
 
         Assert.Equal(6, snap.Stats!.Roms);
         Assert.Equal(123456789L, snap.Stats.TotalFilesizeBytes);
@@ -33,7 +34,7 @@ public sealed class HomeDataTests : IDisposable
         Assert.Contains(snap.Collections, c => c.Kind == CollectionKind.Mine && c.Name == "Favourites");
         Assert.Contains(snap.Collections, c => c.Kind == CollectionKind.Genre && c.Name == "Platform");
 
-        var reloaded = new LibraryService(_paths).LoadCached()!;
+        LibrarySnapshot reloaded = new LibraryService(_paths).LoadCached()!;
         Assert.Equal(6, reloaded.Stats!.Roms);
         Assert.Equal(snap.Collections.Count, reloaded.Collections.Count);
         Assert.Equal(3, reloaded.Recommendations.Count);
@@ -45,7 +46,7 @@ public sealed class HomeDataTests : IDisposable
         // The server's totals (SAVES = 2, STATES = 1 in the fake) cover everyone; this user has one save and no states.
         _server.Saves.Add(new FakeRommServer.StoredAsset { Id = 1, RomId = 1, FileName = "a.srm", Slot = "autosave", Emulator = "retroarch-x", Bytes = [1], Updated = DateTime.UtcNow });
 
-        var snap = await SyncAsync();
+        LibrarySnapshot snap = await SyncAsync();
 
         Assert.Equal(1, snap.Stats!.Saves);
         Assert.Equal(0, snap.Stats.States);
@@ -56,7 +57,7 @@ public sealed class HomeDataTests : IDisposable
     public async Task The_counts_can_be_refreshed_alone_after_a_game_uploaded_progress()
     {
         _server.Saves.Add(new FakeRommServer.StoredAsset { Id = 1, RomId = 1, FileName = "a.srm", Slot = "autosave", Emulator = "retroarch-x", Bytes = [1], Updated = DateTime.UtcNow });
-        var lib = new LibraryService(_paths);
+        LibraryService lib = new(_paths);
         await lib.SyncAsync(_client, null, default);
         Assert.Equal(1, lib.Current!.Stats!.Saves);
 
@@ -73,7 +74,7 @@ public sealed class HomeDataTests : IDisposable
     public async Task When_the_users_own_lists_cannot_be_read_no_count_is_shown_rather_than_the_servers()
     {
         _server.StatsUnavailable = true;   // saves and states answer 403 as well
-        var lib = new LibraryService(_paths);
+        LibraryService lib = new(_paths);
         await lib.SyncAsync(_client, null, default);
         lib.Current!.Stats = new RommStats { Saves = 99, States = 99 };
 
@@ -85,7 +86,7 @@ public sealed class HomeDataTests : IDisposable
     [Fact]
     public async Task Collections_keep_their_kind_even_though_the_server_does_not_say_which_list_they_came_from()
     {
-        var snap = await SyncAsync();
+        LibrarySnapshot snap = await SyncAsync();
         Assert.Equal(CollectionKind.Franchise, snap.Collections.Single(c => c.Name == "Sonic").Kind);
         Assert.Equal("franchise:Sonic", snap.Collections.Single(c => c.Name == "Sonic").Key);
     }
@@ -93,8 +94,8 @@ public sealed class HomeDataTests : IDisposable
     [Fact]
     public async Task Sections_follow_the_web_clients_order_and_hide_empty_ones()
     {
-        var snap = await SyncAsync();
-        var sections = LibraryViews.Sections(snap);
+        LibrarySnapshot snap = await SyncAsync();
+        IReadOnlyList<CollectionSection> sections = LibraryViews.Sections(snap);
 
         Assert.Equal(["My collections", "Genres", "Franchises"], sections.Select(s => s.Heading));   // no smart, company, mode or series
         Assert.DoesNotContain(sections.SelectMany(s => s.Collections), c => c.Name == "Nothing here");   // none of its games are in this library
@@ -103,21 +104,21 @@ public sealed class HomeDataTests : IDisposable
     [Fact]
     public async Task A_collections_games_are_the_ones_the_library_shows_each_once_and_in_name_order()
     {
-        var snap = await SyncAsync();
+        LibrarySnapshot snap = await SyncAsync();
 
-        var favourites = LibraryViews.Roms(snap, snap.Collections.Single(c => c.Name == "Favourites"));
+        IReadOnlyList<RommRom> favourites = LibraryViews.Roms(snap, snap.Collections.Single(c => c.Name == "Favourites"));
         Assert.Equal(["Multi Disc", "Single"], favourites.Select(r => r.Title));                 // 999 is not in this library
 
         // Chakan has two files on the server (a save file and the game); the library folds them into one entry.
-        var platform = LibraryViews.Roms(snap, snap.Collections.Single(c => c.Name == "Platform"));
+        IReadOnlyList<RommRom> platform = LibraryViews.Roms(snap, snap.Collections.Single(c => c.Name == "Platform"));
         Assert.Single(platform, r => r.Title == "Chakan");
     }
 
     [Fact]
     public async Task Recently_added_lists_the_newest_games_first()
     {
-        var snap = await SyncAsync();
-        var recent = LibraryViews.RecentlyAdded(snap, 3);
+        LibrarySnapshot snap = await SyncAsync();
+        IReadOnlyList<RommRom> recent = LibraryViews.RecentlyAdded(snap, 3);
         Assert.Equal(3, recent.Count);
         Assert.True(recent[0].CreatedAt >= recent[1].CreatedAt && recent[1].CreatedAt >= recent[2].CreatedAt);
         Assert.Equal("Chakan", recent[0].Title);                                                 // added on the 9th
@@ -126,8 +127,8 @@ public sealed class HomeDataTests : IDisposable
     [Fact]
     public async Task Recommended_skips_games_this_library_doesnt_have_and_explains_why()
     {
-        var snap = await SyncAsync();
-        var picks = LibraryViews.Recommended(snap, 10);
+        LibrarySnapshot snap = await SyncAsync();
+        IReadOnlyList<(RommRom Rom, RommRecommendation Recommendation)> picks = LibraryViews.Recommended(snap, 10);
 
         Assert.Equal([11, 12], picks.Select(p => p.Rom.Id));                                    // 999 is not here; the rest are best first
         Assert.Equal("Because of Multi Disc", picks[0].Recommendation.Why);
@@ -137,11 +138,11 @@ public sealed class HomeDataTests : IDisposable
     [Fact]
     public async Task A_collection_list_that_half_failed_never_replaces_a_good_one()
     {
-        var snap = await SyncAsync();
-        var before = snap.Collections.Count;
+        LibrarySnapshot snap = await SyncAsync();
+        int before = snap.Collections.Count;
 
         _server.FranchisesUnavailable = true;
-        var lib = new LibraryService(_paths);
+        LibraryService lib = new(_paths);
         lib.LoadCached();
         await lib.RefreshHomeDataAsync(_client, default);
 
@@ -154,15 +155,15 @@ public sealed class HomeDataTests : IDisposable
     {
         // (A sync starts from a fresh library, so there is no earlier list to fall back on: all or nothing used to lose every collection.)
         _server.FranchisesUnavailable = true;
-        var notes = new List<string>();
-        var lib = new LibraryService(_paths) { Notes = notes.Add };
+        List<string> notes = new();
+        LibraryService lib = new(_paths) { Notes = notes.Add };
 
-        var snap = await lib.SyncAsync(_client, null, default);
+        LibrarySnapshot snap = await lib.SyncAsync(_client, null, default);
 
         Assert.Contains(snap.Collections, c => c.Kind == CollectionKind.Mine && c.Name == "Favourites");   // the player's own are not lost
         Assert.Contains(snap.Collections, c => c.Kind == CollectionKind.Genre && c.Name == "Platform");
         Assert.DoesNotContain(snap.Collections, c => c.Kind == CollectionKind.Franchise);                  // the one that failed has nothing to keep
-        var note = Assert.Single(notes);
+        string note = Assert.Single(notes);
         Assert.Contains("franchise", note);
         Assert.Contains("500", note);
         Assert.Equal(snap.Collections.Count, new LibraryService(_paths).LoadCached()!.Collections.Count);    // and it is saved
@@ -171,12 +172,12 @@ public sealed class HomeDataTests : IDisposable
     [Fact]
     public async Task A_kind_that_fails_in_a_later_sync_keeps_what_the_library_had_for_it_while_the_rest_are_refreshed()
     {
-        var lib = new LibraryService(_paths);
-        var first = await lib.SyncAsync(_client, null, default);
+        LibraryService lib = new(_paths);
+        LibrarySnapshot first = await lib.SyncAsync(_client, null, default);
         Assert.Contains(first.Collections, c => c.Name == "Sonic");
 
         _server.FranchisesUnavailable = true;
-        var second = await lib.SyncAsync(_client, null, default);
+        LibrarySnapshot second = await lib.SyncAsync(_client, null, default);
 
         Assert.Contains(second.Collections, c => c.Name == "Sonic");                                       // carried over from the earlier sync
         Assert.Contains(second.Collections, c => c.Name == "Favourites");
@@ -187,10 +188,10 @@ public sealed class HomeDataTests : IDisposable
     public async Task A_kind_the_app_cannot_read_is_treated_like_one_that_failed_and_does_not_fail_the_sync()
     {
         _server.MalformedFranchises = true;                                                                // answers with something that is not a list
-        var notes = new List<string>();
-        var lib = new LibraryService(_paths) { Notes = notes.Add };
+        List<string> notes = new();
+        LibraryService lib = new(_paths) { Notes = notes.Add };
 
-        var snap = await lib.SyncAsync(_client, null, default);
+        LibrarySnapshot snap = await lib.SyncAsync(_client, null, default);
 
         Assert.Contains(snap.Collections, c => c.Name == "Favourites");
         Assert.Contains(notes, n => n.Contains("franchise"));
@@ -201,10 +202,10 @@ public sealed class HomeDataTests : IDisposable
     {
         // As on a real RomM: without collections.read in the sign-in every collections request is answered 403, and the page stayed empty.
         _server.CollectionsNeedScope = true;
-        var notes = new List<string>();
-        var lib = new LibraryService(_paths) { Notes = notes.Add };
+        List<string> notes = new();
+        LibraryService lib = new(_paths) { Notes = notes.Add };
 
-        var snap = await lib.SyncAsync(_client, null, default);
+        LibrarySnapshot snap = await lib.SyncAsync(_client, null, default);
 
         Assert.Contains(snap.Collections, c => c.Kind == CollectionKind.Mine && c.Name == "Favourites");
         Assert.Contains(snap.Collections, c => c.Kind == CollectionKind.Franchise && c.Name == "Sonic");
@@ -215,9 +216,9 @@ public sealed class HomeDataTests : IDisposable
     public async Task A_server_that_does_not_know_the_collections_permission_still_signs_in_and_syncs()
     {
         _server.RejectCollectionsScope = true;
-        var lib = new LibraryService(_paths);
+        LibraryService lib = new(_paths);
 
-        var snap = await lib.SyncAsync(_client, null, default);
+        LibrarySnapshot snap = await lib.SyncAsync(_client, null, default);
 
         Assert.NotEmpty(snap.Roms);                                                       // signed in after asking again without it
         Assert.Contains(snap.Collections, c => c.Name == "Favourites");
@@ -228,10 +229,10 @@ public sealed class HomeDataTests : IDisposable
     {
         _server.CollectionsNeedScope = true;
         _server.RejectCollectionsScope = true;                                            // it needs the permission but will not give it: the worst case
-        var notes = new List<string>();
-        var lib = new LibraryService(_paths) { Notes = notes.Add };
+        List<string> notes = new();
+        LibraryService lib = new(_paths) { Notes = notes.Add };
 
-        var snap = await lib.SyncAsync(_client, null, default);
+        LibrarySnapshot snap = await lib.SyncAsync(_client, null, default);
 
         Assert.NotEmpty(snap.Roms);
         Assert.Empty(snap.Collections);
@@ -244,7 +245,7 @@ public sealed class HomeDataTests : IDisposable
     {
         _server.CollectionsNeedScope = true;
         _server.RejectCollectionsScope = true;                                            // every collections request is answered 403
-        var snap = await new LibraryService(_paths).SyncAsync(_client, null, default);
+        LibrarySnapshot snap = await new LibraryService(_paths).SyncAsync(_client, null, default);
 
         Assert.Empty(snap.Collections);
         Assert.Contains("403", snap.CollectionsProblem);
@@ -256,12 +257,12 @@ public sealed class HomeDataTests : IDisposable
     public async Task One_kind_that_fails_is_named_and_a_healthy_sync_has_no_problem()
     {
         _server.FranchisesUnavailable = true;
-        var partial = await new LibraryService(_paths).SyncAsync(_client, null, default);
+        LibrarySnapshot partial = await new LibraryService(_paths).SyncAsync(_client, null, default);
         Assert.Contains("franchise", partial.CollectionsProblem);
         Assert.NotEmpty(partial.Collections);                                              // the rest are still shown
 
         _server.FranchisesUnavailable = false;
-        var healthy = await new LibraryService(_paths).SyncAsync(_client, null, default);
+        LibrarySnapshot healthy = await new LibraryService(_paths).SyncAsync(_client, null, default);
         Assert.Null(healthy.CollectionsProblem);
     }
 
@@ -269,7 +270,7 @@ public sealed class HomeDataTests : IDisposable
     public async Task A_server_without_these_endpoints_still_syncs_the_library()
     {
         _server.StatsUnavailable = true;
-        var snap = await SyncAsync();
+        LibrarySnapshot snap = await SyncAsync();
         Assert.NotEmpty(snap.Roms);
     }
 

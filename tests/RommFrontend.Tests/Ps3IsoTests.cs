@@ -3,6 +3,7 @@ using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for PS3 ISO.</summary>
 public sealed class Ps3IsoTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "romm-iso-" + Guid.NewGuid().ToString("N"));
@@ -13,9 +14,9 @@ public sealed class Ps3IsoTests : IDisposable
     /// <summary>A real PARAM.SFO holding one entry, TITLE_ID.</summary>
     private static byte[] Sfo(string titleId)
     {
-        var keys = Encoding.ASCII.GetBytes("TITLE_ID\0");
-        var value = Encoding.ASCII.GetBytes(titleId + "\0");
-        var data = new byte[36 + keys.Length + value.Length];
+        byte[] keys = Encoding.ASCII.GetBytes("TITLE_ID\0");
+        byte[] value = Encoding.ASCII.GetBytes(titleId + "\0");
+        byte[] data = new byte[36 + keys.Length + value.Length];
         Encoding.ASCII.GetBytes("\0PSF").CopyTo(data, 0);
         BitConverter.GetBytes(0x101).CopyTo(data, 4);
         BitConverter.GetBytes(36u).CopyTo(data, 8);                          // key table
@@ -33,8 +34,8 @@ public sealed class Ps3IsoTests : IDisposable
 
     private static byte[] Record(byte[] id, bool dir, uint lba, uint length)
     {
-        var size = 33 + id.Length + (id.Length % 2 == 0 ? 1 : 0);
-        var r = new byte[size];
+        int size = 33 + id.Length + (id.Length % 2 == 0 ? 1 : 0);
+        byte[] r = new byte[size];
         r[0] = (byte)size;
         BitConverter.GetBytes(lba).CopyTo(r, 2);
         BitConverter.GetBytes(length).CopyTo(r, 10);
@@ -50,22 +51,22 @@ public sealed class Ps3IsoTests : IDisposable
     private string MakeIso(string titleId, string name = "game.iso")
     {
         const int S = 2048;
-        var sfo = Sfo(titleId);
-        var image = new byte[23 * S];
+        byte[] sfo = Sfo(titleId);
+        byte[] image = new byte[23 * S];
 
-        var pvd = 16 * S;
+        int pvd = 16 * S;
         image[pvd] = 1;
         Encoding.ASCII.GetBytes("CD001").CopyTo(image, pvd + 1);
         Record(new byte[] { 0 }, true, 20, S).CopyTo(image, pvd + 156);
 
-        var self = Record(new byte[] { 0 }, true, 20, S);
+        byte[] self = Record(new byte[] { 0 }, true, 20, S);
         self.CopyTo(image, 20 * S);                                           // "." then PS3_GAME
         Record("PS3_GAME", true, 21, S).CopyTo(image, 20 * S + self.Length);
         Record(new byte[] { 0 }, true, 21, S).CopyTo(image, 21 * S);
         Record("PARAM.SFO;1", false, 22, (uint)sfo.Length).CopyTo(image, 21 * S + self.Length);
         sfo.CopyTo(image, 22 * S);
 
-        var path = Path.Combine(_dir, name);
+        string path = Path.Combine(_dir, name);
         File.WriteAllBytes(path, image);
         return path;
     }
@@ -77,7 +78,7 @@ public sealed class Ps3IsoTests : IDisposable
     [Fact]
     public void A_file_that_is_not_an_iso_has_no_title_id()
     {
-        var path = Path.Combine(_dir, "junk.iso");
+        string path = Path.Combine(_dir, "junk.iso");
         File.WriteAllBytes(path, new byte[40000]);
         Assert.Null(Rpcs3Games.TitleId(path));
     }

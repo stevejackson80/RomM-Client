@@ -24,48 +24,50 @@ public static class Pcsx2Setup
     /// </summary>
     public static async Task EnsureBaseConfigAsync(string exePath, string installDir, CancellationToken ct, TimeSpan? timeout = null, IReadOnlyDictionary<string, string>? environment = null)
     {
-        var ini = IniPath(installDir);
+        string ini = IniPath(installDir);
         if (HasCurrentVersion(ini)) return;
 
         if (File.Exists(ini)) File.Move(ini, ini + ".partial-backup", overwrite: true);
         if (!File.Exists(exePath)) return;
 
-        var psi = new ProcessStartInfo(exePath) { WorkingDirectory = installDir, UseShellExecute = false, CreateNoWindow = true };
-        if (environment is not null) foreach (var (key, value) in environment) psi.Environment[key] = value;
-        using var process = Process.Start(psi);
-        if (process is null) return;
-        try
+        ProcessStartInfo psi = new(exePath) { WorkingDirectory = installDir, UseShellExecute = false, CreateNoWindow = true };
+        if (environment is not null) foreach ((string? key, string? value) in environment) psi.Environment[key] = value;
+        using (Process? process = Process.Start(psi))
         {
-            var until = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(30));
-            long lastSize = -1;
-            var stableSince = DateTime.UtcNow;
-            while (DateTime.UtcNow < until && !process.HasExited)
+            if (process is null) return;
+            try
             {
-                await Task.Delay(200, ct);
-                if (!HasCurrentVersion(ini)) continue;
-                var size = new FileInfo(ini).Length;
-                if (size != lastSize) { lastSize = size; stableSince = DateTime.UtcNow; }          // still being written
-                else if (DateTime.UtcNow - stableSince > TimeSpan.FromMilliseconds(600)) break;    // complete
+                DateTime until = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(30));
+                long lastSize = -1;
+                DateTime stableSince = DateTime.UtcNow;
+                while (DateTime.UtcNow < until && !process.HasExited)
+                {
+                    await Task.Delay(200, ct);
+                    if (!HasCurrentVersion(ini)) continue;
+                    long size = new FileInfo(ini).Length;
+                    if (size != lastSize) { lastSize = size; stableSince = DateTime.UtcNow; }          // still being written
+                    else if (DateTime.UtcNow - stableSince > TimeSpan.FromMilliseconds(600)) break;    // complete
+                }
             }
-        }
-        finally
-        {
-            try { if (!process.HasExited) { process.Kill(entireProcessTree: true); await process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5)); } }
-            catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or System.ComponentModel.Win32Exception) { }
+            finally
+            {
+                try { if (!process.HasExited) { process.Kill(entireProcessTree: true); await process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5)); } }
+                catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or System.ComponentModel.Win32Exception) { }
+            }
         }
     }
 
     /// <summary>Applies the app's settings on top of PCSX2's own file.</summary>
     public static void Patch(LaunchContext ctx)
     {
-        var ini = new IniFile(IniPath(ctx.InstallDir));
+        IniFile ini = new(IniPath(ctx.InstallDir));
         // If PCSX2 couldn't be run to write its defaults, a version line still stops the "reset settings?" box.
         if (ini.Get("UI", "SettingsVersion") is null) ini.Set("UI", "SettingsVersion", "1");
 
         ini.Set("UI", "SetupWizardIncomplete", "false");
         ini.Set("UI", "StartFullscreen", "true");
-        var bios = Path.Combine(ctx.InstallDir, "bios");
-        var main = Directory.Exists(bios)
+        string bios = Path.Combine(ctx.InstallDir, "bios");
+        string? main = Directory.Exists(bios)
             ? Directory.EnumerateFiles(bios, "*.bin").OrderByDescending(f => new FileInfo(f).Length).FirstOrDefault()
             : null;
         if (main != null) ini.Set("Filenames", "BIOS", Path.GetFileName(main));
@@ -78,29 +80,5 @@ public static class Pcsx2Setup
         Pcsx2Controls.Apply(ini);
         DuckStationControls.ApplyChoices(ini, ctx, "ps2");   // and anything the player set up for their pad
         ini.Save();
-    }
-}
-
-/// <summary>
-/// PCSX2 binds only keyboard keys by default. This adds the first two gamepads (Xbox, DualShock, DualSense...) through SDL
-/// beside them, using the same names as DuckStation, since both read pads the same way.
-/// </summary>
-public static class Pcsx2Controls
-{
-    private const string Section = "Pad1";
-    private const int PadsBound = 2;
-
-    public static void Apply(IniFile ini)
-    {
-        foreach (var (control, sdl) in DuckStationControls.PadMap)
-        {
-            if (ini.HasValue(Section, control, "SDL-")) continue;   // already added, or the player's own gamepad setup
-            for (var pad = 0; pad < PadsBound; pad++)
-            {
-                var value = $"SDL-{pad}/{sdl}";
-                if (ini.Get(Section, control) is null && pad == 0) ini.Set(Section, control, value);
-                else ini.Append(Section, control, value);
-            }
-        }
     }
 }

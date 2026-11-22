@@ -7,14 +7,17 @@ using RommFrontend.Core.Api;
 using RommFrontend.Core.Input;
 using RommFrontend.Desktop.Services;
 using RommFrontend.Desktop.Views;
+using RommFrontend.Core.Storage;
+using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for play.</summary>
 public sealed class PlayTests
 {
     private static MainWindow Open()
     {
-        var window = new MainWindow(Fixture.Services, new SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
+        MainWindow window = new(Fixture.Services, new SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(0);
         Settle();
@@ -23,7 +26,7 @@ public sealed class PlayTests
 
     private static void Settle()
     {
-        for (var i = 0; i < 4; i++)
+        for (int i = 0; i < 4; i++)
         {
             Dispatcher.UIThread.RunJobs();
             Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -49,8 +52,8 @@ public sealed class PlayTests
     [Fact]
     public void While_a_game_runs_the_window_stays_where_it_is_and_the_music_stops() => Headless.Run(() =>
     {
-        var w = Open();
-        var before = w.WindowState;
+        MainWindow w = Open();
+        WindowState before = w.WindowState;
         w.SetGameRunning(true);
         Assert.Equal(before, w.WindowState);          // not minimised: the dialog below says what is happening
 
@@ -64,11 +67,11 @@ public sealed class PlayTests
     [Fact]
     public void The_playing_screen_shows_the_game_what_plays_it_and_its_history() => Headless.Run(() =>
     {
-        var w = Open();
-        var playing = w.BeginPlaying(Info(), () => { });
+        MainWindow w = Open();
+        PlayingDialog playing = w.BeginPlaying(Info(), () => { });
         Settle();
         Assert.True(w.HasDialogOpen);
-        var texts = Texts(w);
+        List<string> texts = Texts(w);
         Assert.Contains("Road Rash II", texts);
         Assert.Contains("Sega Genesis", texts);                                     // the chips
         Assert.Contains("RetroArch \u00b7 Genesis Plus GX", texts);
@@ -86,10 +89,10 @@ public sealed class PlayTests
     [Fact]
     public void The_stage_line_follows_the_game_from_starting_to_playing_to_saving() => Headless.Run(() =>
     {
-        var w = Open();
-        var playing = w.BeginPlaying(Info(), () => { });
+        MainWindow w = Open();
+        PlayingDialog playing = w.BeginPlaying(Info(), () => { });
         Settle();
-        var starting = Texts(w);
+        List<string> starting = Texts(w);
         Assert.Contains("Starting RetroArch \u00b7 Genesis Plus GX\u2026", starting);   // the heading and the first stage
         Assert.Contains("Saving progress", starting);
         Assert.Contains("\u2014", starting);                                        // no session time yet
@@ -97,7 +100,7 @@ public sealed class PlayTests
 
         playing.Set(PlayingStage.Playing);
         Settle();
-        var running = Texts(w);
+        List<string> running = Texts(w);
         Assert.Contains("Now playing in RetroArch \u00b7 Genesis Plus GX", running);
         Assert.Contains("RetroArch \u00b7 Genesis Plus GX started", running);
         Assert.Contains("Playing", running);
@@ -109,7 +112,7 @@ public sealed class PlayTests
         playing.Set(PlayingStage.Closing);
         playing.SetDetail("Sending your progress to the server\u2026");
         Settle();
-        var closing = Texts(w);
+        List<string> closing = Texts(w);
         Assert.Contains("Game closed", closing);
         Assert.Contains("RetroArch \u00b7 Genesis Plus GX closed", closing);
         Assert.Contains(closing, t => t.StartsWith("Played "));
@@ -129,10 +132,10 @@ public sealed class PlayTests
         Assert.Equal("12:34", PlayingDialog.Clock(new TimeSpan(0, 12, 34)));
         Assert.Equal("1:02:03", PlayingDialog.Clock(new TimeSpan(1, 2, 3)));
 
-        var line = PlayingDialog.StageLine(PlayingStage.Playing, "Dolphin", "", "");
+        IReadOnlyList<(PlayingDialog.StageState State, string Text)> line = PlayingDialog.StageLine(PlayingStage.Playing, "Dolphin", "", "");
         Assert.Equal([PlayingDialog.StageState.Done, PlayingDialog.StageState.Active, PlayingDialog.StageState.Pending], line.Select(l => l.State));
         Assert.Equal(["Dolphin started", "Playing", "Saving progress"], line.Select(l => l.Text));
-        var saving = PlayingDialog.StageLine(PlayingStage.Closing, "Dolphin", "", "12 min");
+        IReadOnlyList<(PlayingDialog.StageState State, string Text)> saving = PlayingDialog.StageLine(PlayingStage.Closing, "Dolphin", "", "12 min");
         Assert.Equal([PlayingDialog.StageState.Done, PlayingDialog.StageState.Done, PlayingDialog.StageState.Active], saving.Select(l => l.State));
         Assert.Equal("Played 12 min", saving[1].Text);
         Assert.Equal("Saving progress\u2026", saving[2].Text);                       // until something more specific is said
@@ -144,20 +147,20 @@ public sealed class PlayTests
     [Fact]
     public void The_two_buttons_that_close_a_game_are_drawn_as_the_pads_buttons_not_as_keycaps_with_their_names() => Headless.Run(() =>
     {
-        foreach (var device in new[] { InputSource.KeyboardMouse, InputSource.Xbox, InputSource.PlayStation, InputSource.Nintendo })
+        foreach (InputSource device in new[] { InputSource.KeyboardMouse, InputSource.Xbox, InputSource.PlayStation, InputSource.Nintendo })
         {
-            var first = RommFrontend.Desktop.Ui.HintBar.QuitButton(device, second: false);
-            var second = RommFrontend.Desktop.Ui.HintBar.QuitButton(device, second: true);
+            Control first = RommFrontend.Desktop.Ui.HintBar.QuitButton(device, second: false);
+            Control second = RommFrontend.Desktop.Ui.HintBar.QuitButton(device, second: true);
             Assert.NotNull(first);
             Assert.NotNull(second);
             Assert.NotSame(first, second);
         }
 
-        var w = Open();
+        MainWindow w = Open();
         w.SetDevice(InputSource.Xbox);
-        var playing = w.BeginPlaying(Info(), () => { });
+        PlayingDialog playing = w.BeginPlaying(Info(), () => { });
         Settle();
-        var texts = Texts(w);
+        List<string> texts = Texts(w);
         Assert.Contains("To close the game from your controller, hold", texts);
         Assert.DoesNotContain("Back", texts);      // no keycap saying "Back" or "Start": the buttons are pictures
         Assert.DoesNotContain("Start", texts);
@@ -167,13 +170,13 @@ public sealed class PlayTests
     [Fact]
     public void The_playing_screen_fills_the_window_and_swallows_every_input_and_its_button_stops_the_game() => Headless.Run(() =>
     {
-        var w = Open();
-        var stopped = 0;
-        var playing = w.BeginPlaying(Info(), () => stopped++);
+        MainWindow w = Open();
+        int stopped = 0;
+        PlayingDialog playing = w.BeginPlaying(Info(), () => stopped++);
         Settle();
         Assert.True(playing.Bounds.Width >= w.Bounds.Width - 2 && playing.Bounds.Height >= w.Bounds.Height - 2, "the screen covers the whole window");
 
-        foreach (var action in new[] { InputAction.Accept, InputAction.Back, InputAction.Down, InputAction.Menu })
+        foreach (InputAction action in new[] { InputAction.Accept, InputAction.Back, InputAction.Down, InputAction.Menu })
         {
             w.OnAction(action);
             Settle();
@@ -181,7 +184,7 @@ public sealed class PlayTests
         Assert.True(w.HasDialogOpen);                 // the game has the controller: nothing here closed or changed
         Assert.Equal(0, stopped);
 
-        var button = w.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Stop game"));
+        Button button = w.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Stop game"));
         button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(1, stopped);
         playing.Dispose();
@@ -190,11 +193,11 @@ public sealed class PlayTests
     [Fact]
     public void A_playstation_controller_is_told_its_own_button_names() => Headless.Run(() =>
     {
-        var w = Open();
+        MainWindow w = Open();
         w.SetDevice(InputSource.PlayStation);
-        var playing = w.BeginPlaying(Info(), () => { });
+        PlayingDialog playing = w.BeginPlaying(Info(), () => { });
         Settle();
-        var texts = Texts(w);
+        List<string> texts = Texts(w);
         Assert.Contains("SHARE", texts);        // drawn as the pad's Share and Options buttons
         Assert.Contains("OPTIONS", texts);
         Assert.DoesNotContain("Start", texts);
@@ -204,10 +207,10 @@ public sealed class PlayTests
     [Fact]
     public void A_cover_replaces_the_letter_tile_when_it_arrives() => Headless.Run(() =>
     {
-        var w = Open();
-        var playing = w.BeginPlaying(Info(), () => { });
+        MainWindow w = Open();
+        PlayingDialog playing = w.BeginPlaying(Info(), () => { });
         Settle();
-        var image = w.GetVisualDescendants().OfType<PlayingDialog>().Single().GetVisualDescendants().OfType<Avalonia.Controls.Image>().Single();
+        Image image = w.GetVisualDescendants().OfType<PlayingDialog>().Single().GetVisualDescendants().OfType<Avalonia.Controls.Image>().Single();
         Assert.False(image.IsVisible);
 
         playing.SetCover(new Avalonia.Media.Imaging.WriteableBitmap(new PixelSize(4, 4), new Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul));
@@ -222,13 +225,13 @@ public sealed class PlayTests
     [Fact]
     public void Starting_a_game_asks_before_installing_its_emulator_and_closing_the_question_changes_nothing() => Headless.Run(() =>
     {
-        var w = Open();
-        var history = Fixture.Services.History.Recent(100).Count;
+        MainWindow w = Open();
+        int history = Fixture.Services.History.Recent(100).Count;
 
-        var play = w.PlayAsync(Rom101);
+        Task play = w.PlayAsync(Rom101);
         Settle();
         Assert.True(w.HasDialogOpen);
-        var texts = Texts(w);
+        List<string> texts = Texts(w);
         Assert.Contains("Emulator required", texts);      // Genesis needs RetroArch, which isn't installed in the test setup (on either system)
         Assert.Contains("Install", texts);
 
@@ -243,19 +246,19 @@ public sealed class PlayTests
     [Fact]
     public void The_first_game_on_a_platform_with_the_emulators_own_controls_says_so_once() => Headless.Run(() =>
     {
-        var w = Open();
-        var settings = Fixture.Services.Settings;
-        var genesis = Fixture.Services.Library.Current!.Platforms.First(p => p.Slug == "genesis");
-        var req = Fixture.Services.Emulators.GetRequirement("genesis")!;
+        MainWindow w = Open();
+        AppSettings settings = Fixture.Services.Settings;
+        RommPlatform genesis = Fixture.Services.Library.Current!.Platforms.First(p => p.Slug == "genesis");
+        EmulatorRequirement req = Fixture.Services.Emulators.GetRequirement("genesis")!;
         try
         {
             settings.ControllerModes.Clear();
             settings.ControllerHintShown.Clear();
 
-            var first = w.Play.TellAboutControlsAsync(genesis, req);
+            Task first = w.Play.TellAboutControlsAsync(genesis, req);
             Settle();
             Assert.True(w.HasDialogOpen);
-            var texts = Texts(w);
+            List<string> texts = Texts(w);
             Assert.Contains("Controls", texts);
             Assert.Contains(texts, t => t.Contains("own controller settings") && t.Contains("choose Custom"));
             w.OnAction(InputAction.Accept);
@@ -263,14 +266,14 @@ public sealed class PlayTests
             Assert.True(first.IsCompleted);
             Assert.True(settings.ControllerHintSeen("genesis"));
 
-            var again = w.Play.TellAboutControlsAsync(genesis, req);                  // the second game: nothing to say
+            Task again = w.Play.TellAboutControlsAsync(genesis, req);                  // the second game: nothing to say
             Settle();
             Assert.True(again.IsCompleted);
             Assert.False(w.HasDialogOpen);
 
             settings.ControllerHintShown.Clear();
             settings.SetControllerMode("genesis", RommFrontend.Core.Controllers.ControllerMode.Custom);
-            var custom = w.Play.TellAboutControlsAsync(genesis, req);                  // Custom: the app sets the pad up, so no note
+            Task custom = w.Play.TellAboutControlsAsync(genesis, req);                  // Custom: the app sets the pad up, so no note
             Settle();
             Assert.True(custom.IsCompleted);
             Assert.False(w.HasDialogOpen);
@@ -280,21 +283,21 @@ public sealed class PlayTests
     [Fact]
     public void Every_emulator_says_it_is_using_its_own_controls_the_first_time_a_platform_is_played() => Headless.Run(() =>
     {
-        var w = Open();
-        var settings = Fixture.Services.Settings;
-        var checkedPlatforms = new List<string>();
+        MainWindow w = Open();
+        AppSettings settings = Fixture.Services.Settings;
+        List<string> checkedPlatforms = new();
         try
         {
             settings.ControllerModes.Clear();
             settings.ControllerHintShown.Clear();
-            var platforms = RommFrontend.Core.Emulators.EmulatorCatalog.All.SelectMany(e => e.Platforms).Distinct().OrderBy(p => p).ToList();
-            foreach (var slug in platforms)
+            List<string> platforms = RommFrontend.Core.Emulators.EmulatorCatalog.All.SelectMany(e => e.Platforms).Distinct().OrderBy(p => p).ToList();
+            foreach (string? slug in platforms)
             {
-                var req = Fixture.Services.Emulators.GetRequirement(slug);
+                EmulatorRequirement? req = Fixture.Services.Emulators.GetRequirement(slug);
                 if (req is null) continue;                                   // no emulator for it on this system (Linux has fewer)
-                var platform = new RommPlatform { Id = 5000 + checkedPlatforms.Count, Slug = slug, Name = "Platform " + slug };
+                RommPlatform platform = new() { Id = 5000 + checkedPlatforms.Count, Slug = slug, Name = "Platform " + slug };
 
-                var first = w.Play.TellAboutControlsAsync(platform, req);
+                Task first = w.Play.TellAboutControlsAsync(platform, req);
                 Settle();
                 Assert.True(w.HasDialogOpen, $"{slug} ({req.Emulator.Name}): no note on the first game");
                 Assert.Contains(Texts(w), t => t.Contains("Platform " + slug + " games are using " + req.Emulator.Name + "'s own controller settings"));
@@ -302,7 +305,7 @@ public sealed class PlayTests
                 Settle();
                 Assert.True(first.IsCompleted);
 
-                var again = w.Play.TellAboutControlsAsync(platform, req);    // the second game on it: nothing to say
+                Task again = w.Play.TellAboutControlsAsync(platform, req);    // the second game on it: nothing to say
                 Settle();
                 Assert.True(again.IsCompleted);
                 Assert.False(w.HasDialogOpen, $"{slug}: the note came up twice");
@@ -310,7 +313,7 @@ public sealed class PlayTests
             }
             // Every platform RetroArch plays, and every standalone emulator, was covered.
             Assert.All(RommFrontend.Core.Emulators.PlatformCatalog.RetroArchCoreOptions.Keys, k => Assert.Contains(k, checkedPlatforms));
-            var emulatorsSeen = checkedPlatforms.Select(s => Fixture.Services.Emulators.GetRequirement(s)!.Emulator.Id).Distinct().ToList();
+            List<string> emulatorsSeen = checkedPlatforms.Select(s => Fixture.Services.Emulators.GetRequirement(s)!.Emulator.Id).Distinct().ToList();
             Assert.Contains("retroarch", emulatorsSeen);
             Assert.True(emulatorsSeen.Count >= 2);
         }
@@ -328,9 +331,9 @@ public sealed class PlayTests
     [Fact]
     public void A_game_whose_platform_is_missing_from_the_library_explains_that() => Headless.Run(() =>
     {
-        var w = Open();
-        var orphan = new RommRom { Id = 9999, Name = "Orphan", PlatformId = 4242 };
-        var play = w.PlayAsync(orphan);
+        MainWindow w = Open();
+        RommRom orphan = new() { Id = 9999, Name = "Orphan", PlatformId = 4242 };
+        Task play = w.PlayAsync(orphan);
         Settle();
         Assert.Contains("Unknown platform", Texts(w));
         w.OnAction(InputAction.Accept);
@@ -341,7 +344,7 @@ public sealed class PlayTests
     [Fact]
     public void Enter_on_a_game_starts_it() => Headless.Run(() =>
     {
-        var w = Open();
+        MainWindow w = Open();
         w.ShowTab(1);
         Settle();
         w.OnAction(InputAction.Accept);       // open the first platform

@@ -29,7 +29,7 @@
     </div>
 
     <div class="makers" id="makers">
-        @foreach (var maker in Makers)
+        @foreach (Maker maker in Makers)
         {
             <section class="maker" data-maker>
                 <h2>@maker.Name <small>@maker.Systems.Length @(maker.Systems.Length == 1 ? "system" : "systems")</small></h2>
@@ -37,7 +37,7 @@
                     <table class="req-table">
                         <thead><tr><th>System</th><th>Played with</th><th>Add to RomM</th><th>Limits</th><th>Resume</th></tr></thead>
                         <tbody>
-                            @foreach (var s in maker.Systems)
+                            @foreach (Sys s in maker.Systems)
                             {
                                 <tr data-row data-need="@s.NeedKey" data-format="@(s.Format ? "1" : "0")" data-find="@s.Find(maker.Name)">
                                     <td>@s.Name</td>

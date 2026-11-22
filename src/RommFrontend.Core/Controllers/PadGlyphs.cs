@@ -31,7 +31,7 @@ public static class PadGlyphs
     /// <summary>The name of the control as printed on a pad of this style ("A", "Circle", "ZL"...), or its general name when it is the same everywhere.</summary>
     public static string Name(InputSource style, PadControl control)
     {
-        var style3 = style == InputSource.KeyboardMouse ? InputSource.Xbox : style;
+        InputSource style3 = style == InputSource.KeyboardMouse ? InputSource.Xbox : style;
         return control switch
         {
             PadControl.South => style3 switch { InputSource.PlayStation => "Cross", InputSource.Nintendo => "B", _ => "A" },

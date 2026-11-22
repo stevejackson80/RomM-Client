@@ -12,22 +12,22 @@ internal sealed class GameDataMenu(AppServices services, MainWindow ui)
     {
         if (!services.Cache.IsRomCached(rom)) return ([], "");
         if (services.Emulators.GetRequirement(rom.PlatformSlug ?? "", rom.Id) is not { } req) return ([], "");
-        var romPath = await services.Cache.EnsureRomAsync(rom, null, CancellationToken.None);   // already downloaded: nothing is fetched
+        string romPath = await services.Cache.EnsureRomAsync(rom, null, CancellationToken.None);   // already downloaded: nothing is fetched
         return (services.Emulators.SaveItemsFor(req, romPath, rom.Id, rom.FsNameNoExt).Where(i => i.Exists).ToList(), romPath);
     }
 
     public async Task<bool> RemoveLocalSaveAsync(RommRom rom)
     {
-        var (items, romPath) = await LocalSavesAsync(rom);
+        (List<SaveItem>? items, string? romPath) = await LocalSavesAsync(rom);
         if (items.Count == 0 || services.Emulators.GetRequirement(rom.PlatformSlug ?? "", rom.Id) is not { } req) return false;
 
-        var serverHint = services.Client is null ? "" : "\n\nYour RomM server's copy is not touched, so you will be offered it again the next time you play.";
-        var go = await ui.ChoiceAsync("Delete local save?",
+        string serverHint = services.Client is null ? "" : "\n\nYour RomM server's copy is not touched, so you will be offered it again the next time you play.";
+        int go = await ui.ChoiceAsync("Delete local save?",
             $"This removes {rom.Title}'s saved progress from this computer, for the emulator it is set to use. A backup is kept." + serverHint,
             1, ["Delete", "Cancel"]);
         if (go != 0) return false;
 
-        foreach (var item in items)
+        foreach (SaveItem item in items)
             services.Saves.DiscardLocal(rom.Id, new SaveStatus(item, SaveSyncService.Describe(item), null, SaveAction.None));
         services.Emulators.ClearEmulatorSaves(req, romPath, rom.Id);   // the emulator's own folders too
         return true;
@@ -36,7 +36,7 @@ internal sealed class GameDataMenu(AppServices services, MainWindow ui)
     public async Task<bool> RemoveGameAsync(RommRom rom)
     {
         if (!services.Cache.IsRomCached(rom)) return false;
-        var go = await ui.ChoiceAsync("Remove the downloaded game?",
+        int go = await ui.ChoiceAsync("Remove the downloaded game?",
             $"This deletes {rom.Title} from this computer to free space. It stays on your RomM server and downloads again when you play it.\n\n" +
             "Saved progress on this computer is kept.",
             1, ["Remove", "Cancel"]);

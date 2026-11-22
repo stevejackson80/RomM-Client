@@ -8,24 +8,13 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using RommFrontend.Core;
+using RommFrontend.Core.Api;
 using RommFrontend.Core.Input;
 using RommFrontend.Core.Library;
 using RommFrontend.Desktop.Input;
 using RommFrontend.Desktop.Ui;
 
 namespace RommFrontend.Desktop.Views;
-
-/// <summary>One line of the Collections page: a section heading or a collection.</summary>
-public sealed class CollectionRow
-{
-    public string? Heading { get; init; }
-    public RommCollection? Collection { get; init; }
-    public int Count { get; init; }
-
-    public bool IsHeading => Heading != null;
-    public string Name => Collection?.Name ?? "";
-    public string CountText => Count == 1 ? "1 game" : $"{Count} games";
-}
 
 /// <summary>The Collections page: the player's own collections, smart ones and RomM's automatic genres, franchises and so on.</summary>
 public sealed class CollectionsView : UserControl, IView, IReloadable
@@ -62,7 +51,7 @@ public sealed class CollectionsView : UserControl, IView, IReloadable
         _list.SelectionChanged += OnSelectionChanged;
         _list.AddHandler(PointerReleasedEvent, OnRowClick, RoutingStrategies.Tunnel);
 
-        var heroGrid = new Grid { Margin = new Thickness(30, 28, 30, 22), RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto") };
+        Grid heroGrid = new() { Margin = new Thickness(30, 28, 30, 22), RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto") };
         heroGrid.Children.Add(new StackPanel { Children = { _heroKind, _heroTitle, _heroChips } });
         Grid.SetRow(_heroDescription, 1);
         heroGrid.Children.Add(_heroDescription);
@@ -72,7 +61,7 @@ public sealed class CollectionsView : UserControl, IView, IReloadable
         heroGrid.Children.Add(_heroHint);
         _hero.Child = heroGrid;
 
-        var columns = new Grid { ColumnDefinitions = new ColumnDefinitions("*,24,560"), Margin = new Thickness(48, 8, 48, 12) };
+        Grid columns = new() { ColumnDefinitions = new ColumnDefinitions("*,24,560"), Margin = new Thickness(48, 8, 48, 12) };
         columns.Children.Add(_list);
         Grid.SetColumn(_hero, 2);
         columns.Children.Add(_hero);
@@ -85,13 +74,13 @@ public sealed class CollectionsView : UserControl, IView, IReloadable
         if (row.IsHeading)
             return new TextBlock { Text = row.Heading, FontSize = 22, FontWeight = FontWeight.SemiBold, Foreground = Palette.Muted, Margin = new Thickness(10, 18, 0, 6) };
 
-        var card = new Border
+        Border card = new()
         {
             Background = Palette.Panel, CornerRadius = new CornerRadius(14), Margin = new Thickness(6, 4, 26, 4), Padding = new Thickness(20, 14),
             BorderThickness = new Thickness(3), BorderBrush = Brushes.Transparent, Tag = row,
         };
-        var line = new DockPanel();
-        var count = new TextBlock { Text = row.CountText, FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Muted, Margin = new Thickness(16, 0, 0, 0) };
+        DockPanel line = new();
+        TextBlock count = new() { Text = row.CountText, FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Muted, Margin = new Thickness(16, 0, 0, 0) };
         DockPanel.SetDock(count, Dock.Right);
         line.Children.Add(count);
         line.Children.Add(new TextBlock { Text = row.Name, FontSize = 21, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Fg });
@@ -127,11 +116,11 @@ public sealed class CollectionsView : UserControl, IView, IReloadable
 
     public void Reload()
     {
-        var snap = _svc.Library.Current;
-        var rows = new List<CollectionRow>();
+        LibrarySnapshot? snap = _svc.Library.Current;
+        List<CollectionRow> rows = new();
         if (snap != null)
         {
-            foreach (var section in LibraryViews.Sections(snap))
+            foreach (CollectionSection section in LibraryViews.Sections(snap))
             {
                 rows.Add(new CollectionRow { Heading = section.Heading });
                 rows.AddRange(section.Collections.Select(c => new CollectionRow { Collection = c, Count = LibraryViews.Roms(snap, c).Count }));
@@ -139,14 +128,14 @@ public sealed class CollectionsView : UserControl, IView, IReloadable
         }
 
         _list.ItemsSource = rows;
-        var any = rows.Count > 0;
+        bool any = rows.Count > 0;
         _emptyText.Text = EmptyLibraryText.Collections(_device, _host.IsSyncing, _svc.Library.Current?.CollectionsProblem);
         _emptyText.IsVisible = !any;
         _list.IsVisible = _hero.IsVisible = any;
         if (!any) return;
 
-        var keep = _selectedKey is null ? -1 : rows.FindIndex(r => r.Collection?.Key == _selectedKey);
-        var pick = keep >= 0 ? keep : rows.FindIndex(r => !r.IsHeading);
+        int keep = _selectedKey is null ? -1 : rows.FindIndex(r => r.Collection?.Key == _selectedKey);
+        int pick = keep >= 0 ? keep : rows.FindIndex(r => !r.IsHeading);
         Select(pick);
         // The list was just refilled (back at the top): scroll to the selection again once it is laid out.
         Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (pick >= 0 && pick < Rows.Count && _list.SelectedIndex == pick) Select(pick); }, Avalonia.Threading.DispatcherPriority.Loaded);
@@ -189,18 +178,18 @@ public sealed class CollectionsView : UserControl, IView, IReloadable
     {
         _heroCts?.Cancel();
         _heroCts = new CancellationTokenSource();
-        var ct = _heroCts.Token;
+        CancellationToken ct = _heroCts.Token;
         _mosaic.Children.Clear();
 
-        var snap = _svc.Library.Current;
+        LibrarySnapshot? snap = _svc.Library.Current;
         if (snap is null) return;
-        var covered = LibraryViews.Roms(snap, c).Where(r => !string.IsNullOrEmpty(r.PathCoverSmall ?? r.UrlCover)).ToList();
+        List<RommRom> covered = LibraryViews.Roms(snap, c).Where(r => !string.IsNullOrEmpty(r.PathCoverSmall ?? r.UrlCover)).ToList();
         // A spread through the collection rather than its first four titles.
-        var picks = covered.Count <= 4 ? covered : Enumerable.Range(0, 4).Select(i => covered[i * covered.Count / 4]).ToList();
+        List<RommRom> picks = covered.Count <= 4 ? covered : Enumerable.Range(0, 4).Select(i => covered[i * covered.Count / 4]).ToList();
 
-        var slots = picks.Select(_ =>
+        List<Image> slots = picks.Select(_ =>
         {
-            var image = new Image { Stretch = Stretch.UniformToFill };
+            Image image = new() { Stretch = Stretch.UniformToFill };
             _mosaic.Children.Add(new Border
             {
                 Width = 200, Height = 270, CornerRadius = new CornerRadius(10), Margin = new Thickness(6), ClipToBounds = true,
@@ -214,7 +203,7 @@ public sealed class CollectionsView : UserControl, IView, IReloadable
             await Task.Delay(140, ct);   // skip the work while the player is scrolling quickly
             await Task.WhenAll(picks.Select(async (rom, i) =>
             {
-                var file = await _svc.Cache.GetCoverAsync(rom, ct);
+                string? file = await _svc.Cache.GetCoverAsync(rom, ct);
                 if (file is null || ct.IsCancellationRequested) return;
                 if (Images.Load(file, 400) is { } bmp) slots[i].Source = bmp;
             }));
@@ -237,7 +226,7 @@ public sealed class CollectionsView : UserControl, IView, IReloadable
     /// <summary>The next collection in a direction, stepping over section headings; -1 at either end.</summary>
     private int Next(int dir)
     {
-        for (var i = _list.SelectedIndex + dir; i >= 0 && i < Rows.Count; i += dir)
+        for (int i = _list.SelectedIndex + dir; i >= 0 && i < Rows.Count; i += dir)
             if (!Rows[i].IsHeading) return i;
         return -1;
     }
@@ -245,14 +234,14 @@ public sealed class CollectionsView : UserControl, IView, IReloadable
     private void Open()
     {
         if (_list.SelectedItem is not CollectionRow { Collection: { } c }) return;
-        var snap = _svc.Library.Current;
+        LibrarySnapshot? snap = _svc.Library.Current;
         if (snap != null) _host.Navigate(new GamesView(_svc, _host, GameListSource.ForCollection(snap, c)));
     }
 
     private void OnRowClick(object? sender, PointerReleasedEventArgs e)
     {
         if (e.InitialPressMouseButton != MouseButton.Left) return;
-        for (var v = e.Source as Visual; v != null; v = v.GetVisualParent())
+        for (Visual? v = e.Source as Visual; v != null; v = v.GetVisualParent())
         {
             if (v is ListBoxItem { DataContext: CollectionRow { IsHeading: false } row })
             {
@@ -270,12 +259,12 @@ public sealed class CollectionsView : UserControl, IView, IReloadable
         switch (action)
         {
             case InputAction.Up:
-                var up = Next(-1);
+                int up = Next(-1);
                 if (up < 0) { _list.ScrollIntoView(Rows[0]); return false; }   // the first collection: up reaches the tab bar
                 Select(up);
                 return true;
             case InputAction.Down:
-                var down = Next(1);
+                int down = Next(1);
                 if (down >= 0) Select(down);
                 return true;
             case InputAction.Accept: Open(); return true;

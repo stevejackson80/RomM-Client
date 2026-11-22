@@ -4,6 +4,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for account.</summary>
 public sealed class AccountTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-accounts-" + Guid.NewGuid().ToString("N"));
@@ -14,7 +15,7 @@ public sealed class AccountTests : IDisposable
 
     private void WriteLegacySettings(string url = "http://romm.local:8080", string user = "alice")
     {
-        var s = new AppSettings { ServerUrl = url, Username = user, Fullscreen = false };
+        AppSettings s = new() { ServerUrl = url, Username = user, Fullscreen = false };
         s.SetSecret("pw");
         new SettingsStore(OriginalFile).Save(s);
     }
@@ -27,9 +28,9 @@ public sealed class AccountTests : IDisposable
         WriteLegacySettings();
         File.WriteAllText(Path.Combine(_root, "library.json"), "{}");
 
-        var svc = Open();
+        AppServices svc = Open();
 
-        var account = Assert.Single(svc.Accounts.Accounts);
+        AccountEntry account = Assert.Single(svc.Accounts.Accounts);
         Assert.True(account.IsOriginal);
         Assert.Equal("alice", account.Username);
         Assert.Same(account, svc.ActiveAccount);
@@ -42,7 +43,7 @@ public sealed class AccountTests : IDisposable
     [Fact]
     public void Nothing_is_set_up_until_someone_signs_in()
     {
-        var svc = Open();
+        AppServices svc = Open();
         Assert.Empty(svc.Accounts.Accounts);
         Assert.Null(svc.ActiveAccount);
         Assert.False(svc.Settings.IsConfigured);
@@ -50,7 +51,7 @@ public sealed class AccountTests : IDisposable
         svc.Settings.ServerUrl = "http://romm.local:8080";
         svc.Settings.Username = "alice";
         svc.Settings.SetSecret("pw");
-        var entry = svc.RegisterSignIn();
+        AccountEntry entry = svc.RegisterSignIn();
         svc.SaveSettings();
 
         Assert.True(entry.IsOriginal);   // the first account keeps the usual files
@@ -61,13 +62,13 @@ public sealed class AccountTests : IDisposable
     public void A_new_account_gets_its_own_folder_but_shares_the_emulators_and_its_servers_downloads()
     {
         WriteLegacySettings();
-        var svc = Open();
+        AppServices svc = Open();
 
-        var sameServer = svc.AddAccount("http://romm.local:8080", "bob", "pw2", isToken: false);
-        var otherServer = svc.AddAccount("http://other.example:9000", "carol", "pw3", isToken: false);
+        AccountEntry sameServer = svc.AddAccount("http://romm.local:8080", "bob", "pw2", isToken: false);
+        AccountEntry otherServer = svc.AddAccount("http://other.example:9000", "carol", "pw3", isToken: false);
 
-        var bob = svc.Accounts.PathsFor(sameServer);
-        var carol = svc.Accounts.PathsFor(otherServer);
+        AppPaths bob = svc.Accounts.PathsFor(sameServer);
+        AppPaths carol = svc.Accounts.PathsFor(otherServer);
         Assert.Equal(Path.Combine(_root, "accounts", sameServer.Id), bob.Root);
         Assert.Equal(_root, bob.ServerRoot);                          // the same server: games are downloaded once
         Assert.NotEqual(_root, carol.ServerRoot);                     // another server: its own downloads
@@ -80,12 +81,12 @@ public sealed class AccountTests : IDisposable
     public void Opening_another_account_gives_its_own_settings_and_sign_in_but_the_same_window_choice()
     {
         WriteLegacySettings();
-        var svc = Open();
+        AppServices svc = Open();
         svc.Settings.AutoplaySoundtrack = false;
         svc.SaveSettings();
-        var bob = svc.AddAccount("http://romm.local:8080", "bob", "pw2", isToken: false);
+        AccountEntry bob = svc.AddAccount("http://romm.local:8080", "bob", "pw2", isToken: false);
 
-        var other = Open(bob.Id);
+        AppServices other = Open(bob.Id);
 
         Assert.Equal("bob", other.Settings.Username);
         Assert.Equal("pw2", other.Settings.GetSecret());
@@ -98,7 +99,7 @@ public sealed class AccountTests : IDisposable
     public void Adding_the_same_user_again_does_not_make_a_second_account()
     {
         WriteLegacySettings();
-        var svc = Open();
+        AppServices svc = Open();
 
         svc.AddAccount("http://romm.local:8080/", "ALICE", "pw", isToken: false);
 
@@ -109,10 +110,10 @@ public sealed class AccountTests : IDisposable
     public void Only_the_accounts_own_password_proves_its_owner()
     {
         WriteLegacySettings();   // alice, password "pw" (the original account)
-        var svc = Open();
-        var alice = svc.Accounts.Original!;
-        var bob = svc.AddAccount("http://romm.local:8080", "bob", "pw2", isToken: false);
-        var carol = svc.AddAccount("http://romm.local:8080", "carol", "tok-123", isToken: true);
+        AppServices svc = Open();
+        AccountEntry alice = svc.Accounts.Original!;
+        AccountEntry bob = svc.AddAccount("http://romm.local:8080", "bob", "pw2", isToken: false);
+        AccountEntry carol = svc.AddAccount("http://romm.local:8080", "carol", "tok-123", isToken: true);
 
         Assert.True(svc.OwnerProved(alice, "pw"));
         Assert.False(svc.OwnerProved(alice, "pw2"));
@@ -131,10 +132,10 @@ public sealed class AccountTests : IDisposable
     public void An_account_with_nothing_saved_to_check_can_be_removed_without_a_password()
     {
         WriteLegacySettings();
-        var svc = Open();
-        var bob = svc.AddAccount("http://romm.local:8080", "bob", "pw2", isToken: false);
-        var file = svc.Accounts.SettingsFile(bob, OriginalFile);
-        var s = new SettingsStore(file).Load();
+        AppServices svc = Open();
+        AccountEntry bob = svc.AddAccount("http://romm.local:8080", "bob", "pw2", isToken: false);
+        string file = svc.Accounts.SettingsFile(bob, OriginalFile);
+        AppSettings s = new SettingsStore(file).Load();
         s.ProtectedSecret = null;
         new SettingsStore(file).Save(s);
 
@@ -146,9 +147,9 @@ public sealed class AccountTests : IDisposable
     public void Removing_an_account_deletes_its_own_data_and_nothing_shared()
     {
         WriteLegacySettings();
-        var svc = Open();
-        var bob = svc.AddAccount("http://romm.local:8080", "bob", "pw2", isToken: false);
-        var bobRoot = svc.Accounts.AccountRoot(bob);
+        AppServices svc = Open();
+        AccountEntry bob = svc.AddAccount("http://romm.local:8080", "bob", "pw2", isToken: false);
+        string bobRoot = svc.Accounts.AccountRoot(bob);
         File.WriteAllText(Path.Combine(bobRoot, "history.json"), "[]");
         Directory.CreateDirectory(Path.Combine(_root, "emulators", "retroarch"));
         Directory.CreateDirectory(Path.Combine(_root, "cache", "roms"));
@@ -165,7 +166,7 @@ public sealed class AccountTests : IDisposable
     public void Removing_the_original_account_deletes_only_its_own_files_from_the_main_folder()
     {
         WriteLegacySettings();
-        var svc = Open();
+        AppServices svc = Open();
         File.WriteAllText(Path.Combine(_root, "library.json"), "{}");
         Directory.CreateDirectory(Path.Combine(_root, "saves", "retroarch"));
         Directory.CreateDirectory(Path.Combine(_root, "emulators", "dolphin"));
@@ -197,10 +198,10 @@ public sealed class AccountTests : IDisposable
     public void A_shared_emulator_save_follows_the_account_that_plays()
     {
         WriteLegacySettings();
-        var alice = Open();
-        var aliceId = alice.ActiveAccount!.Id;
-        var bobEntry = alice.AddAccount("http://romm.local:8080", "bob", "pw2", isToken: false);
-        var bob = Open(bobEntry.Id);
+        AppServices alice = Open();
+        string aliceId = alice.ActiveAccount!.Id;
+        AccountEntry bobEntry = alice.AddAccount("http://romm.local:8080", "bob", "pw2", isToken: false);
+        AppServices bob = Open(bobEntry.Id);
         Write(DolphinCard, "alice's progress");   // made before accounts existed, so alice's
 
         Assert.Equal(1, bob.SaveGuard.Claim([Card]));            // bob plays: alice's save is set aside
@@ -218,8 +219,8 @@ public sealed class AccountTests : IDisposable
     public void A_save_inside_an_accounts_own_folder_is_not_touched()
     {
         WriteLegacySettings();
-        var alice = Open();
-        var own = new SaveItem("autosave", SaveKind.Save, Path.Combine(_root, "saves", "retroarch", "7", "Game.srm"), "retroarch-x");
+        AppServices alice = Open();
+        SaveItem own = new("autosave", SaveKind.Save, Path.Combine(_root, "saves", "retroarch", "7", "Game.srm"), "retroarch-x");
         Write(own.LocalPath, "kept");
 
         Assert.Equal(0, alice.SaveGuard.Claim([own]));
@@ -230,7 +231,7 @@ public sealed class AccountTests : IDisposable
     public void One_account_playing_alone_never_has_anything_set_aside()
     {
         WriteLegacySettings();
-        var alice = Open();
+        AppServices alice = Open();
         Write(DolphinCard, "progress");
 
         Assert.Equal(0, alice.SaveGuard.Claim([Card]));

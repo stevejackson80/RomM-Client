@@ -15,25 +15,27 @@ public static class Iso9660
     {
         try
         {
-            using var f = new FileStream(isoPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            var pvd = ReadAt(f, 16L * Sector, Sector);
-            if (pvd is null || pvd[0] != 1 || Encoding.ASCII.GetString(pvd, 1, 5) != "CD001") return null;
-
-            // The root directory record sits at offset 156 of the primary volume descriptor.
-            var lba = BitConverter.ToUInt32(pvd, 158);
-            var length = BitConverter.ToUInt32(pvd, 166);
-            var parts = path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
-            for (var i = 0; i < parts.Length; i++)
+            using (FileStream f = new(isoPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             {
-                var entry = Find(f, lba, length, parts[i]);
-                if (entry is null) return null;
-                var (isDir, entryLba, entryLength) = entry.Value;
-                var last = i == parts.Length - 1;
-                if (isDir == last) return null;                      // a folder where a file is wanted, or the other way round
-                if (!last) { lba = entryLba; length = entryLength; continue; }
-                return entryLength > maxBytes ? null : ReadAt(f, (long)entryLba * Sector, (int)entryLength);
+                byte[]? pvd = ReadAt(f, 16L * Sector, Sector);
+                if (pvd is null || pvd[0] != 1 || Encoding.ASCII.GetString(pvd, 1, 5) != "CD001") return null;
+
+                // The root directory record sits at offset 156 of the primary volume descriptor.
+                uint lba = BitConverter.ToUInt32(pvd, 158);
+                uint length = BitConverter.ToUInt32(pvd, 166);
+                string[] parts = path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    (bool IsDir, uint Lba, uint Length)? entry = Find(f, lba, length, parts[i]);
+                    if (entry is null) return null;
+                    (bool isDir, uint entryLba, uint entryLength) = entry.Value;
+                    bool last = i == parts.Length - 1;
+                    if (isDir == last) return null;                      // a folder where a file is wanted, or the other way round
+                    if (!last) { lba = entryLba; length = entryLength; continue; }
+                    return entryLength > maxBytes ? null : ReadAt(f, (long)entryLba * Sector, (int)entryLength);
+                }
+                return null;
             }
-            return null;
         }
         catch (IOException) { return null; }
         catch (UnauthorizedAccessException) { return null; }
@@ -42,17 +44,17 @@ public static class Iso9660
     private static (bool IsDir, uint Lba, uint Length)? Find(FileStream f, uint lba, uint length, string name)
     {
         if (length == 0 || length > 16 << 20) return null;
-        var dir = ReadAt(f, (long)lba * Sector, (int)length);
+        byte[]? dir = ReadAt(f, (long)lba * Sector, (int)length);
         if (dir is null) return null;
-        var pos = 0;
+        int pos = 0;
         while (pos < dir.Length)
         {
-            var size = dir[pos];
+            byte size = dir[pos];
             if (size == 0) { pos = (pos / Sector + 1) * Sector; continue; }   // records never cross a sector: skip the padding
             if (pos + size > dir.Length || size < 34) return null;
-            var nameLength = dir[pos + 32];
-            var entryName = Encoding.ASCII.GetString(dir, pos + 33, nameLength);
-            var semicolon = entryName.IndexOf(';');
+            byte nameLength = dir[pos + 32];
+            string entryName = Encoding.ASCII.GetString(dir, pos + 33, nameLength);
+            int semicolon = entryName.IndexOf(';');
             if (semicolon >= 0) entryName = entryName[..semicolon];       // "PARAM.SFO;1"
             if (entryName.TrimEnd('.').Equals(name, StringComparison.OrdinalIgnoreCase))
                 return ((dir[pos + 25] & 2) != 0, BitConverter.ToUInt32(dir, pos + 2), BitConverter.ToUInt32(dir, pos + 10));
@@ -65,7 +67,7 @@ public static class Iso9660
     {
         if (offset < 0 || offset + count > f.Length) return null;
         f.Seek(offset, SeekOrigin.Begin);
-        var buffer = new byte[count];
+        byte[] buffer = new byte[count];
         f.ReadExactly(buffer);
         return buffer;
     }

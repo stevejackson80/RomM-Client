@@ -17,7 +17,7 @@ internal sealed class GameUpdatesMenu(AppServices services, MainWindow ui)
 
     public async Task ShowAsync(RommRom rom)
     {
-        var platform = services.Library.Current?.Platforms.FirstOrDefault(p => p.Id == rom.PlatformId);
+        RommPlatform? platform = services.Library.Current?.Platforms.FirstOrDefault(p => p.Id == rom.PlatformId);
         if (platform is null || services.Emulators.GetRequirement(platform.Slug, rom.Id) is not { } req || !Applies(req.Emulator)) return;
 
         if (!req.Installed)
@@ -37,18 +37,20 @@ internal sealed class GameUpdatesMenu(AppServices services, MainWindow ui)
         string romPath;
         try
         {
-            using var progress = ui.BeginProgress("Looking for updates");
-            var bios = await services.Cache.EnsureFirmwareAsync(platform, progress, progress.Token);
-            if (req.Emulator.CheckFirmware?.Invoke(bios, services.Emulators.InstallDir(req.Emulator)) is { } problem)
+            using (ProgressDialog progress = ui.BeginProgress("Looking for updates"))
             {
-                progress.Dispose();
-                await ui.ChoiceAsync("RPCS3 needs more files", problem, "OK");
-                return;
+                IReadOnlyList<string> bios = await services.Cache.EnsureFirmwareAsync(platform, progress, progress.Token);
+                if (req.Emulator.CheckFirmware?.Invoke(bios, services.Emulators.InstallDir(req.Emulator)) is { } problem)
+                {
+                    progress.Dispose();
+                    await ui.ChoiceAsync("RPCS3 needs more files", problem, "OK");
+                    return;
+                }
+                romPath = await services.Cache.EnsureRomAsync(rom, progress, progress.Token);   // already downloaded: nothing is fetched
+                await services.Emulators.PrepareRomAsync(req, romPath, bios, progress, progress.Token, rom.Id);   // the firmware, and unpacking a ZIP
+                progress.Report(("Looking for updates", double.NaN));
+                status = await services.Emulators.CheckPs3UpdatesAsync(req, rom, romPath, progress.Token);
             }
-            romPath = await services.Cache.EnsureRomAsync(rom, progress, progress.Token);   // already downloaded: nothing is fetched
-            await services.Emulators.PrepareRomAsync(req, romPath, bios, progress, progress.Token, rom.Id);   // the firmware, and unpacking a ZIP
-            progress.Report(("Looking for updates", double.NaN));
-            status = await services.Emulators.CheckPs3UpdatesAsync(req, rom, romPath, progress.Token);
         }
         catch (OperationCanceledException) { return; }
         catch (Exception ex)
@@ -68,14 +70,14 @@ internal sealed class GameUpdatesMenu(AppServices services, MainWindow ui)
             return;
         }
 
-        var pending = status.Pending;
-        var onServer = pending.Count(p => p.ServerFile is not null);
-        var fromSony = pending.Count - onServer;
-        var have = status.InstalledVersion is { } v ? $"version {v}" : "no version";
-        var what = pending.Count == 1
+        IReadOnlyList<Ps3Patch> pending = status.Pending;
+        int onServer = pending.Count(p => p.ServerFile is not null);
+        int fromSony = pending.Count - onServer;
+        string have = status.InstalledVersion is { } v ? $"version {v}" : "no version";
+        string what = pending.Count == 1
             ? $"1 update ({Format.Bytes(status.PendingBytes)})"
             : $"{pending.Count} updates ({Format.Bytes(status.PendingBytes)} in all), one after the other";
-        var where = (onServer, fromSony) switch
+        string where = (onServer, fromSony) switch
         {
             (0, _) => "downloaded from Sony's update servers",
             (_, 0) => "taken from your RomM server",
@@ -84,21 +86,23 @@ internal sealed class GameUpdatesMenu(AppServices services, MainWindow ui)
 
         // Updates that come from Sony can also be kept on the RomM server. That adds files to the library (and RomM moves a game
         // that is a single file into a folder of its own to hold them), so it is asked each time.
-        var canSave = fromSony > 0 && services.Client is not null;
-        var message = $"{rom.Title} has {have} installed; version {status.Latest.Version} is available.\n\n{what} will be {where} and installed in RPCS3.";
+        bool canSave = fromSony > 0 && services.Client is not null;
+        string message = $"{rom.Title} has {have} installed; version {status.Latest.Version} is available.\n\n{what} will be {where} and installed in RPCS3.";
         if (canSave)
             message += "\n\nSave a copy on your RomM server as well: the files go in the game's update folder there, so they are kept with the game " +
                        "and installed from there next time. If the game is a single file on the server, RomM moves it into a folder of its own first.";
-        var options = canSave ? new[] { "Install and save on server", "Install only", "Cancel" } : new[] { "Install", "Cancel" };
-        var go = await ui.ChoiceAsync("Update available", message, 0, options);
+        string[] options = canSave ? new[] { "Install and save on server", "Install only", "Cancel" } : new[] { "Install", "Cancel" };
+        int go = await ui.ChoiceAsync("Update available", message, 0, options);
         if (go < 0 || go == options.Length - 1) return;
-        var upload = canSave && go == 0;
+        bool upload = canSave && go == 0;
 
         EmulatorManager.Ps3UpdateResult result;
         try
         {
-            using var progress = ui.BeginProgress($"Updating {rom.Title}");
-            result = await services.Emulators.InstallPs3UpdatesAsync(req, rom, romPath, status, services.Client, upload, progress, progress.Token);
+            using (ProgressDialog progress = ui.BeginProgress($"Updating {rom.Title}"))
+            {
+                result = await services.Emulators.InstallPs3UpdatesAsync(req, rom, romPath, status, services.Client, upload, progress, progress.Token);
+            }
         }
         catch (OperationCanceledException) { return; }
         catch (Exception ex)
@@ -107,7 +111,7 @@ internal sealed class GameUpdatesMenu(AppServices services, MainWindow ui)
             return;
         }
 
-        var done = $"{rom.Title} is now at version {status.Latest.Version}. It is used the next time the game starts.";
+        string done = $"{rom.Title} is now at version {status.Latest.Version}. It is used the next time the game starts.";
         if (result.Uploaded > 0)
             done += $"\n\n{(result.Uploaded == 1 ? "The update is" : $"{result.Uploaded} updates are")} now saved in the game's update folder on your RomM server. " +
                     "Sync the library to see them there.";

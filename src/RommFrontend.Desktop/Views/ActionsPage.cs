@@ -10,14 +10,6 @@ using RommFrontend.Desktop.Ui;
 
 namespace RommFrontend.Desktop.Views;
 
-/// <summary>One line of an <see cref="ActionsPage"/>: what it is called, the value beside it, and what choosing it does.</summary>
-/// <param name="Detail">The value shown at the right; asked for again every time the page is shown or something was done, so it stays true.</param>
-/// <param name="Run">What happens when it is chosen; the page is redrawn afterwards.</param>
-public sealed record PageRow(string Icon, string Label, Func<string?>? Detail, Func<Task> Run, bool Danger = false, Control? Leading = null);
-
-/// <summary>A heading and the rows under it. A null heading draws no title (just a gap).</summary>
-public sealed record PageSection(string? Title, IReadOnlyList<PageRow> Rows);
-
 /// <summary>
 /// A page of the top bar made of sections of rows (Library, Emulators, Settings, About): the main menu's items, grouped by what they
 /// are for. Up and down move, accept does the row, and up from the first row reaches the tab bar. The rows are built again each time
@@ -62,8 +54,8 @@ public sealed class ActionsPage : UserControl, IView
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Margin = new Thickness(0, 14, 0, 0),
         };
-        var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(48, 18, 48, 8) };
-        var head = new StackPanel();
+        Grid layout = new() { RowDefinitions = new RowDefinitions("Auto,*"), Margin = new Thickness(48, 18, 48, 8) };
+        StackPanel head = new();
         head.Children.Add(new TextBlock { Text = title, FontSize = 38, FontWeight = FontWeight.SemiBold, Foreground = Palette.Fg });
         if (!string.IsNullOrEmpty(subtitle))
             head.Children.Add(new TextBlock { Text = subtitle, FontSize = 16, Foreground = Palette.Muted, Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap });
@@ -81,7 +73,7 @@ public sealed class ActionsPage : UserControl, IView
     {
         _list.Children.Clear();
         _rows.Clear();
-        foreach (var section in _build())
+        foreach (PageSection section in _build())
         {
             if (section.Rows.Count == 0) continue;
             if (section.Title is { Length: > 0 } heading)
@@ -91,7 +83,7 @@ public sealed class ActionsPage : UserControl, IView
                     Margin = new Thickness(18, _list.Children.Count == 0 ? 6 : 26, 0, 4),
                 });
             else if (_list.Children.Count > 0) _list.Children.Add(new Border { Height = 18 });
-            foreach (var row in section.Rows) AddRow(row);
+            foreach (PageRow row in section.Rows) AddRow(row);
         }
         _index = Math.Clamp(_index, 0, Math.Max(0, _rows.Count - 1));
         Highlight();
@@ -99,10 +91,10 @@ public sealed class ActionsPage : UserControl, IView
 
     private void AddRow(PageRow source)
     {
-        var index = _rows.Count;
-        var color = source.Danger ? Palette.Hex("#F85149") : Palette.Fg;
-        var label = new TextBlock { Text = source.Label, FontSize = 22, Foreground = color, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
-        var line = new DockPanel();
+        int index = _rows.Count;
+        IBrush color = source.Danger ? Palette.Hex("#F85149") : Palette.Fg;
+        TextBlock label = new() { Text = source.Label, FontSize = 22, Foreground = color, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        DockPanel line = new();
         Control icon = source.Leading ?? Icons.Make(source.Icon, 24, color);
         icon.Margin = new Thickness(0, 0, 16, 0);
         DockPanel.SetDock(icon, Dock.Left);
@@ -119,7 +111,7 @@ public sealed class ActionsPage : UserControl, IView
             line.Children.Add(detail);
         }
         line.Children.Add(label);
-        var row = new Border
+        Border row = new Border
         {
             CornerRadius = new CornerRadius(10), Padding = new Thickness(18, 12), Margin = new Thickness(0, 2),
             Background = Brushes.Transparent, Child = line,
@@ -132,10 +124,10 @@ public sealed class ActionsPage : UserControl, IView
 
     private void Highlight()
     {
-        for (var i = 0; i < _rows.Count; i++)
+        for (int i = 0; i < _rows.Count; i++)
         {
-            var on = i == _index;
-            var (row, label, detail, source) = _rows[i];
+            bool on = i == _index;
+            (Border? row, TextBlock? label, TextBlock? detail, PageRow? source) = _rows[i];
             row.Background = on ? Palette.Accent : Brushes.Transparent;
             label.Foreground = on ? Brushes.Black : source.Danger ? Palette.Hex("#F85149") : Palette.Fg;
             if (detail is not null) detail.Foreground = on ? Brushes.Black : Palette.Muted;

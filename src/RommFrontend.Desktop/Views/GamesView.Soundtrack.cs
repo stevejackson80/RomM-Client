@@ -8,6 +8,7 @@ using RommFrontend.Desktop.Ui;
 namespace RommFrontend.Desktop.Views;
 
 // The soundtrack card in the detail panel, and "the music follows the selected game".
+/// <summary>The soundtrack part of the games list: the card in the detail panel, and music that follows the selected game.</summary>
 public sealed partial class GamesView
 {
     private CancellationTokenSource? _autoplayCts;
@@ -22,8 +23,8 @@ public sealed partial class GamesView
     private void ApplyAutoplay()
     {
         _autoplayCts?.Cancel();
-        var player = _host.Soundtrack;
-        var g = Selected;
+        SoundtrackPlayer player = _host.Soundtrack;
+        GameItem? g = Selected;
 
         if (SoundtrackAutoplay.ShouldStop(player.IsActive, player.Rom?.Id, g?.Rom.Id)) player.Stop();
         if (g is null) return;
@@ -32,7 +33,7 @@ public sealed partial class GamesView
         if (!SoundtrackAutoplay.ShouldStart(_svc.Settings.AutoplaySoundtrack, g.HasSoundtrack,
                 stoppedByUser: _autoplayStoppedFor == g.Rom.Id, alreadyPlaying: player.IsFor(g.Rom))) return;
 
-        var cts = _autoplayCts = new CancellationTokenSource();
+        CancellationTokenSource cts = _autoplayCts = new CancellationTokenSource();
         _ = StartAutoplayAfterSettlingAsync(g, cts.Token);
     }
 
@@ -52,10 +53,10 @@ public sealed partial class GamesView
     {
         if (Selected is not { HasSoundtrack: true } g) { _soundCard.IsVisible = false; return; }
 
-        var rom = g.Rom;
-        var tracks = RomFiles.Soundtrack(rom);
-        var player = _host.Soundtrack;
-        var mine = player.IsFor(rom);
+        RommRom rom = g.Rom;
+        IReadOnlyList<RommRomFile> tracks = RomFiles.Soundtrack(rom);
+        SoundtrackPlayer player = _host.Soundtrack;
+        bool mine = player.IsFor(rom);
         _soundCard.IsVisible = true;
         _soundIcon.Content = Icons.Make(mine && player.State == SoundtrackState.Playing ? "volume" : "music", 26, Palette.Brush(_accent), 1.8);
 
@@ -66,9 +67,9 @@ public sealed partial class GamesView
             _ => $"Soundtrack · {tracks.Count} tracks",
         };
 
-        var size = tracks.Sum(t => t.FileSizeBytes);
-        var saved = tracks.Count > 0 && tracks.All(t => _svc.Cache.IsAudioCached(rom, t));
-        var baseInfo = string.Join("  ·  ", new[] { Format.Bytes(size), saved ? "Saved for offline" : "Streams from your server" }.Where(s => s.Length > 0));
+        long size = tracks.Sum(t => t.FileSizeBytes);
+        bool saved = tracks.Count > 0 && tracks.All(t => _svc.Cache.IsAudioCached(rom, t));
+        string baseInfo = string.Join("  ·  ", new[] { Format.Bytes(size), saved ? "Saved for offline" : "Streams from your server" }.Where(s => s.Length > 0));
 
         if (mine && player.State != SoundtrackState.Stopped)
         {
@@ -85,7 +86,7 @@ public sealed partial class GamesView
             _soundProgress.IsVisible = false;
         }
 
-        var (label, icon) = !mine || player.State == SoundtrackState.Stopped ? ("Play", "▶")
+        (string? label, string? icon) = !mine || player.State == SoundtrackState.Stopped ? ("Play", "▶")
             : player.State == SoundtrackState.Playing ? ("Pause", null)
             : player.State == SoundtrackState.Paused ? ("Resume", "▶")
             : ("Loading…", "♪");
@@ -99,7 +100,7 @@ public sealed partial class GamesView
     /// <summary>Start this game's soundtrack, or pause/resume it if it is already the one playing.</summary>
     private async Task ToggleSoundtrackAsync(GameItem g)
     {
-        var player = _host.Soundtrack;
+        SoundtrackPlayer player = _host.Soundtrack;
         if (player.IsFor(g.Rom)) { player.TogglePause(); return; }
         if (!await EnsureFilesAsync(g.Rom)) return;
         player.Play(g.Rom);

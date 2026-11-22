@@ -6,6 +6,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for Discord presence.</summary>
 public sealed class DiscordPresenceTests
 {
     /// <summary>Plays the part of the Discord app: answers the handshake with READY and every status with an acknowledgement.</summary>
@@ -38,179 +39,202 @@ public sealed class DiscordPresenceTests
     [Fact]
     public async Task Nothing_is_sent_unless_the_player_turned_it_on()
     {
-        var calls = 0;
-        var settings = new AppSettings { DiscordApplicationId = "123" };   // off by default
-        using var presence = new DiscordPresence(() => settings, _ => { calls++; return Task.FromResult<IDiscordConnection?>(new FakeDiscord()); });
+        int calls = 0;
+        AppSettings settings = new() { DiscordApplicationId = "123" };   // off by default
+        using (DiscordPresence presence = new(() => settings, _ => { calls++; return Task.FromResult<IDiscordConnection?>(new FakeDiscord()); }))
+        {
 
-        presence.Playing(Playing);
-        await presence.Pending;
+            presence.Playing(Playing);
+            await presence.Pending;
 
-        Assert.False(new AppSettings().DiscordPresence);
-        Assert.Equal(0, calls);
+            Assert.False(new AppSettings().DiscordPresence);
+            Assert.Equal(0, calls);
+        }
     }
 
     [Fact]
     public async Task Nothing_is_sent_without_a_discord_application_id()
     {
-        var calls = 0;
-        var settings = new AppSettings { DiscordPresence = true };
-        using var presence = new DiscordPresence(() => settings, _ => { calls++; return Task.FromResult<IDiscordConnection?>(new FakeDiscord()); }, defaultApplicationId: "");
+        int calls = 0;
+        AppSettings settings = new() { DiscordPresence = true };
+        using (DiscordPresence presence = new(() => settings, _ => { calls++; return Task.FromResult<IDiscordConnection?>(new FakeDiscord()); }, defaultApplicationId: ""))
+        {
 
-        presence.Playing(Playing);
-        await presence.Pending;
+            presence.Playing(Playing);
+            await presence.Pending;
 
-        Assert.False(presence.IsAvailable);
-        Assert.Equal(0, calls);
+            Assert.False(presence.IsAvailable);
+            Assert.Equal(0, calls);
+        }
     }
 
     [Fact]
     public async Task A_game_is_shown_with_its_platform_emulator_and_start_time()
     {
-        var discord = new FakeDiscord();
-        using var presence = new DiscordPresence(On, _ => Task.FromResult<IDiscordConnection?>(discord));
+        FakeDiscord discord = new();
+        using (DiscordPresence presence = new(On, _ => Task.FromResult<IDiscordConnection?>(discord)))
+        {
 
-        presence.Playing(Playing);
-        await presence.Pending;
+            presence.Playing(Playing);
+            await presence.Pending;
 
-        Assert.Equal(2, discord.Written.Count);
-        Assert.Equal(DiscordFrames.Handshake, discord.Written[0].Opcode);
-        Assert.Equal("123456789012345678", JsonDocument.Parse(discord.Written[0].Json).RootElement.GetProperty("client_id").GetString());
+            Assert.Equal(2, discord.Written.Count);
+            Assert.Equal(DiscordFrames.Handshake, discord.Written[0].Opcode);
+            Assert.Equal("123456789012345678", JsonDocument.Parse(discord.Written[0].Json).RootElement.GetProperty("client_id").GetString());
 
-        Assert.Equal(DiscordFrames.Frame, discord.Written[1].Opcode);
-        var activity = Activity(discord.Written[1].Json);
-        Assert.Equal("Battle Squadron", activity.GetProperty("details").GetString());
-        Assert.Equal("Sega Mega Drive/Genesis on RetroArch · Genesis Plus GX", activity.GetProperty("state").GetString());
-        Assert.Equal(Playing.StartedAt.ToUnixTimeSeconds(), activity.GetProperty("timestamps").GetProperty("start").GetInt64());
-        Assert.Equal("SET_ACTIVITY", JsonDocument.Parse(discord.Written[1].Json).RootElement.GetProperty("cmd").GetString());
+            Assert.Equal(DiscordFrames.Frame, discord.Written[1].Opcode);
+            JsonElement activity = Activity(discord.Written[1].Json);
+            Assert.Equal("Battle Squadron", activity.GetProperty("details").GetString());
+            Assert.Equal("Sega Mega Drive/Genesis on RetroArch · Genesis Plus GX", activity.GetProperty("state").GetString());
+            Assert.Equal(Playing.StartedAt.ToUnixTimeSeconds(), activity.GetProperty("timestamps").GetProperty("start").GetInt64());
+            Assert.Equal("SET_ACTIVITY", JsonDocument.Parse(discord.Written[1].Json).RootElement.GetProperty("cmd").GetString());
+        }
     }
 
     [Fact]
     public async Task The_status_is_removed_when_the_game_closes()
     {
-        var discord = new FakeDiscord();
-        using var presence = new DiscordPresence(On, _ => Task.FromResult<IDiscordConnection?>(discord));
-        presence.Playing(Playing);
-        await presence.Pending;
+        FakeDiscord discord = new();
+        using (DiscordPresence presence = new(On, _ => Task.FromResult<IDiscordConnection?>(discord)))
+        {
+            presence.Playing(Playing);
+            await presence.Pending;
 
-        presence.Clear();
-        await presence.Pending;
+            presence.Clear();
+            await presence.Pending;
 
-        Assert.Equal(JsonValueKind.Null, JsonDocument.Parse(discord.Written[^1].Json).RootElement.GetProperty("args").GetProperty("activity").ValueKind);
-        Assert.True(discord.Disposed);   // and the connection is let go until the next game
+            Assert.Equal(JsonValueKind.Null, JsonDocument.Parse(discord.Written[^1].Json).RootElement.GetProperty("args").GetProperty("activity").ValueKind);
+            Assert.True(discord.Disposed);   // and the connection is let go until the next game
+        }
     }
 
     [Fact]
     public async Task The_status_can_be_removed_after_a_short_wait_so_discords_own_detection_can_catch_up()
     {
-        var discord = new FakeDiscord();
-        using var presence = new DiscordPresence(On, _ => Task.FromResult<IDiscordConnection?>(discord));
-        presence.Playing(Playing);
-        await presence.Pending;
-        var shown = discord.Written.Count;
+        FakeDiscord discord = new();
+        using (DiscordPresence presence = new(On, _ => Task.FromResult<IDiscordConnection?>(discord)))
+        {
+            presence.Playing(Playing);
+            await presence.Pending;
+            int shown = discord.Written.Count;
 
-        presence.ClearAfter(TimeSpan.FromMilliseconds(300));
-        await Task.Delay(100);
-        Assert.Equal(shown, discord.Written.Count);   // still showing the game
-        Assert.Equal("Battle Squadron", Activity(discord.Written[^1].Json).GetProperty("details").GetString());
+            presence.ClearAfter(TimeSpan.FromMilliseconds(300));
+            await Task.Delay(100);
+            Assert.Equal(shown, discord.Written.Count);   // still showing the game
+            Assert.Equal("Battle Squadron", Activity(discord.Written[^1].Json).GetProperty("details").GetString());
 
-        await presence.Pending;                       // after the wait
-        Assert.Equal(JsonValueKind.Null, JsonDocument.Parse(discord.Written[^1].Json).RootElement.GetProperty("args").GetProperty("activity").ValueKind);
+            await presence.Pending;                       // after the wait
+            Assert.Equal(JsonValueKind.Null, JsonDocument.Parse(discord.Written[^1].Json).RootElement.GetProperty("args").GetProperty("activity").ValueKind);
+        }
     }
 
     [Fact]
     public async Task A_new_game_cancels_the_pending_removal_of_the_last_one()
     {
-        var discord = new FakeDiscord();
-        using var presence = new DiscordPresence(On, _ => Task.FromResult<IDiscordConnection?>(discord));
-        presence.Playing(Playing);
-        await presence.Pending;
-        presence.ClearAfter(TimeSpan.FromMilliseconds(300));
-        var removal = presence.Pending;
+        FakeDiscord discord = new();
+        using (DiscordPresence presence = new(On, _ => Task.FromResult<IDiscordConnection?>(discord)))
+        {
+            presence.Playing(Playing);
+            await presence.Pending;
+            presence.ClearAfter(TimeSpan.FromMilliseconds(300));
+            Task removal = presence.Pending;
 
-        presence.Playing(Playing with { Game = "Second Game" });   // started before the wait is over
-        await presence.Pending;
-        await removal;
-        await Task.Delay(100);
+            presence.Playing(Playing with { Game = "Second Game" });   // started before the wait is over
+            await presence.Pending;
+            await removal;
+            await Task.Delay(100);
 
-        Assert.Equal("Second Game", Activity(discord.Written[^1].Json).GetProperty("details").GetString());
+            Assert.Equal("Second Game", Activity(discord.Written[^1].Json).GetProperty("details").GetString());
+        }
     }
 
     [Fact]
     public async Task Turning_it_off_while_playing_removes_the_status()
     {
-        var discord = new FakeDiscord();
-        var settings = On();
-        using var presence = new DiscordPresence(() => settings, _ => Task.FromResult<IDiscordConnection?>(discord));
-        presence.Playing(Playing);
-        await presence.Pending;
+        FakeDiscord discord = new();
+        AppSettings settings = On();
+        using (DiscordPresence presence = new(() => settings, _ => Task.FromResult<IDiscordConnection?>(discord)))
+        {
+            presence.Playing(Playing);
+            await presence.Pending;
 
-        settings.DiscordPresence = false;
-        presence.SettingChanged();
-        await presence.Pending;
+            settings.DiscordPresence = false;
+            presence.SettingChanged();
+            await presence.Pending;
 
-        Assert.Equal(JsonValueKind.Null, JsonDocument.Parse(discord.Written[^1].Json).RootElement.GetProperty("args").GetProperty("activity").ValueKind);
+            Assert.Equal(JsonValueKind.Null, JsonDocument.Parse(discord.Written[^1].Json).RootElement.GetProperty("args").GetProperty("activity").ValueKind);
+        }
     }
 
     [Fact]
     public async Task Turning_it_on_while_playing_shows_the_game_already_running()
     {
-        var discord = new FakeDiscord();
-        var settings = On();
+        FakeDiscord discord = new();
+        AppSettings settings = On();
         settings.DiscordPresence = false;
-        using var presence = new DiscordPresence(() => settings, _ => Task.FromResult<IDiscordConnection?>(discord));
-        presence.Playing(Playing);
-        await presence.Pending;
-        Assert.Empty(discord.Written);
+        using (DiscordPresence presence = new(() => settings, _ => Task.FromResult<IDiscordConnection?>(discord)))
+        {
+            presence.Playing(Playing);
+            await presence.Pending;
+            Assert.Empty(discord.Written);
 
-        settings.DiscordPresence = true;
-        presence.SettingChanged();
-        await presence.Pending;
+            settings.DiscordPresence = true;
+            presence.SettingChanged();
+            await presence.Pending;
 
-        Assert.Equal("Battle Squadron", Activity(discord.Written[^1].Json).GetProperty("details").GetString());
+            Assert.Equal("Battle Squadron", Activity(discord.Written[^1].Json).GetProperty("details").GetString());
+        }
     }
 
     [Fact]
     public async Task Discord_not_running_is_not_an_error()
     {
-        using var presence = new DiscordPresence(On, _ => Task.FromResult<IDiscordConnection?>(null));
+        using (DiscordPresence presence = new(On, _ => Task.FromResult<IDiscordConnection?>(null)))
+        {
 
-        presence.Playing(Playing);
-        await presence.Pending;
-        presence.Clear();
-        await presence.Pending;   // nothing thrown
+            presence.Playing(Playing);
+            await presence.Pending;
+            presence.Clear();
+            await presence.Pending;   // nothing thrown
+        }
     }
 
     [Fact]
     public async Task A_connection_that_went_away_is_opened_again()
     {
-        var first = new FakeDiscord();
-        var second = new FakeDiscord();
-        var connections = new Queue<FakeDiscord>([first, second]);
-        using var presence = new DiscordPresence(On, _ => Task.FromResult<IDiscordConnection?>(connections.Dequeue()));
-        presence.Playing(Playing);
-        await presence.Pending;
+        FakeDiscord first = new();
+        FakeDiscord second = new();
+        Queue<FakeDiscord> connections = new([first, second]);
+        using (DiscordPresence presence = new(On, _ => Task.FromResult<IDiscordConnection?>(connections.Dequeue())))
+        {
+            presence.Playing(Playing);
+            await presence.Pending;
 
-        first.Broken = true;   // Discord was restarted
-        presence.Playing(Playing with { Game = "Another Game" });
-        await presence.Pending;
+            first.Broken = true;   // Discord was restarted
+            presence.Playing(Playing with { Game = "Another Game" });
+            await presence.Pending;
 
-        Assert.Equal("Another Game", Activity(second.Written[^1].Json).GetProperty("details").GetString());
+            Assert.Equal("Another Game", Activity(second.Written[^1].Json).GetProperty("details").GetString());
+        }
     }
 
     [Fact]
     public async Task A_wrong_application_id_is_refused_quietly()
     {
-        var calls = 0;
-        var refusing = new RefusingDiscord();
-        using var presence = new DiscordPresence(On, _ => { calls++; return Task.FromResult<IDiscordConnection?>(refusing); });
+        int calls = 0;
+        RefusingDiscord refusing = new();
+        using (DiscordPresence presence = new(On, _ => { calls++; return Task.FromResult<IDiscordConnection?>(refusing); }))
+        {
 
-        presence.Playing(Playing);
-        await presence.Pending;
+            presence.Playing(Playing);
+            await presence.Pending;
 
-        Assert.True(refusing.Disposed);
-        Assert.Empty(refusing.Activities);
+            Assert.True(refusing.Disposed);
+            Assert.Empty(refusing.Activities);
+        }
     }
 
+    /// <summary>A Discord connection that refuses to connect, keeping what it was asked to show.</summary>
     private sealed class RefusingDiscord : IDiscordConnection
     {
         public readonly List<string> Activities = new();
@@ -223,12 +247,12 @@ public sealed class DiscordPresenceTests
     [Fact]
     public async Task Frames_have_the_length_prefix_discord_expects()
     {
-        var bytes = DiscordFrames.Encode(DiscordFrames.Frame, "{\"a\":1}");
+        byte[] bytes = DiscordFrames.Encode(DiscordFrames.Frame, "{\"a\":1}");
         Assert.Equal(1, BitConverter.ToInt32(bytes, 0));
         Assert.Equal(7, BitConverter.ToInt32(bytes, 4));
         Assert.Equal("{\"a\":1}", Encoding.UTF8.GetString(bytes, 8, 7));
 
-        var (opcode, json) = await DiscordFrames.ReadAsync(new MemoryStream(bytes), default);
+        (int opcode, string? json) = await DiscordFrames.ReadAsync(new MemoryStream(bytes), default);
         Assert.Equal(DiscordFrames.Frame, opcode);
         Assert.Equal("{\"a\":1}", json);
     }

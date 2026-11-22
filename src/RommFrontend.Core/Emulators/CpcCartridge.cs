@@ -16,11 +16,13 @@ public static class CpcCartridge
     public static bool IsRawCartridge(string path)
     {
         if (!string.Equals(Path.GetExtension(path), ".bin", StringComparison.OrdinalIgnoreCase) || !File.Exists(path)) return false;
-        var length = new FileInfo(path).Length;
+        long length = new FileInfo(path).Length;
         if (length < BankSize || length > BankSize * MaxBanks || length % BankSize != 0) return false;
-        using var f = File.OpenRead(path);
-        var head = new byte[4];
-        return f.Read(head, 0, 4) == 4 && System.Text.Encoding.ASCII.GetString(head) != "RIFF";
+        using (FileStream f = File.OpenRead(path))
+        {
+            byte[] head = new byte[4];
+            return f.Read(head, 0, 4) == 4 && System.Text.Encoding.ASCII.GetString(head) != "RIFF";
+        }
     }
 
     /// <summary>True when the game is a cartridge: a ".cpr", or a raw dump that becomes one.</summary>
@@ -30,9 +32,9 @@ public static class CpcCartridge
     /// <summary>What the core is started with: a raw cartridge dump as a ".cpr", and a name without quote marks.</summary>
     public static string Launchable(string romPath)
     {
-        var path = romPath;
+        string path = romPath;
         if (IsRawCartridge(path)) path = WrapAsCpr(path);
-        var safe = SafeName(path);
+        string safe = SafeName(path);
         if (safe != path)
         {
             if (!File.Exists(safe) || File.GetLastWriteTimeUtc(safe) < File.GetLastWriteTimeUtc(path)) File.Copy(path, safe, overwrite: true);
@@ -44,34 +46,38 @@ public static class CpcCartridge
     /// <summary>The same path with the quote marks taken out of the file name.</summary>
     internal static string SafeName(string path)
     {
-        var name = Path.GetFileName(path);
-        var safe = name.Replace("'", "").Replace("\"", "");
+        string name = Path.GetFileName(path);
+        string safe = name.Replace("'", "").Replace("\"", "");
         return safe == name ? path : Path.Combine(Path.GetDirectoryName(path)!, safe);
     }
 
     private static string WrapAsCpr(string romPath)
     {
-        var cpr = Path.ChangeExtension(romPath, ".cpr");
+        string cpr = Path.ChangeExtension(romPath, ".cpr");
         if (File.Exists(cpr) && File.GetLastWriteTimeUtc(cpr) >= File.GetLastWriteTimeUtc(romPath)) return cpr;
 
-        var data = File.ReadAllBytes(romPath);
-        var banks = data.Length / BankSize;
-        using var ms = new MemoryStream();
-        using var w = new BinaryWriter(ms);
-        w.Write("RIFF"u8);
-        w.Write(4 + banks * (8 + BankSize));
-        w.Write("AMS!"u8);
-        for (var i = 0; i < banks; i++)
+        byte[] data = File.ReadAllBytes(romPath);
+        int banks = data.Length / BankSize;
+        using (MemoryStream ms = new())
         {
-            w.Write(System.Text.Encoding.ASCII.GetBytes($"cb{i:00}"));
-            w.Write(BankSize);
-            w.Write(data, i * BankSize, BankSize);
+            using (BinaryWriter w = new(ms))
+            {
+                w.Write("RIFF"u8);
+                w.Write(4 + banks * (8 + BankSize));
+                w.Write("AMS!"u8);
+                for (int i = 0; i < banks; i++)
+                {
+                    w.Write(System.Text.Encoding.ASCII.GetBytes($"cb{i:00}"));
+                    w.Write(BankSize);
+                    w.Write(data, i * BankSize, BankSize);
+                }
+                w.Flush();
+                string temp = cpr + ".tmp";
+                File.WriteAllBytes(temp, ms.ToArray());
+                File.Move(temp, cpr, overwrite: true);
+                return cpr;
+            }
         }
-        w.Flush();
-        var temp = cpr + ".tmp";
-        File.WriteAllBytes(temp, ms.ToArray());
-        File.Move(temp, cpr, overwrite: true);
-        return cpr;
     }
 
     /// <summary>
@@ -81,8 +87,8 @@ public static class CpcCartridge
     /// </summary>
     public static void ApplyCoreOptions(string installDir, bool cartridge)
     {
-        var file = Path.Combine(installDir, "config", "cap32", "cap32.opt");
-        var cfg = new FlatCfg(file);
+        string file = Path.Combine(installDir, "config", "cap32", "cap32.opt");
+        FlatCfg cfg = new(file);
         if (cartridge)
         {
             cfg.Set("cap32_model", PlusModel);
@@ -90,7 +96,7 @@ public static class CpcCartridge
         }
         else if (File.Exists(file))
         {
-            var text = File.ReadAllText(file);
+            string text = File.ReadAllText(file);
             if (text.Contains($"cap32_model = \"{PlusModel}\"") && text.Contains("cap32_gfx_colors = \"24bit\""))
             {
                 cfg.Set("cap32_model", "6128");

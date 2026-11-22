@@ -3,9 +3,6 @@ using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Core.Library;
 
-/// <summary>The platforms on one manufacturer's heading (Nintendo, Sega, Sony...) in the order they are shown.</summary>
-public sealed record PlatformGroup(string Manufacturer, IReadOnlyList<RommPlatform> Platforms);
-
 /// <summary>Sorts the Platforms page by who made the console.</summary>
 public static class PlatformGrouping
 {
@@ -34,13 +31,13 @@ public static class PlatformGrouping
     /// <summary>The generation the platforms are put in order by: the server's, else the fallback, else last.</summary>
     private static int GenerationOf(RommPlatform p) =>
         p.Generation is > 0 ? p.Generation.Value
-        : FallbackGeneration.TryGetValue(PlatformCatalog.Canonical(p.Slug), out var g) ? g : int.MaxValue;
+        : FallbackGeneration.TryGetValue(PlatformCatalog.Canonical(p.Slug), out int g) ? g : int.MaxValue;
 
     /// <summary>The manufacturer's name: the server's family for the platform, else what the platform is known to be, else <see cref="Other"/>.</summary>
     public static string Manufacturer(RommPlatform p)
     {
         if (!string.IsNullOrWhiteSpace(p.FamilyName)) return p.FamilyName.Trim();
-        return BySlug.TryGetValue(PlatformCatalog.Canonical(p.Slug), out var maker) ? maker : Other;
+        return BySlug.TryGetValue(PlatformCatalog.Canonical(p.Slug), out string? maker) ? maker : Other;
     }
 
     /// <summary>

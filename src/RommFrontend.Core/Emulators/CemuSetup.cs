@@ -1,3 +1,5 @@
+using System.Xml.Linq;
+
 namespace RommFrontend.Core.Emulators;
 
 /// <summary>
@@ -26,7 +28,7 @@ public static class CemuSetup
     public static void EnsureSettings(string portableDir)
     {
         Directory.CreateDirectory(portableDir);
-        var file = SettingsFile(portableDir);
+        string file = SettingsFile(portableDir);
         if (!File.Exists(file)) File.WriteAllText(file, MinimalSettings, new System.Text.UTF8Encoding(false));
         else EnsureAudio(file);
         EnsureNoDiscord(file);
@@ -37,9 +39,9 @@ public static class CemuSetup
     {
         try
         {
-            var doc = System.Xml.Linq.XDocument.Load(file, System.Xml.Linq.LoadOptions.PreserveWhitespace);
+            XDocument doc = System.Xml.Linq.XDocument.Load(file, System.Xml.Linq.LoadOptions.PreserveWhitespace);
             if (doc.Root is not { } root) return;
-            var e = root.Element("use_discord_presence");
+            XElement? e = root.Element("use_discord_presence");
             if (e is not null && e.Value.Trim() == "false") return;
             Set(root, "use_discord_presence", "false");
             doc.Save(file);
@@ -53,13 +55,13 @@ public static class CemuSetup
     {
         try
         {
-            var doc = System.Xml.Linq.XDocument.Load(file, System.Xml.Linq.LoadOptions.PreserveWhitespace);
+            XDocument doc = System.Xml.Linq.XDocument.Load(file, System.Xml.Linq.LoadOptions.PreserveWhitespace);
             if (doc.Root is not { } root) return;
-            var audio = root.Element("Audio");
+            XElement? audio = root.Element("Audio");
             if (!string.IsNullOrEmpty(audio?.Element("TVDevice")?.Value)) return;
             if (audio is null) { audio = new System.Xml.Linq.XElement("Audio"); root.Add(audio); }
             Set(audio, "TVDevice", "default");
-            var volume = audio.Element("TVVolume");
+            XElement? volume = audio.Element("TVVolume");
             if (volume is null || volume.Value.Trim() == "20") Set(audio, "TVVolume", "100");
             doc.Save(file);
         }
@@ -68,7 +70,7 @@ public static class CemuSetup
 
     private static void Set(System.Xml.Linq.XElement parent, string name, string value)
     {
-        var e = parent.Element(name);
+        XElement? e = parent.Element(name);
         if (e is null) parent.Add(new System.Xml.Linq.XElement(name, value)); else e.Value = value;
     }
 
@@ -78,10 +80,10 @@ public static class CemuSetup
     /// </summary>
     public static void InstallKeys(IEnumerable<string> biosFiles, string portableDir)
     {
-        var keys = biosFiles.FirstOrDefault(f => string.Equals(Path.GetFileName(f), "keys.txt", StringComparison.OrdinalIgnoreCase));
+        string? keys = biosFiles.FirstOrDefault(f => string.Equals(Path.GetFileName(f), "keys.txt", StringComparison.OrdinalIgnoreCase));
         if (keys is null || !File.Exists(keys)) return;
         Directory.CreateDirectory(portableDir);
-        var dest = Path.Combine(portableDir, "keys.txt");
+        string dest = Path.Combine(portableDir, "keys.txt");
         if (!File.Exists(dest) || !File.ReadAllBytes(dest).AsSpan().SequenceEqual(File.ReadAllBytes(keys)))
             File.Copy(keys, dest, overwrite: true);
     }

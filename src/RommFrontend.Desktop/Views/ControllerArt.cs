@@ -1,19 +1,6 @@
-using Avalonia;
 using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Desktop.Views;
-
-/// <summary>A piece of a controller's body.</summary>
-internal sealed record Part(double X, double Y, double Width, double Height, double Radius);
-
-/// <summary>A control on a platform's controller: where it is on the 520 by 340 drawing, its shape and an optional colour.</summary>
-internal sealed record Spot(string Slot, double X, double Y, double Width, double Height, bool Round, string? Color = null)
-{
-    public Rect Rect => new(X, Y, Width, Height);
-}
-
-/// <summary>The drawing of one platform's controller: its body (the outer edge of the parts together), things drawn on it, rings for sticks and its controls.</summary>
-internal sealed record Art(IReadOnlyList<Part> Body, IReadOnlyList<Part> Decor, IReadOnlyList<(double X, double Y, double R)> Rings, IReadOnlyList<Spot> Spots);
 
 /// <summary>
 /// Each platform's own controller drawn roughly as the real one looks, with every control where it is on that controller and the
@@ -217,7 +204,7 @@ internal static class ControllerArt
     /// <summary>A joystick seen from above: a square base, the stick in the middle and the fire button(s), with the console's switches when it has them.</summary>
     private static Art Joystick(bool console, bool twoFire)
     {
-        var spots = new List<Spot> { C("b", 175, 95, 22, Red) };
+        List<Spot> spots = new() { C("b", 175, 95, 22, Red) };
         if (twoFire) spots.Add(C("a", 345, 95, 22, Red));
         if (console) { spots.Add(B("select", 190, 262, 64, 20, Grey)); spots.Add(B("start", 266, 262, 64, 20, Grey)); }
         return Make([new(140, 55, 240, 240, 24)], [new(222, 135, 76, 80, 38)], [], DPad(260, 175), spots);

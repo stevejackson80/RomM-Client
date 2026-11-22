@@ -1,18 +1,12 @@
-using RommFrontend.Desktop.Services;
-using RommFrontend.Core.Controllers;
 using RommFrontend.Core.Emulators;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Templates;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using RommFrontend.Core;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Input;
@@ -22,61 +16,12 @@ using RommFrontend.Desktop.Ui;
 
 namespace RommFrontend.Desktop.Views;
 
-/// <summary>One platform tile.</summary>
-public sealed class PlatformItem : INotifyPropertyChanged
-{
-    private Bitmap? _icon;
-    private bool _selected;
-
-    public PlatformItem(RommPlatform platform, int gameCount, int downloaded, string emulatorText)
-    {
-        Platform = platform;
-        GameCount = gameCount;
-        Downloaded = downloaded;
-        EmulatorText = emulatorText;
-        AccentColor = Palette.ParseAccent(PlatformStyle.AccentHex(platform.Slug, platform.FamilyName));
-        AccentBrush = Palette.Brush(AccentColor);
-    }
-
-    public RommPlatform Platform { get; }
-    public int GameCount { get; }
-    public int Downloaded { get; }
-    public string EmulatorText { get; }
-    public Color AccentColor { get; }
-    public IBrush AccentBrush { get; }
-
-    public string Title => Platform.Title;
-    public string Initial => Title.Length > 0 ? Title[..1].ToUpperInvariant() : "?";
-    public string CountText => GameCount == 1 ? "1 game" : $"{GameCount} games";
-
-    public string Subtitle => string.Join("  ·  ", new[]
-    {
-        Platform.FamilyName,
-        Platform.Generation is > 0 ? $"Generation {Platform.Generation}" : null,
-    }.Where(s => !string.IsNullOrWhiteSpace(s)));
-
-    public Bitmap? Icon
-    {
-        get => _icon;
-        set { _icon = value; Raise(nameof(Icon)); }
-    }
-
-    public bool Selected
-    {
-        get => _selected;
-        set { if (_selected == value) return; _selected = value; Raise(nameof(Selected)); }
-    }
-
-    private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-}
-
 /// <summary>The Platforms page: a grid of platform tiles with a detail panel for the highlighted one.</summary>
 public sealed class PlatformsView : UserControl, IView, IReloadable
 {
     private const int FanSize = 5;
 
+    /// <summary>One of the pictures that fan out behind the selected platform.</summary>
     private sealed class FanSlot
     {
         public required Border Frame { get; init; }
@@ -136,7 +81,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
         _hero.Background = Palette.HeroFill(Palette.AccentColor, 0x80);
         _hero.Child = BuildHero();
 
-        var columns = new Grid { ColumnDefinitions = new ColumnDefinitions("*,24,560"), Margin = new Thickness(48, 16, 48, 12) };
+        Grid columns = new() { ColumnDefinitions = new ColumnDefinitions("*,24,560"), Margin = new Thickness(48, 16, 48, 12) };
         columns.Children.Add(_scroller);
         Grid.SetColumn(_hero, 2);
         columns.Children.Add(_hero);
@@ -148,23 +93,23 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
 
     private Control BuildHero()
     {
-        var iconBox = new Border
+        Border iconBox = new()
         {
             Width = 116, Height = 116, CornerRadius = new CornerRadius(24), Background = Palette.Hex("#26000000"), Margin = new Thickness(0, 0, 22, 0),
             Child = new Grid { Children = { _heroInitial, _heroIcon } },
         };
-        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        Grid top = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
         top.Children.Add(iconBox);
-        var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _heroTitle, _heroSub } };
+        StackPanel titles = new() { VerticalAlignment = VerticalAlignment.Center, Children = { _heroTitle, _heroSub } };
         Grid.SetColumn(titles, 1);
         top.Children.Add(titles);
 
-        var stats = new UniformGrid { Columns = 3, Margin = new Thickness(0, 24, 0, 0) };
+        UniformGrid stats = new() { Columns = 3, Margin = new Thickness(0, 24, 0, 0) };
         stats.Children.Add(new StackPanel { Children = { _statGames, _statGamesLabel } });
         stats.Children.Add(new StackPanel { Children = { _statDownloaded, StatLabel("downloaded") } });
         stats.Children.Add(new StackPanel { Children = { _statBios, _statBiosLabel } });
 
-        var bottom = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        DockPanel bottom = new() { Margin = new Thickness(0, 8, 0, 0) };
         DockPanel.SetDock(_heroHint, Dock.Right);
         bottom.Children.Add(_heroHint);
         bottom.Children.Add(new Border
@@ -173,7 +118,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
             Child = _heroEmu,
         });
 
-        var grid = new Grid { Margin = new Thickness(30, 28, 30, 22), RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto") };
+        Grid grid = new() { Margin = new Thickness(30, 28, 30, 22), RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto") };
         grid.Children.Add(top);
         Grid.SetRow(stats, 1);
         grid.Children.Add(stats);
@@ -187,19 +132,21 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
     /// <summary>Platform card: accent bar, tinted wash, and a selection ring.</summary>
     private static Control BuildTile(PlatformItem p)
     {
-        var wash = new Border { CornerRadius = new CornerRadius(16), Background = p.AccentBrush, Opacity = 0, IsHitTestVisible = false,
+        Border wash = new()
+        { CornerRadius = new CornerRadius(16), Background = p.AccentBrush, Opacity = 0, IsHitTestVisible = false,
             Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(150) }] };
-        var ring = new Border { CornerRadius = new CornerRadius(16), BorderBrush = p.AccentBrush, BorderThickness = new Thickness(3), Opacity = 0,
+        Border ring = new()
+        { CornerRadius = new CornerRadius(16), BorderBrush = p.AccentBrush, BorderThickness = new Thickness(3), Opacity = 0,
             Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(120) }] };
-        var bar = new Border { Width = 6, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 14), CornerRadius = new CornerRadius(3), Background = p.AccentBrush, Opacity = 0.95 };
+        Border bar = new() { Width = 6, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 14), CornerRadius = new CornerRadius(3), Background = p.AccentBrush, Opacity = 0.95 };
 
-        var icon = new Image { Stretch = Stretch.Uniform, Margin = new Thickness(6), Source = p.Icon };
-        var iconBox = new Border
+        Image icon = new() { Stretch = Stretch.Uniform, Margin = new Thickness(6), Source = p.Icon };
+        Border iconBox = new()
         {
             Width = 72, Height = 72, CornerRadius = new CornerRadius(14), Background = Palette.Hex("#14000000"), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
             Child = new Grid { Children = { new TextBlock { Text = p.Initial, FontSize = 34, FontWeight = FontWeight.Bold, Opacity = 0.35, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Fg }, icon } },
         };
-        var text = new StackPanel
+        StackPanel text = new()
         {
             VerticalAlignment = VerticalAlignment.Center,
             Children =
@@ -208,17 +155,17 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
                 new TextBlock { Text = p.CountText, FontSize = 16, Margin = new Thickness(0, 3, 0, 0), FontWeight = FontWeight.SemiBold, Foreground = p.AccentBrush },
             },
         };
-        var inner = new Grid { Margin = new Thickness(26, 0, 16, 0), ColumnDefinitions = new ColumnDefinitions("88,*") };
+        Grid inner = new() { Margin = new Thickness(26, 0, 16, 0), ColumnDefinitions = new ColumnDefinitions("88,*") };
         inner.Children.Add(iconBox);
         Grid.SetColumn(text, 1);
         inner.Children.Add(text);
 
-        var card = new Border
+        Border card = new()
         {
             Background = Palette.Panel, CornerRadius = new CornerRadius(16), RenderTransformOrigin = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
             Child = new Grid { Children = { wash, ring, bar, inner } },
         };
-        var root = new Grid { Width = 366, Height = 116, Margin = new Thickness(8), Children = { card } };
+        Grid root = new() { Width = 366, Height = 116, Margin = new Thickness(8), Children = { card } };
 
         void Sync()
         {
@@ -246,27 +193,27 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
 
     public void Reload()
     {
-        var snap = _svc.Library.Current;
-        var roms = snap?.Roms ?? new();
-        var platforms = snap?.Platforms ?? new();
+        LibrarySnapshot? snap = _svc.Library.Current;
+        List<RommRom> roms = snap?.Roms ?? new();
+        List<RommPlatform> platforms = snap?.Platforms ?? new();
 
-        var counts = roms.GroupBy(r => r.PlatformId).ToDictionary(g => g.Key, g => g.Count());
-        var downloaded = roms.Where(r => _svc.Cache.IsRomCached(r)).GroupBy(r => r.PlatformId).ToDictionary(g => g.Key, g => g.Count());
+        Dictionary<int, int> counts = roms.GroupBy(r => r.PlatformId).ToDictionary(g => g.Key, g => g.Count());
+        Dictionary<int, int> downloaded = roms.Where(r => _svc.Cache.IsRomCached(r)).GroupBy(r => r.PlatformId).ToDictionary(g => g.Key, g => g.Count());
 
         _items.Clear();
         _tileControls.Clear();
         _headerAbove.Clear();
         _groups.Children.Clear();
-        foreach (var group in PlatformGrouping.Group(platforms))
+        foreach (PlatformGroup group in PlatformGrouping.Group(platforms))
         {
-            var header = BuildGroupHeader(group, first: _groups.Children.Count == 0);
-            var wrap = new WrapPanel();
-            for (var i = 0; i < group.Platforms.Count; i++)
+            Control header = BuildGroupHeader(group, first: _groups.Children.Count == 0);
+            WrapPanel wrap = new();
+            for (int i = 0; i < group.Platforms.Count; i++)
             {
-                var p = group.Platforms[i];
-                var item = new PlatformItem(p, counts.GetValueOrDefault(p.Id), downloaded.GetValueOrDefault(p.Id), EmulatorText(p));
+                RommPlatform p = group.Platforms[i];
+                PlatformItem item = new(p, counts.GetValueOrDefault(p.Id), downloaded.GetValueOrDefault(p.Id), EmulatorText(p));
                 item.PropertyChanged += OnItemChanged;
-                var tile = BuildTile(item).Hand();
+                Control tile = BuildTile(item).Hand();
                 tile.PointerReleased += (_, e) =>
                 {
                     if (e.InitialPressMouseButton != MouseButton.Left) return;
@@ -284,7 +231,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
         }
 
         _heroItem = null;   // force the hero panel to refresh for the new items
-        var keep = _items.FindIndex(i => i.Platform.Id == _selectedPlatformId);   // stay on the same platform if it is still there
+        int keep = _items.FindIndex(i => i.Platform.Id == _selectedPlatformId);   // stay on the same platform if it is still there
         SelectTile(_items.Count == 0 ? -1 : keep >= 0 ? keep : Math.Clamp(_tileIndex, 0, _items.Count - 1));
         // The tiles were just rebuilt and have no size yet, so that scroll did nothing: scroll again once they are laid out.
         Dispatcher.UIThread.Post(() =>
@@ -292,7 +239,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
             if (_tileIndex >= 0 && _tileIndex < _tileControls.Count) SelectTile(_tileIndex);
         }, DispatcherPriority.Loaded);
 
-        var any = _items.Count > 0;
+        bool any = _items.Count > 0;
         _emptyText.Text = EmptyLibraryText.Games(_device, _host.IsSyncing);
         _emptyText.IsVisible = !any;
         _hero.IsVisible = any;
@@ -303,8 +250,8 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
     /// <summary>The manufacturer's name above its platforms, with a bar in its colour.</summary>
     private static Control BuildGroupHeader(PlatformGroup group, bool first)
     {
-        var colour = Palette.Brush(Palette.ParseAccent(PlatformStyle.AccentHex(group.Manufacturer, group.Manufacturer)));
-        var count = group.Platforms.Count;
+        IBrush colour = Palette.Brush(Palette.ParseAccent(PlatformStyle.AccentHex(group.Manufacturer, group.Manufacturer)));
+        int count = group.Platforms.Count;
         return new StackPanel
         {
             Orientation = Orientation.Horizontal, Margin = new Thickness(10, first ? 0 : 22, 0, 2),
@@ -320,7 +267,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
     /// <summary>Which emulator plays a platform. Starting games is only built for Windows so far.</summary>
     private string EmulatorText(RommPlatform p)
     {
-        var req = _svc.Emulators.GetRequirement(p.Slug);
+        EmulatorRequirement? req = _svc.Emulators.GetRequirement(p.Slug);
         return req is null ? "No emulator available"
              : req.Installed ? $"Plays with {req.Emulator.Name}"
              : $"Needs {req.Emulator.Name} (download it from Options, or it installs on first play)";
@@ -330,13 +277,13 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
     {
         _iconCts?.Cancel();
         _iconCts = new CancellationTokenSource();
-        var ct = _iconCts.Token;
-        foreach (var item in items)
+        CancellationToken ct = _iconCts.Token;
+        foreach (PlatformItem item in items)
         {
             if (ct.IsCancellationRequested) return;
             try
             {
-                var file = await _svc.Cache.GetPlatformIconAsync(item.Platform, ct);
+                string? file = await _svc.Cache.GetPlatformIconAsync(item.Platform, ct);
                 if (file != null && Images.LoadFull(file) is { } bmp) item.Icon = bmp;
             }
             catch (Exception) { /* a missing icon just leaves the letter placeholder */ }
@@ -377,16 +324,16 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
 
     private void BuildFan()
     {
-        for (var i = 0; i < FanSize; i++)
+        for (int i = 0; i < FanSize; i++)
         {
-            var picture = new Image { Stretch = Stretch.UniformToFill, Opacity = 0 };
-            var label = new TextBlock
+            Image picture = new() { Stretch = Stretch.UniformToFill, Opacity = 0 };
+            TextBlock label = new()
             {
                 FontSize = 15, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Opacity = 0.55,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 TextAlignment = TextAlignment.Center, Margin = new Thickness(10), Foreground = Palette.Fg,
             };
-            var frame = new Border
+            Border frame = new()
             {
                 CornerRadius = new CornerRadius(10), Background = Palette.Hex("#40000000"), ClipToBounds = true, IsVisible = false,
                 BoxShadow = BoxShadows.Parse("0 6 22 0 #80000000"),
@@ -400,21 +347,21 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
     /// <summary>Fans <paramref name="count"/> covers around the centre of the canvas, middle one on top.</summary>
     private void LayoutFan(int count)
     {
-        var width = _fanCanvas.Bounds.Width;
-        var height = _fanCanvas.Bounds.Height;
+        double width = _fanCanvas.Bounds.Width;
+        double height = _fanCanvas.Bounds.Height;
         if (width < 10 || height < 10) return;
-        var h = Math.Clamp(height * 0.62, 120, 330);
-        var w = h * 0.72;
+        double h = Math.Clamp(height * 0.62, 120, 330);
+        double w = h * 0.72;
         const double sidePadding = 54;   // keeps the tilted outer cards inside the panel
-        var step = Math.Min(w * 0.7, (width - 2 * sidePadding - w) / Math.Max(1, count - 1));
+        double step = Math.Min(w * 0.7, (width - 2 * sidePadding - w) / Math.Max(1, count - 1));
 
-        for (var i = 0; i < _fan.Count; i++)
+        for (int i = 0; i < _fan.Count; i++)
         {
-            var slot = _fan[i];
+            FanSlot slot = _fan[i];
             slot.Frame.IsVisible = i < count;
             if (i >= count) continue;
 
-            var offset = i - (count - 1) / 2.0;
+            double offset = i - (count - 1) / 2.0;
             slot.Frame.Width = w;
             slot.Frame.Height = h;
             slot.Frame.RenderTransformOrigin = new RelativePoint(0.5, 1, RelativeUnit.Relative);
@@ -429,19 +376,19 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
     {
         _heroCts?.Cancel();
         _heroCts = new CancellationTokenSource();
-        var ct = _heroCts.Token;
+        CancellationToken ct = _heroCts.Token;
 
         // Evenly spaced picks so the fan shows a spread of the platform's library, not just the first letters.
-        var covered = (_svc.Library.Current?.Roms ?? new())
+        List<RommRom> covered = (_svc.Library.Current?.Roms ?? new())
             .Where(r => r.PlatformId == p.Platform.Id && !string.IsNullOrEmpty(r.PathCoverSmall ?? r.UrlCover))
             .OrderBy(r => r.Title, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        var picks = covered.Count <= FanSize
+        List<RommRom> picks = covered.Count <= FanSize
             ? covered
             : Enumerable.Range(0, FanSize).Select(i => covered[i * covered.Count / FanSize]).ToList();
 
         _fanCount = picks.Count;
-        for (var i = 0; i < _fan.Count; i++)
+        for (int i = 0; i < _fan.Count; i++)
         {
             _fan[i].Picture.Opacity = 0;
             _fan[i].Picture.Source = null;
@@ -454,7 +401,7 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
             await Task.Delay(140, ct);   // skip the work while the player is scrolling quickly
             await Task.WhenAll(picks.Select(async (rom, i) =>
             {
-                var file = await _svc.Cache.GetCoverAsync(rom, ct);
+                string? file = await _svc.Cache.GetCoverAsync(rom, ct);
                 if (file is null || ct.IsCancellationRequested) return;
                 if (Images.Load(file, 340) is not { } bmp) return;
                 _fan[i].Picture.Source = bmp;
@@ -474,16 +421,16 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
 
     private void SelectTile(int index)
     {
-        foreach (var item in _items) item.Selected = false;
+        foreach (PlatformItem item in _items) item.Selected = false;
         if (index < 0 || index >= _items.Count) return;
         _tileIndex = index;
         _selectedPlatformId = _items[index].Platform.Id;
         _items[index].Selected = true;
         ShowHero(_items[index]);
 
-        var tile = _tileControls[index];
+        Control tile = _tileControls[index];
         // The first tile of a group scrolls its heading into view too.
-        if (_headerAbove.TryGetValue(index, out var header) && header.Bounds.Height > 0)
+        if (_headerAbove.TryGetValue(index, out Control? header) && header.Bounds.Height > 0)
             tile.BringIntoView(new Rect(0, -(header.Bounds.Height + 22), tile.Bounds.Width, tile.Bounds.Height + header.Bounds.Height + 22));
         else
             tile.BringIntoView();
@@ -491,28 +438,28 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
 
     private Rect TileRect(int index)
     {
-        var control = _tileControls[index];
-        var at = control.TranslatePoint(default, _groups) ?? default;
+        Control control = _tileControls[index];
+        Point at = control.TranslatePoint(default, _groups) ?? default;
         return new Rect(at, control.Bounds.Size);
     }
 
     /// <summary>The tile above or below the selected one, by where the tiles are on screen: the nearest row, and in it the closest column.</summary>
     private int Neighbour(int direction)
     {
-        var from = _tileIndex;
+        int from = _tileIndex;
         if (from < 0 || from >= _items.Count) return -1;
-        var here = TileRect(from);
+        Rect here = TileRect(from);
         const double sameRow = 12;
 
-        var candidates = Enumerable.Range(0, _items.Count)
+        List<(int Index, Rect Rect)> candidates = Enumerable.Range(0, _items.Count)
             .Where(i => i != from)
             .Select(i => (Index: i, Rect: TileRect(i)))
             .Where(c => direction > 0 ? c.Rect.Top > here.Top + sameRow : c.Rect.Top < here.Top - sameRow)
             .ToList();
         if (candidates.Count == 0) return -1;
 
-        var rowTop = candidates.OrderBy(c => Math.Abs(c.Rect.Top - here.Top)).First().Rect.Top;
-        var centre = here.Center.X;
+        double rowTop = candidates.OrderBy(c => Math.Abs(c.Rect.Top - here.Top)).First().Rect.Top;
+        double centre = here.Center.X;
         return candidates.Where(c => Math.Abs(c.Rect.Top - rowTop) <= sameRow)
                          .OrderBy(c => Math.Abs(c.Rect.Center.X - centre)).First().Index;
     }
@@ -535,10 +482,10 @@ public sealed class PlatformsView : UserControl, IView, IReloadable
             case InputAction.Left: if (_tileIndex > 0) SelectTile(_tileIndex - 1); return true;
             case InputAction.Right: if (_tileIndex < _items.Count - 1) SelectTile(_tileIndex + 1); return true;
             case InputAction.Up:
-                if (Neighbour(-1) is var up and >= 0) { SelectTile(up); return true; }
+                if (Neighbour(-1) is int up and >= 0) { SelectTile(up); return true; }
                 return false;   // up from the first row reaches the tab bar
             case InputAction.Down:
-                if (Neighbour(1) is var down and >= 0) SelectTile(down);
+                if (Neighbour(1) is int down and >= 0) SelectTile(down);
                 return true;
             case InputAction.Accept: Open(); return true;
             case InputAction.Options:

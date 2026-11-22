@@ -1,5 +1,7 @@
+using System.Collections.Specialized;
 using System.IO.Compression;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 
@@ -47,6 +49,7 @@ public sealed class FakeRommServer : IDisposable
     public int DeviceRegistrations;
 
     // ---- saves and states ----
+    /// <summary>A save or state held by the fake server.</summary>
     public sealed class StoredAsset
     {
         public int Id; public int RomId; public string FileName = ""; public string? Slot; public string? Emulator; public byte[] Bytes = [];
@@ -73,11 +76,11 @@ public sealed class FakeRommServer : IDisposable
     public FakeRommServer()
     {
         // Ask the system for a free port; another test (or program) can still grab it before we listen, so try again if so.
-        for (var attempt = 0; ; attempt++)
+        for (int attempt = 0; ; attempt++)
         {
-            var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+            TcpListener probe = new(IPAddress.Loopback, 0);
             probe.Start();
-            var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+            int port = ((IPEndPoint)probe.LocalEndpoint).Port;
             probe.Stop();
 
             Url = $"http://localhost:{port}";
@@ -101,51 +104,57 @@ public sealed class FakeRommServer : IDisposable
 
     private static byte[] MultiFileZip(bool evil = false)
     {
-        using var ms = new MemoryStream();
-        using (var z = new ZipArchive(ms, ZipArchiveMode.Create, true))
+        using (MemoryStream ms = new())
         {
-            void Add(string n, string c) { using var w = new StreamWriter(z.CreateEntry(n).Open()); w.Write(c); }
-            Add("Game/game.bin", "BINDATA");
-            Add("Game/game.cue", "FILE \"game.bin\" BINARY");
-            if (evil) Add("../escape.txt", "x");
+            using (ZipArchive z = new(ms, ZipArchiveMode.Create, true))
+            {
+                void Add(string n, string c) { using StreamWriter w = new(z.CreateEntry(n).Open()); w.Write(c); }
+                Add("Game/game.bin", "BINDATA");
+                Add("Game/game.cue", "FILE \"game.bin\" BINARY");
+                if (evil) Add("../escape.txt", "x");
+            }
+            return ms.ToArray();
         }
-        return ms.ToArray();
     }
 
     private void HandleUpload(HttpListenerContext ctx, string path, bool mayWrite)
     {
-        var res = ctx.Response;
+        HttpListenerResponse res = ctx.Response;
         if (!mayWrite) { res.StatusCode = 403; return; }
-        var parts = path.Trim('/').Split('/');   // api, roms, upload, [start | id], [complete | cancel]
+        string[] parts = path.Trim('/').Split('/');   // api, roms, upload, [start | id], [complete | cancel]
         if (parts.Length == 4 && parts[3] == "start")
         {
-            using var doc = JsonDocument.Parse(new StreamReader(ctx.Request.InputStream).ReadToEnd());
-            var name = doc.RootElement.GetProperty("filename").GetString()!;
-            var folder = doc.RootElement.GetProperty("folder").GetString()!;
-            var romId = doc.RootElement.GetProperty("rom_id").GetInt32();
-            if (Uploaded.Any(u => u.RomId == romId && u.Folder == folder && u.Name == name)) { res.StatusCode = 409; return; }
-            var total = long.Parse(ctx.Request.Headers["x-upload-total-size"]!);
-            var chunks = int.Parse(ctx.Request.Headers["x-upload-total-chunks"]!);
-            var id = Guid.NewGuid().ToString("N");
-            _uploads[id] = (romId, int.Parse(ctx.Request.Headers["x-upload-platform"]!), folder, name, total, chunks, new());
-            res.StatusCode = 201;
-            res.ContentType = "application/json";
-            res.OutputStream.Write(JsonSerializer.SerializeToUtf8Bytes(new { upload_id = id }));
+            using (JsonDocument doc = JsonDocument.Parse(new StreamReader(ctx.Request.InputStream).ReadToEnd()))
+            {
+                string name = doc.RootElement.GetProperty("filename").GetString()!;
+                string folder = doc.RootElement.GetProperty("folder").GetString()!;
+                int romId = doc.RootElement.GetProperty("rom_id").GetInt32();
+                if (Uploaded.Any(u => u.RomId == romId && u.Folder == folder && u.Name == name)) { res.StatusCode = 409; return; }
+                long total = long.Parse(ctx.Request.Headers["x-upload-total-size"]!);
+                int chunks = int.Parse(ctx.Request.Headers["x-upload-total-chunks"]!);
+                string id = Guid.NewGuid().ToString("N");
+                _uploads[id] = (romId, int.Parse(ctx.Request.Headers["x-upload-platform"]!), folder, name, total, chunks, new());
+                res.StatusCode = 201;
+                res.ContentType = "application/json";
+                res.OutputStream.Write(JsonSerializer.SerializeToUtf8Bytes(new { upload_id = id }));
+            }
         }
-        else if (parts.Length == 4 && ctx.Request.HttpMethod == "PUT" && _uploads.TryGetValue(parts[3], out var up))
+        else if (parts.Length == 4 && ctx.Request.HttpMethod == "PUT" && _uploads.TryGetValue(parts[3], out (int RomId, int PlatformId, string Folder, string Name, long Total, int Chunks, SortedDictionary<int, byte[]> Parts) up))
         {
-            var index = int.Parse(ctx.Request.Headers["x-chunk-index"]!);
-            using var ms = new MemoryStream();
-            ctx.Request.InputStream.CopyTo(ms);
-            var size = (up.Total + up.Chunks - 1) / up.Chunks;                      // RomM's rule: equal chunks, a shorter last one
-            var expected = index < up.Chunks - 1 ? size : up.Total - size * (up.Chunks - 1);
-            if (ms.Length != expected) { res.StatusCode = 400; return; }
-            up.Parts[index] = ms.ToArray();
-            Interlocked.Increment(ref UploadChunks);
-            res.ContentType = "application/json";
-            res.OutputStream.Write(JsonSerializer.SerializeToUtf8Bytes(new { received = up.Parts.Count, total = up.Chunks }));
+            int index = int.Parse(ctx.Request.Headers["x-chunk-index"]!);
+            using (MemoryStream ms = new())
+            {
+                ctx.Request.InputStream.CopyTo(ms);
+                long size = (up.Total + up.Chunks - 1) / up.Chunks;                      // RomM's rule: equal chunks, a shorter last one
+                long expected = index < up.Chunks - 1 ? size : up.Total - size * (up.Chunks - 1);
+                if (ms.Length != expected) { res.StatusCode = 400; return; }
+                up.Parts[index] = ms.ToArray();
+                Interlocked.Increment(ref UploadChunks);
+                res.ContentType = "application/json";
+                res.OutputStream.Write(JsonSerializer.SerializeToUtf8Bytes(new { received = up.Parts.Count, total = up.Chunks }));
+            }
         }
-        else if (parts.Length == 5 && parts[4] == "complete" && _uploads.Remove(parts[3], out var done))
+        else if (parts.Length == 5 && parts[4] == "complete" && _uploads.Remove(parts[3], out (int RomId, int PlatformId, string Folder, string Name, long Total, int Chunks, SortedDictionary<int, byte[]> Parts) done))
         {
             if (done.Parts.Count != done.Chunks) { res.StatusCode = 400; return; }
             Uploaded.Add((done.RomId, done.PlatformId, done.Folder, done.Name, done.Parts.Values.SelectMany(b => b).ToArray()));
@@ -157,14 +166,14 @@ public sealed class FakeRommServer : IDisposable
 
     private void Handle(HttpListenerContext ctx)
     {
-        var path = ctx.Request.Url!.AbsolutePath;
-        var res = ctx.Response;
-        void Json(object o) { var b = JsonSerializer.SerializeToUtf8Bytes(o); res.ContentType = "application/json"; res.OutputStream.Write(b); }
+        string path = ctx.Request.Url!.AbsolutePath;
+        HttpListenerResponse res = ctx.Response;
+        void Json(object o) { byte[] b = JsonSerializer.SerializeToUtf8Bytes(o); res.ContentType = "application/json"; res.OutputStream.Write(b); }
         try
         {
             if (path == "/api/token")
             {
-                var body = new StreamReader(ctx.Request.InputStream).ReadToEnd();
+                string body = new StreamReader(ctx.Request.InputStream).ReadToEnd();
                 TokenRequests++;
                 TokensExpired = false;
                 if (!body.Contains("username=u") || !body.Contains("password=p")) { res.StatusCode = 401; return; }
@@ -174,12 +183,12 @@ public sealed class FakeRommServer : IDisposable
                     Json(new { access_token = WriteToken, token_type = "bearer" });
                     return;
                 }
-                var asksForCollections = body.Contains("collections.read");
+                bool asksForCollections = body.Contains("collections.read");
                 if (asksForCollections && RejectCollectionsScope) { res.StatusCode = 400; return; }
                 Json(new { access_token = CollectionsNeedScope && !asksForCollections ? LimitedToken : Token, token_type = "bearer" });
                 return;
             }
-            var auth = ctx.Request.Headers["Authorization"];
+            string? auth = ctx.Request.Headers["Authorization"];
             if (TokensExpired) { res.StatusCode = 401; return; }
             if (auth != "Bearer " + Token && auth != "Bearer " + WriteToken && auth != "Bearer " + LimitedToken) { res.StatusCode = 401; return; }
             if (path.StartsWith("/api/collections") && auth == "Bearer " + LimitedToken) { res.StatusCode = 403; return; }
@@ -195,9 +204,9 @@ public sealed class FakeRommServer : IDisposable
                 });
             else if (path == "/api/roms")
             {
-                var q = System.Web.HttpUtility.ParseQueryString(ctx.Request.Url.Query);
-                var offset = int.Parse(q["offset"] ?? "0"); var limit = int.Parse(q["limit"] ?? "50");
-                var all = new object[]
+                NameValueCollection q = System.Web.HttpUtility.ParseQueryString(ctx.Request.Url.Query);
+                int offset = int.Parse(q["offset"] ?? "0"); int limit = int.Parse(q["limit"] ?? "50");
+                object[] all = new object[]
                 {
                     new { id = 10, created_at = "2026-03-01T10:00:00Z", platform_id = 1, platform_slug = "psx", name = "Multi Disc", fs_name = "Multi Disc", has_multiple_files = true,
                           files = new[] { new { id = 1, file_name = "game.bin" }, new { id = 2, file_name = "game.cue" } } },
@@ -215,7 +224,7 @@ public sealed class FakeRommServer : IDisposable
             else if (path == "/api/devices" && ctx.Request.HttpMethod == "POST")
             {
                 LastDeviceBody = new StreamReader(ctx.Request.InputStream).ReadToEnd();
-                var id = "dev-" + (++DeviceRegistrations);
+                string id = "dev-" + (++DeviceRegistrations);
                 Devices.Add(id);
                 res.StatusCode = 201;
                 Json(new { device_id = id, name = "x", created_at = "2026-01-01T00:00:00Z" });
@@ -239,7 +248,7 @@ public sealed class FakeRommServer : IDisposable
             else if (path == "/api/collections/smart") Json(Array.Empty<object>());
             else if (path == "/api/collections/virtual")
             {
-                var type = System.Web.HttpUtility.ParseQueryString(ctx.Request.Url!.Query)["type"];
+                string? type = System.Web.HttpUtility.ParseQueryString(ctx.Request.Url!.Query)["type"];
                 if (type == "franchise" && FranchisesUnavailable) { res.StatusCode = 500; return; }
                 if (type == "franchise" && MalformedFranchises) { Json(new { items = Array.Empty<object>() }); return; }
                 if (type == "genre")
@@ -278,26 +287,26 @@ public sealed class FakeRommServer : IDisposable
         finally { res.Close(); }
     }
 
-    private static byte[] ReadAll(Stream s) { using var ms = new MemoryStream(); s.CopyTo(ms); return ms.ToArray(); }
+    private static byte[] ReadAll(Stream s) { using MemoryStream ms = new(); s.CopyTo(ms); return ms.ToArray(); }
 
     /// <summary>Pulls the first file part out of a multipart/form-data body.</summary>
     private static (byte[] Bytes, string Name) FilePart(HttpListenerContext ctx)
     {
-        var body = ReadAll(ctx.Request.InputStream);
-        var ct = ctx.Request.ContentType ?? "";
-        var boundary = "--" + ct[(ct.IndexOf("boundary=", StringComparison.Ordinal) + 9)..].Trim('"');
-        var text = Encoding.Latin1.GetString(body);
-        var start = text.IndexOf("\r\n\r\n", StringComparison.Ordinal) + 4;
-        var end = text.IndexOf("\r\n" + boundary, start, StringComparison.Ordinal);
-        var header = text[..start];
-        var fn = header.IndexOf("filename=", StringComparison.Ordinal);
+        byte[] body = ReadAll(ctx.Request.InputStream);
+        string ct = ctx.Request.ContentType ?? "";
+        string boundary = "--" + ct[(ct.IndexOf("boundary=", StringComparison.Ordinal) + 9)..].Trim('"');
+        string text = Encoding.Latin1.GetString(body);
+        int start = text.IndexOf("\r\n\r\n", StringComparison.Ordinal) + 4;
+        int end = text.IndexOf("\r\n" + boundary, start, StringComparison.Ordinal);
+        string header = text[..start];
+        int fn = header.IndexOf("filename=", StringComparison.Ordinal);
         string name = "uploaded";
         if (fn >= 0)
         {
-            var rest = header[(fn + 9)..];
-            var quoted = rest.StartsWith('"');
+            string rest = header[(fn + 9)..];
+            bool quoted = rest.StartsWith('"');
             if (quoted) rest = rest[1..];
-            var end2 = rest.IndexOfAny(quoted ? new[] { (char)34 } : new[] { (char)13, (char)10, (char)59 });
+            int end2 = rest.IndexOfAny(quoted ? new[] { (char)34 } : new[] { (char)13, (char)10, (char)59 });
             name = end2 < 0 ? rest : rest[..end2];
         }
         return (body[start..end], name);
@@ -306,7 +315,7 @@ public sealed class FakeRommServer : IDisposable
     /// <summary>Like the real server: an upload's response carries the time to the microsecond, a later listing only to the second.</summary>
     private object Describe(StoredAsset a, bool isSave, bool listing = false)
     {
-        var updated = listing ? new DateTime(a.Updated.Ticks - a.Updated.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc) : a.Updated.AddTicks(1234567);
+        DateTime updated = listing ? new DateTime(a.Updated.Ticks - a.Updated.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc) : a.Updated.AddTicks(1234567);
         return isSave
             ? new { id = a.Id, rom_id = a.RomId, file_name = a.FileName, slot = a.Slot, emulator = a.Emulator, content_hash = a.Hash, file_size_bytes = a.Bytes.Length, updated_at = updated, origin_device_id = a.Device }
             : new { id = a.Id, rom_id = a.RomId, file_name = a.FileName, emulator = a.Emulator, core = (string?)null, file_size_bytes = a.Bytes.Length, updated_at = updated };
@@ -315,27 +324,27 @@ public sealed class FakeRommServer : IDisposable
     private void HandleAssets(HttpListenerContext ctx, string path, Action<object> json)
     {
         if (StatsUnavailable) { ctx.Response.StatusCode = 403; return; }
-        var isSave = path.StartsWith("/api/saves");
-        var store = isSave ? Saves : States;
-        var q = System.Web.HttpUtility.ParseQueryString(ctx.Request.Url!.Query);
-        var parts = path.Trim('/').Split('/');   // api, saves, [id], [content|downloaded]
+        bool isSave = path.StartsWith("/api/saves");
+        List<StoredAsset> store = isSave ? Saves : States;
+        NameValueCollection q = System.Web.HttpUtility.ParseQueryString(ctx.Request.Url!.Query);
+        string[] parts = path.Trim('/').Split('/');   // api, saves, [id], [content|downloaded]
         lock (_statsGate)
         {
             if (parts.Length == 2 && ctx.Request.HttpMethod == "GET")
             {
                 LastSaveQuery = ctx.Request.Url.Query;
-                var rom = q["rom_id"] is { } id ? int.Parse(id) : (int?)null;   // no game given: all of the user's
+                int? rom = q["rom_id"] is { } id ? int.Parse(id) : (int?)null;   // no game given: all of the user's
                 json(store.Where(a => rom is null || a.RomId == rom).Select(a => Describe(a, isSave, listing: true)).ToArray());
             }
             else if (parts.Length == 2 && ctx.Request.HttpMethod == "POST")
             {
-                var (bytes, name) = FilePart(ctx);
-                var rom = int.Parse(q["rom_id"]!);
-                var slot = q["slot"];
-                var emulator = q["emulator"];
-                var existing = isSave ? store.FirstOrDefault(a => a.RomId == rom && a.Slot == slot && a.Emulator == emulator) : store.FirstOrDefault(a => a.RomId == rom && a.FileName == name);
+                (byte[]? bytes, string? name) = FilePart(ctx);
+                int rom = int.Parse(q["rom_id"]!);
+                string? slot = q["slot"];
+                string? emulator = q["emulator"];
+                StoredAsset? existing = isSave ? store.FirstOrDefault(a => a.RomId == rom && a.Slot == slot && a.Emulator == emulator) : store.FirstOrDefault(a => a.RomId == rom && a.FileName == name);
                 if (isSave && existing is not null && q["overwrite"] != "true") { ctx.Response.StatusCode = 409; return; }
-                var a = existing ?? new StoredAsset { Id = _nextAssetId++, RomId = rom };
+                StoredAsset a = existing ?? new StoredAsset { Id = _nextAssetId++, RomId = rom };
                 a.FileName = name; a.Slot = slot; a.Emulator = q["emulator"]; a.Bytes = bytes; a.Updated = Tick(); a.Device = q["device_id"];
                 if (existing is null) store.Add(a);
                 if (isSave) SaveUploads++; else StateUploads++;
@@ -343,22 +352,24 @@ public sealed class FakeRommServer : IDisposable
             }
             else if (parts.Length == 3 && parts[2] == "delete" && ctx.Request.HttpMethod == "POST")
             {
-                using var doc = System.Text.Json.JsonDocument.Parse(new StreamReader(ctx.Request.InputStream).ReadToEnd());
-                var ids = doc.RootElement.GetProperty(isSave ? "saves" : "states").EnumerateArray().Select(e => e.GetInt32()).ToList();
-                store.RemoveAll(a => ids.Contains(a.Id));
-                json(ids);
+                using (JsonDocument doc = System.Text.Json.JsonDocument.Parse(new StreamReader(ctx.Request.InputStream).ReadToEnd()))
+                {
+                    List<int> ids = doc.RootElement.GetProperty(isSave ? "saves" : "states").EnumerateArray().Select(e => e.GetInt32()).ToList();
+                    store.RemoveAll(a => ids.Contains(a.Id));
+                    json(ids);
+                }
             }
             else if (parts.Length == 3 && ctx.Request.HttpMethod == "PUT")
             {
-                var a = store.FirstOrDefault(x => x.Id == int.Parse(parts[2]));
+                StoredAsset? a = store.FirstOrDefault(x => x.Id == int.Parse(parts[2]));
                 if (a is null) { ctx.Response.StatusCode = 404; return; }
-                var (putBytes, putName) = FilePart(ctx); a.Bytes = putBytes; if (isSave) a.FileName = putName; a.Updated = Tick(); a.Device = q["device_id"];   // the real server keeps a state's own name
+                (byte[]? putBytes, string? putName) = FilePart(ctx); a.Bytes = putBytes; if (isSave) a.FileName = putName; a.Updated = Tick(); a.Device = q["device_id"];   // the real server keeps a state's own name
                 if (isSave) SaveUpdates++; else StateUpdates++;
                 json(Describe(a, isSave));
             }
             else if (parts.Length == 4 && parts[3] == "content")
             {
-                var a = store.FirstOrDefault(x => x.Id == int.Parse(parts[2]));
+                StoredAsset? a = store.FirstOrDefault(x => x.Id == int.Parse(parts[2]));
                 if (a is null) { ctx.Response.StatusCode = 404; return; }
                 if (isSave) SaveDownloads++; else StateDownloads++;
                 ctx.Response.ContentType = "application/octet-stream";
@@ -366,14 +377,16 @@ public sealed class FakeRommServer : IDisposable
             }
             else if (parts.Length == 4 && parts[3] == "file-name" && ctx.Request.HttpMethod == "PUT")
             {
-                var a = store.FirstOrDefault(x => x.Id == int.Parse(parts[2]));
+                StoredAsset? a = store.FirstOrDefault(x => x.Id == int.Parse(parts[2]));
                 if (a is null) { ctx.Response.StatusCode = 404; return; }
-                using var doc = System.Text.Json.JsonDocument.Parse(new StreamReader(ctx.Request.InputStream).ReadToEnd());
-                var newName = doc.RootElement.GetProperty("file_name").GetString()!;
-                if (store.Any(x => x.Id != a.Id && x.RomId == a.RomId && string.Equals(x.FileName, newName, StringComparison.OrdinalIgnoreCase))) { ctx.Response.StatusCode = 409; return; }
-                a.FileName = newName;
-                StateRenames++;
-                json(Describe(a, isSave));
+                using (JsonDocument doc = System.Text.Json.JsonDocument.Parse(new StreamReader(ctx.Request.InputStream).ReadToEnd()))
+                {
+                    string newName = doc.RootElement.GetProperty("file_name").GetString()!;
+                    if (store.Any(x => x.Id != a.Id && x.RomId == a.RomId && string.Equals(x.FileName, newName, StringComparison.OrdinalIgnoreCase))) { ctx.Response.StatusCode = 409; return; }
+                    a.FileName = newName;
+                    StateRenames++;
+                    json(Describe(a, isSave));
+                }
             }
             else if (parts.Length == 4 && parts[3] == "downloaded") json(new { });
             else ctx.Response.StatusCode = 404;
@@ -390,19 +403,21 @@ public sealed class FakeRommServer : IDisposable
                 json(Sessions.Select((x, i) => new { id = i + 1, device_id = "d", rom_id = x.RomId, start_time = x.Start, end_time = x.End, duration_ms = x.Ms }).ToArray());
                 return;
             }
-            using var doc = JsonDocument.Parse(new StreamReader(ctx.Request.InputStream).ReadToEnd());
-            LastIngestDeviceId = doc.RootElement.GetProperty("device_id").GetString();
-            var results = new List<object>(); var created = 0; var skipped = 0; var index = 0;
-            foreach (var el in doc.RootElement.GetProperty("sessions").EnumerateArray())
+            using (JsonDocument doc = JsonDocument.Parse(new StreamReader(ctx.Request.InputStream).ReadToEnd()))
             {
-                int? rom = el.TryGetProperty("rom_id", out var r) && r.ValueKind == JsonValueKind.Number ? r.GetInt32() : null;
-                var start = el.GetProperty("start_time").GetDateTime().ToUniversalTime();
-                var end = el.GetProperty("end_time").GetDateTime().ToUniversalTime();
-                if (Sessions.Any(x => x.RomId == rom && x.Start == start)) { skipped++; results.Add(new { index, status = "duplicate", detail = (string?)null }); }
-                else { Sessions.Add((rom, start, end, el.GetProperty("duration_ms").GetInt64())); created++; results.Add(new { index, status = "created", detail = (string?)null }); }
-                index++;
+                LastIngestDeviceId = doc.RootElement.GetProperty("device_id").GetString();
+                List<object> results = new(); int created = 0; int skipped = 0; int index = 0;
+                foreach (JsonElement el in doc.RootElement.GetProperty("sessions").EnumerateArray())
+                {
+                    int? rom = el.TryGetProperty("rom_id", out JsonElement r) && r.ValueKind == JsonValueKind.Number ? r.GetInt32() : null;
+                    DateTime start = el.GetProperty("start_time").GetDateTime().ToUniversalTime();
+                    DateTime end = el.GetProperty("end_time").GetDateTime().ToUniversalTime();
+                    if (Sessions.Any(x => x.RomId == rom && x.Start == start)) { skipped++; results.Add(new { index, status = "duplicate", detail = (string?)null }); }
+                    else { Sessions.Add((rom, start, end, el.GetProperty("duration_ms").GetInt64())); created++; results.Add(new { index, status = "created", detail = (string?)null }); }
+                    index++;
+                }
+                json(new { results, created_count = created, skipped_count = skipped });
             }
-            json(new { results, created_count = created, skipped_count = skipped });
         }
     }
 
@@ -412,32 +427,34 @@ public sealed class FakeRommServer : IDisposable
         LastPropsRomId = int.Parse(path.Split('/')[3]);
         LastPropsQuery = ctx.Request.Url!.Query;
         LastPropsBody = new StreamReader(ctx.Request.InputStream).ReadToEnd();
-        using var doc = JsonDocument.Parse(LastPropsBody);
-        var e = doc.RootElement;
-        json(new
+        using (JsonDocument doc = JsonDocument.Parse(LastPropsBody))
         {
-            id = 5, last_played = "2026-02-01T00:00:00Z",
-            backlogged = e.GetProperty("backlogged").GetBoolean(), now_playing = e.GetProperty("now_playing").GetBoolean(),
-            hidden = false, is_main_sibling = false,
-            rating = e.GetProperty("rating").GetInt32(), difficulty = e.GetProperty("difficulty").GetInt32(),
-            completion = e.GetProperty("completion").GetInt32(), status = e.GetProperty("status").GetString(),
-        });
+            JsonElement e = doc.RootElement;
+            json(new
+            {
+                id = 5, last_played = "2026-02-01T00:00:00Z",
+                backlogged = e.GetProperty("backlogged").GetBoolean(), now_playing = e.GetProperty("now_playing").GetBoolean(),
+                hidden = false, is_main_sibling = false,
+                rating = e.GetProperty("rating").GetInt32(), difficulty = e.GetProperty("difficulty").GetInt32(),
+                completion = e.GetProperty("completion").GetInt32(), status = e.GetProperty("status").GetString(),
+            });
+        }
     }
 
     /// <summary>Folder game: file_ids=168 is the game, 221 is the soundtrack (range requests supported), none = whole-folder zip.</summary>
     private void ServeFolderGame(HttpListenerContext ctx)
     {
-        var res = ctx.Response;
-        var ids = ctx.Request.QueryString["file_ids"];
+        HttpListenerResponse res = ctx.Response;
+        string? ids = ctx.Request.QueryString["file_ids"];
         if (ids == "168") { res.ContentType = "application/octet-stream"; res.OutputStream.Write(Encoding.ASCII.GetBytes("SMDDATA")); return; }
         if (ids == "221")
         {
             Interlocked.Increment(ref SoundtrackRangeRequests);
-            var range = ctx.Request.Headers["Range"];
+            string? range = ctx.Request.Headers["Range"];
             int from = 0, to = SoundtrackBytes.Length - 1;
             if (range != null && range.StartsWith("bytes="))
             {
-                var bits = range[6..].Split('-');
+                string[] bits = range[6..].Split('-');
                 from = int.Parse(bits[0]);
                 if (bits.Length > 1 && bits[1].Length > 0) to = Math.Min(int.Parse(bits[1]), SoundtrackBytes.Length - 1);
                 res.StatusCode = 206;

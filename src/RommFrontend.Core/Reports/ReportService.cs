@@ -8,17 +8,6 @@ using RommFrontend.Core.Updates;
 
 namespace RommFrontend.Core.Reports;
 
-/// <summary>What happened when a report was sent.</summary>
-/// <param name="Ok">The service stored it.</param>
-/// <param name="Reference">Its short reference (such as K7QM-2XDF), for the player to quote if they write in about it.</param>
-/// <param name="Problem">When it was not sent: what to tell the player.</param>
-public sealed record ReportResult(bool Ok, string? Reference, string? Problem)
-{
-    public static ReportResult Sent(string? reference) => new(true, reference, null);
-
-    public static ReportResult Failed(string problem) => new(false, null, problem);
-}
-
 /// <summary>
 /// Builds and sends error reports, feedback and problem reports to the reports service (see docs/WEBSITE.md). A report is only
 /// ever sent because the player asked for it, after they have seen exactly what it contains. What is personal is taken out first
@@ -49,7 +38,7 @@ public sealed class ReportService
 
     private static HttpClient CreateHttp()
     {
-        var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        HttpClient http = new() { Timeout = TimeSpan.FromSeconds(20) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("RomM-Client/" + UpdateService.CurrentVersion);
         return http;
     }
@@ -59,7 +48,7 @@ public sealed class ReportService
     {
         get
         {
-            var setting = _settings.ReportsUrl?.Trim();
+            string? setting = _settings.ReportsUrl?.Trim();
             if (string.Equals(setting, Off, StringComparison.OrdinalIgnoreCase)) return null;
             return ValidBase(string.IsNullOrEmpty(setting) ? DefaultUrl : setting);
         }
@@ -74,7 +63,7 @@ public sealed class ReportService
     /// </summary>
     internal static Uri? ValidBase(string? text)
     {
-        if (string.IsNullOrWhiteSpace(text) || !Uri.TryCreate(text.Trim().TrimEnd('/') + "/", UriKind.Absolute, out var uri)) return null;
+        if (string.IsNullOrWhiteSpace(text) || !Uri.TryCreate(text.Trim().TrimEnd('/') + "/", UriKind.Absolute, out Uri? uri)) return null;
         if (uri.Scheme == Uri.UriSchemeHttps) return uri;
         return uri.Scheme == Uri.UriSchemeHttp && (uri.IsLoopback || uri.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)) ? uri : null;
     }
@@ -102,7 +91,7 @@ public sealed class ReportService
 
     public ErrorReport NewError(string title, string message, string? details, string? platform, string? emulator, string? note = null)
     {
-        var redact = CreateRedactor();
+        Redactor redact = CreateRedactor();
         return new ErrorReport
         {
             Client = Client(),
@@ -117,7 +106,7 @@ public sealed class ReportService
 
     public FeedbackReport NewFeedback(int? rating, string message, string? contact)
     {
-        var redact = CreateRedactor();
+        Redactor redact = CreateRedactor();
         return new FeedbackReport
         {
             Client = Client(),
@@ -130,7 +119,7 @@ public sealed class ReportService
     /// <param name="attachActivity">Include what the app has been doing recently (see <see cref="ActivityLog"/>).</param>
     public IssueReport NewIssue(string title, string description, string? steps, bool attachActivity, string? contact)
     {
-        var redact = CreateRedactor();
+        Redactor redact = CreateRedactor();
         return new IssueReport
         {
             Client = Client(),
@@ -149,9 +138,9 @@ public sealed class ReportService
     /// </summary>
     public IssueReport NewProblem(string area, string? platform, string? emulator, string title, string? steps, string? contact, IReadOnlyList<ReportSection> attachments)
     {
-        var redact = CreateRedactor();
-        var where = string.Join(" · ", new[] { area, emulator, platform }.Where(s => !string.IsNullOrWhiteSpace(s)));
-        var details = string.Join("\n\n", attachments
+        Redactor redact = CreateRedactor();
+        string where = string.Join(" · ", new[] { area, emulator, platform }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        string details = string.Join("\n\n", attachments
             .Select(s => (s.Heading, Text: Tail(redact.Clean(s.Text), s.MaxChars)))
             .Where(s => s.Text is not null)
             .Select(s => $"== {s.Heading} ==\n{s.Text}"));
@@ -175,7 +164,7 @@ public sealed class ReportService
     /// </summary>
     public IssueReport NewControllerIssue(string deviceName, string vendorProduct, string description, string testText, string? contact)
     {
-        var redact = CreateRedactor();
+        Redactor redact = CreateRedactor();
         return new IssueReport
         {
             Client = Client(),
@@ -217,24 +206,26 @@ public sealed class ReportService
         if (BaseUrl is not { } baseUrl) return ReportResult.Failed("Reporting isn't set up in this copy of the app.");
         try
         {
-            using var response = await _http.PostAsJsonAsync(new Uri(baseUrl, path), report, type, ct);
-            switch (response.StatusCode)
+            using (HttpResponseMessage response = await _http.PostAsJsonAsync(new Uri(baseUrl, path), report, type, ct))
             {
-                case HttpStatusCode.Created:
-                    var receipt = await ReadAsync(response, ReportJson.Default.ReportReceipt, ct);
-                    return ReportResult.Sent(receipt?.ReferenceText);
-                case HttpStatusCode.TooManyRequests:
-                    return ReportResult.Failed("You have sent a few reports just now. Please try again in a few minutes.");
-                case HttpStatusCode.BadRequest:
-                    var problem = await ReadAsync(response, ReportJson.Default.ReportProblem, ct);
-                    var first = problem?.Errors.FirstOrDefault();
-                    return ReportResult.Failed(first is { Value.Length: > 0 }
-                        ? $"The service did not accept the report ({first.Value.Key}: {first.Value.Value[0]})."
-                        : "The service did not accept the report.");
-                case HttpStatusCode.RequestEntityTooLarge:
-                    return ReportResult.Failed("The report is too big to send.");
-                default:
-                    return ReportResult.Failed($"The reporting service had a problem (error {(int)response.StatusCode}). Please try again later.");
+                switch (response.StatusCode)
+                {
+                    case HttpStatusCode.Created:
+                        ReportReceipt? receipt = await ReadAsync(response, ReportJson.Default.ReportReceipt, ct);
+                        return ReportResult.Sent(receipt?.ReferenceText);
+                    case HttpStatusCode.TooManyRequests:
+                        return ReportResult.Failed("You have sent a few reports just now. Please try again in a few minutes.");
+                    case HttpStatusCode.BadRequest:
+                        ReportProblem? problem = await ReadAsync(response, ReportJson.Default.ReportProblem, ct);
+                        KeyValuePair<string, string[]>? first = problem?.Errors.FirstOrDefault();
+                        return ReportResult.Failed(first is { Value.Length: > 0 }
+                            ? $"The service did not accept the report ({first.Value.Key}: {first.Value.Value[0]})."
+                            : "The service did not accept the report.");
+                    case HttpStatusCode.RequestEntityTooLarge:
+                        return ReportResult.Failed("The report is too big to send.");
+                    default:
+                        return ReportResult.Failed($"The reporting service had a problem (error {(int)response.StatusCode}). Please try again later.");
+                }
             }
         }
         catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))

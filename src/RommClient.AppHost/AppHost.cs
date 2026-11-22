@@ -16,15 +16,15 @@
 //
 // Without a token the reports are stored and the issues wait.
 
-var builder = DistributedApplication.CreateBuilder(args);
+IDistributedApplicationBuilder builder = DistributedApplication.CreateBuilder(args);
 
 if (string.IsNullOrWhiteSpace(builder.Configuration["ConnectionStrings:reports"]))
     throw new InvalidOperationException(
         "The reports database is not set. Run: dotnet user-secrets set \"ConnectionStrings:reports\" \"Host=...;Database=...;Username=...;Password=...\" --project src/RommClient.AppHost");
 
-var reportsDb = builder.AddConnectionString("reports");   // ConnectionStrings:reports, from the user secrets
+IResourceBuilder<IResourceWithConnectionString> reportsDb = builder.AddConnectionString("reports");   // ConnectionStrings:reports, from the user secrets
 
-var api = builder.AddDockerfile("api", "../..", "src/RommClient.Api/Dockerfile")
+IResourceBuilder<ContainerResource> api = builder.AddDockerfile("api", "../..", "src/RommClient.Api/Dockerfile")
     .WithHttpEndpoint(port: 5080, targetPort: 8080, name: "http")
     .WithHttpHealthCheck("/health")
     .WithReference(reportsDb)          // the connection string, as ConnectionStrings__reports

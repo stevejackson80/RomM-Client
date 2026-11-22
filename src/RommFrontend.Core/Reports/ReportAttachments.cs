@@ -3,12 +3,6 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Core.Reports;
 
-/// <summary>One part of what goes with a problem report (the app's recent activity, an emulator's log, the controller's details...).</summary>
-/// <param name="Heading">What it is, as the player sees it in the review.</param>
-/// <param name="Text">The text.</param>
-/// <param name="MaxChars">The most of it that is kept (the end of it, since the end of a log matters most).</param>
-public sealed record ReportSection(string Heading, string Text, int MaxChars);
-
 /// <summary>Gathers what goes with a problem report. Nothing here is sent: the player is shown all of it first.</summary>
 public static class ReportAttachments
 {
@@ -23,18 +17,18 @@ public static class ReportAttachments
         ActivityLog activity, EmulatorLogs emulatorLogs, AppSettings settings, GamepadInfo? pad,
         EmulatorDefinition? emulator = null, string? installDir = null, string? error = null)
     {
-        var sections = new List<ReportSection>();
+        List<ReportSection> sections = new();
         if (!string.IsNullOrWhiteSpace(error)) sections.Add(new("What the app showed", error, ErrorChars));
         sections.Add(new("Controller", ControllerSummary.Text(pad, settings), ControllerChars));
         if (emulator is not null)
         {
-            var output = emulatorLogs.LastOutput(emulator.Id);
+            string output = emulatorLogs.LastOutput(emulator.Id);
             if (output.Length > 0) sections.Add(new($"{emulator.Name}: what it printed when it last closed", output, OutputChars));
             if (installDir is not null)
-                foreach (var file in EmulatorLogs.Find(installDir, tailBytes: LogChars))
+                foreach (EmulatorLogs.LogFile file in EmulatorLogs.Find(installDir, tailBytes: LogChars))
                     sections.Add(new($"{emulator.Name}: log file {file.Name}", file.Text, LogChars));
         }
-        var recent = string.Join('\n', activity.Recent());
+        string recent = string.Join('\n', activity.Recent());
         if (recent.Length > 0) sections.Add(new("What the app has been doing recently", recent, ActivityChars));
         return sections;
     }

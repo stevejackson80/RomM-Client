@@ -21,7 +21,7 @@ public static class XeniaGameConfigs
 
     private static HttpClient CreateHttp()
     {
-        var h = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        HttpClient h = new() { Timeout = TimeSpan.FromSeconds(30) };
         h.DefaultRequestHeaders.UserAgent.ParseAdd("RommFrontend/1.0");
         return h;
     }
@@ -29,7 +29,7 @@ public static class XeniaGameConfigs
     /// <summary>True when the settings were never fetched, or were fetched longer ago than <see cref="MaxAge"/>.</summary>
     public static bool IsStale(string configDir, DateTime nowUtc)
     {
-        var stamp = Path.Combine(configDir, StampFile);
+        string stamp = Path.Combine(configDir, StampFile);
         return !File.Exists(stamp) || nowUtc - File.GetLastWriteTimeUtc(stamp) > MaxAge;
     }
 
@@ -40,19 +40,21 @@ public static class XeniaGameConfigs
     public static async Task<int> EnsureAsync(string configDir, CancellationToken ct,
         Func<CancellationToken, Task<Stream>>? open = null, DateTime? nowUtc = null)
     {
-        var now = nowUtc ?? DateTime.UtcNow;
+        DateTime now = nowUtc ?? DateTime.UtcNow;
         if (!IsStale(configDir, now)) return 0;
         try
         {
-            await using var stream = open is null
+            await using (Stream stream = open is null
                 ? await Http.GetStreamAsync(ArchiveUrl, ct)
-                : await open(ct);
-            var written = Extract(stream, configDir);
-            Directory.CreateDirectory(configDir);
-            var stamp = Path.Combine(configDir, StampFile);
-            File.WriteAllText(stamp, now.ToString("o"));
-            File.SetLastWriteTimeUtc(stamp, now);
-            return written;
+                : await open(ct))
+            {
+                int written = Extract(stream, configDir);
+                Directory.CreateDirectory(configDir);
+                string stamp = Path.Combine(configDir, StampFile);
+                File.WriteAllText(stamp, now.ToString("o"));
+                File.SetLastWriteTimeUtc(stamp, now);
+                return written;
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or TaskCanceledException or UnauthorizedAccessException)
         {
@@ -67,24 +69,28 @@ public static class XeniaGameConfigs
     public static int Extract(Stream zip, string configDir)
     {
         Directory.CreateDirectory(configDir);
-        var written = 0;
-        using var archive = new ZipArchive(zip, ZipArchiveMode.Read, leaveOpen: true);
-        foreach (var entry in archive.Entries)
+        int written = 0;
+        using (ZipArchive archive = new(zip, ZipArchiveMode.Read, leaveOpen: true))
         {
-            var parts = entry.FullName.Split('/');
-            // <repo>-main/settings/<TITLEID>.toml
-            if (parts.Length != 3 || parts[1] != "settings" || !parts[2].EndsWith(".toml", StringComparison.OrdinalIgnoreCase)) continue;
-            var titleId = Path.GetFileNameWithoutExtension(parts[2]).ToUpperInvariant();
-            if (!IsTitleId(titleId)) continue; // only 8 hex digits: nothing else can become a file name here
+            foreach (ZipArchiveEntry entry in archive.Entries)
+            {
+                string[] parts = entry.FullName.Split('/');
+                // <repo>-main/settings/<TITLEID>.toml
+                if (parts.Length != 3 || parts[1] != "settings" || !parts[2].EndsWith(".toml", StringComparison.OrdinalIgnoreCase)) continue;
+                string titleId = Path.GetFileNameWithoutExtension(parts[2]).ToUpperInvariant();
+                if (!IsTitleId(titleId)) continue; // only 8 hex digits: nothing else can become a file name here
 
-            using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
-            var body = reader.ReadToEnd();
-            var dest = Path.Combine(configDir, titleId + ".config.toml");
-            if (File.Exists(dest) && !IsManaged(dest)) continue;
-            File.WriteAllText(dest, ManagedHeader + "\n" + body.TrimStart('﻿'), new UTF8Encoding(false));
-            written++;
+                using (StreamReader reader = new(entry.Open(), Encoding.UTF8))
+                {
+                    string body = reader.ReadToEnd();
+                    string dest = Path.Combine(configDir, titleId + ".config.toml");
+                    if (File.Exists(dest) && !IsManaged(dest)) continue;
+                    File.WriteAllText(dest, ManagedHeader + "\n" + body.TrimStart('﻿'), new UTF8Encoding(false));
+                    written++;
+                }
+            }
+            return written;
         }
-        return written;
     }
 
     public static bool IsTitleId(string s) => s.Length == 8 && s.All(Uri.IsHexDigit);
@@ -93,8 +99,10 @@ public static class XeniaGameConfigs
     {
         try
         {
-            using var r = new StreamReader(file);
-            return r.ReadLine() == ManagedHeader;
+            using (StreamReader r = new(file))
+            {
+                return r.ReadLine() == ManagedHeader;
+            }
         }
         catch (IOException) { return false; }
     }

@@ -21,17 +21,17 @@ public sealed class ReleaseVersion : IComparable<ReleaseVersion>
     public static ReleaseVersion? Parse(string? tag)
     {
         if (string.IsNullOrWhiteSpace(tag)) return null;
-        var text = tag.Trim().TrimStart('v', 'V');
-        var plus = text.IndexOf('+');
+        string text = tag.Trim().TrimStart('v', 'V');
+        int plus = text.IndexOf('+');
         if (plus >= 0) text = text[..plus];                       // build information does not count
 
-        var dash = text.IndexOf('-');
-        var core = dash >= 0 ? text[..dash] : text;
-        var pre = dash >= 0 ? text[(dash + 1)..].Split('.', StringSplitOptions.RemoveEmptyEntries) : [];
+        int dash = text.IndexOf('-');
+        string core = dash >= 0 ? text[..dash] : text;
+        string[] pre = dash >= 0 ? text[(dash + 1)..].Split('.', StringSplitOptions.RemoveEmptyEntries) : [];
 
-        var parts = core.Split('.');
-        if (parts.Length is < 2 or > 3 || !int.TryParse(parts[0], out var major) || !int.TryParse(parts[1], out var minor)) return null;
-        var patch = 0;
+        string[] parts = core.Split('.');
+        if (parts.Length is < 2 or > 3 || !int.TryParse(parts[0], out int major) || !int.TryParse(parts[1], out int minor)) return null;
+        int patch = 0;
         if (parts.Length == 3 && !int.TryParse(parts[2], out patch)) return null;
         if (major < 0 || minor < 0 || patch < 0) return null;
         return new ReleaseVersion(major, minor, patch, pre, text);
@@ -40,19 +40,19 @@ public sealed class ReleaseVersion : IComparable<ReleaseVersion>
     public int CompareTo(ReleaseVersion? other)
     {
         if (other is null) return 1;
-        var core = (_major, _minor, _patch).CompareTo((other._major, other._minor, other._patch));
+        int core = (_major, _minor, _patch).CompareTo((other._major, other._minor, other._patch));
         if (core != 0) return core;
 
         // The same number: a release is newer than any pre-release of it.
         if (_pre.Length == 0 || other._pre.Length == 0) return other._pre.Length.CompareTo(_pre.Length);
 
-        for (var i = 0; i < Math.Min(_pre.Length, other._pre.Length); i++)
+        for (int i = 0; i < Math.Min(_pre.Length, other._pre.Length); i++)
         {
-            var a = _pre[i];
-            var b = other._pre[i];
-            var aNumber = long.TryParse(a, out var an);
-            var bNumber = long.TryParse(b, out var bn);
-            var c = (aNumber, bNumber) switch
+            string a = _pre[i];
+            string b = other._pre[i];
+            bool aNumber = long.TryParse(a, out long an);
+            bool bNumber = long.TryParse(b, out long bn);
+            int c = (aNumber, bNumber) switch
             {
                 (true, true) => an.CompareTo(bn),                 // rc.10 is newer than rc.9
                 (true, false) => -1,                              // numbers come before words

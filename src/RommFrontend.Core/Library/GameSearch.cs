@@ -10,9 +10,9 @@ public static class GameSearch
     /// </summary>
     public static int Rank(string title, string query)
     {
-        var q = query.Trim();
+        string q = query.Trim();
         if (q.Length == 0) return 0;
-        var words = q.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string[] words = q.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (words.Any(w => title.IndexOf(w, StringComparison.OrdinalIgnoreCase) < 0)) return -1;
         if (title.StartsWith(q, StringComparison.OrdinalIgnoreCase)) return 0;
         if (words.All(w => StartsAWord(title, w))) return 1;
@@ -21,7 +21,7 @@ public static class GameSearch
 
     private static bool StartsAWord(string title, string word)
     {
-        for (var i = title.IndexOf(word, StringComparison.OrdinalIgnoreCase); i >= 0;
+        for (int i = title.IndexOf(word, StringComparison.OrdinalIgnoreCase); i >= 0;
              i = title.IndexOf(word, i + 1, StringComparison.OrdinalIgnoreCase))
             if (i == 0 || !char.IsLetterOrDigit(title[i - 1])) return true;
         return false;

@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using RommFrontend.Core.Emulators;
 using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for extra arguments.</summary>
 public sealed class ExtraArgsTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-xargs-" + Guid.NewGuid().ToString("N"));
@@ -18,7 +20,7 @@ public sealed class ExtraArgsTests : IDisposable
     [Fact]
     public void Extra_arguments_are_tidied_stored_per_emulator_and_removed_when_emptied()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         Assert.Equal("", settings.ExtraArgsFor("dolphin"));
 
         settings.SetExtraArgs("dolphin", "   --config=Dolphin.Core.CPUCore=1 \t -v  ");
@@ -35,8 +37,8 @@ public sealed class ExtraArgsTests : IDisposable
     [Fact]
     public void They_survive_a_restart()
     {
-        var file = Path.Combine(_root, "settings.json");
-        var settings = new AppSettings();
+        string file = Path.Combine(_root, "settings.json");
+        AppSettings settings = new();
         settings.SetExtraArgs("duckstation", "-nogui");
         new SettingsStore(file).Save(settings);
         Assert.Equal("-nogui", new SettingsStore(file).Load().ExtraArgsFor("duckstation"));
@@ -49,12 +51,12 @@ public sealed class ExtraArgsTests : IDisposable
     [InlineData("cemu", "wiiu")]
     public void Extra_arguments_come_before_the_game_so_an_emulator_that_wants_the_game_last_still_gets_it_last(string emulator, string platform)
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetExtraArgs(emulator, "--my-option");
-        var manager = new EmulatorManager(new AppPaths(_root), settings);
-        var ctx = Context(platform);
+        EmulatorManager manager = new(new AppPaths(_root), settings);
+        LaunchContext ctx = Context(platform);
 
-        var psi = manager.BuildStartInfo(EmulatorCatalog.ById(emulator)!, ctx.ExePath, ctx);
+        ProcessStartInfo psi = manager.BuildStartInfo(EmulatorCatalog.ById(emulator)!, ctx.ExePath, ctx);
 
         Assert.StartsWith("--my-option ", psi.Arguments);
         Assert.EndsWith(ctx.RomPath + "\"", psi.Arguments.TrimEnd());   // the game is still the last thing on the line
@@ -63,9 +65,9 @@ public sealed class ExtraArgsTests : IDisposable
     [Fact]
     public void Without_extra_arguments_the_command_line_is_the_emulators_own()
     {
-        var manager = new EmulatorManager(new AppPaths(_root), new AppSettings());
-        var ctx = Context("3ds");
-        var azahar = EmulatorCatalog.ById("azahar")!;
+        EmulatorManager manager = new(new AppPaths(_root), new AppSettings());
+        LaunchContext ctx = Context("3ds");
+        EmulatorDefinition azahar = EmulatorCatalog.ById("azahar")!;
         Assert.Equal(azahar.BuildArguments(ctx), manager.BuildStartInfo(azahar, ctx.ExePath, ctx).Arguments);
     }
 
@@ -81,12 +83,12 @@ public sealed class ExtraArgsTests : IDisposable
     [Fact]
     public void A_quoted_argument_reaches_the_emulators_command_line_unchanged_with_the_game_still_last()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetExtraArgsForGame(1, "azahar", """--config="C:\My Games\a  b.ini" """);
-        var manager = new EmulatorManager(new AppPaths(_root), settings);
-        var ctx = Context("3ds");
+        EmulatorManager manager = new(new AppPaths(_root), settings);
+        LaunchContext ctx = Context("3ds");
 
-        var psi = manager.BuildStartInfo(EmulatorCatalog.ById("azahar")!, ctx.ExePath, ctx);
+        ProcessStartInfo psi = manager.BuildStartInfo(EmulatorCatalog.ById("azahar")!, ctx.ExePath, ctx);
 
         Assert.StartsWith("""--config="C:\My Games\a  b.ini" """, psi.Arguments);
         Assert.EndsWith(ctx.RomPath + "\"", psi.Arguments.TrimEnd());

@@ -1,8 +1,10 @@
 using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Saves;
 using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for melonDS Dolphin fix.</summary>
 public sealed class MelonDsDolphinFixTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-mdf-" + Guid.NewGuid().ToString("N"));
@@ -11,7 +13,7 @@ public sealed class MelonDsDolphinFixTests : IDisposable
 
     private LaunchContext Context(string platform, GamepadInfo? pad = null, EmulatorHost? host = null, string rom = "Game.nds")
     {
-        var install = Path.Combine(_root, "emu");
+        string install = Path.Combine(_root, "emu");
         Directory.CreateDirectory(install);
         return new LaunchContext
         {
@@ -25,7 +27,7 @@ public sealed class MelonDsDolphinFixTests : IDisposable
     public void melonDS_is_told_which_joystick_the_pad_in_use_is_because_flight_sticks_and_other_pads_come_first()
     {
         // an 8BitDo that is the second joystick, with a PS4 pad before it (SDL lists every joystick, not just the pads)
-        var ctx = Context("nds", new GamepadInfo("XInput Controller", GamepadFamily.Xbox, 0x2DC8, 0x3106, JoystickIndex: 1));
+        LaunchContext ctx = Context("nds", new GamepadInfo("XInput Controller", GamepadFamily.Xbox, 0x2DC8, 0x3106, JoystickIndex: 1));
         EmulatorCatalog.ById("melonds")!.Configure!(ctx);
         Assert.Equal("1", new IniFile(Path.Combine(ctx.InstallDir, "melonDS.toml")).Get("Instance0", "JoystickID"));
     }
@@ -33,18 +35,18 @@ public sealed class MelonDsDolphinFixTests : IDisposable
     [Fact]
     public void melonDS_uses_the_first_joystick_when_the_place_of_the_pad_is_not_known()
     {
-        var ctx = Context("nds", new GamepadInfo("Pad", GamepadFamily.Xbox));
+        LaunchContext ctx = Context("nds", new GamepadInfo("Pad", GamepadFamily.Xbox));
         EmulatorCatalog.ById("melonds")!.Configure!(ctx);
         Assert.Equal("0", new IniFile(Path.Combine(ctx.InstallDir, "melonDS.toml")).Get("Instance0", "JoystickID"));
     }
     [Fact]
     public void melonDS_gets_every_ds_button_assigned_from_the_controller_in_use()
     {
-        var ctx = Context("nds", new GamepadInfo("Wireless Controller", GamepadFamily.PlayStation));
+        LaunchContext ctx = Context("nds", new GamepadInfo("Wireless Controller", GamepadFamily.PlayStation));
         EmulatorCatalog.ById("melonds")!.Configure!(ctx);
 
-        var ini = new IniFile(Path.Combine(ctx.InstallDir, "melonDS.toml"));
-        foreach (var b in new[] { "A", "B", "X", "Y", "L", "R", "Select", "Start", "Up", "Down", "Left", "Right" })
+        IniFile ini = new(Path.Combine(ctx.InstallDir, "melonDS.toml"));
+        foreach (string? b in new[] { "A", "B", "X", "Y", "L", "R", "Select", "Start", "Up", "Down", "Left", "Right" })
             Assert.NotEqual("-1", Assert.IsType<string>(ini.Get("Instance0.Joystick", b)));
         // read from melonDS's own input dialog (which counts from 1) with a DualShock 4 on USB
         Assert.Equal("1", ini.Get("Instance0.Joystick", "A"));      // Circle is the east button
@@ -64,9 +66,9 @@ public sealed class MelonDsDolphinFixTests : IDisposable
     [Fact]
     public void An_xbox_pad_uses_its_own_button_numbers_and_a_hat_for_the_dpad()
     {
-        var ctx = Context("nds", new GamepadInfo("Xbox Controller", GamepadFamily.Xbox));
+        LaunchContext ctx = Context("nds", new GamepadInfo("Xbox Controller", GamepadFamily.Xbox));
         EmulatorCatalog.ById("melonds")!.Configure!(ctx);
-        var ini = new IniFile(Path.Combine(ctx.InstallDir, "melonDS.toml"));
+        IniFile ini = new(Path.Combine(ctx.InstallDir, "melonDS.toml"));
         Assert.Equal("1", ini.Get("Instance0.Joystick", "A"));
         Assert.Equal("0", ini.Get("Instance0.Joystick", "B"));
         Assert.Equal("257", ini.Get("Instance0.Joystick", "Up"));
@@ -75,7 +77,7 @@ public sealed class MelonDsDolphinFixTests : IDisposable
     [Fact]
     public void Without_a_controller_melonDS_settings_are_left_alone()
     {
-        var ctx = Context("nds");
+        LaunchContext ctx = Context("nds");
         EmulatorCatalog.ById("melonds")!.Configure!(ctx);
         Assert.Null(new IniFile(Path.Combine(ctx.InstallDir, "melonDS.toml")).Get("Instance0.Joystick", "A"));
     }
@@ -86,16 +88,16 @@ public sealed class MelonDsDolphinFixTests : IDisposable
     [InlineData("GM4J01", "JAP")]
     public void A_gamecube_save_is_where_dolphin_really_keeps_it_with_the_region_added_to_the_card_name(string id, string region)
     {
-        var rom = Path.Combine(_root, "Game.iso");
-        var bytes = new byte[0x100];
+        string rom = Path.Combine(_root, "Game.iso");
+        byte[] bytes = new byte[0x100];
         System.Text.Encoding.ASCII.GetBytes(id).CopyTo(bytes, 0);
         File.WriteAllBytes(rom, bytes);
-        var ctx = Context("ngc", rom: "Game.iso");
+        LaunchContext ctx = Context("ngc", rom: "Game.iso");
 
-        var item = Assert.Single(DolphinSaves.Items(ctx));
+        SaveItem item = Assert.Single(DolphinSaves.Items(ctx));
         Assert.Equal(Path.Combine(ctx.InstallDir, "User", "GC", $"romm-230.{region}.raw"), item.LocalPath);
 
-        var ini = new IniFile(Path.Combine(_root, "d.ini"));
+        IniFile ini = new(Path.Combine(_root, "d.ini"));
         DolphinSaves.Configure(ctx, ini);
         Assert.EndsWith("romm-230.raw", ini.Get("Core", "MemcardAPath"));    // Dolphin adds the region itself
     }
@@ -103,20 +105,20 @@ public sealed class MelonDsDolphinFixTests : IDisposable
     [Fact]
     public void An_existing_card_is_found_whatever_region_dolphin_named_it_for()
     {
-        var gc = Path.Combine(_root, "emu", "User", "GC");
+        string gc = Path.Combine(_root, "emu", "User", "GC");
         Directory.CreateDirectory(gc);
         File.WriteAllText(Path.Combine(gc, "romm-230.USA.raw"), "x");
-        var ctx = Context("ngc");   // no readable disc
+        LaunchContext ctx = Context("ngc");   // no readable disc
         Assert.Equal(Path.Combine(gc, "romm-230.USA.raw"), DolphinSaves.Items(ctx).Single().LocalPath);
     }
 
     [Fact]
     public void The_ds_user_gets_the_players_name_unless_it_was_changed()
     {
-        var ctx = Context("nds");
-        var ini = new IniFile(Path.Combine(ctx.InstallDir, "melonDS.toml"));
+        LaunchContext ctx = Context("nds");
+        IniFile ini = new(Path.Combine(ctx.InstallDir, "melonDS.toml"));
         ini.Set("Instance0.Firmware", "Username", "\"melonDS\"");
-        var named = new LaunchContext { RomPath = ctx.RomPath, InstallDir = ctx.InstallDir, ExePath = ctx.ExePath, PlatformSlug = "nds", RomId = 1, BiosFiles = [], Paths = ctx.Paths, PlayerName = "Steve" };
+        LaunchContext named = new() { RomPath = ctx.RomPath, InstallDir = ctx.InstallDir, ExePath = ctx.ExePath, PlatformSlug = "nds", RomId = 1, BiosFiles = [], Paths = ctx.Paths, PlayerName = "Steve" };
         MelonDsControls.ApplyUserName(named, ini);
         Assert.Equal("\"Steve\"", ini.Get("Instance0.Firmware", "Username"));
 
@@ -128,20 +130,20 @@ public sealed class MelonDsDolphinFixTests : IDisposable
     [Fact]
     public void melonDS_is_told_to_use_the_name_because_without_that_its_built_in_firmware_says_melonDS()
     {
-        var ctx = Context("nds");
-        var named = new LaunchContext { RomPath = ctx.RomPath, InstallDir = ctx.InstallDir, ExePath = ctx.ExePath, PlatformSlug = "nds", RomId = 1, BiosFiles = [], Paths = ctx.Paths, PlayerName = "ijacks" };
+        LaunchContext ctx = Context("nds");
+        LaunchContext named = new() { RomPath = ctx.RomPath, InstallDir = ctx.InstallDir, ExePath = ctx.ExePath, PlatformSlug = "nds", RomId = 1, BiosFiles = [], Paths = ctx.Paths, PlayerName = "ijacks" };
 
-        var fresh = new IniFile(Path.Combine(ctx.InstallDir, "melonDS.toml"));
+        IniFile fresh = new(Path.Combine(ctx.InstallDir, "melonDS.toml"));
         MelonDsControls.ApplyUserName(named, fresh);
         Assert.Equal("true", fresh.Get("Instance0.Firmware", "OverrideSettings"));
 
         // a file from an earlier launch has the name but not the override (which is how it went wrong)
-        var old = new IniFile(Path.Combine(_root, "old.toml"));
+        IniFile old = new(Path.Combine(_root, "old.toml"));
         old.Set("Instance0.Firmware", "Username", "\"ijacks\"");
         MelonDsControls.ApplyUserName(named, old);
         Assert.Equal("true", old.Get("Instance0.Firmware", "OverrideSettings"));
 
-        var theirs = new IniFile(Path.Combine(_root, "theirs.toml"));
+        IniFile theirs = new(Path.Combine(_root, "theirs.toml"));
         theirs.Set("Instance0.Firmware", "Username", "\"Mine\"");
         MelonDsControls.ApplyUserName(named, theirs);
         Assert.Null(theirs.Get("Instance0.Firmware", "OverrideSettings"));

@@ -4,33 +4,6 @@ using System.Text;
 
 namespace RommFrontend.Core.Storage;
 
-/// <summary>One saved sign-in: a user on a RomM server. Its secret and settings live in its own settings file.</summary>
-public sealed class AccountEntry
-{
-    public string Id { get; set; } = "";
-    public string ServerUrl { get; set; } = "";
-    /// <summary>The name used to sign in (empty for an API token).</summary>
-    public string Username { get; set; } = "";
-    /// <summary>The name the server shows for the user, learned after the first connection.</summary>
-    public string DisplayName { get; set; } = "";
-    /// <summary>True when the account's picture has been saved to its folder.</summary>
-    public bool HasAvatar { get; set; }
-    /// <summary>
-    /// The account that was in use before accounts existed keeps everything where it was (the data folder itself), so nothing
-    /// is moved when the app is updated. Every other account gets a folder of its own.
-    /// </summary>
-    public bool IsOriginal { get; set; }
-
-    public string Label => !string.IsNullOrWhiteSpace(DisplayName) ? DisplayName : !string.IsNullOrWhiteSpace(Username) ? Username : "API token";
-    public string Host => Uri.TryCreate(ServerUrl, UriKind.Absolute, out var u) ? u.Authority : ServerUrl;
-}
-
-public sealed class AccountIndex
-{
-    public List<AccountEntry> Accounts { get; set; } = new();
-    public string? ActiveId { get; set; }
-}
-
 /// <summary>
 /// The list of accounts, kept in the shared data folder. It also says where each account's data lives: its own folder, the
 /// folder of its server (shared by every account on that server, so a game is downloaded once) and the shared folder.
@@ -66,7 +39,7 @@ public sealed class AccountStore
     public void Save()
     {
         Directory.CreateDirectory(_sharedRoot);
-        var tmp = _file + ".tmp";
+        string tmp = _file + ".tmp";
         File.WriteAllText(tmp, CoreJson.SerializeIndented(Index));
         File.Move(tmp, _file, overwrite: true);
     }
@@ -85,7 +58,7 @@ public sealed class AccountStore
     /// <summary>The folder with what belongs to the server: downloaded games, firmware, soundtracks, covers.</summary>
     public string ServerRoot(AccountEntry a)
     {
-        var original = Original;
+        AccountEntry? original = Original;
         if (original is not null && SameServer(original.ServerUrl, a.ServerUrl)) return _sharedRoot;   // the original server's downloads stay where they are
         return Path.Combine(_sharedRoot, "servers", ServerKey(a.ServerUrl));
     }
@@ -103,10 +76,10 @@ public sealed class AccountStore
     /// <summary>Adds an account (or, if the same user on the same server exists, returns that one) and makes it the active one.</summary>
     public AccountEntry Add(string serverUrl, string username, bool original = false)
     {
-        var existing = Index.Accounts.FirstOrDefault(a => SameServer(a.ServerUrl, serverUrl) && string.Equals(a.Username, username, StringComparison.OrdinalIgnoreCase));
+        AccountEntry? existing = Index.Accounts.FirstOrDefault(a => SameServer(a.ServerUrl, serverUrl) && string.Equals(a.Username, username, StringComparison.OrdinalIgnoreCase));
         if (existing is not null) { Index.ActiveId = existing.Id; Save(); return existing; }
 
-        var entry = new AccountEntry { Id = Guid.NewGuid().ToString("N")[..10], ServerUrl = serverUrl, Username = username, IsOriginal = original };
+        AccountEntry entry = new() { Id = Guid.NewGuid().ToString("N")[..10], ServerUrl = serverUrl, Username = username, IsOriginal = original };
         Index.Accounts.Add(entry);
         Index.ActiveId = entry.Id;
         Save();
@@ -127,7 +100,7 @@ public sealed class AccountStore
     /// <summary>What an account is protected by: whether a password (or API token) is saved to check against, and which of the two it is.</summary>
     public (bool CanCheck, bool IsToken) SecretInfo(AccountEntry a, string originalSettingsFile)
     {
-        var settings = new SettingsStore(SettingsFile(a, originalSettingsFile), GlobalSettingsFile).Load();
+        AppSettings settings = new SettingsStore(SettingsFile(a, originalSettingsFile), GlobalSettingsFile).Load();
         return (!string.IsNullOrEmpty(settings.GetSecret()), settings.SecretIsToken);
     }
 
@@ -138,7 +111,7 @@ public sealed class AccountStore
     /// </summary>
     public bool OwnerProved(AccountEntry a, string originalSettingsFile, string typed)
     {
-        var secret = new SettingsStore(SettingsFile(a, originalSettingsFile), GlobalSettingsFile).Load().GetSecret();
+        string? secret = new SettingsStore(SettingsFile(a, originalSettingsFile), GlobalSettingsFile).Load().GetSecret();
         if (string.IsNullOrEmpty(secret)) return true;
         return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
             System.Text.Encoding.UTF8.GetBytes(secret), System.Text.Encoding.UTF8.GetBytes(typed ?? ""));
@@ -147,7 +120,7 @@ public sealed class AccountStore
     public void Remove(string id, string originalSettingsFile)
     {
         if (Find(id) is not { } a) return;
-        var root = AccountRoot(a);
+        string root = AccountRoot(a);
         try
         {
             if (!a.IsOriginal)
@@ -156,9 +129,9 @@ public sealed class AccountStore
             }
             else
             {
-                foreach (var file in new[] { originalSettingsFile, "library.json", "history.json", "stats-outbox.json", "saves-sync.json", "saves-pending.json", "avatar.img" })
+                foreach (string? file in new[] { originalSettingsFile, "library.json", "history.json", "stats-outbox.json", "saves-sync.json", "saves-pending.json", "avatar.img" })
                     DeleteFile(file.Contains(Path.DirectorySeparatorChar) || Path.IsPathRooted(file) ? file : Path.Combine(root, file));
-                foreach (var dir in new[] { "saves", "states", "save-backups", "parked" })
+                foreach (string? dir in new[] { "saves", "states", "save-backups", "parked" })
                     if (Directory.Exists(Path.Combine(root, dir))) Directory.Delete(Path.Combine(root, dir), true);
             }
         }

@@ -3,6 +3,7 @@ using System.Text;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
+using RommFrontend.Core;
 using RommFrontend.Core.Controllers;
 using RommFrontend.Core.Input;
 using RommFrontend.Core.Reports;
@@ -15,6 +16,7 @@ namespace RommFrontend.Desktop.Tests;
 /// <summary>The controller test from the main menu, through to a report being sent.</summary>
 public sealed class ControllerTestFlowTests : IDisposable
 {
+    /// <summary>A web handler that answers from a function and keeps every request it was sent.</summary>
     private sealed class Recording : HttpMessageHandler
     {
         public List<(string Url, string Body)> Requests { get; } = [];
@@ -26,6 +28,7 @@ public sealed class ControllerTestFlowTests : IDisposable
         }
     }
 
+    /// <summary>A pad reader that returns what the test sets instead of reading a real pad.</summary>
     private sealed class FakeReader(PadDetails details) : IJoystickReader
     {
         public PadDetails Details => details;
@@ -33,6 +36,7 @@ public sealed class ControllerTestFlowTests : IDisposable
         public void Dispose() { }
     }
 
+    /// <summary>A list of attached joysticks set by the test.</summary>
     private sealed class FakeSource(params JoystickEntry[] joysticks) : IJoystickSource
     {
         public bool Navigation = true;
@@ -56,11 +60,11 @@ public sealed class ControllerTestFlowTests : IDisposable
 
     private static (MainWindow Window, Recording Service) Open(bool configured = true)
     {
-        var svc = Fixture.Services;
+        AppServices svc = Fixture.Services;
         svc.Settings.ReportsUrl = configured ? "http://localhost:5080" : ReportService.Off;
-        var service = new Recording();
+        Recording service = new();
         svc.Reports = new ReportService(svc.Settings, svc.Activity, null, new HttpClient(service));
-        var window = new MainWindow(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
+        MainWindow window = new(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(0);
         Settle();
@@ -69,12 +73,12 @@ public sealed class ControllerTestFlowTests : IDisposable
 
     private static void Settle()
     {
-        for (var i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+        for (int i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
     }
 
     private static void WaitFor(MainWindow w, string text)
     {
-        for (var i = 0; i < 150 && !Texts(w).Contains(text); i++) { Thread.Sleep(20); Settle(); }
+        for (int i = 0; i < 150 && !Texts(w).Contains(text); i++) { Thread.Sleep(20); Settle(); }
     }
 
     private static List<string> Texts(Avalonia.Visual root) =>
@@ -82,12 +86,12 @@ public sealed class ControllerTestFlowTests : IDisposable
 
     private static void Press(MainWindow w, params InputAction[] actions)
     {
-        foreach (var a in actions) { w.OnAction(a); Settle(); }
+        foreach (InputAction a in actions) { w.OnAction(a); Settle(); }
     }
 
     private static void TypeAndDone(MainWindow w, string text)
     {
-        var keyboard = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
+        OnScreenKeyboard keyboard = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
         keyboard.TypeText(text);
         Press(w, InputAction.Menu);
     }
@@ -95,7 +99,7 @@ public sealed class ControllerTestFlowTests : IDisposable
     [Fact]
     public void The_main_menu_has_a_controller_test_whether_or_not_reporting_is_set_up() => Headless.Run(() =>
     {
-        var (w, _) = Open(configured: false);
+        (MainWindow? w, Recording _) = Open(configured: false);
         w.ShowTab(MainWindow.EmulatorsTab);
         Settle();
         Assert.Contains("Controller test", Texts(w));
@@ -104,7 +108,7 @@ public sealed class ControllerTestFlowTests : IDisposable
     [Fact]
     public void With_no_controller_it_says_so() => Headless.Run(() =>
     {
-        var (w, _) = Open();
+        (MainWindow? w, Recording _) = Open();
         _ = new ControllerTestFlow(Fixture.Services, w, new FakeSource()).RunAsync();
         Settle();
         Assert.Contains("No controller found", Texts(w));
@@ -113,8 +117,8 @@ public sealed class ControllerTestFlowTests : IDisposable
     [Fact]
     public void One_controller_goes_straight_to_the_test_and_controller_presses_are_not_commands_while_it_is_open() => Headless.Run(() =>
     {
-        var (w, _) = Open();
-        var source = new FakeSource(EightBitDo);
+        (MainWindow? w, Recording _) = Open();
+        FakeSource source = new(EightBitDo);
         _ = new ControllerTestFlow(Fixture.Services, w, source).RunAsync();
         Settle();
         Assert.Contains("Controller test", Texts(w));
@@ -130,11 +134,11 @@ public sealed class ControllerTestFlowTests : IDisposable
     [Fact]
     public void Several_controllers_are_listed_with_the_one_in_use_first() => Headless.Run(() =>
     {
-        var (w, _) = Open();
+        (MainWindow? w, Recording _) = Open();
         _ = new ControllerTestFlow(Fixture.Services, w, new FakeSource(EightBitDo, Ps4)).RunAsync();
         Settle();
         Assert.Contains("Which controller?", Texts(w));
-        var names = Texts(w).Where(t => t.StartsWith("8BitDo") || t.StartsWith("PS4 Controller")).ToList();
+        List<string> names = Texts(w).Where(t => t.StartsWith("8BitDo") || t.StartsWith("PS4 Controller")).ToList();
         Assert.Equal(["8BitDo Ultimate", "PS4 Controller"], names);
         Press(w, InputAction.Accept);
         Assert.Contains("Controller test", Texts(w));
@@ -143,7 +147,7 @@ public sealed class ControllerTestFlowTests : IDisposable
     [Fact]
     public void A_report_with_a_description_is_reviewed_and_sent_with_the_devices_uid_and_name() => Headless.Run(() =>
     {
-        var (w, service) = Open();
+        (MainWindow? w, Recording? service) = Open();
         _ = new ControllerTestFlow(Fixture.Services, w, new FakeSource(EightBitDo)).RunAsync();
         Settle();
         Press(w, InputAction.Accept);                                  // finish the test
@@ -161,7 +165,7 @@ public sealed class ControllerTestFlowTests : IDisposable
         Press(w, InputAction.Accept);                                  // Send
         WaitFor(w, "Sent");
 
-        var request = Assert.Single(service.Requests);
+        (string Url, string Body) request = Assert.Single(service.Requests);
         Assert.Equal("http://localhost:5080/api/reports/issues", request.Url);
         Assert.Contains("The right stick is stuck.", request.Body);
         Assert.Contains("0300fa67c82d00000631000014017801", request.Body);
@@ -171,7 +175,7 @@ public sealed class ControllerTestFlowTests : IDisposable
     [Fact]
     public void Without_reporting_the_test_can_still_be_run_and_says_why_it_cannot_be_sent() => Headless.Run(() =>
     {
-        var (w, service) = Open(configured: false);
+        (MainWindow? w, Recording? service) = Open(configured: false);
         _ = new ControllerTestFlow(Fixture.Services, w, new FakeSource(EightBitDo)).RunAsync();
         Settle();
         Press(w, InputAction.Accept);

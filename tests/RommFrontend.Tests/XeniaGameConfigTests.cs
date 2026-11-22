@@ -4,6 +4,7 @@ using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for Xenia game configuration.</summary>
 public sealed class XeniaGameConfigTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "romm-xcfg-" + Guid.NewGuid().ToString("N"));
@@ -12,14 +13,18 @@ public sealed class XeniaGameConfigTests : IDisposable
 
     private static MemoryStream Repo(params (string path, string body)[] files)
     {
-        var ms = new MemoryStream();
-        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
-            foreach (var (path, body) in files)
-            {
-                var e = zip.CreateEntry(path);
-                using var w = new StreamWriter(e.Open(), new UTF8Encoding(false));
-                w.Write(body);
-            }
+        MemoryStream ms = new();
+        using (ZipArchive zip = new(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+                foreach ((string? path, string? body) in files)
+                {
+                    ZipArchiveEntry e = zip.CreateEntry(path);
+                    using (StreamWriter w = new(e.Open(), new UTF8Encoding(false)))
+                    {
+                        w.Write(body);
+                    }
+                }
+        }
         ms.Position = 0;
         return ms;
     }
@@ -35,10 +40,10 @@ public sealed class XeniaGameConfigTests : IDisposable
     [Fact]
     public void Each_settings_file_becomes_that_games_xenia_config()
     {
-        var n = XeniaGameConfigs.Extract(SampleRepo(), _dir);
+        int n = XeniaGameConfigs.Extract(SampleRepo(), _dir);
 
         Assert.Equal(2, n);
-        var text = File.ReadAllText(Path.Combine(_dir, "5451083B.config.toml"));
+        string text = File.ReadAllText(Path.Combine(_dir, "5451083B.config.toml"));
         Assert.StartsWith(XeniaGameConfigs.ManagedHeader, text);
         Assert.Contains("[GPU]", text);
         Assert.True(File.Exists(Path.Combine(_dir, "4D5307E6.config.toml")));
@@ -61,9 +66,9 @@ public sealed class XeniaGameConfigTests : IDisposable
     [Fact]
     public async Task First_launch_downloads_then_waits_a_week_before_asking_again()
     {
-        var calls = 0;
+        int calls = 0;
         Task<Stream> Open(CancellationToken _) { calls++; return Task.FromResult<Stream>(SampleRepo()); }
-        var t0 = new DateTime(2026, 5, 1, 12, 0, 0, DateTimeKind.Utc);
+        DateTime t0 = new(2026, 5, 1, 12, 0, 0, DateTimeKind.Utc);
 
         Assert.Equal(2, await XeniaGameConfigs.EnsureAsync(_dir, default, Open, t0));
         Assert.Equal(0, await XeniaGameConfigs.EnsureAsync(_dir, default, Open, t0.AddDays(3)));     // still fresh
@@ -75,7 +80,7 @@ public sealed class XeniaGameConfigTests : IDisposable
     [Fact]
     public async Task No_internet_does_not_stop_the_game_and_is_retried_next_time()
     {
-        var calls = 0;
+        int calls = 0;
         Task<Stream> Offline(CancellationToken _) { calls++; throw new HttpRequestException("offline"); }
 
         Assert.Equal(0, await XeniaGameConfigs.EnsureAsync(_dir, default, Offline));

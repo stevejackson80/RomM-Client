@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -73,7 +74,7 @@ public sealed class SetupView : UserControl, IView
 
     private void OnTokenToggled()
     {
-        var token = _tokenCheck.IsChecked == true;
+        bool token = _tokenCheck.IsChecked == true;
         _userBox.IsEnabled = !token;
         _userLabel.Opacity = token ? 0.4 : 1;
         _secretLabel.Text = token ? "API token" : "Password";
@@ -81,7 +82,7 @@ public sealed class SetupView : UserControl, IView
 
     private async Task ConnectAsync()
     {
-        var token = _tokenCheck.IsChecked == true;
+        bool token = _tokenCheck.IsChecked == true;
         if (string.IsNullOrWhiteSpace(_urlBox.Text) || string.IsNullOrEmpty(_secretBox.Text) ||
             (!token && string.IsNullOrWhiteSpace(_userBox.Text)))
         {
@@ -94,14 +95,14 @@ public sealed class SetupView : UserControl, IView
 
     private int CurrentIndex()
     {
-        var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
+        IInputElement? focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
         return Array.IndexOf(_order, focused);
     }
 
     /// <summary>Moves focus to the next enabled control in the given direction (stays put at the ends).</summary>
     private void Step(int current, int dir)
     {
-        for (var i = current + dir; i >= 0 && i < _order.Length; i += dir)
+        for (int i = current + dir; i >= 0 && i < _order.Length; i += dir)
             if (_order[i].IsEnabled) { _order[i].Focus(); return; }
         if (current < 0) _order[0].Focus();
     }
@@ -109,8 +110,8 @@ public sealed class SetupView : UserControl, IView
     /// <summary>Controller: open the on-screen keyboard for the field, then carry on to the next one.</summary>
     private async Task EditFieldAsync(TextBox field)
     {
-        var index = Array.IndexOf(_order, field);
-        var result = await _host.ShowKeyboardAsync(new KeyboardOptions
+        int index = Array.IndexOf(_order, field);
+        KeyboardResult result = await _host.ShowKeyboardAsync(new KeyboardOptions
         {
             Title = field == _urlBox ? "Server URL" : field == _userBox ? "Username" : _secretLabel.Text ?? "",
             Initial = field.Text ?? "",
@@ -123,7 +124,7 @@ public sealed class SetupView : UserControl, IView
 
     public bool Handle(InputAction action)
     {
-        var current = CurrentIndex();
+        int current = CurrentIndex();
         switch (action)
         {
             case InputAction.Up: Step(current, -1); return true;

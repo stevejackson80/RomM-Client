@@ -4,11 +4,6 @@ using RommFrontend.Core.Reports;
 
 namespace RommFrontend.Core.Emulators;
 
-/// <summary>What was found out about why an emulator stopped.</summary>
-/// <param name="Reason">A sentence or two in plain words when the cause is known (null when it is not).</param>
-/// <param name="Output">The lines the emulator printed, or that it wrote in its log, which point at the cause.</param>
-public sealed record FailureFinding(string? Reason, string Output);
-
 /// <summary>
 /// Works out why an emulator stopped straight away. Most print nothing the app can see, but every one writes a log (RetroArch's is
 /// asked for in the launch arguments, the rest keep their own), so the lines in it that report an error are looked up and shown.
@@ -26,18 +21,18 @@ public static partial class EmulatorFailure
     /// </summary>
     public static FailureFinding Investigate(string installDir, DateTime startedUtc, string output)
     {
-        var logs = EmulatorLogs.Find(installDir, files: 3, tailBytes: 40_000, since: startedUtc - TimeSpan.FromSeconds(10));
-        var logText = string.Join("\n", logs.Select(l => l.Text));
+        IReadOnlyList<EmulatorLogs.LogFile> logs = EmulatorLogs.Find(installDir, files: 3, tailBytes: 40_000, since: startedUtc - TimeSpan.FromSeconds(10));
+        string logText = string.Join("\n", logs.Select(l => l.Text));
         return Interpret(output, logText);
     }
 
     /// <summary>The finding for what an emulator printed and what its fresh logs say (separate from the file reading, for testing).</summary>
     public static FailureFinding Interpret(string output, string logText)
     {
-        var romReason = MissingRomReason(logText);
-        var reason = romReason ?? MissingBiosReason(logText);
-        var lines = new List<string>();
-        foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()).Where(l => l.Length > 0))
+        string? romReason = MissingRomReason(logText);
+        string? reason = romReason ?? MissingBiosReason(logText);
+        List<string> lines = new();
+        foreach (string? line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()).Where(l => l.Length > 0))
             lines.Add(Clip(line));
         if (lines.Count == 0 && romReason is null)   // a missing ROM file is said in full by its reason; the other lines add something
             lines.AddRange(ErrorLines(logText).TakeLast(MaxLines));
@@ -47,10 +42,10 @@ public static partial class EmulatorFailure
     /// <summary>The lines of a log that report an error, leaving out the ones every start prints that mean nothing.</summary>
     internal static IEnumerable<string> ErrorLines(string logText)
     {
-        var seen = new HashSet<string>();
-        foreach (var raw in logText.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        HashSet<string> seen = new();
+        foreach (string raw in logText.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
-            var line = raw.Trim();
+            string line = raw.Trim();
             if (line.Length == 0 || Noise().IsMatch(line) || !Trouble().IsMatch(line)) continue;
             if (seen.Add(line)) yield return Clip(line);
         }
@@ -62,9 +57,9 @@ public static partial class EmulatorFailure
     /// </summary>
     internal static string? MissingRomReason(string logText)
     {
-        var names = MissingRom().Matches(logText).Select(m => m.Groups[1].Value.Trim()).Where(n => n.Length > 0).Distinct().ToList();
+        List<string> names = MissingRom().Matches(logText).Select(m => m.Groups[1].Value.Trim()).Where(n => n.Length > 0).Distinct().ToList();
         if (names.Count == 0) return null;
-        var sb = new StringBuilder();
+        StringBuilder sb = new();
         sb.Append(names.Count == 1 ? "The game's ROM set is missing 1 file" : $"The game's ROM set is missing {names.Count} files");
         sb.Append(" that MAME 2003-Plus needs: ").Append(string.Join(", ", names.Take(FilesNamed)));
         if (names.Count > FilesNamed) sb.Append($" and {names.Count - FilesNamed} more");

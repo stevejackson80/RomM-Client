@@ -6,8 +6,6 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Core.Emulators;
 
-public sealed record EmulatorRequirement(EmulatorDefinition Emulator, string PlatformSlug, string? Core, bool Installed);
-
 /// <summary>Resolves, installs, configures and launches emulators.</summary>
 public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings, EmulatorHost? hostOverride = null, Action? settingsChanged = null, HttpClient? httpOverride = null)
 {
@@ -21,7 +19,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
 
     private static HttpClient CreateHttp()
     {
-        var h = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+        HttpClient h = new() { Timeout = Timeout.InfiniteTimeSpan };
         h.DefaultRequestHeaders.UserAgent.ParseAdd("RommFrontend/1.0");
         return h;
     }
@@ -30,13 +28,13 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
 
     public string? FindExe(EmulatorDefinition e)
     {
-        var dir = InstallDir(e);
+        string dir = InstallDir(e);
         if (!Directory.Exists(dir)) return null;
-        var name = e.ExeNameFor(Host);
-        var direct = Path.Combine(dir, name);
+        string name = e.ExeNameFor(Host);
+        string direct = Path.Combine(dir, name);
         if (File.Exists(direct)) return direct;
         // Hidden folders and links are skipped: the private XDG folders (see PrepareLinuxData) link back into the install.
-        var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint };
+        EnumerationOptions options = new() { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint };
         return Directory.EnumerateFiles(dir, name, options).FirstOrDefault();
     }
 
@@ -69,11 +67,11 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     /// <summary>What plays a game: its own choice, else its platform's, else the default (pass romId 0 for the platform alone).</summary>
     public EmulatorRequirement? GetRequirement(string platformSlug, int romId = 0)
     {
-        var chosen = EmulatorCatalog.Resolve(platformSlug, romId > 0 ? settings.EmulatorForGame(romId) : null, settings.EmulatorForPlatform(platformSlug), Host);
+        EmulatorChoiceInfo? chosen = EmulatorCatalog.Resolve(platformSlug, romId > 0 ? settings.EmulatorForGame(romId) : null, settings.EmulatorForPlatform(platformSlug), Host);
         if (chosen is null) return null;
-        var e = chosen.Emulator;
-        var core = chosen.Choice.Core;
-        var installed = FindExe(e) != null && (core is null || File.Exists(CorePath(e, core)));
+        EmulatorDefinition e = chosen.Emulator;
+        string? core = chosen.Choice.Core;
+        bool installed = FindExe(e) != null && (core is null || File.Exists(CorePath(e, core)));
         return new EmulatorRequirement(e, platformSlug, core, installed);
     }
 
@@ -84,9 +82,9 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     public string DownloadSize(EmulatorRequirement req)
     {
         if (!req.Emulator.IsRetroArch || req.Core is null) return req.Emulator.ApproxSizeFor(Host);
-        var cached = Directory.Exists(CoresCache) && (Directory.EnumerateFiles(CoresCache, $"*-{Host.BuildbotFolder}-RetroArch_cores.7z").Any()
+        bool cached = Directory.Exists(CoresCache) && (Directory.EnumerateFiles(CoresCache, $"*-{Host.BuildbotFolder}-RetroArch_cores.7z").Any()
             || Directory.EnumerateDirectories(CoresCache, $"*-{Host.BuildbotFolder}").Any(d => Directory.EnumerateFiles(d, "*.zip").Any()));
-        var frontendHere = FindExe(req.Emulator) is not null;
+        bool frontendHere = FindExe(req.Emulator) is not null;
         return cached ? (frontendHere ? "a few MB" : req.Emulator.ApproxSizeFor(Host))
             : frontendHere ? "~230 MB, all of RetroArch's cores, kept for the next one" : $"{req.Emulator.ApproxSizeFor(Host)} and ~230 MB of cores, kept for the next one";
     }
@@ -95,13 +93,13 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
 
     public async Task InstallAsync(EmulatorRequirement req, IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
     {
-        var e = req.Emulator;
-        var dir = InstallDir(e);
+        EmulatorDefinition e = req.Emulator;
+        string dir = InstallDir(e);
 
         if (FindExe(e) is null)
         {
             progress?.Report(($"Locating {e.Name}…", double.NaN));
-            var latest = await e.SourceFor(Host).ResolveBuildAsync(Http, ct);
+            LatestBuild latest = await e.SourceFor(Host).ResolveBuildAsync(Http, ct);
             await DownloadAndExtractAsync(latest.Url, latest.FileName, dir, $"Downloading {e.Name}", progress, ct);
             if (Host.IsLinux && e.Linux?.AppImage is { } image)
                 await UnpackAppImageAsync(dir, image, progress, ct);
@@ -131,23 +129,30 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     private async Task InstallCoresAsync(EmulatorDefinition e, IReadOnlyCollection<string> cores, IProgress<(string, double)>? progress, CancellationToken ct)
     {
         progress?.Report(("Locating the RetroArch cores\u2026", double.NaN));
-        var build = await new LibretroStable(Host.BuildbotFolder, "RetroArch_cores.7z").ResolveBuildAsync(Http, ct);
-        var dir = CoreZipsDir(build.Label!);
+        LatestBuild build = await new LibretroStable(Host.BuildbotFolder, "RetroArch_cores.7z").ResolveBuildAsync(Http, ct);
+        string dir = CoreZipsDir(build.Label!);
         bool Have(string core) => File.Exists(CoreZipPath(dir, core));
         if (!cores.All(Have)) await MakeCoreZipsAsync(build, dir, cores, progress, ct);
 
         MarkStable(e);   // before recording the cores, so they count as stable
-        foreach (var core in cores)
+        foreach (string core in cores)
         {
-            var to = CorePath(e, core)!;
+            string to = CorePath(e, core)!;
             Directory.CreateDirectory(Path.GetDirectoryName(to)!);
             progress?.Report(("Installing " + PlatformCatalog.CoreLabel(core), double.NaN));
             await Task.Run(() =>
             {
-                using var zip = ZipFile.OpenRead(CoreZipPath(dir, core));
-                using var from = zip.Entries[0].Open();
-                using (var output = File.Create(to + ".part")) from.CopyTo(output);
-                File.Move(to + ".part", to, overwrite: true);
+                using (ZipArchive zip = ZipFile.OpenRead(CoreZipPath(dir, core)))
+                {
+                    using (Stream from = zip.Entries[0].Open())
+                    {
+                        using (FileStream output = File.Create(to + ".part"))
+                        {
+                            from.CopyTo(output);
+                        }
+                        File.Move(to + ".part", to, overwrite: true);
+                    }
+                }
             }, ct);
             RecordInstalled(CoreKey(e, core));
             RecordVersion(CoreKey(e, core), build.Label);
@@ -181,63 +186,75 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         }
         if (cores.All(Have)) return;
 
-        var cache = CoresCache;
-        var archive = Path.Combine(cache, $"{build.Label}-{Host.BuildbotFolder}-{build.FileName}");
+        string cache = CoresCache;
+        string archive = Path.Combine(cache, $"{build.Label}-{Host.BuildbotFolder}-{build.FileName}");
         if (!File.Exists(archive))
         {
             // an older release's archive and cores are of no further use
             if (Directory.Exists(cache))
             {
-                foreach (var old in Directory.GetFiles(cache)) { try { File.Delete(old); } catch (IOException) { } }
-                foreach (var oldDir in Directory.GetDirectories(cache).Where(d => !string.Equals(d, dir, StringComparison.OrdinalIgnoreCase))) { try { Directory.Delete(oldDir, true); } catch (IOException) { } }
+                foreach (string old in Directory.GetFiles(cache)) { try { File.Delete(old); } catch (IOException) { } }
+                foreach (string? oldDir in Directory.GetDirectories(cache).Where(d => !string.Equals(d, dir, StringComparison.OrdinalIgnoreCase))) { try { Directory.Delete(oldDir, true); } catch (IOException) { } }
             }
             Directory.CreateDirectory(cache);
-            using var resp = await Http.GetAsync(build.Url, HttpCompletionOption.ResponseHeadersRead, ct);
-            resp.EnsureSuccessStatusCode();
-            var p = new Progress<(long done, long? total)>(x => progress?.Report(("Downloading the RetroArch cores (one large file, once)", x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
-            await Api.HttpDownload.CopyToFileAsync(resp, archive + ".part", p, ct);
-            File.Move(archive + ".part", archive, overwrite: true);
+            using (HttpResponseMessage resp = await Http.GetAsync(build.Url, HttpCompletionOption.ResponseHeadersRead, ct))
+            {
+                resp.EnsureSuccessStatusCode();
+                Progress<(long done, long? total)> p = new(x => progress?.Report(("Downloading the RetroArch cores (one large file, once)", x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
+                await Api.HttpDownload.CopyToFileAsync(resp, archive + ".part", p, ct);
+                File.Move(archive + ".part", archive, overwrite: true);
+            }
         }
 
-        var ready = new TaskCompletionSource();
-        var reporting = true;
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var token = linked.Token;
-        var work = Task.Run(() =>
+        TaskCompletionSource ready = new();
+        bool reporting = true;
+        using (CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(ct))
         {
-            try
+            CancellationToken token = linked.Token;
+            Task work = Task.Run(() =>
             {
-                Directory.CreateDirectory(dir);
-                var files = CatalogCores.Concat(cores).Distinct().ToDictionary(c => c + "." + Host.LibraryExtension, c => c, StringComparer.OrdinalIgnoreCase);
-                CacheService.ForEachFile(archive, token, (key, open) =>
+                try
                 {
-                    var name = Path.GetFileName(key);
-                    if (!files.TryGetValue(name, out var core)) return true;
-                    var zipPath = CoreZipPath(dir, core);
-                    if (!File.Exists(zipPath))
+                    Directory.CreateDirectory(dir);
+                    Dictionary<string, string> files = CatalogCores.Concat(cores).Distinct().ToDictionary(c => c + "." + Host.LibraryExtension, c => c, StringComparer.OrdinalIgnoreCase);
+                    CacheService.ForEachFile(archive, token, (key, open) =>
                     {
-                        var tmp = zipPath + ".part";
-                        using (var fs = File.Create(tmp))
-                        using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
-                        using (var entry = zip.CreateEntry(name, CompressionLevel.Fastest).Open())
-                        using (var source = open())
-                            source.CopyTo(entry);
-                        File.Move(tmp, zipPath, overwrite: true);
-                    }
-                    if (cores.All(Have)) ready.TrySetResult();
-                    return true;
-                }, fraction => { if (Volatile.Read(ref reporting)) progress?.Report(("Unpacking the cores, one time only (about half a minute)\u2026", fraction)); });
-                try { File.Delete(archive); } catch (IOException) { }   // every core is kept on its own now
-                if (!cores.All(Have)) ready.TrySetException(new InvalidOperationException($"{cores.First(c => !Have(c))} is not in RetroArch's stable release {build.Label}."));
-                else ready.TrySetResult();
-            }
-            catch (Exception ex) { ready.TrySetException(ex); }
-        }, CancellationToken.None);
-        _coreWork = work;
-        _ = work.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                        string name = Path.GetFileName(key);
+                        if (!files.TryGetValue(name, out string? core)) return true;
+                        string zipPath = CoreZipPath(dir, core);
+                        if (!File.Exists(zipPath))
+                        {
+                            string tmp = zipPath + ".part";
+                            using (FileStream fs = File.Create(tmp))
+                            {
+                                using (ZipArchive zip = new(fs, ZipArchiveMode.Create))
+                                {
+                                    using (Stream entry = zip.CreateEntry(name, CompressionLevel.Fastest).Open())
+                                    {
+                                        using (Stream source = open())
+                                        {
+                                                source.CopyTo(entry);
+                                        }
+                                    }
+                                }
+                            }
+                            File.Move(tmp, zipPath, overwrite: true);
+                        }
+                        if (cores.All(Have)) ready.TrySetResult();
+                        return true;
+                    }, fraction => { if (Volatile.Read(ref reporting)) progress?.Report(("Unpacking the cores, one time only (about half a minute)\u2026", fraction)); });
+                    try { File.Delete(archive); } catch (IOException) { }   // every core is kept on its own now
+                    if (!cores.All(Have)) ready.TrySetException(new InvalidOperationException($"{cores.First(c => !Have(c))} is not in RetroArch's stable release {build.Label}."));
+                    else ready.TrySetResult();
+                }
+                catch (Exception ex) { ready.TrySetException(ex); }
+            }, CancellationToken.None);
+            _coreWork = work;
+            _ = work.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
 
-        try { await ready.Task; }
-        finally { Volatile.Write(ref reporting, false); }
+            try { await ready.Task; }
+            finally { Volatile.Write(ref reporting, false); }
+        }
     }
     /// <summary>The portable home folder that came with an unpacked AppImage, if there is one.</summary>
     internal static string? PortableHome(string installDir) =>
@@ -249,35 +266,37 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     /// </summary>
     private async Task UnpackAppImageAsync(string installDir, string imageName, IProgress<(string, double)>? progress, CancellationToken ct, bool merge = false)
     {
-        var image = Directory.EnumerateFiles(installDir, imageName, SearchOption.AllDirectories).FirstOrDefault()
+        string image = Directory.EnumerateFiles(installDir, imageName, SearchOption.AllDirectories).FirstOrDefault()
             ?? throw new InvalidOperationException($"{imageName} was not found in the package.");
         MakeExecutable(image);
         progress?.Report(("Unpacking " + imageName, double.NaN));
 
-        var root = Path.GetDirectoryName(image)!;
-        var psi = new ProcessStartInfo(image, "--appimage-extract") { WorkingDirectory = root, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not unpack " + imageName + ".");
-        _ = process.StandardOutput.ReadToEndAsync(ct);   // it lists every file; nobody needs the list, but the pipe must be drained
-        var error = process.StandardError.ReadToEndAsync(ct);
-        await process.WaitForExitAsync(ct);
-        if (process.ExitCode != 0)
-            throw new InvalidOperationException($"Could not unpack {imageName}: {(await error).Trim()}");
+        string root = Path.GetDirectoryName(image)!;
+        ProcessStartInfo psi = new(image, "--appimage-extract") { WorkingDirectory = root, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        using (Process process = Process.Start(psi) ?? throw new InvalidOperationException("Could not unpack " + imageName + "."))
+        {
+            _ = process.StandardOutput.ReadToEndAsync(ct);   // it lists every file; nobody needs the list, but the pipe must be drained
+            Task<string> error = process.StandardError.ReadToEndAsync(ct);
+            await process.WaitForExitAsync(ct);
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException($"Could not unpack {imageName}: {(await error).Trim()}");
 
-        var unpacked = Path.Combine(root, "squashfs-root");
-        if (!Directory.Exists(unpacked)) throw new InvalidOperationException($"Unpacking {imageName} produced nothing.");
-        if (merge)
-        {
-            // An update: the new files go over the old ones (settings files and everything else already there are kept).
-            CopyDirectory(unpacked, root, keepSettings: true);
-            Directory.Delete(unpacked, true);
+            string unpacked = Path.Combine(root, "squashfs-root");
+            if (!Directory.Exists(unpacked)) throw new InvalidOperationException($"Unpacking {imageName} produced nothing.");
+            if (merge)
+            {
+                // An update: the new files go over the old ones (settings files and everything else already there are kept).
+                CopyDirectory(unpacked, root, keepSettings: true);
+                Directory.Delete(unpacked, true);
+            }
+            else
+            {
+                foreach (string entry in Directory.GetFileSystemEntries(unpacked))
+                    Directory.Move(entry, Path.Combine(root, Path.GetFileName(entry)));
+                Directory.Delete(unpacked);
+            }
+            File.Delete(image);
         }
-        else
-        {
-            foreach (var entry in Directory.GetFileSystemEntries(unpacked))
-                Directory.Move(entry, Path.Combine(root, Path.GetFileName(entry)));
-            Directory.Delete(unpacked);
-        }
-        File.Delete(image);
     }
 
     /// <summary>Archives don't carry the "may be run" permission through extraction; a downloaded program needs it set on Linux.</summary>
@@ -291,15 +310,15 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         IProgress<(string, double)>? progress, CancellationToken ct, bool flatten = true, bool update = false)
     {
         // Stage inside the data folder (same volume as the destination) so the final step is a cheap move.
-        var tmpDir = Path.Combine(paths.Downloads, "install-" + Guid.NewGuid().ToString("N"));
+        string tmpDir = Path.Combine(paths.Downloads, "install-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tmpDir);
         try
         {
-            var archive = Path.Combine(tmpDir, AppPaths.Safe(fileName));
-            using (var resp = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct))
+            string archive = Path.Combine(tmpDir, AppPaths.Safe(fileName));
+            using (HttpResponseMessage resp = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct))
             {
                 resp.EnsureSuccessStatusCode();
-                var p = new Progress<(long done, long? total)>(x =>
+                Progress<(long done, long? total)> p = new(x =>
                     progress?.Report((label, x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
                 await Api.HttpDownload.CopyToFileAsync(resp, archive, p, ct);
             }
@@ -311,15 +330,15 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
                 return;
             }
             progress?.Report(("Extracting " + fileName, double.NaN));
-            var staging = Path.Combine(tmpDir, "x");
+            string staging = Path.Combine(tmpDir, "x");
             await Task.Run(() => CacheService.ExtractArchive(archive, staging, ct), ct);
             File.Delete(archive); // free the download before the move
 
             // Packages often wrap everything in one top-level folder; strip it.
-            var root = staging;
+            string root = staging;
             while (flatten)
             {
-                var dirs = Directory.GetDirectories(root);
+                string[] dirs = Directory.GetDirectories(root);
                 if (Directory.GetFiles(root).Length == 0 && dirs.Length == 1) root = dirs[0]; else break;
             }
             if (Directory.Exists(destDir)) CopyDirectory(root, destDir, keepSettings: update); // merging (adding a core, or updating in place)
@@ -339,9 +358,9 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     private static void CopyDirectory(string src, string dst, bool keepSettings = false)
     {
         Directory.CreateDirectory(dst);
-        foreach (var f in Directory.GetFiles(src, "*", SearchOption.AllDirectories))
+        foreach (string f in Directory.GetFiles(src, "*", SearchOption.AllDirectories))
         {
-            var target = Path.Combine(dst, Path.GetRelativePath(src, f));
+            string target = Path.Combine(dst, Path.GetRelativePath(src, f));
             if (keepSettings && File.Exists(target) && IsSettingsFile(target)) continue;
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Copy(f, target, overwrite: true);
@@ -350,9 +369,9 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
 
     internal LaunchContext BuildContext(EmulatorRequirement req, string exe, string romPath, IReadOnlyList<string> biosFiles, int romId, GamepadInfo? connectedPad = null, string? gameName = null)
     {
-        var e = req.Emulator;
+        EmulatorDefinition e = req.Emulator;
         // With the emulator's own controls nothing about the pad is written into its settings: it is built as if no pad were connected.
-        var gamepad = settings.ControllerModeFor(req.PlatformSlug) == Controllers.ControllerMode.Custom ? connectedPad : null;
+        GamepadInfo? gamepad = settings.ControllerModeFor(req.PlatformSlug) == Controllers.ControllerMode.Custom ? connectedPad : null;
         return new LaunchContext
         {
             RomId = romId,
@@ -386,7 +405,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     internal IReadOnlyDictionary<string, string> WithPadMapping(IReadOnlyDictionary<string, string> environment, GamepadInfo? pad)
     {
         if (pad is not { FromDatabase: true, Mapping.Length: > 0 }) return environment;
-        var file = Path.Combine(paths.SharedRoot, "controller-mapping.txt");
+        string file = Path.Combine(paths.SharedRoot, "controller-mapping.txt");
         try
         {
             Directory.CreateDirectory(paths.SharedRoot);
@@ -400,7 +419,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     public async Task PrepareRomAsync(EmulatorRequirement req, string romPath, IReadOnlyList<string> biosFiles,
         IProgress<(string stage, double fraction)>? progress, CancellationToken ct, int romId = 0)
     {
-        var e = req.Emulator;
+        EmulatorDefinition e = req.Emulator;
         if (e.PrepareRom is null || FindExe(e) is not { } exe) return;
         await e.PrepareRom(BuildContext(req, exe, romPath, biosFiles, romId), progress, ct);
     }
@@ -408,9 +427,9 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     /// <summary>This game's save data on this computer (it need not exist yet). Empty when the emulator isn't covered.</summary>
     public IReadOnlyList<Saves.SaveItem> SaveItemsFor(EmulatorRequirement req, string romPath, int romId, string? gameName = null)
     {
-        var e = req.Emulator;
+        EmulatorDefinition e = req.Emulator;
         if (e.SaveItems is null || FindExe(e) is not { } exe) return [];
-        var ctx = BuildContext(req, exe, romPath, [], romId, null, gameName);
+        LaunchContext ctx = BuildContext(req, exe, romPath, [], romId, null, gameName);
         // With resume off, the saved state is neither downloaded nor sent: only the game's own saves are synced.
         return e.SaveItems(ctx).Where(i => i.Kind != Saves.SaveKind.State || ctx.ResumeEnabled).ToList();
     }
@@ -429,8 +448,8 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
     {
         if (!SupportsDlc(req) || RomFiles.DlcFiles(rom).Count == 0) return null;
-        var exe = FindExe(req.Emulator) ?? throw new InvalidOperationException($"{req.Emulator.Name} is not installed.");
-        var dir = await cache.EnsureDlcAsync(rom, progress, ct);
+        string exe = FindExe(req.Emulator) ?? throw new InvalidOperationException($"{req.Emulator.Name} is not installed.");
+        string? dir = await cache.EnsureDlcAsync(rom, progress, ct);
         if (dir is null) return null;
         progress?.Report(("Installing extra content", double.NaN));
         return await req.Emulator.InstallDlc!(BuildContext(req, exe, romPath, [], rom.Id), dir, ct);
@@ -447,17 +466,17 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     /// </summary>
     public async Task<Ps3UpdateStatus> CheckPs3UpdatesAsync(EmulatorRequirement req, RommRom rom, string romPath, CancellationToken ct)
     {
-        var exe = FindExe(req.Emulator) ?? throw new InvalidOperationException($"{req.Emulator.Name} is not installed.");
-        var ctx = BuildContext(req, exe, romPath, [], rom.Id);
-        var titleId = Rpcs3Games.TitleId(ctx.RomPath)
+        string exe = FindExe(req.Emulator) ?? throw new InvalidOperationException($"{req.Emulator.Name} is not installed.");
+        LaunchContext ctx = BuildContext(req, exe, romPath, [], rom.Id);
+        string titleId = Rpcs3Games.TitleId(ctx.RomPath)
             ?? throw new InvalidOperationException("This game's title ID could not be read, so its updates can't be looked up.");
 
-        var onServer = RomFiles.UpdateFiles(rom).Where(f => Ps3Updates.VersionFromFileName(f.FileName) is not null).ToList();
+        List<RommRomFile> onServer = RomFiles.UpdateFiles(rom).Where(f => Ps3Updates.VersionFromFileName(f.FileName) is not null).ToList();
         List<Ps3Patch> fromSony;
         try { fromSony = await Ps3Updates.QueryAsync(SonyHttp.Value, titleId, ct); }
         catch (RommApiException) when (onServer.Count > 0) { fromSony = []; }   // the server's copies will do
 
-        var patches = Ps3Updates.Merge(fromSony, onServer);
+        List<Ps3Patch> patches = Ps3Updates.Merge(fromSony, onServer);
         return new Ps3UpdateStatus(titleId, Ps3Updates.InstalledVersion(ctx.InstallDir, titleId, Rpcs3Games.AppVersion(ctx.RomPath)), patches);
     }
 
@@ -476,24 +495,24 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     public async Task<Ps3UpdateResult> InstallPs3UpdatesAsync(EmulatorRequirement req, RommRom rom, string romPath, Ps3UpdateStatus status,
         RommApiClient? server, bool uploadToServer, IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
     {
-        var pending = status.Pending;
+        IReadOnlyList<Ps3Patch> pending = status.Pending;
         if (pending.Count == 0) throw new InvalidOperationException("There is no update to install.");
-        var exe = FindExe(req.Emulator) ?? throw new InvalidOperationException($"{req.Emulator.Name} is not installed.");
-        var ctx = BuildContext(req, exe, romPath, [], rom.Id);
-        var disc = Rpcs3Games.AppVersion(ctx.RomPath);
+        string exe = FindExe(req.Emulator) ?? throw new InvalidOperationException($"{req.Emulator.Name} is not installed.");
+        LaunchContext ctx = BuildContext(req, exe, romPath, [], rom.Id);
+        string? disc = Rpcs3Games.AppVersion(ctx.RomPath);
 
-        var staging = Path.Combine(paths.Downloads, "ps3-update-" + Guid.NewGuid().ToString("N"));
+        string staging = Path.Combine(paths.Downloads, "ps3-update-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var files = new List<(Ps3Patch Patch, string File, bool FromSony)>();
-            for (var i = 0; i < pending.Count; i++)
+            List<(Ps3Patch Patch, string File, bool FromSony)> files = new();
+            for (int i = 0; i < pending.Count; i++)
             {
-                var patch = pending[i];
-                var file = Path.Combine(staging, AppPaths.Safe(patch.FileName));
-                var label = $"Downloading update {patch.Version} ({i + 1} of {pending.Count})";
-                var p = new Progress<(long done, long? total)>(x => progress?.Report((label, x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
+                Ps3Patch patch = pending[i];
+                string file = Path.Combine(staging, AppPaths.Safe(patch.FileName));
+                string label = $"Downloading update {patch.Version} ({i + 1} of {pending.Count})";
+                Progress<(long done, long? total)> p = new(x => progress?.Report((label, x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
 
-                var fromSony = patch.ServerFile is null || server is null;
+                bool fromSony = patch.ServerFile is null || server is null;
                 if (!fromSony)
                 {
                     try
@@ -516,20 +535,20 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
                 files.Add((patch, file, fromSony));
             }
 
-            for (var i = 0; i < files.Count; i++)
+            for (int i = 0; i < files.Count; i++)
             {
                 progress?.Report(($"Installing update {files[i].Patch.Version} ({i + 1} of {files.Count}) in RPCS3", double.NaN));
                 await Ps3Updates.InstallAsync(ctx, files[i].File, status.TitleId, files[i].Patch, disc, ct);
             }
 
-            var uploaded = 0;
+            int uploaded = 0;
             string? problem = null;
             if (uploadToServer && server is not null)
             {
-                foreach (var (patch, file, fromSony) in files.Where(f => f.FromSony))
+                foreach ((Ps3Patch? patch, string? file, bool fromSony) in files.Where(f => f.FromSony))
                 {
-                    var label = $"Saving update {patch.Version} on your RomM server";
-                    var p = new Progress<(long done, long? total)>(x => progress?.Report((label, x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
+                    string label = $"Saving update {patch.Version} on your RomM server";
+                    Progress<(long done, long? total)> p = new(x => progress?.Report((label, x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
                     try { await server.UploadRomFileAsync(rom.PlatformId, rom.Id, "update", file, patch.FileName, p, ct); uploaded++; }
                     catch (RommApiException ex) { problem = ex.Message; break; }   // the rest would meet the same refusal
                 }
@@ -542,7 +561,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     /// <summary>Runs the emulator's after-start step (if it has one). Never throws: it is a convenience on top of playing.</summary>
     public async Task AfterStartAsync(EmulatorRequirement req, string romPath, int romId, Process process, CancellationToken ct)
     {
-        var e = req.Emulator;
+        EmulatorDefinition e = req.Emulator;
         if (e.AfterStart is null || FindExe(e) is not { } exe) return;
         try { await e.AfterStart(BuildContext(req, exe, romPath, [], romId), process, ct); }
         catch (Exception ex) when (ex is not OperationCanceledException) { /* the game still plays */ }
@@ -551,7 +570,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     /// <summary>Runs the emulator's before-stop step (if it has one) so the frontend can close it afterwards. Never throws.</summary>
     public async Task BeforeStopAsync(EmulatorRequirement req, string romPath, int romId, Process process, CancellationToken ct)
     {
-        var e = req.Emulator;
+        EmulatorDefinition e = req.Emulator;
         if (e.BeforeStop is null || FindExe(e) is not { } exe) return;
         try { await e.BeforeStop(BuildContext(req, exe, romPath, [], romId), process, ct); }
         catch (Exception ex) when (ex is not OperationCanceledException) { /* close it anyway */ }
@@ -560,7 +579,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     /// <summary>For "start fresh": removes this game's save data from the emulator's own folders so it really begins from nothing.</summary>
     public void ClearEmulatorSaves(EmulatorRequirement req, string romPath, int romId)
     {
-        var e = req.Emulator;
+        EmulatorDefinition e = req.Emulator;
         if (e.ClearSaves is null || FindExe(e) is not { } exe) return;
         try { e.ClearSaves(BuildContext(req, exe, romPath, [], romId)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* best effort */ }
@@ -569,7 +588,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     /// <summary>After the game closes: collects the save data it wrote so it can be synced. Never throws; saves are best effort.</summary>
     public void CaptureSaves(EmulatorRequirement req, string romPath, int romId, DateTime started)
     {
-        var e = req.Emulator;
+        EmulatorDefinition e = req.Emulator;
         if (e.CaptureSaves is null || FindExe(e) is not { } exe) return;
         try { e.CaptureSaves(BuildContext(req, exe, romPath, [], romId), started); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* the next launch tries again */ }
@@ -586,8 +605,8 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     internal IReadOnlyDictionary<string, string> LinuxEnvironment(EmulatorDefinition e, string installDir)
     {
         if (!Host.IsLinux || e.Linux?.DataLinks is not { Count: > 0 }) return new Dictionary<string, string>();
-        var root = XdgRoot(installDir);
-        var env = new Dictionary<string, string>
+        string root = XdgRoot(installDir);
+        Dictionary<string, string> env = new()
         {
             ["HOME"] = Path.Combine(root, "home"),
             ["XDG_CONFIG_HOME"] = Path.Combine(root, "config"),
@@ -596,7 +615,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
             ["XDG_STATE_HOME"] = Path.Combine(root, "state"),
         };
         // X11 finds its login cookie in ~/.Xauthority unless told where it is; keep it working with the home folder moved.
-        var realHome = System.Environment.GetEnvironmentVariable("HOME");
+        string? realHome = System.Environment.GetEnvironmentVariable("HOME");
         if (string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("XAUTHORITY")) && !string.IsNullOrEmpty(realHome)
             && File.Exists(Path.Combine(realHome, ".Xauthority")))
             env["XAUTHORITY"] = Path.Combine(realHome, ".Xauthority");
@@ -611,18 +630,18 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     internal void PrepareLinuxData(EmulatorDefinition e, string installDir)
     {
         if (!Host.IsLinux || e.Linux?.DataLinks is not { Count: > 0 } links) return;
-        var root = XdgRoot(installDir);
-        foreach (var name in new[] { "home", "config", "data", "cache", "state" }) Directory.CreateDirectory(Path.Combine(root, name));
+        string root = XdgRoot(installDir);
+        foreach (string? name in new[] { "home", "config", "data", "cache", "state" }) Directory.CreateDirectory(Path.Combine(root, name));
 
-        foreach (var link in links)
+        foreach (DataLink link in links)
         {
-            var baseDir = Path.Combine(root, link.Base == XdgBase.Config ? "config" : "data");
-            var path = Path.Combine(baseDir, link.Name);
-            var target = link.Target.Length == 0 ? installDir : Path.Combine(installDir, link.Target);
+            string baseDir = Path.Combine(root, link.Base == XdgBase.Config ? "config" : "data");
+            string path = Path.Combine(baseDir, link.Name);
+            string target = link.Target.Length == 0 ? installDir : Path.Combine(installDir, link.Target);
             Directory.CreateDirectory(target);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
 
-            var existing = new DirectoryInfo(path);
+            DirectoryInfo existing = new(path);
             if (existing.LinkTarget is not null)
             {
                 if (string.Equals(Path.GetFullPath(existing.LinkTarget, Path.GetDirectoryName(path)!), Path.GetFullPath(target), StringComparison.Ordinal)) continue;
@@ -643,18 +662,18 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     {
         // The player's settings (chosen options, then text arguments) go first: several emulators take the game as the last
         // argument (or after "--"), so anything placed after it would be taken for part of the game.
-        var args = e.BuildArguments(ctx);
+        string args = e.BuildArguments(ctx);
         if (EmulatorOptionPolicy.BuildArguments(settings, e, ctx.Host, ctx.PlatformSlug, ctx.RomId) is { Length: > 0 } extra) args = extra + " " + args;
 
-        var psi = new ProcessStartInfo(exe, args) { WorkingDirectory = ctx.InstallDir, UseShellExecute = false };
+        ProcessStartInfo psi = new(exe, args) { WorkingDirectory = ctx.InstallDir, UseShellExecute = false };
         // Emulators that read pads through SDL (RetroArch, RPCS3, Dolphin...) would, for Xbox-style pads, otherwise hear them only
         // while their own window has the keyboard focus (Windows.Gaming.Input is foreground-only), and this app is still in front for a moment.
         psi.Environment["SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS"] = "1";
-        foreach (var (key, value) in ctx.ProcessEnvironment) psi.Environment[key] = value;
+        foreach ((string? key, string? value) in ctx.ProcessEnvironment) psi.Environment[key] = value;
         if (e.Environment is { } vars)
-            foreach (var (key, value) in vars) psi.Environment[key] = value;
+            foreach ((string? key, string? value) in vars) psi.Environment[key] = value;
         if (e.LaunchEnvironment?.Invoke(ctx) is { } launchVars)
-            foreach (var (key, value) in launchVars) psi.Environment[key] = value;
+            foreach ((string? key, string? value) in launchVars) psi.Environment[key] = value;
         // RetroArch's Linux package ships its own home folder (menu assets and so on); use it so nothing lands in the player's real home.
         if (Host.IsLinux && e.Linux?.AppImage is not null && PortableHome(ctx.InstallDir) is { } home) psi.Environment["HOME"] = home;
         return psi;
@@ -663,13 +682,13 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     /// <summary>Configures the emulator and starts the game. The returned process exits when the player quits.</summary>
     public async Task<Process> LaunchAsync(EmulatorRequirement req, string romPath, IReadOnlyList<string> biosFiles, CancellationToken ct, int romId = 0, GamepadInfo? gamepad = null)
     {
-        var e = req.Emulator;
-        var exe = FindExe(e) ?? throw new InvalidOperationException($"{e.Name} is not installed.");
-        var ctx = BuildContext(req, exe, romPath, biosFiles, romId, gamepad);
+        EmulatorDefinition e = req.Emulator;
+        string exe = FindExe(e) ?? throw new InvalidOperationException($"{e.Name} is not installed.");
+        LaunchContext ctx = BuildContext(req, exe, romPath, biosFiles, romId, gamepad);
         PrepareLinuxData(e, ctx.InstallDir);
         e.Configure?.Invoke(ctx);
         // Remember that the emulator's files now hold changed controls, so putting them all back later is noticed (see ControlsRestore).
-        var controlsRecord = ControlsRecord(e.Id, req.PlatformSlug);
+        string controlsRecord = ControlsRecord(e.Id, req.PlatformSlug);
         if (ctx.ControlsCustomised) { if (settings.AppliedConfigOptions.TryAdd(controlsRecord, "custom")) settingsChanged?.Invoke(); }
         else if (ctx.ControlsRestore && settings.AppliedConfigOptions.Remove(controlsRecord)) settingsChanged?.Invoke();
         e.RestoreSaves?.Invoke(ctx);
@@ -677,10 +696,10 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         // Last, so the player's choices for settings-file options win over anything the steps above wrote.
         if (EmulatorConfigApplier.Apply(settings, e, ctx)) settingsChanged?.Invoke();
 
-        var psi = BuildStartInfo(e, exe, ctx);
+        ProcessStartInfo psi = BuildStartInfo(e, exe, ctx);
         psi.RedirectStandardOutput = true;   // read into a short tail so a failure can say why (see EmulatorExit)
         psi.RedirectStandardError = true;
-        var process = Process.Start(psi) ?? throw new InvalidOperationException($"Failed to start {e.Name}.");
+        Process process = Process.Start(psi) ?? throw new InvalidOperationException($"Failed to start {e.Name}.");
         OutputTail.Attach(process);
         return process;
     }

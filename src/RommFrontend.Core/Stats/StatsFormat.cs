@@ -7,7 +7,7 @@ public static class StatsFormat
     public static string Duration(long ms)
     {
         if (ms <= 0) return "Not played";
-        var t = TimeSpan.FromMilliseconds(ms);
+        TimeSpan t = TimeSpan.FromMilliseconds(ms);
         if (t.TotalMinutes < 1) return "<1m";
         if (t.TotalHours < 1) return $"{(int)t.TotalMinutes}m";
         if (t.TotalHours < 10) return $"{(int)t.TotalHours}h {t.Minutes:00}m";
@@ -18,7 +18,7 @@ public static class StatsFormat
     public static string Ago(DateTimeOffset? when, DateTimeOffset now)
     {
         if (when is not { } w) return "Never";
-        var days = (now.ToLocalTime().Date - w.ToLocalTime().Date).Days;
+        int days = (now.ToLocalTime().Date - w.ToLocalTime().Date).Days;
         return days switch
         {
             <= 0 => "Today",

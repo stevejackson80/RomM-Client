@@ -15,7 +15,7 @@ internal static class CemuGuidProbe
     public static int Print()
     {
         if (!Sdl.TryInit()) return 1;
-        foreach (var id in Sdl.Joysticks())
+        foreach (uint id in Sdl.Joysticks())
             Console.WriteLine($"{Sdl.JoystickVendor(id):x4} {Sdl.JoystickProduct(id):x4} {Sdl.JoystickGuid(id)}");
         Sdl.Quit();
         return 0;
@@ -23,28 +23,30 @@ internal static class CemuGuidProbe
 
     public static IReadOnlyList<string> Guids(GamepadInfo pad)
     {
-        var seen = new List<(int, int, string)>();
+        List<(int, int, string)> seen = new();
         try
         {
-            var start = new ProcessStartInfo(Environment.ProcessPath!, "--sdl-guids")
+            ProcessStartInfo start = new(Environment.ProcessPath!, "--sdl-guids")
             {
                 RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true,
             };
             start.Environment["SDL_XINPUT_ENABLED"] = "0";
-            using var process = Process.Start(start);
-            if (process is not null)
+            using (Process? process = Process.Start(start))
             {
-                var text = process.StandardOutput.ReadToEndAsync();
-                if (!process.WaitForExit(8000)) { try { process.Kill(); } catch { } }
-                else
-                    foreach (var line in text.Result.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                    {
-                        var parts = line.Split(' ');
-                        if (parts.Length == 3
-                            && int.TryParse(parts[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var vendor)
-                            && int.TryParse(parts[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var product))
-                            seen.Add((vendor, product, parts[2]));
-                    }
+                if (process is not null)
+                {
+                    Task<string> text = process.StandardOutput.ReadToEndAsync();
+                    if (!process.WaitForExit(8000)) { try { process.Kill(); } catch { } }
+                    else
+                        foreach (string line in text.Result.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                        {
+                            string[] parts = line.Split(' ');
+                            if (parts.Length == 3
+                                && int.TryParse(parts[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int vendor)
+                                && int.TryParse(parts[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int product))
+                                seen.Add((vendor, product, parts[2]));
+                        }
+                }
             }
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { }

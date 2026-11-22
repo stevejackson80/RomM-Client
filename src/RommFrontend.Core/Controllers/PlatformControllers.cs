@@ -2,23 +2,6 @@ using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Core.Controllers;
 
-/// <summary>One control on a platform's own controller, and the control on a gamepad it is on unless the player chooses another.</summary>
-/// <param name="Id">Stable name used when storing the choice. For RetroArch platforms it is the RetroPad control the core reads.</param>
-/// <param name="Label">What the platform's controller calls it ("A", "Cross", "C-Up").</param>
-/// <param name="Default">The gamepad control used with no choice made: a best guess at where it sits on the pad.</param>
-public sealed record ControllerSlot(string Id, string Label, PadControl Default);
-
-/// <summary>A setting of a platform's controller that is on or off rather than a control (for example an inverted stick).</summary>
-public sealed record ControllerToggle(string Id, string Label);
-
-/// <summary>A platform's controller: what it has on it, in the order the screen lists it, and any switches it has.</summary>
-public sealed record PlatformController(string Name, IReadOnlyList<ControllerSlot> Slots)
-{
-    public IReadOnlyList<ControllerToggle> Toggles { get; init; } = [];
-
-    public ControllerSlot? Find(string id) => Slots.FirstOrDefault(s => s.Id == id);
-}
-
 /// <summary>
 /// The controllers of the platforms the app can set a pad up for. A platform not listed here has the generic RetroPad (RetroArch's
 /// own layout, which every core reads), so every platform can be set up even before it has a controller of its own.
@@ -221,7 +204,7 @@ public static class PlatformControllers
 
     /// <summary>The controller of a platform (the generic RetroPad when it has none of its own).</summary>
     public static PlatformController For(string platformSlug) =>
-        ByPlatform.TryGetValue(PlatformCatalog.Canonical(platformSlug), out var c) ? c : RetroPad;
+        ByPlatform.TryGetValue(PlatformCatalog.Canonical(platformSlug), out PlatformController? c) ? c : RetroPad;
 
     /// <summary>True if the platform has a controller of its own rather than the generic one.</summary>
     public static bool HasOwn(string platformSlug) => ByPlatform.ContainsKey(PlatformCatalog.Canonical(platformSlug));

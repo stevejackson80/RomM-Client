@@ -4,6 +4,7 @@ using RommFrontend.Core.Updates;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for finding, downloading and installing a new version of the app.</summary>
 public sealed class UpdateTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "romm-update-" + Guid.NewGuid().ToString("N"));
@@ -58,12 +59,12 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public void The_newest_release_with_a_package_for_this_system_is_offered()
     {
-        var json = Feed(
+        string json = Feed(
             Release("v0.5.0", assets: ["RommClient-Setup-0.5.0.exe", "RomM-Client-0.5.0-x86_64.AppImage", "SHA256SUMS.txt"]),
             Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe", "RomM-Client-0.4.0-x86_64.AppImage"]),
             Release("v0.3.0", assets: ["RommClient-Setup-0.3.0.exe"]));
 
-        var win = UpdateService.Newest(json, "0.3.0", linux: false)!;
+        UpdateInfo win = UpdateService.Newest(json, "0.3.0", linux: false)!;
         Assert.Equal("0.5.0", win.Version);
         Assert.Equal("RommClient-Setup-0.5.0.exe", win.AssetName);
         Assert.Equal("https://example.test/v0.5.0/RommClient-Setup-0.5.0.exe", win.AssetUrl);
@@ -72,7 +73,7 @@ public sealed class UpdateTests : IDisposable
         Assert.Equal(1048576, win.Size);
         Assert.Contains("a thing", win.Notes);
 
-        var linux = UpdateService.Newest(json, "0.3.0", linux: true)!;
+        UpdateInfo linux = UpdateService.Newest(json, "0.3.0", linux: true)!;
         Assert.Equal("RomM-Client-0.5.0-x86_64.AppImage", linux.AssetName);
     }
 
@@ -90,13 +91,15 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public async Task Asking_the_releases_repository_uses_its_public_feed()
     {
-        var handler = new FakeHandler(Feed(Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe"])));
-        using var http = new HttpClient(handler);
-        var update = await UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None);
-        Assert.Equal("0.4.0", update!.Version);
-        Assert.Equal(UpdateService.ListUrl, handler.Requested.Single());   // the plain file: GitHub's API (and its limit) is not touched
-        Assert.Equal($"https://raw.githubusercontent.com/{UpdateService.ReleasesRepo}/main/releases.json", UpdateService.ListUrl);
-        Assert.Equal("RomM-Client-Releases", UpdateService.ReleasesRepo.Split('/')[1]);
+        FakeHandler handler = new(Feed(Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe"])));
+        using (HttpClient http = new(handler))
+        {
+            UpdateInfo? update = await UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None);
+            Assert.Equal("0.4.0", update!.Version);
+            Assert.Equal(UpdateService.ListUrl, handler.Requested.Single());   // the plain file: GitHub's API (and its limit) is not touched
+            Assert.Equal($"https://raw.githubusercontent.com/{UpdateService.ReleasesRepo}/main/releases.json", UpdateService.ListUrl);
+            Assert.Equal("RomM-Client-Releases", UpdateService.ReleasesRepo.Split('/')[1]);
+        }
     }
 
     /// <summary>Answers each address as the test says; anything else is "not found".</summary>
@@ -105,7 +108,7 @@ public sealed class UpdateTests : IDisposable
         public List<string> Requested { get; } = [];
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            var url = request.RequestUri!.ToString();
+            string url = request.RequestUri!.ToString();
             Requested.Add(url);
             return Task.FromResult(answer(url) ?? new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
         }
@@ -118,36 +121,42 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public async Task When_the_list_file_is_not_there_GitHubs_API_is_asked_instead()
     {
-        var handler = new Routes2(url => url == UpdateService.ApiUrl ? Ok(NewerFeed) : null);   // the file answers 404
-        using var http = new HttpClient(handler);
+        Routes2 handler = new(url => url == UpdateService.ApiUrl ? Ok(NewerFeed) : null);   // the file answers 404
+        using (HttpClient http = new(handler))
+        {
 
-        var update = await UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None);
+            UpdateInfo? update = await UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None);
 
-        Assert.Equal("0.4.0", update!.Version);
-        Assert.Equal([UpdateService.ListUrl, UpdateService.ApiUrl], handler.Requested);
+            Assert.Equal("0.4.0", update!.Version);
+            Assert.Equal([UpdateService.ListUrl, UpdateService.ApiUrl], handler.Requested);
+        }
     }
 
     [Fact]
     public async Task A_list_file_that_is_not_a_list_is_ignored_in_favour_of_the_API()
     {
-        var handler = new Routes2(url => url == UpdateService.ListUrl ? Ok("<html>not json</html>") : Ok(NewerFeed));
-        using var http = new HttpClient(handler);
-        Assert.Equal("0.4.0", (await UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None))!.Version);
-        Assert.Equal(2, handler.Requested.Count);
+        Routes2 handler = new(url => url == UpdateService.ListUrl ? Ok("<html>not json</html>") : Ok(NewerFeed));
+        using (HttpClient http = new(handler))
+        {
+            Assert.Equal("0.4.0", (await UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None))!.Version);
+            Assert.Equal(2, handler.Requested.Count);
+        }
     }
 
     [Fact]
     public async Task The_list_file_alone_answers_when_it_is_there_even_if_it_says_nothing_is_newer()
     {
-        var handler = new Routes2(url => url == UpdateService.ListUrl ? Ok(Feed(Release("v0.3.0", assets: ["RommClient-Setup-0.3.0.exe"]))) : null);
-        using var http = new HttpClient(handler);
-        Assert.Null(await UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None));
-        Assert.Equal([UpdateService.ListUrl], handler.Requested);
+        Routes2 handler = new(url => url == UpdateService.ListUrl ? Ok(Feed(Release("v0.3.0", assets: ["RommClient-Setup-0.3.0.exe"]))) : null);
+        using (HttpClient http = new(handler))
+        {
+            Assert.Null(await UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None));
+            Assert.Equal([UpdateService.ListUrl], handler.Requested);
+        }
     }
 
     private static HttpResponseMessage Limited(System.Net.HttpStatusCode status, long? reset)
     {
-        var r = new HttpResponseMessage(status);
+        HttpResponseMessage r = new(status);
         r.Headers.TryAddWithoutValidation("X-RateLimit-Remaining", "0");
         if (reset is { } at) r.Headers.TryAddWithoutValidation("X-RateLimit-Reset", at.ToString());
         return r;
@@ -156,28 +165,36 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public async Task GitHub_refusing_for_too_many_requests_is_reported_as_that_with_the_time_it_resets()
     {
-        var at = new DateTimeOffset(2026, 11, 14, 20, 9, 18, TimeSpan.Zero);
-        using var http = new HttpClient(new Routes2(url => url == UpdateService.ApiUrl ? Limited(System.Net.HttpStatusCode.Forbidden, at.ToUnixTimeSeconds()) : null));
+        DateTimeOffset at = new(2026, 11, 14, 20, 9, 18, TimeSpan.Zero);
+        using (HttpClient http = new(new Routes2(url => url == UpdateService.ApiUrl ? Limited(System.Net.HttpStatusCode.Forbidden, at.ToUnixTimeSeconds()) : null)))
+        {
 
-        var ex = await Assert.ThrowsAsync<UpdateRateLimitedException>(() => UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None));
-        Assert.Equal(at, ex.ResetsAt);
+            UpdateRateLimitedException ex = await Assert.ThrowsAsync<UpdateRateLimitedException>(() => UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None));
+            Assert.Equal(at, ex.ResetsAt);
+        }
     }
 
     [Fact]
     public async Task A_429_is_a_rate_limit_too_even_without_a_reset_time()
     {
-        using var http = new HttpClient(new Routes2(url => url == UpdateService.ApiUrl ? new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests) : null));
-        var ex = await Assert.ThrowsAsync<UpdateRateLimitedException>(() => UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None));
-        Assert.Null(ex.ResetsAt);
+        using (HttpClient http = new(new Routes2(url => url == UpdateService.ApiUrl ? new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests) : null)))
+        {
+            UpdateRateLimitedException ex = await Assert.ThrowsAsync<UpdateRateLimitedException>(() => UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None));
+            Assert.Null(ex.ResetsAt);
+        }
     }
 
     [Fact]
     public async Task Other_refusals_are_not_mistaken_for_a_rate_limit()
     {
-        using var http = new HttpClient(new Routes2(url => url == UpdateService.ApiUrl ? new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden) : null));   // 403 with requests to spare
-        await Assert.ThrowsAsync<HttpRequestException>(() => UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None));
+        // 403 with requests to spare.
+        using (HttpClient http = new(new Routes2(url => url == UpdateService.ApiUrl ? new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden) : null)))
+        {
+            await Assert.ThrowsAsync<HttpRequestException>(() => UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None));
+        }
     }
 
+    /// <summary>A web handler that answers every request with a fixed body and keeps the requests.</summary>
     private sealed class FakeHandler(string body) : HttpMessageHandler
     {
         public List<string> Requested { get; } = [];
@@ -195,8 +212,8 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public void At_start_up_an_ignored_version_is_not_offered_again_but_a_newer_one_is()
     {
-        var settings = new AppSettings();
-        var now = new DateTimeOffset(2026, 11, 13, 12, 0, 0, TimeSpan.Zero);
+        AppSettings settings = new();
+        DateTimeOffset now = new(2026, 11, 13, 12, 0, 0, TimeSpan.Zero);
         Assert.True(UpdatePolicy.ShouldOffer(settings, Update("0.4.0"), now, askedByUser: false));
 
         UpdatePolicy.Ignore(settings, Update("0.4.0"));
@@ -207,8 +224,8 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public void Asking_from_the_menu_shows_the_update_even_if_it_was_ignored_or_postponed()
     {
-        var settings = new AppSettings();
-        var now = DateTimeOffset.Now;
+        AppSettings settings = new();
+        DateTimeOffset now = DateTimeOffset.Now;
         UpdatePolicy.Ignore(settings, Update("0.4.0"));
         UpdatePolicy.RemindLater(settings, now);
         Assert.True(UpdatePolicy.ShouldOffer(settings, Update("0.4.0"), now, askedByUser: true));
@@ -217,8 +234,8 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public void Remind_me_later_stays_quiet_for_six_hours()
     {
-        var settings = new AppSettings();
-        var now = new DateTimeOffset(2026, 11, 13, 12, 0, 0, TimeSpan.Zero);
+        AppSettings settings = new();
+        DateTimeOffset now = new(2026, 11, 13, 12, 0, 0, TimeSpan.Zero);
         UpdatePolicy.RemindLater(settings, now);
 
         Assert.False(UpdatePolicy.ShouldOffer(settings, Update("0.4.0"), now.AddMinutes(1), false));
@@ -230,14 +247,14 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public void The_choices_survive_a_restart()
     {
-        var file = Path.Combine(_dir, "settings.json");
-        var store = new SettingsStore(file);
-        var settings = new AppSettings();
+        string file = Path.Combine(_dir, "settings.json");
+        SettingsStore store = new(file);
+        AppSettings settings = new();
         UpdatePolicy.Ignore(settings, Update("0.4.0"));
         UpdatePolicy.RemindLater(settings, new DateTimeOffset(2026, 11, 13, 12, 0, 0, TimeSpan.Zero));
         store.Save(settings);
 
-        var loaded = new SettingsStore(file).Load();
+        AppSettings loaded = new SettingsStore(file).Load();
         Assert.Equal("0.4.0", loaded.IgnoredUpdateVersion);
         Assert.Equal(new DateTimeOffset(2026, 11, 13, 18, 0, 0, TimeSpan.Zero), loaded.UpdateRemindAfter);
         Assert.True(new AppSettings().CheckForUpdates);   // on unless the player turns it off
@@ -248,7 +265,7 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public void A_download_is_checked_against_the_releases_checksums()
     {
-        var sums = "abc123  RomM-Client-0.4.0-x86_64.AppImage\nDEF456 *RommClient-Setup-0.4.0.exe\n";
+        string sums = "abc123  RomM-Client-0.4.0-x86_64.AppImage\nDEF456 *RommClient-Setup-0.4.0.exe\n";
         Assert.Equal("abc123", UpdateInstaller.ChecksumFor(sums, "RomM-Client-0.4.0-x86_64.AppImage"));
         Assert.Equal("def456", UpdateInstaller.ChecksumFor(sums, "RommClient-Setup-0.4.0.exe"));   // also the "binary" form with a star
         Assert.Null(UpdateInstaller.ChecksumFor(sums, "other.exe"));
@@ -257,21 +274,26 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public async Task A_download_that_does_not_match_its_checksum_is_deleted_and_refused()
     {
-        var bytes = Encoding.UTF8.GetBytes("the update");
-        var good = System.Security.Cryptography.SHA256.HashData(bytes);
-        var update = new UpdateInfo("0.4.0", "n", "", default, true, "RommClient-Setup-0.4.0.exe", "https://example.test/f.exe", bytes.Length, "https://example.test/SHA256SUMS.txt");
+        byte[] bytes = Encoding.UTF8.GetBytes("the update");
+        byte[] good = System.Security.Cryptography.SHA256.HashData(bytes);
+        UpdateInfo update = new("0.4.0", "n", "", default, true, "RommClient-Setup-0.4.0.exe", "https://example.test/f.exe", bytes.Length, "https://example.test/SHA256SUMS.txt");
 
-        var handler = new Routes(bytes, $"{Convert.ToHexString(good).ToLowerInvariant()}  RommClient-Setup-0.4.0.exe\n");
-        using var http = new HttpClient(handler);
-        var path = await UpdateInstaller.DownloadAsync(http, update, Path.Combine(_dir, "ok"), null, CancellationToken.None);
-        Assert.Equal("the update", File.ReadAllText(path));
+        Routes handler = new(bytes, $"{Convert.ToHexString(good).ToLowerInvariant()}  RommClient-Setup-0.4.0.exe\n");
+        using (HttpClient http = new(handler))
+        {
+            string path = await UpdateInstaller.DownloadAsync(http, update, Path.Combine(_dir, "ok"), null, CancellationToken.None);
+            Assert.Equal("the update", File.ReadAllText(path));
 
-        var bad = new Routes(bytes, "0000000000000000000000000000000000000000000000000000000000000000  RommClient-Setup-0.4.0.exe\n");
-        using var http2 = new HttpClient(bad);
-        await Assert.ThrowsAsync<InvalidDataException>(() => UpdateInstaller.DownloadAsync(http2, update, Path.Combine(_dir, "bad"), null, CancellationToken.None));
-        Assert.False(File.Exists(Path.Combine(_dir, "bad", "RommClient-Setup-0.4.0.exe")));
+            Routes bad = new(bytes, "0000000000000000000000000000000000000000000000000000000000000000  RommClient-Setup-0.4.0.exe\n");
+            using (HttpClient http2 = new(bad))
+            {
+                await Assert.ThrowsAsync<InvalidDataException>(() => UpdateInstaller.DownloadAsync(http2, update, Path.Combine(_dir, "bad"), null, CancellationToken.None));
+                Assert.False(File.Exists(Path.Combine(_dir, "bad", "RommClient-Setup-0.4.0.exe")));
+            }
+        }
     }
 
+    /// <summary>A web handler that answers the file and its checksum list the test needs.</summary>
     private sealed class Routes(byte[] file, string sums) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
@@ -284,21 +306,21 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public void The_windows_installer_upgrades_this_copy_in_place_and_starts_it_again()
     {
-        var normal = UpdateInstaller.WindowsArguments(@"C:\Users\me\AppData\Local\Programs\RomM-Client\", installedByInstaller: true);
+        string normal = UpdateInstaller.WindowsArguments(@"C:\Users\me\AppData\Local\Programs\RomM-Client\", installedByInstaller: true);
         Assert.Contains("/SILENT", normal);
         Assert.Contains("/RELAUNCH=1", normal);
         Assert.Contains("\"/DIR=C:\\Users\\me\\AppData\\Local\\Programs\\RomM-Client\"", normal);
         Assert.DoesNotContain("/PORTABLE=1", normal);
 
-        var portable = UpdateInstaller.WindowsArguments(@"D:\Games\RomM-Client", installedByInstaller: false);
+        string portable = UpdateInstaller.WindowsArguments(@"D:\Games\RomM-Client", installedByInstaller: false);
         Assert.Contains("/PORTABLE=1", portable);   // no marker: it was a portable copy, and stays one
     }
 
     [Fact]
     public void A_running_appimage_is_replaced_by_the_new_one()
     {
-        var current = Path.Combine(_dir, "RomM-Client.AppImage");
-        var downloaded = Path.Combine(_dir, "dl", "RomM-Client-0.4.0-x86_64.AppImage");
+        string current = Path.Combine(_dir, "RomM-Client.AppImage");
+        string downloaded = Path.Combine(_dir, "dl", "RomM-Client-0.4.0-x86_64.AppImage");
         Directory.CreateDirectory(Path.GetDirectoryName(downloaded)!);
         File.WriteAllText(current, "old");
         File.WriteAllText(downloaded, "new");
@@ -314,7 +336,7 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public void A_copy_that_cannot_replace_itself_keeps_the_download_for_the_player()
     {
-        var file = Path.Combine(_dir, "x.AppImage");
+        string file = Path.Combine(_dir, "x.AppImage");
         File.WriteAllText(file, "x");
         Assert.Equal(UpdateInstaller.Outcome.SavedForManualInstall, UpdateInstaller.Apply(file, linux: true, _dir, runningAppImage: null));
         Assert.True(File.Exists(file));
@@ -325,8 +347,8 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public void Release_notes_are_shortened_to_plain_text()
     {
-        var notes = "## What's new in v0.3.0\n\n### Wii games\n- **Wii Remote** on your [controller](https://x.test)\n\n| Wii | Pad |\n|---|---|\n| A | A |\n\nSome `code` here.";
-        var text = UpdateNotes.Summarize(notes);
+        string notes = "## What's new in v0.3.0\n\n### Wii games\n- **Wii Remote** on your [controller](https://x.test)\n\n| Wii | Pad |\n|---|---|\n| A | A |\n\nSome `code` here.";
+        string text = UpdateNotes.Summarize(notes);
         Assert.Contains("What's new in v0.3.0", text);
         Assert.Contains("\u2022 Wii Remote on your controller", text);
         Assert.DoesNotContain("|", text);
@@ -339,8 +361,8 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public void Long_notes_are_cut_with_an_ellipsis()
     {
-        var notes = string.Join("\n", Enumerable.Range(1, 50).Select(i => "- item " + i));
-        var text = UpdateNotes.Summarize(notes, maxLines: 5);
+        string notes = string.Join("\n", Enumerable.Range(1, 50).Select(i => "- item " + i));
+        string text = UpdateNotes.Summarize(notes, maxLines: 5);
         Assert.Equal(5 + 1, text.Split('\n').Length);
         Assert.EndsWith("\u2026", text);
         Assert.Equal("", UpdateNotes.Summarize(null));
@@ -349,7 +371,7 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public void The_notes_are_split_into_blocks_with_their_markdown_removed()
     {
-        var notes = """
+        string notes = """
             ## What's new in v0.5.0
 
             ### Choose the emulator
@@ -366,7 +388,7 @@ public sealed class UpdateTests : IDisposable
             ---
             **Windows:** run the installer.
             """;
-        var blocks = UpdateNotes.Blocks(notes);
+        IReadOnlyList<NoteBlock> blocks = UpdateNotes.Blocks(notes);
 
         Assert.Equal(
         [
@@ -386,7 +408,7 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public void Nothing_is_cut_from_long_notes_and_empty_notes_give_no_blocks()
     {
-        var notes = string.Join("\n", Enumerable.Range(1, 80).Select(i => "- item " + i));
+        string notes = string.Join("\n", Enumerable.Range(1, 80).Select(i => "- item " + i));
         Assert.Equal(80, UpdateNotes.Blocks(notes).Count);          // unlike the short summary, which stops after a few lines
         Assert.Empty(UpdateNotes.Blocks(null));
         Assert.Empty(UpdateNotes.Blocks("  \n\n"));

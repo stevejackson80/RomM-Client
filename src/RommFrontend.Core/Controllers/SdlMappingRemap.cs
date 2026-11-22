@@ -28,29 +28,29 @@ public static class SdlMappingRemap
     /// <param name="outputs">Output name to the input name it should now come from.</param>
     public static string? Build(string mapping, IReadOnlyDictionary<string, string> outputs)
     {
-        var parts = mapping.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
+        List<string> parts = mapping.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
         if (parts.Count < 3) return null;
-        var values = new Dictionary<string, string>();
-        foreach (var part in parts.Skip(2))
-            if (part.IndexOf(':') is var at and > 0) values[part[..at]] = part[(at + 1)..];
+        Dictionary<string, string> values = new();
+        foreach (string? part in parts.Skip(2))
+            if (part.IndexOf(':') is int at and > 0) values[part[..at]] = part[(at + 1)..];
 
-        var changed = false;
-        var result = new Dictionary<string, string>(values);
-        foreach (var (output, input) in outputs)
+        bool changed = false;
+        Dictionary<string, string> result = new(values);
+        foreach ((string? output, string? input) in outputs)
         {
-            if (output == input || !values.TryGetValue(input, out var source)) continue;
-            if (result.TryGetValue(output, out var current) && current == source) continue;
+            if (output == input || !values.TryGetValue(input, out string? source)) continue;
+            if (result.TryGetValue(output, out string? current) && current == source) continue;
             result[output] = source;
             changed = true;
         }
         if (!changed) return null;
 
         // The pad's own entries first, in their order, then any new ones; "crc" and "platform" last, as SDL writes them.
-        var order = parts.Skip(2).Select(p => p.IndexOf(':') is var i and > 0 ? p[..i] : p)
+        IEnumerable<string> order = parts.Skip(2).Select(p => p.IndexOf(':') is int i and > 0 ? p[..i] : p)
             .Where(k => k is not ("crc" or "platform")).Concat(result.Keys).Distinct().Where(k => k is not ("crc" or "platform"));
-        var line = new List<string> { parts[0], parts[1] };
+        List<string> line = new() { parts[0], parts[1] };
         line.AddRange(order.Where(result.ContainsKey).Select(k => $"{k}:{result[k]}"));
-        if (values.TryGetValue("platform", out var platform)) line.Add("platform:" + platform);
+        if (values.TryGetValue("platform", out string? platform)) line.Add("platform:" + platform);
         return string.Join(',', line) + ",";
     }
 }

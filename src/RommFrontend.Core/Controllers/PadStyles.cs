@@ -9,6 +9,7 @@ namespace RommFrontend.Core.Controllers;
 /// </summary>
 public sealed class PadStyles
 {
+    /// <summary>A pad's drawing style chosen by words in its name (and its maker, when one is given).</summary>
     private sealed record NameRule(InputSource Style, string? Vendor, string[] Words);
 
     private readonly Dictionary<(int Vendor, int Product), InputSource> _products = [];
@@ -19,34 +20,38 @@ public sealed class PadStyles
 
     private static readonly Lazy<PadStyles> _default = new(() =>
     {
-        using var stream = typeof(PadStyles).Assembly.GetManifestResourceStream("padstyles.txt");
-        if (stream is null) return new PadStyles();
-        using var reader = new StreamReader(stream);
-        return Parse(reader.ReadToEnd());
+        using (Stream? stream = typeof(PadStyles).Assembly.GetManifestResourceStream("padstyles.txt"))
+        {
+            if (stream is null) return new PadStyles();
+            using (StreamReader reader = new(stream))
+            {
+                return Parse(reader.ReadToEnd());
+            }
+        }
     });
 
     public static PadStyles Parse(string text)
     {
-        var styles = new PadStyles();
-        foreach (var raw in text.Split('\n'))
+        PadStyles styles = new();
+        foreach (string raw in text.Split('\n'))
         {
-            var line = raw.Split('#')[0].Trim();
+            string line = raw.Split('#')[0].Trim();
             if (line.Length == 0) continue;
-            var part = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            string[] part = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (part.Length < 3 || StyleOf(part[1]) is not { } style) continue;
             switch (part[0])
             {
                 case "product":
-                    foreach (var id in part.Skip(2))
-                        if (id.Split(':') is [var v, var p] && int.TryParse(v, System.Globalization.NumberStyles.HexNumber, null, out var vendor) && int.TryParse(p, System.Globalization.NumberStyles.HexNumber, null, out var product))
+                    foreach (string? id in part.Skip(2))
+                        if (id.Split(':') is [string v, string p] && int.TryParse(v, System.Globalization.NumberStyles.HexNumber, null, out int vendor) && int.TryParse(p, System.Globalization.NumberStyles.HexNumber, null, out int product))
                             styles._products[(vendor, product)] = style;
                     break;
                 case "name" when part.Length >= 4:
                     styles._names.Add(new NameRule(style, part[2] == "*" ? null : part[2].ToLowerInvariant(), [.. part.Skip(3).Select(w => w.ToLowerInvariant())]));
                     break;
                 case "vendor":
-                    foreach (var id in part.Skip(2))
-                        if (int.TryParse(id, System.Globalization.NumberStyles.HexNumber, null, out var vendor)) styles._vendors[vendor] = style;
+                    foreach (string? id in part.Skip(2))
+                        if (int.TryParse(id, System.Globalization.NumberStyles.HexNumber, null, out int vendor)) styles._vendors[vendor] = style;
                     break;
             }
         }
@@ -61,12 +66,12 @@ public sealed class PadStyles
     /// <summary>The style for the pad, or null when no rule says (the caller then uses Xbox).</summary>
     public InputSource? Find(int vendorId, int productId, params string[] names)
     {
-        if (_products.TryGetValue((vendorId, productId), out var exact)) return exact;
-        var words = names.SelectMany(Words).ToHashSet();
-        var vendor = vendorId.ToString("x4");
-        foreach (var rule in _names)
+        if (_products.TryGetValue((vendorId, productId), out InputSource exact)) return exact;
+        HashSet<string> words = names.SelectMany(Words).ToHashSet();
+        string vendor = vendorId.ToString("x4");
+        foreach (NameRule rule in _names)
             if ((rule.Vendor is null || rule.Vendor == vendor) && rule.Words.Any(w => Matches(words, w))) return rule.Style;
-        return _vendors.TryGetValue(vendorId, out var made) ? made : null;
+        return _vendors.TryGetValue(vendorId, out InputSource made) ? made : null;
     }
 
     private static bool Matches(HashSet<string> words, string rule) =>

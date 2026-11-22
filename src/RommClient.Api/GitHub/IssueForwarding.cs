@@ -18,7 +18,7 @@ public static class IssueForwarding
 
         try
         {
-            var (number, url) = await github.CreateAsync(IssueBody.Title(report), IssueBody.Build(report), ct);
+            (int number, string? url) = await github.CreateAsync(IssueBody.Title(report), IssueBody.Build(report), ct);
             report.Forward = ForwardStatus.Forwarded;
             report.IssueNumber = number;
             report.IssueUrl = url;

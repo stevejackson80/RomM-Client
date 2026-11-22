@@ -2,15 +2,15 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using RommFrontend.Core.Input;
 using RommFrontend.Desktop.Views;
-using RommFrontend.Desktop;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for keyboard.</summary>
 public sealed class KeyboardTests
 {
     private static MainWindow Open(int tab = 0)
     {
-        var window = new MainWindow(Fixture.Services, new Services.SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
+        MainWindow window = new(Fixture.Services, new Services.SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(tab);
         Settle();
@@ -19,7 +19,7 @@ public sealed class KeyboardTests
 
     private static void Settle()
     {
-        for (var i = 0; i < 4; i++)
+        for (int i = 0; i < 4; i++)
         {
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -29,9 +29,9 @@ public sealed class KeyboardTests
     [Fact]
     public void The_pad_buttons_type_space_backspace_and_finish() => Headless.Run(() =>
     {
-        var w = Open();
+        MainWindow w = Open();
         w.SetDevice(InputSource.Xbox);
-        var done = w.ShowKeyboardAsync(new KeyboardOptions { Title = "Test", Initial = "ab" });
+        Task<KeyboardResult> done = w.ShowKeyboardAsync(new KeyboardOptions { Title = "Test", Initial = "ab" });
         Settle();
         Assert.True(w.HasDialogOpen);
 
@@ -50,8 +50,8 @@ public sealed class KeyboardTests
     [Fact]
     public void Back_closes_the_keyboard_but_keeps_what_was_typed() => Headless.Run(() =>
     {
-        var w = Open();
-        var done = w.ShowKeyboardAsync(new KeyboardOptions { Initial = "keep" });
+        MainWindow w = Open();
+        Task<KeyboardResult> done = w.ShowKeyboardAsync(new KeyboardOptions { Initial = "keep" });
         w.OnAction(InputAction.Back);
         Settle();
         Assert.Equal("keep", done.Result.Text);
@@ -60,10 +60,10 @@ public sealed class KeyboardTests
     [Fact]
     public void A_masked_keyboard_shows_dots_not_the_secret() => Headless.Run(() =>
     {
-        var w = Open();
+        MainWindow w = Open();
         _ = w.ShowKeyboardAsync(new KeyboardOptions { Initial = "hunter2", Masked = true });
         Settle();
-        var texts = w.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Inlines is { Count: > 0 } ? string.Concat(t.Inlines.OfType<Avalonia.Controls.Documents.Run>().Select(r => r.Text)) : t.Text ?? "").ToList();
+        List<string> texts = w.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Inlines is { Count: > 0 } ? string.Concat(t.Inlines.OfType<Avalonia.Controls.Documents.Run>().Select(r => r.Text)) : t.Text ?? "").ToList();
         Assert.Contains(texts, t => t.Contains("●●●●●●●"));
         Assert.DoesNotContain(texts, t => t.Contains("hunter2"));
         w.OnAction(InputAction.Back);
@@ -72,10 +72,10 @@ public sealed class KeyboardTests
     [Fact]
     public void A_physical_keyboard_types_into_the_open_keyboard() => Headless.Run(() =>
     {
-        var w = Open();
-        var done = w.ShowKeyboardAsync(new KeyboardOptions { Initial = "" });
+        MainWindow w = Open();
+        Task<KeyboardResult> done = w.ShowKeyboardAsync(new KeyboardOptions { Initial = "" });
         Settle();
-        var keyboard = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
+        OnScreenKeyboard keyboard = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
         keyboard.TypeText("zelda\n");     // control characters are ignored
         keyboard.Backspace();
         w.OnAction(InputAction.Menu);
@@ -85,15 +85,15 @@ public sealed class KeyboardTests
     [Fact]
     public void On_a_controller_the_search_button_opens_the_keyboard_and_filters_the_list_live() => Headless.Run(() =>
     {
-        var w = Open(3);
+        MainWindow w = Open(3);
         w.SetDevice(InputSource.PlayStation);
         w.OnAction(InputAction.Search);
         Settle();
         Assert.True(w.HasDialogOpen);
 
-        var page = (GamesView)w.FindControl<ContentControl>("ViewHost")!.Content!;
-        var list = page.GetVisualDescendants().OfType<ListBox>().First(l => l.ItemCount == 10);
-        var keyboard = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
+        GamesView page = (GamesView)w.FindControl<ContentControl>("ViewHost")!.Content!;
+        ListBox list = page.GetVisualDescendants().OfType<ListBox>().First(l => l.ItemCount == 10);
+        OnScreenKeyboard keyboard = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
         keyboard.TypeText("mario");
         Settle();
         Assert.Equal(1, list.ItemCount);                   // the list behind follows what is typed
@@ -107,7 +107,7 @@ public sealed class KeyboardTests
     [Fact]
     public void With_a_keyboard_and_mouse_the_search_button_just_focuses_the_box() => Headless.Run(() =>
     {
-        var w = Open(3);
+        MainWindow w = Open(3);
         w.SetDevice(InputSource.KeyboardMouse);
         w.OnAction(InputAction.Search);
         Settle();
@@ -117,9 +117,9 @@ public sealed class KeyboardTests
     [Fact]
     public void Enter_on_a_suggestion_jumps_to_that_game_in_the_full_list() => Headless.Run(() =>
     {
-        var w = Open(3);
-        var page = (GamesView)w.FindControl<ContentControl>("ViewHost")!.Content!;
-        var box = page.GetVisualDescendants().OfType<TextBox>().First();
+        MainWindow w = Open(3);
+        GamesView page = (GamesView)w.FindControl<ContentControl>("ViewHost")!.Content!;
+        TextBox box = page.GetVisualDescendants().OfType<TextBox>().First();
         box.Focus();
         Settle();
         box.Text = "chrono";
@@ -127,7 +127,7 @@ public sealed class KeyboardTests
         w.OnAction(InputAction.Accept);
         Settle();
 
-        var list = page.GetVisualDescendants().OfType<ListBox>().First(l => l.ItemCount == 10);
+        ListBox list = page.GetVisualDescendants().OfType<ListBox>().First(l => l.ItemCount == 10);
         Assert.Equal("Chrono Trigger", ((GameItem)list.SelectedItem!).Title);   // selected in the full, unfiltered list
         Assert.Equal("", box.Text);
     });

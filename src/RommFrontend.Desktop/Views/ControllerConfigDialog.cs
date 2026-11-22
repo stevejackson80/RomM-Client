@@ -24,6 +24,7 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
     /// <summary>How long the screen waits for a press when asked to listen.</summary>
     internal static readonly TimeSpan ListenFor = TimeSpan.FromSeconds(8);
 
+    /// <summary>A pad in the controller list and whether it is plugged in now.</summary>
     internal sealed record PadEntry(GamepadInfo Info, bool Connected);
 
     private readonly AppServices _svc;
@@ -66,10 +67,10 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
         if ((probe.Active ?? probe.Attached.FirstOrDefault()) is { } inUse) _pads.Add(new(inUse, true));
 
 
-        if (_art is null) foreach (var slot in _controller.Slots) _theirs.ShowPlace(slot.Id, slot.Default);   // drawn where the control sits on the standard layout
+        if (_art is null) foreach (ControllerSlot slot in _controller.Slots) _theirs.ShowPlace(slot.Id, slot.Default);   // drawn where the control sits on the standard layout
 
         // ----- left: the platform's controller, with what each control of it uses
-        var left = new StackPanel { Width = 540, Margin = new Thickness(0, 0, 36, 0) };
+        StackPanel left = new() { Width = 540, Margin = new Thickness(0, 0, 36, 0) };
         left.Children.Add(Title(_controller.Name));
         left.Children.Add(_yourName);
         left.Children.Add(new Viewbox { Width = 540, Height = 353, Child = _theirs, Margin = new Thickness(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left });
@@ -81,8 +82,8 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
         });
 
         // ----- right: the list
-        var right = new Grid { Width = 560, Height = 690, RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto") };
-        var heading = new StackPanel();
+        Grid right = new() { Width = 560, Height = 690, RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto") };
+        StackPanel heading = new();
         heading.Children.Add(new TextBlock { Text = "Controller · " + platformTitle, FontSize = 32, FontWeight = FontWeight.SemiBold, Foreground = Palette.Fg, TextWrapping = TextWrapping.Wrap });
         if (emulatorName is not null)
             heading.Children.Add(new TextBlock
@@ -94,7 +95,7 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
 
         if (_pads.Count == 0)
         {
-            var none = new TextBlock
+            TextBlock none = new()
             {
                 Text = "No controller is connected. Connect one, press a button on it and open this screen again to set it up for this platform. Until then every control is where the platform expects it.",
                 FontSize = 20, Foreground = Palette.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 24, 0, 0),
@@ -104,7 +105,7 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
         }
         else
         {
-            for (var i = 0; i < _controller.Slots.Count + _controller.Toggles.Count + 2; i++) _rows.Children.Add(BuildRow(i));
+            for (int i = 0; i < _controller.Slots.Count + _controller.Toggles.Count + 2; i++) _rows.Children.Add(BuildRow(i));
             _scroll = new ScrollViewer
             {
                 Content = _rows, Margin = new Thickness(0, 14, 0, 0), Padding = new Thickness(0, 0, 14, 0),
@@ -118,12 +119,12 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
         _note.Margin = new Thickness(0, 10, 0, 0);
         right.Children.Add(_note);
 
-        var hints = new HintBar { Margin = new Thickness(0, 12, 0, 0) };
+        HintBar hints = new() { Margin = new Thickness(0, 12, 0, 0) };
         hints.Render([new("Choose", Glyph.Move), new("Set", Glyph.Confirm), new("Reset control", Glyph.Options), new("Done", Glyph.Back)], device);
         Grid.SetRow(hints, 3);
         right.Children.Add(hints);
 
-        var layout = new StackPanel { Orientation = Orientation.Horizontal };
+        StackPanel layout = new() { Orientation = Orientation.Horizontal };
         layout.Children.Add(left);
         layout.Children.Add(right);
 
@@ -144,18 +145,18 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
 
     private Border BuildRow(int index)
     {
-        var label = new TextBlock { FontSize = 20, Foreground = Palette.Fg, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        var value = new TextBlock
+        TextBlock label = new() { FontSize = 20, Foreground = Palette.Fg, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        TextBlock value = new()
         {
             FontSize = 17, Foreground = Palette.Muted, VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Right, Margin = new Thickness(16, 0, 0, 0),
         };
-        var icon = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-        var line = new DockPanel();
-        var valueSide = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, value } };   // the picture of the button, then its name
+        ContentControl icon = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+        DockPanel line = new();
+        StackPanel valueSide = new() { Orientation = Orientation.Horizontal, Children = { icon, value } };   // the picture of the button, then its name
         DockPanel.SetDock(valueSide, Dock.Right);
         line.Children.Add(valueSide);
         line.Children.Add(label);
-        var row = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(16, 9), Margin = new Thickness(0, 2), Child = line, Background = Brushes.Transparent }.Hand();
+        Border row = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(16, 9), Margin = new Thickness(0, 2), Child = line, Background = Brushes.Transparent }.Hand();
         row.PointerMoved += (_, _) => { if (_row != index && !_listening) { _row = index; Refresh(); } };
         row.PointerReleased += (_, _) => { _row = index; Refresh(); Handle(InputAction.Accept); };
         _lines.Add((row, label, value, icon));
@@ -214,7 +215,7 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
         if (Pad is not { } pad)
         {
             _yourName.Text = "No controller connected";
-            foreach (var slot in _controller.Slots) _theirs.Set(slot.Id, PadGlyphs.Caption(InputSource.Xbox, slot.Default), SpotState.Assigned, HintBar.PadVisual(InputSource.Xbox, slot.Default));
+            foreach (ControllerSlot slot in _controller.Slots) _theirs.Set(slot.Id, PadGlyphs.Caption(InputSource.Xbox, slot.Default), SpotState.Assigned, HintBar.PadVisual(InputSource.Xbox, slot.Default));
             _readout.Text = "";
             _note.Text = "";
             return;
@@ -223,11 +224,11 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
         _yourName.Text = "Set up for " + pad.Info.DisplayName;
 
         // the platform's controller: each control shows the control of the pad that drives it; the selected one is lit, changed ones are yellow
-        var selected = SelectedSlot;
-        var style = Style;
-        foreach (var slot in _controller.Slots)
+        ControllerSlot? selected = SelectedSlot;
+        InputSource style = Style;
+        foreach (ControllerSlot slot in _controller.Slots)
         {
-            var control = ControlOf(slot);
+            PadControl control = ControlOf(slot);
             _theirs.Set(slot.Id, PadGlyphs.Caption(style, control), slot == selected ? SpotState.Selected : control != slot.Default ? SpotState.Changed : SpotState.Assigned, HintBar.PadVisual(style, control));
         }
         _readout.Text = selected is { } s
@@ -235,9 +236,9 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
             : SelectedToggle is { } t ? $"{t.Label}: {(ToggleOn(t) ? "on" : "off")}" : "";
 
         // the list
-        for (var i = 0; i < _lines.Count; i++)
+        for (int i = 0; i < _lines.Count; i++)
         {
-            var (row, label, value, icon) = _lines[i];
+            (Border? row, TextBlock? label, TextBlock? value, ContentControl? icon) = _lines[i];
             icon.Content = null;
             if (i == 0)
             {
@@ -246,24 +247,24 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
             }
             else if (i <= SlotCount)
             {
-                var slot = _controller.Slots[i - 1];
+                ControllerSlot slot = _controller.Slots[i - 1];
                 label.Text = slot.Label;
                 value.Text = _listening && i == _row ? "Press a button…" : ValueText(slot, ControlOf(slot), style);
                 if (!(_listening && i == _row)) icon.Content = HintBar.PadVisual(style, ControlOf(slot));
             }
             else if (i <= SlotCount + _controller.Toggles.Count)
             {
-                var toggle = _controller.Toggles[i - SlotCount - 1];
+                ControllerToggle toggle = _controller.Toggles[i - SlotCount - 1];
                 label.Text = toggle.Label;
                 value.Text = ToggleOn(toggle) ? "On" : "Off";
             }
             else
             {
-                var changed = ControllerMap.Changed(_svc.Settings, pad.Info, _platform);
+                int changed = ControllerMap.Changed(_svc.Settings, pad.Info, _platform);
                 label.Text = "Reset to defaults";
                 value.Text = changed == 0 ? "Nothing changed" : $"{changed} changed";
             }
-            var on = i == _row;
+            bool on = i == _row;
             row.Background = on ? Palette.Accent : Brushes.Transparent;
             label.Foreground = on ? Brushes.Black : Palette.Fg;
             value.Foreground = on ? Brushes.Black : Palette.Muted;
@@ -344,9 +345,9 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
             return;
         }
         if (!_listening || Pad is not { } pad || SelectedSlot is not { } slot) { StopListening(); return; }
-        var held = _probe.Pressed(pad.Info);
+        IReadOnlySet<PadControl> held = _probe.Pressed(pad.Info);
         _ignore.IntersectWith(held);   // a control that was let go of counts again
-        var pressed = held.Where(c => !_ignore.Contains(c)).OrderBy(c => c).FirstOrDefault(c => true, (PadControl)(-1));
+        PadControl pressed = held.Where(c => !_ignore.Contains(c)).OrderBy(c => c).FirstOrDefault(c => true, (PadControl)(-1));
         if (pressed != (PadControl)(-1))
         {
             Choose(slot, pressed);
@@ -393,8 +394,8 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
         if (_row == 0) return;
         if (SelectedToggle is { } toggle) { FlipToggle(toggle); return; }
         if (SelectedSlot is not { } slot) return;
-        var all = PadControls.All;
-        var next = all[(all.ToList().IndexOf(ControlOf(slot)) + by + all.Count) % all.Count];
+        IReadOnlyList<PadControl> all = PadControls.All;
+        PadControl next = all[(all.ToList().IndexOf(ControlOf(slot)) + by + all.Count) % all.Count];
         Choose(slot, next);
         Refresh();
     }

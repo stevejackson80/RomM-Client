@@ -24,7 +24,7 @@ internal static class Fixture
 
     private static AppServices Build()
     {
-        var dir = Path.Combine(AppContext.BaseDirectory, "data");
+        string dir = Path.Combine(AppContext.BaseDirectory, "data");
         if (Directory.Exists(dir)) Directory.Delete(dir, true);
         Directory.CreateDirectory(dir);
 
@@ -32,7 +32,7 @@ internal static class Fixture
         {
             Copy(source, dir, "library.json", "history.json", "settings.json");
             CopyDir(Path.Combine(source, "covers"), Path.Combine(dir, "covers"));
-            var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(Path.Combine(dir, "settings.json")))!;
+            AppSettings s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(Path.Combine(dir, "settings.json")))!;
             s.AutoSyncOnStart = false;
             s.CheckForUpdates = false;
             s.ReportsUrl = "off";
@@ -41,12 +41,12 @@ internal static class Fixture
         }
         else
         {
-            var settings = new AppSettings { ServerUrl = "http://127.0.0.1:9", Username = "me", AutoSyncOnStart = false, CheckForUpdates = false, Fullscreen = false, SecretIsToken = true, ReportsUrl = "off" };
+            AppSettings settings = new() { ServerUrl = "http://127.0.0.1:9", Username = "me", AutoSyncOnStart = false, CheckForUpdates = false, Fullscreen = false, SecretIsToken = true, ReportsUrl = "off" };
             settings.SetSecret("test-token");
             File.WriteAllText(Path.Combine(dir, "settings.json"), JsonSerializer.Serialize(settings));
             File.WriteAllText(Path.Combine(dir, "library.json"), LibraryJson);
             // The soundtrack of game 101 is already saved on this computer, so it plays without a server.
-            var audio = Path.Combine(dir, "cache", "audio", "101");
+            string audio = Path.Combine(dir, "cache", "audio", "101");
             Directory.CreateDirectory(audio);
             File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tone.wav"), Path.Combine(audio, "tone.wav"));
             File.WriteAllText(Path.Combine(dir, "history.json"),
@@ -57,7 +57,7 @@ internal static class Fixture
 
     private static void Copy(string from, string to, params string[] files)
     {
-        foreach (var f in files)
+        foreach (string f in files)
             if (File.Exists(Path.Combine(from, f))) File.Copy(Path.Combine(from, f), Path.Combine(to, f), true);
     }
 
@@ -65,7 +65,7 @@ internal static class Fixture
     {
         if (!Directory.Exists(from)) return;
         Directory.CreateDirectory(to);
-        foreach (var f in Directory.GetFiles(from)) File.Copy(f, Path.Combine(to, Path.GetFileName(f)), true);
+        foreach (string f in Directory.GetFiles(from)) File.Copy(f, Path.Combine(to, Path.GetFileName(f)), true);
     }
 
     private const string LibraryJson = """
@@ -102,43 +102,4 @@ internal static class Fixture
       ]
     }
     """;
-}
-
-/// <summary>Stands in for the sound device: counts what is played and lets time drain the queue like a real speaker would.</summary>
-internal sealed class FakeAudioOutput : RommFrontend.Desktop.Input.IAudioOutput
-{
-    private readonly System.Diagnostics.Stopwatch _clock = new();
-    private long _written;
-    private int _rate = 1, _channels = 1;
-    private bool _paused;
-    private long _playedBeforePause;
-
-    public bool Opened { get; private set; }
-    public int Rate => _rate;
-    public int Channels => _channels;
-    public long Written => Interlocked.Read(ref _written);
-    public float LastVolume { get; private set; }
-
-    public bool Open(int sampleRate, int channels, out string? error)
-    {
-        _rate = sampleRate; _channels = channels; Opened = true; error = null;
-        _clock.Start();
-        return true;
-    }
-
-    private long Played => Math.Min(Written, _playedBeforePause + (_paused ? 0 : (long)(_clock.Elapsed.TotalSeconds * _rate * _channels)));
-
-    public void Write(ReadOnlySpan<float> samples) => Interlocked.Add(ref _written, samples.Length);
-
-    public int QueuedSamples => (int)Math.Max(0, Written - Played);
-
-    public void Pause() { _playedBeforePause = Played; _paused = true; _clock.Restart(); }
-
-    public void Resume() { _paused = false; _clock.Restart(); }
-
-    public void Clear() { }
-
-    public float Volume { set => LastVolume = value; }
-
-    public void Dispose() { }
 }

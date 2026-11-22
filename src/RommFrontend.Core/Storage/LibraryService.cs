@@ -28,24 +28,24 @@ public sealed class LibraryService(AppPaths paths)
     public async Task<LibrarySnapshot> SyncAsync(RommApiClient client, IProgress<string>? status, CancellationToken ct)
     {
         status?.Report("Fetching platforms…");
-        var platforms = await client.GetPlatformsAsync(ct);
+        List<RommPlatform> platforms = await client.GetPlatformsAsync(ct);
 
         status?.Report("Fetching games…");
-        var roms = await client.GetAllRomsAsync(new Progress<(int done, int total)>(p =>
+        List<RommRom> roms = await client.GetAllRomsAsync(new Progress<(int done, int total)>(p =>
             status?.Report($"Fetching games… {p.done}/{p.total}")), ct);
 
-        var bySlug = platforms.ToDictionary(p => p.Id);
-        foreach (var r in roms)
-            if (r.PlatformSlug is null && bySlug.TryGetValue(r.PlatformId, out var pl)) r.PlatformSlug = pl.Slug;
+        Dictionary<int, RommPlatform> bySlug = platforms.ToDictionary(p => p.Id);
+        foreach (RommRom r in roms)
+            if (r.PlatformSlug is null && bySlug.TryGetValue(r.PlatformId, out RommPlatform? pl)) r.PlatformSlug = pl.Slug;
 
         await FillFileDetailsAsync(client, roms, status, ct);
 
         // Hide emulator save files and fold alternate versions of one game into a single entry (as RomM's own page does).
-        var rawCount = roms.Count;
+        int rawCount = roms.Count;
         roms = LibraryGrouping.Apply(roms);
         if (rawCount != roms.Count) status?.Report($"Tidied {rawCount - roms.Count} save files and alternate versions.");
 
-        var snap = new LibrarySnapshot
+        LibrarySnapshot snap = new()
         {
             SyncedAt = DateTimeOffset.UtcNow,
             ServerUrl = client.BaseUrl,
@@ -84,7 +84,7 @@ public sealed class LibraryService(AppPaths paths)
     public async Task<bool> RefreshHomeDataAsync(RommApiClient client, CancellationToken ct, bool save = true)
     {
         if (Current is null) return false;
-        var any = false;
+        bool any = false;
 
         try { Current.Stats = await client.GetStatsAsync(ct); any = true; } catch (RommApiException) { }
         await ReadSaveCountsAsync(client, ct);
@@ -93,16 +93,16 @@ public sealed class LibraryService(AppPaths paths)
         // Each kind (the player's own, smart, and each automatic kind) is read on its own: one the server will not give (an error, or
         // an answer this app cannot read) keeps what the library had for that kind, and the rest are still taken. (All or nothing lost
         // every collection when a single kind failed, and a new sync starts with none to fall back on.)
-        var previous = Current.Collections;
-        var collections = new List<RommCollection>();
-        var anyKind = false;
-        var failed = new List<(string Kind, int? Status)>();
+        List<RommCollection> previous = Current.Collections;
+        List<RommCollection> collections = new();
+        bool anyKind = false;
+        List<(string Kind, int? Status)> failed = new();
         async Task Add(string kind, Func<Task<List<RommCollection>>> get)
         {
             try
             {
-                var list = await get();
-                foreach (var c in list) c.Kind = kind;
+                List<RommCollection> list = await get();
+                foreach (RommCollection c in list) c.Kind = kind;
                 collections.AddRange(list);
                 anyKind = true;
             }
@@ -115,7 +115,7 @@ public sealed class LibraryService(AppPaths paths)
         }
         await Add(CollectionKind.Mine, () => client.GetCollectionsAsync(ct));
         await Add(CollectionKind.Smart, () => client.GetSmartCollectionsAsync(ct));
-        foreach (var type in CollectionKind.Virtual) await Add(type, () => client.GetVirtualCollectionsAsync(type, ct));
+        foreach (string type in CollectionKind.Virtual) await Add(type, () => client.GetVirtualCollectionsAsync(type, ct));
         if (anyKind) { Current.Collections = collections; any = true; }
         Current.CollectionsProblem = DescribeCollectionProblem(failed);
 
@@ -129,7 +129,7 @@ public sealed class LibraryService(AppPaths paths)
         if (failed.Count == 0) return null;
         if (failed.All(f => f.Status == 403))
             return "RomM refused to share collections (403 Forbidden). The account, or the API token it signs in with, may not have the collections.read permission.";
-        var kinds = string.Join(", ", failed.Select(f => f.Kind));
+        string kinds = string.Join(", ", failed.Select(f => f.Kind));
         return failed.Count == CollectionKind.All.Count
             ? "RomM would not give any collections (" + string.Join(", ", failed.Select(f => f.Status?.ToString() ?? "no answer").Distinct()) + ")."
             : $"Some collections could not be read ({kinds}).";
@@ -161,7 +161,7 @@ public sealed class LibraryService(AppPaths paths)
     /// <summary>Stores the server's answer after you change a game's status, rating etc. so every screen shows it straight away.</summary>
     public async Task ApplyRomUserAsync(int romId, RommRomUser user, CancellationToken ct = default)
     {
-        var rom = Current?.AllRoms.FirstOrDefault(r => r.Id == romId);
+        RommRom? rom = Current?.AllRoms.FirstOrDefault(r => r.Id == romId);
         if (rom is null) return;
         rom.RomUser = user;
         await SaveAsync(ct);
@@ -171,7 +171,7 @@ public sealed class LibraryService(AppPaths paths)
     {
         if (Current is null) return;
         Directory.CreateDirectory(Path.GetDirectoryName(paths.LibraryFile)!);
-        var tmp = paths.LibraryFile + ".tmp";
+        string tmp = paths.LibraryFile + ".tmp";
         await File.WriteAllTextAsync(tmp, CoreJson.Serialize(Current), ct);
         File.Move(tmp, paths.LibraryFile, overwrite: true);
     }
@@ -182,7 +182,7 @@ public sealed class LibraryService(AppPaths paths)
     /// </summary>
     private static async Task FillFileDetailsAsync(RommApiClient client, List<RommRom> roms, IProgress<string>? status, CancellationToken ct)
     {
-        var needing = roms.Where(RomFiles.NeedsFileDetails).ToList();
+        List<RommRom> needing = roms.Where(RomFiles.NeedsFileDetails).ToList();
         if (needing.Count == 0) return;
 
         status?.Report($"Reading file lists for {needing.Count} games…");

@@ -2,6 +2,7 @@ using RommFrontend.Core.Api;
 using RommFrontend.Core.Library;
 using SharpCompress.Archives;
 using SharpCompress.Common;
+using SharpCompress.Compressors.Xz;
 using SharpCompress.Readers;
 
 namespace RommFrontend.Core.Storage;
@@ -29,9 +30,9 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     {
         lock (_inFlight)
         {
-            var key = "rom:" + rom.Id;
-            if (_inFlight.TryGetValue(key, out var running)) return running;
-            var task = EnsureRomCoreAsync(rom, progress, ct);
+            string key = "rom:" + rom.Id;
+            if (_inFlight.TryGetValue(key, out Task<string>? running)) return running;
+            Task<string> task = EnsureRomCoreAsync(rom, progress, ct);
             _inFlight[key] = task;
             task.ContinueWith(_ => { lock (_inFlight) _inFlight.Remove(key); }, TaskScheduler.Default);
             return task;
@@ -40,7 +41,7 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
 
     private async Task<string> EnsureRomCoreAsync(RommRom rom, IProgress<(string, double)>? progress, CancellationToken ct)
     {
-        var dir = RomDirectory(rom);
+        string dir = RomDirectory(rom);
         if (!IsRomCached(rom))
         {
             // The list endpoint omits per-file details. For games that live in a folder (maybe with a soundtrack
@@ -51,19 +52,19 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
                 try { rom.Files = (await Client.GetRomAsync(rom.Id, ct)).Files; }
                 catch (RommApiException) { /* fall back to the server's default package below */ }
             }
-            var plan = RomFiles.PlanDownload(rom);
+            DownloadPlan plan = RomFiles.PlanDownload(rom);
 
             if (Directory.Exists(dir)) Directory.Delete(dir, true); // discard partial leftovers
             Directory.CreateDirectory(dir);
-            var target = Path.Combine(dir, AppPaths.Safe(plan.LocalName));
-            var p = new Progress<(long done, long? total)>(x =>
+            string target = Path.Combine(dir, AppPaths.Safe(plan.LocalName));
+            Progress<(long done, long? total)> p = new(x =>
                 progress?.Report(($"Downloading {rom.Title}", x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
             await Client.DownloadAsync(Client.RomContentPath(rom.Id, plan.ContentName, plan.FileIds), target, p, ct);
 
             if (plan.IsArchive)
             {
                 progress?.Report(("Extracting", double.NaN));
-                var content = Path.Combine(dir, "content");
+                string content = Path.Combine(dir, "content");
                 await Task.Run(() => ExtractArchive(target, content, ct), ct);
                 File.Delete(target);
             }
@@ -87,19 +88,19 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     /// </summary>
     public async Task<string?> EnsureDlcAsync(RommRom rom, IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
     {
-        var files = RomFiles.DlcFiles(rom);
+        IReadOnlyList<RommRomFile> files = RomFiles.DlcFiles(rom);
         if (files.Count == 0) return null;
-        var root = DlcDirectory(rom);
-        for (var i = 0; i < files.Count; i++)
+        string root = DlcDirectory(rom);
+        for (int i = 0; i < files.Count; i++)
         {
-            var file = files[i];
-            var relative = RomFiles.DlcRelativePath(file);
-            var target = Path.GetFullPath(Path.Combine(root, relative));
+            RommRomFile file = files[i];
+            string relative = RomFiles.DlcRelativePath(file);
+            string target = Path.GetFullPath(Path.Combine(root, relative));
             if (!target.StartsWith(Path.GetFullPath(root) + Path.DirectorySeparatorChar, StringComparison.Ordinal)) continue;   // never outside the folder
             if (File.Exists(target) && new FileInfo(target).Length == file.FileSizeBytes) continue;
 
-            var label = files.Count == 1 ? "Downloading extra content" : $"Downloading extra content ({i + 1} of {files.Count})";
-            var p = new Progress<(long done, long? total)>(x => progress?.Report((label, x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
+            string label = files.Count == 1 ? "Downloading extra content" : $"Downloading extra content ({i + 1} of {files.Count})";
+            Progress<(long done, long? total)> p = new(x => progress?.Report((label, x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
             await Client.DownloadAsync(Client.RomContentPath(rom.Id, file.FileName, [file.Id]), target, p, ct);
         }
         return root;
@@ -117,7 +118,7 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     /// <summary>Downloads a soundtrack track into the cache (used when streaming is not possible). Returns its path.</summary>
     public async Task<string> EnsureAudioAsync(RommRom rom, RommRomFile track, IProgress<(long done, long? total)>? progress, CancellationToken ct)
     {
-        var path = AudioPath(rom, track);
+        string path = AudioPath(rom, track);
         if (IsAudioCached(rom, track)) return path;
         await Client.DownloadAsync(Client.RomContentPath(rom.Id, track.FileName, [track.Id]), path, progress, ct);
         return path;
@@ -125,9 +126,11 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
 
     private static bool IsXz(string path)
     {
-        using var f = File.OpenRead(path);
-        Span<byte> magic = stackalloc byte[6];
-        return f.Read(magic) == 6 && magic.SequenceEqual(new byte[] { 0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00 });
+        using (FileStream f = File.OpenRead(path))
+        {
+            Span<byte> magic = stackalloc byte[6];
+            return f.Read(magic) == 6 && magic.SequenceEqual(new byte[] { 0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00 });
+        }
     }
 
     /// <summary>Server path to stream one track from (the proxy adds authentication and forwards range requests).</summary>
@@ -136,27 +139,27 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     public static string ResolveLaunchFile(RommRom rom, string dir)
     {
         // A single downloaded file records its own name (it may differ from the folder-style FsName).
-        var marker = Path.Combine(dir, LaunchMarker);
+        string marker = Path.Combine(dir, LaunchMarker);
         if (File.Exists(marker))
         {
-            var name = File.ReadAllText(marker).Trim();
+            string name = File.ReadAllText(marker).Trim();
             if (name.Length > 0) return Path.Combine(dir, name);
         }
 
-        var content = Path.Combine(dir, "content");
+        string content = Path.Combine(dir, "content");
         if (!Directory.Exists(content))
             return Path.Combine(dir, AppPaths.Safe(rom.FsName));
 
-        var files = Directory.EnumerateFiles(content, "*", SearchOption.AllDirectories).ToList();
-        foreach (var ext in LaunchPreference)
+        List<string> files = Directory.EnumerateFiles(content, "*", SearchOption.AllDirectories).ToList();
+        foreach (string ext in LaunchPreference)
         {
-            var hit = files.Where(f => f.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
+            string? hit = files.Where(f => f.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
                            .OrderBy(f => f.Length).FirstOrDefault();
             if (hit != null) return ext == ".m3u" ? SingleDisc(hit) ?? hit : hit;
         }
         // No recognised disc image: take the biggest file that is plausibly the game. Extras that ride along in a
         // folder download (a soundtrack, a manual) are bigger than a cartridge ROM, so they must not win.
-        var candidates = files.Where(f => !RomFiles.IsAudio(f) && !NotAGameExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)).ToList();
+        List<string> candidates = files.Where(f => !RomFiles.IsAudio(f) && !NotAGameExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)).ToList();
         return (candidates.Count > 0 ? candidates : files).OrderByDescending(f => new FileInfo(f).Length).FirstOrDefault() ?? content;
     }
 
@@ -172,26 +175,26 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     {
         try
         {
-            var entries = File.ReadAllLines(playlist).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')).ToList();
+            List<string> entries = File.ReadAllLines(playlist).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')).ToList();
             if (entries.Count == 0) return null;
-            var folder = Path.GetFullPath(Path.GetDirectoryName(playlist)!) + Path.DirectorySeparatorChar;
-            var files = new List<string>();
-            foreach (var entry in entries)
+            string folder = Path.GetFullPath(Path.GetDirectoryName(playlist)!) + Path.DirectorySeparatorChar;
+            List<string> files = new();
+            foreach (string entry in entries)
             {
-                var file = Path.GetFullPath(Path.Combine(folder, entry.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar)));
+                string file = Path.GetFullPath(Path.Combine(folder, entry.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar)));
                 if (!file.StartsWith(folder, StringComparison.OrdinalIgnoreCase) || !File.Exists(file)) return null;   // never a file outside the game's folder
                 files.Add(file);
             }
 
             // What the listed .cue sheets point to, and the names they carry, belong to those discs.
-            var cues = files.Where(f => f.EndsWith(".cue", StringComparison.OrdinalIgnoreCase)).ToList();
-            var tracks = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var cue in cues)
-                foreach (var line in File.ReadLines(cue))
+            List<string> cues = files.Where(f => f.EndsWith(".cue", StringComparison.OrdinalIgnoreCase)).ToList();
+            HashSet<string> tracks = new(StringComparer.OrdinalIgnoreCase);
+            foreach (string cue in cues)
+                foreach (string line in File.ReadLines(cue))
                     if (CueFile.Match(line) is { Success: true } m)
                         tracks.Add(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(cue)!, m.Groups[1].Value.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar))));
-            var cueNames = cues.Select(c => Path.Combine(Path.GetDirectoryName(c)!, Path.GetFileNameWithoutExtension(c))).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var discs = files.Where(f => f.EndsWith(".cue", StringComparison.OrdinalIgnoreCase)
+            HashSet<string> cueNames = cues.Select(c => Path.Combine(Path.GetDirectoryName(c)!, Path.GetFileNameWithoutExtension(c))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            List<string> discs = files.Where(f => f.EndsWith(".cue", StringComparison.OrdinalIgnoreCase)
                 || (!tracks.Contains(f) && !cueNames.Contains(Path.Combine(Path.GetDirectoryName(f)!, Path.GetFileNameWithoutExtension(f))))).Distinct().ToList();
             return discs.Count == 1 ? discs[0] : null;
         }
@@ -206,49 +209,57 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
         // A .tar.xz (Xenia's Linux package) is a tar wrapped in XZ, which the archive reader can't open directly: unwrap it first.
         if (IsXz(archive))
         {
-            var tar = archive + ".tar";
+            string tar = archive + ".tar";
             try
             {
-                using (var xz = new SharpCompress.Compressors.Xz.XZStream(File.OpenRead(archive)))
-                using (var output = File.Create(tar))
-                    xz.CopyTo(output);
+                using (XZStream xz = new(File.OpenRead(archive)))
+                {
+                    using (FileStream output = File.Create(tar))
+                    {
+                            xz.CopyTo(output);
+                    }
+                }
                 ExtractArchive(tar, destination, ct, include);
             }
             finally { try { File.Delete(tar); } catch { } }
             return;
         }
-        using var a = ArchiveFactory.OpenArchive(archive);
-        var root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
-
-        string Target(string key)
+        using (IArchive a = ArchiveFactory.OpenArchive(archive))
         {
-            // Zip-slip guard: never write outside the destination.
-            var outPath = Path.GetFullPath(Path.Combine(destination, key.Replace('/', Path.DirectorySeparatorChar)));
-            if (!outPath.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"Archive entry escapes target directory: {key}");
-            Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
-            return outPath;
-        }
+            string root = Path.GetFullPath(destination) + Path.DirectorySeparatorChar;
 
-        var options = new ExtractionOptions { Overwrite = true };
-        if (a.IsSolid)
-        {
-            // Solid archives (most .7z) must be decoded sequentially; extracting entries one by one
-            // re-decodes the stream from the start each time, which is quadratic and effectively hangs.
-            using var reader = a.ExtractAllEntries();
-            while (reader.MoveToNextEntry())
+            string Target(string key)
             {
-                ct.ThrowIfCancellationRequested();
-                if (reader.Entry.IsDirectory || (include is not null && !include(reader.Entry.Key!))) continue;
-                reader.WriteEntryToFile(Target(reader.Entry.Key!), options);
+                // Zip-slip guard: never write outside the destination.
+                string outPath = Path.GetFullPath(Path.Combine(destination, key.Replace('/', Path.DirectorySeparatorChar)));
+                if (!outPath.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException($"Archive entry escapes target directory: {key}");
+                Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
+                return outPath;
             }
-        }
-        else
-        {
-            foreach (var entry in a.Entries.Where(e => !e.IsDirectory && (include is null || include(e.Key!))))
+
+            ExtractionOptions options = new() { Overwrite = true };
+            if (a.IsSolid)
             {
-                ct.ThrowIfCancellationRequested();
-                entry.WriteToFile(Target(entry.Key!), options);
+                // Solid archives (most .7z) must be decoded sequentially; extracting entries one by one
+                // re-decodes the stream from the start each time, which is quadratic and effectively hangs.
+                using (IReader reader = a.ExtractAllEntries())
+                {
+                    while (reader.MoveToNextEntry())
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        if (reader.Entry.IsDirectory || (include is not null && !include(reader.Entry.Key!))) continue;
+                        reader.WriteEntryToFile(Target(reader.Entry.Key!), options);
+                    }
+                }
+            }
+            else
+            {
+                foreach (IArchiveEntry? entry in a.Entries.Where(e => !e.IsDirectory && (include is null || include(e.Key!))))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    entry.WriteToFile(Target(entry.Key!), options);
+                }
             }
         }
     }
@@ -260,29 +271,33 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     /// </summary>
     public static void ForEachFile(string archive, CancellationToken ct, Func<string, Func<Stream>, bool> handle, Action<double>? progress = null)
     {
-        using var a = ArchiveFactory.OpenArchive(archive);
-        var total = Math.Max(1, a.Entries.Count(e => !e.IsDirectory));
-        var seen = 0;
-        if (a.IsSolid)
+        using (IArchive a = ArchiveFactory.OpenArchive(archive))
         {
-            using var reader = a.ExtractAllEntries();
-            while (reader.MoveToNextEntry())
+            int total = Math.Max(1, a.Entries.Count(e => !e.IsDirectory));
+            int seen = 0;
+            if (a.IsSolid)
             {
-                ct.ThrowIfCancellationRequested();
-                if (reader.Entry.IsDirectory) continue;
-                var go = handle(reader.Entry.Key!, () => reader.OpenEntryStream());
-                progress?.Invoke(Math.Min(1.0, ++seen / (double)total));
-                if (!go) return;
+                using (IReader reader = a.ExtractAllEntries())
+                {
+                    while (reader.MoveToNextEntry())
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        if (reader.Entry.IsDirectory) continue;
+                        bool go = handle(reader.Entry.Key!, () => reader.OpenEntryStream());
+                        progress?.Invoke(Math.Min(1.0, ++seen / (double)total));
+                        if (!go) return;
+                    }
+                }
             }
-        }
-        else
-        {
-            foreach (var entry in a.Entries.Where(e => !e.IsDirectory))
+            else
             {
-                ct.ThrowIfCancellationRequested();
-                var go = handle(entry.Key!, () => entry.OpenEntryStream());
-                progress?.Invoke(Math.Min(1.0, ++seen / (double)total));
-                if (!go) return;
+                foreach (IArchiveEntry? entry in a.Entries.Where(e => !e.IsDirectory))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    bool go = handle(entry.Key!, () => entry.OpenEntryStream());
+                    progress?.Invoke(Math.Min(1.0, ++seen / (double)total));
+                    if (!go) return;
+                }
             }
         }
     }
@@ -295,21 +310,21 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     public async Task<IReadOnlyList<string>> EnsureFirmwareAsync(RommPlatform platform,
         IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
     {
-        var dir = BiosDirectory(platform.Slug);
+        string dir = BiosDirectory(platform.Slug);
         Directory.CreateDirectory(dir);
-        var firmware = platform.Firmware;
+        List<RommFirmware> firmware = platform.Firmware;
         if (firmware.Count == 0)
         {
             try { firmware = await Client.GetFirmwareAsync(platform.Id, ct); }
             catch (RommApiException) { firmware = new(); }
         }
-        var result = new List<string>();
-        foreach (var fw in firmware)
+        List<string> result = new();
+        foreach (RommFirmware fw in firmware)
         {
-            var dest = Path.Combine(dir, AppPaths.Safe(fw.FileName));
+            string dest = Path.Combine(dir, AppPaths.Safe(fw.FileName));
             if (!File.Exists(dest) || (fw.FileSizeBytes > 0 && new FileInfo(dest).Length != fw.FileSizeBytes))
             {
-                var p = new Progress<(long done, long? total)>(x =>
+                Progress<(long done, long? total)> p = new(x =>
                     progress?.Report(($"Downloading BIOS {fw.FileName}", x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
                 await Client.DownloadAsync(Client.FirmwareContentPath(fw), dest, p, ct);
             }
@@ -322,10 +337,10 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
 
     public async Task<string?> GetCoverAsync(RommRom rom, CancellationToken ct = default)
     {
-        var src = rom.PathCoverSmall ?? rom.UrlCover;
+        string? src = rom.PathCoverSmall ?? rom.UrlCover;
         if (string.IsNullOrEmpty(src)) return null;
-        var ext = Path.GetExtension(src.Split('?')[0]);
-        var file = Path.Combine(paths.Covers, $"{rom.Id}{(ext.Length is > 0 and <= 5 ? ext : ".jpg")}");
+        string ext = Path.GetExtension(src.Split('?')[0]);
+        string file = Path.Combine(paths.Covers, $"{rom.Id}{(ext.Length is > 0 and <= 5 ? ext : ".jpg")}");
         if (File.Exists(file)) return file;
         try
         {
@@ -338,9 +353,9 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     /// <summary>Platform logo served by RomM at /assets/platforms/{slug}.ico. Null if unavailable.</summary>
     public async Task<string?> GetPlatformIconAsync(RommPlatform platform, CancellationToken ct = default)
     {
-        var file = Path.Combine(paths.Covers, $"platform-{AppPaths.Safe(platform.Slug.ToLowerInvariant())}.ico");
+        string file = Path.Combine(paths.Covers, $"platform-{AppPaths.Safe(platform.Slug.ToLowerInvariant())}.ico");
         if (File.Exists(file)) return file;
-        foreach (var slug in new[] { platform.Slug, platform.Slug.ToLowerInvariant(), platform.FsSlug }.Where(s => !string.IsNullOrEmpty(s)).Distinct())
+        foreach (string? slug in new[] { platform.Slug, platform.Slug.ToLowerInvariant(), platform.FsSlug }.Where(s => !string.IsNullOrEmpty(s)).Distinct())
         {
             try
             {
@@ -361,7 +376,7 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
 
     public void RemoveRom(RommRom rom)
     {
-        var d = RomDirectory(rom);
+        string d = RomDirectory(rom);
         if (Directory.Exists(d)) Directory.Delete(d, true);
     }
 
@@ -373,12 +388,12 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     public int RemoveGamesNotIn(IReadOnlyCollection<int> serverIds)
     {
         if (serverIds.Count == 0 || !Directory.Exists(paths.Roms)) return 0;
-        var known = serverIds.ToHashSet();
-        var removed = 0;
-        foreach (var platform in Directory.EnumerateDirectories(paths.Roms))
-            foreach (var game in Directory.EnumerateDirectories(platform))
+        HashSet<int> known = serverIds.ToHashSet();
+        int removed = 0;
+        foreach (string platform in Directory.EnumerateDirectories(paths.Roms))
+            foreach (string game in Directory.EnumerateDirectories(platform))
             {
-                if (!int.TryParse(Path.GetFileName(game), out var id) || known.Contains(id)) continue;
+                if (!int.TryParse(Path.GetFileName(game), out int id) || known.Contains(id)) continue;
                 try { Directory.Delete(game, true); removed++; } catch (IOException) { /* in use: tried again on the next sync */ }
             }
         return removed;

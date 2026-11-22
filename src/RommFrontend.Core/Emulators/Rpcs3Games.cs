@@ -1,4 +1,3 @@
-using System.Text;
 using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Core.Emulators;
@@ -27,12 +26,12 @@ public static class Rpcs3Games
     {
         if (IsZip(romPath))
         {
-            var folder = ExtractedFolder(romPath);
+            string folder = ExtractedFolder(romPath);
             return Directory.Exists(folder) ? BootPath(folder) ?? folder : romPath;
         }
 
         // A file somewhere inside an already unpacked game: climb to the folder that has (or is) PS3_GAME.
-        for (var dir = Path.GetDirectoryName(romPath); !string.IsNullOrEmpty(dir); dir = Path.GetDirectoryName(dir))
+        for (string? dir = Path.GetDirectoryName(romPath); !string.IsNullOrEmpty(dir); dir = Path.GetDirectoryName(dir))
         {
             if (Path.GetFileName(dir).Equals("PS3_GAME", StringComparison.OrdinalIgnoreCase)) return Path.GetDirectoryName(dir)!;
             if (Directory.Exists(Path.Combine(dir, "PS3_GAME"))) return dir;
@@ -45,15 +44,15 @@ public static class Rpcs3Games
     public static string? BootPath(string root)
     {
         // A disc game: the folder that contains PS3_GAME.
-        var disc = Directory.EnumerateDirectories(root, "PS3_GAME", SearchOption.AllDirectories).FirstOrDefault();
+        string? disc = Directory.EnumerateDirectories(root, "PS3_GAME", SearchOption.AllDirectories).FirstOrDefault();
         if (disc is not null) return Path.GetDirectoryName(disc);
 
         // A game from the PlayStation Store: the folder that contains USRDIR (and PARAM.SFO).
-        var usr = Directory.EnumerateDirectories(root, "USRDIR", SearchOption.AllDirectories)
+        string? usr = Directory.EnumerateDirectories(root, "USRDIR", SearchOption.AllDirectories)
             .FirstOrDefault(d => File.Exists(Path.Combine(d, "EBOOT.BIN")));
         if (usr is not null) return Path.GetDirectoryName(usr);
 
-        var iso = Directory.EnumerateFiles(root, "*.iso", SearchOption.AllDirectories).FirstOrDefault();
+        string? iso = Directory.EnumerateFiles(root, "*.iso", SearchOption.AllDirectories).FirstOrDefault();
         if (iso is not null) return iso;
         return Directory.EnumerateFiles(root, "EBOOT.BIN", SearchOption.AllDirectories).FirstOrDefault();
     }
@@ -62,13 +61,13 @@ public static class Rpcs3Games
     public static Task PrepareAsync(LaunchContext ctx, IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
     {
         // ctx.RomPath is already resolved; a ZIP that still shows up here has not been unpacked.
-        var zip = ctx.RomPath;
+        string zip = ctx.RomPath;
         if (!IsZip(zip) || !File.Exists(zip)) return Task.CompletedTask;
         return Task.Run(() =>
         {
             progress?.Report(("Unpacking the PS3 game", double.NaN));
-            var target = ExtractedFolder(zip);
-            var partial = target + ".partial";
+            string target = ExtractedFolder(zip);
+            string partial = target + ".partial";
             if (Directory.Exists(partial)) Directory.Delete(partial, true);
             if (Directory.Exists(target)) Directory.Delete(target, true);
             CacheService.ExtractArchive(zip, partial, ct);
@@ -89,43 +88,7 @@ public static class Rpcs3Games
         if (File.Exists(bootPath) && bootPath.EndsWith(".iso", StringComparison.OrdinalIgnoreCase))
             return Iso9660.ReadFile(bootPath, "PS3_GAME/PARAM.SFO") is { } inside ? Sfo.ReadString(inside, key) : null;
 
-        var sfo = new[] { Path.Combine(bootPath, "PS3_GAME", "PARAM.SFO"), Path.Combine(bootPath, "PARAM.SFO") }.FirstOrDefault(File.Exists);
+        string? sfo = new[] { Path.Combine(bootPath, "PS3_GAME", "PARAM.SFO"), Path.Combine(bootPath, "PARAM.SFO") }.FirstOrDefault(File.Exists);
         return sfo is null ? null : Sfo.ReadString(sfo, key);
-    }
-}
-
-/// <summary>Reads text values from a PlayStation PARAM.SFO file (a small binary table of key/value pairs).</summary>
-public static class Sfo
-{
-    public static string? ReadString(string path, string key)
-    {
-        try { return ReadString(File.ReadAllBytes(path), key); }
-        catch (IOException) { return null; }
-    }
-
-    public static string? ReadString(byte[] data, string key)
-    {
-        // Header: "\0PSF", version, key table offset, data table offset, entry count; then 16-byte entries.
-        if (data.Length < 20 || data[0] != 0 || data[1] != 'P' || data[2] != 'S' || data[3] != 'F') return null;
-        var keyTable = (int)BitConverter.ToUInt32(data, 8);
-        var dataTable = (int)BitConverter.ToUInt32(data, 12);
-        var count = (int)BitConverter.ToUInt32(data, 16);
-        for (var i = 0; i < count; i++)
-        {
-            var entry = 20 + i * 16;
-            if (entry + 16 > data.Length) return null;
-            var keyOffset = BitConverter.ToUInt16(data, entry);
-            var length = (int)BitConverter.ToUInt32(data, entry + 4);
-            var valueOffset = (int)BitConverter.ToUInt32(data, entry + 12);
-            var start = keyTable + keyOffset;
-            var end = Array.IndexOf(data, (byte)0, start);
-            if (start < 0 || end < 0 || Encoding.ASCII.GetString(data, start, end - start) != key) continue;
-
-            var from = dataTable + valueOffset;
-            if (from < 0 || from + length > data.Length) return null;
-            var stop = Array.IndexOf(data, (byte)0, from, length);
-            return Encoding.UTF8.GetString(data, from, (stop < 0 ? length : stop - from));
-        }
-        return null;
     }
 }

@@ -34,15 +34,15 @@ public static class XeniaControls
     /// <summary>The player's choices as outputs of the pad taken from other inputs (only the ones they changed).</summary>
     internal static IReadOnlyDictionary<string, string> Remap(LaunchContext ctx)
     {
-        var map = new Dictionary<string, string>();
-        var controller = PlatformControllers.For("xbox360");
-        foreach (var (slot, output) in Outputs)
-            if (ctx.Controls.TryGetValue(slot, out var chosen) && controller.Find(slot) is { } standard && standard.Default != chosen)
+        Dictionary<string, string> map = new();
+        PlatformController controller = PlatformControllers.For("xbox360");
+        foreach ((string? slot, string? output) in Outputs)
+            if (ctx.Controls.TryGetValue(slot, out PadControl chosen) && controller.Find(slot) is { } standard && standard.Default != chosen)
                 map[output] = chosen.Input();
         // A stick is moved as a whole: its horizontal axis from where the left or right direction was put, and the same for vertical.
-        foreach (var (a, b, output) in new[] { ("ls_left", "ls_right", "leftx"), ("ls_up", "ls_down", "lefty"), ("rs_left", "rs_right", "rightx"), ("rs_up", "rs_down", "righty") })
-            foreach (var slot in new[] { a, b })
-                if (ctx.Controls.TryGetValue(slot, out var chosen) && controller.Find(slot) is { } standard && standard.Default != chosen && chosen.IsStickDirection())
+        foreach ((string? a, string? b, string? output) in new[] { ("ls_left", "ls_right", "leftx"), ("ls_up", "ls_down", "lefty"), ("rs_left", "rs_right", "rightx"), ("rs_up", "rs_down", "righty") })
+            foreach (string? slot in new[] { a, b })
+                if (ctx.Controls.TryGetValue(slot, out PadControl chosen) && controller.Find(slot) is { } standard && standard.Default != chosen && chosen.IsStickDirection())
                 {
                     map[output] = chosen.Input();
                     break;
@@ -58,7 +58,7 @@ public static class XeniaControls
 
     public static void Apply(LaunchContext ctx, IniFile toml)
     {
-        var hid = Mapping(ctx) is not null ? "sdl" : HidFor(ctx.Gamepad, ctx.Host);
+        string? hid = Mapping(ctx) is not null ? "sdl" : HidFor(ctx.Gamepad, ctx.Host);
         if (hid is not null) toml.Set("HID", "hid", "\"" + hid + "\"");
     }
 

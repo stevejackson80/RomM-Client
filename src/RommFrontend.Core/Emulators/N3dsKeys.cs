@@ -1,105 +1,67 @@
+using System.Buffers.Binary;
+
 namespace RommFrontend.Core.Emulators;
 
-/// <summary>Reads just enough of a Nintendo 3DS game file to tell whether it is encrypted.</summary>
-public static class N3dsRom
+/// <summary>
+/// The console's key material, read from the player's own <c>aes_keys.txt</c> (and <c>seeddb.bin</c> for games that
+/// use seed encryption). Nothing is built in: no keys, no decryption.
+/// </summary>
+public sealed class N3dsKeys
 {
-    private const int NcchMagicOffset = 0x100;
-    private const int NcchFlagsOffset = 0x188;   // 8 flag bytes; byte 7 holds the crypto bits
-    private const byte NoCrypto = 0x04;
+    public required UInt128 Generator { get; init; }
+    public required IReadOnlyDictionary<int, UInt128> KeyX { get; init; }
+    public IReadOnlyDictionary<ulong, byte[]> Seeds { get; init; } = new Dictionary<ulong, byte[]>();
 
     /// <summary>
-    /// True when the game's main program is encrypted (so the emulator needs the console's keys), false when it is
-    /// decrypted, and null when the format isn't one this can read (.cia, .3dsx, ...) or the file is unreadable.
+    /// Reads keys in either layout seen in the wild: Azahar's own (<c>:AES</c> header, <c>generatorConstant</c>) or the older one
+    /// (<c>generator</c>, sometimes with "Retail 3DS" and "Dev 3DS" sections). Developer-console sections are ignored.
     /// </summary>
-    public static bool? IsEncrypted(string path)
+    public static N3dsKeys Load(string aesKeysFile, string? seedDbFile = null)
     {
-        var ext = Path.GetExtension(path).ToLowerInvariant();
-        try
+        UInt128? generator = null;
+        Dictionary<int, UInt128> keyX = new();
+        string section = "";
+        foreach (string raw in File.ReadLines(aesKeysFile))
         {
-            using var f = File.OpenRead(path);
-            long ncchStart;
-            if (ext is ".3ds" or ".cci")
-            {
-                // NCSD cartridge image: partition 0 (the game) starts at the offset in the partition table, in 0x200-byte units.
-                var header = new byte[0x200];
-                if (f.Read(header, 0, header.Length) != header.Length || !Magic(header, NcchMagicOffset, "NCSD")) return null;
-                ncchStart = BitConverter.ToUInt32(header, 0x120) * 0x200L;
-            }
-            else if (ext == ".cxi")
-            {
-                ncchStart = 0;
-            }
-            else return null;
+            string line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith('#')) continue;
+            int eq = line.IndexOf('=');
+            if (eq < 0) { section = line.TrimStart(':').Trim(); continue; }   // a section heading
+            if (section.StartsWith("dev", StringComparison.OrdinalIgnoreCase)) continue;
 
-            var ncch = new byte[0x200];
-            f.Seek(ncchStart, SeekOrigin.Begin);
-            if (f.Read(ncch, 0, ncch.Length) != ncch.Length || !Magic(ncch, NcchMagicOffset, "NCCH")) return null;
-            return (ncch[NcchFlagsOffset + 7] & NoCrypto) == 0;
+            string name = line[..eq].Trim();
+            string value = line[(eq + 1)..].Trim();
+            if (value.Length < 32 || !value[..32].All(Uri.IsHexDigit)) continue;
+            UInt128 key = BinaryPrimitives.ReadUInt128BigEndian(Convert.FromHexString(value[..32]));
+
+            if (name is "generator" or "generatorConstant") generator ??= key;
+            else if (name.StartsWith("slot0x", StringComparison.OrdinalIgnoreCase) && name.EndsWith("KeyX", StringComparison.OrdinalIgnoreCase)
+                     && int.TryParse(name.AsSpan(6, name.Length - 10), System.Globalization.NumberStyles.HexNumber, null, out int slot))
+                keyX.TryAdd(slot, key);
         }
-        catch (IOException) { return null; }
+        if (generator is null) throw new InvalidDataException("The keys file has no generator constant.");
+
+        Dictionary<ulong, byte[]> seeds = new();
+        if (seedDbFile is not null && File.Exists(seedDbFile))
+        {
+            byte[] db = File.ReadAllBytes(seedDbFile);
+            uint count = db.Length >= 4 ? BinaryPrimitives.ReadUInt32LittleEndian(db) : 0;
+            for (int i = 0; i < count && 16 + (i + 1) * 32L <= db.Length; i++)
+            {
+                int entry = 16 + i * 32;
+                seeds[BinaryPrimitives.ReadUInt64LittleEndian(db.AsSpan(entry))] = db.AsSpan(entry + 8, 16).ToArray();
+            }
+        }
+        return new N3dsKeys { Generator = generator.Value, KeyX = keyX, Seeds = seeds };
     }
 
-    /// <summary>The game's title ID (e.g. 0x000400000007AF00), which names its save and state files; null if it can't be read.</summary>
-    public static ulong? ProgramId(string path)
+    /// <summary>The hardware key generator: normal = ((KeyX rotl 2) xor KeyY + constant) rotl 87, all as 128-bit values.</summary>
+    public byte[] NormalKey(int slot, UInt128 keyY)
     {
-        var ext = Path.GetExtension(path).ToLowerInvariant();
-        try
-        {
-            using var f = File.OpenRead(path);
-            long ncchStart = 0;
-            if (ext is ".3ds" or ".cci")
-            {
-                var header = new byte[0x200];
-                if (f.Read(header, 0, header.Length) != header.Length || !Magic(header, NcchMagicOffset, "NCSD")) return null;
-                ncchStart = BitConverter.ToUInt32(header, 0x120) * 0x200L;
-            }
-            else if (ext != ".cxi") return null;
-
-            var ncch = new byte[0x200];
-            f.Seek(ncchStart, SeekOrigin.Begin);
-            if (f.Read(ncch, 0, ncch.Length) != ncch.Length || !Magic(ncch, NcchMagicOffset, "NCCH")) return null;
-            return BitConverter.ToUInt64(ncch, 0x118);
-        }
-        catch (IOException) { return null; }
+        if (!KeyX.TryGetValue(slot, out UInt128 x)) throw new InvalidDataException($"The keys file has no key for slot 0x{slot:X2}.");
+        UInt128 normal = UInt128.RotateLeft((UInt128.RotateLeft(x, 2) ^ keyY) + Generator, 87);
+        byte[] bytes = new byte[16];
+        BinaryPrimitives.WriteUInt128BigEndian(bytes, normal);
+        return bytes;
     }
-
-    private static bool Magic(byte[] data, int offset, string text) =>
-        text.Select((c, i) => data[offset + i] == (byte)c).All(x => x);
-}
-
-/// <summary>The files Azahar reads the console's keys from, which come from the 3DS platform's firmware on the RomM server.</summary>
-public static class AzaharKeys
-{
-    private static readonly string[] KeyFiles = ["aes_keys.txt", "seeddb.bin", "boot9.bin", "secret_sector.bin"];
-
-    /// <summary>Copies any key files among the platform's firmware into Azahar's <c>sysdata</c> folder.</summary>
-    public static void Install(IEnumerable<string> firmware, string sysdataDir)
-    {
-        foreach (var f in firmware)
-        {
-            var name = Path.GetFileName(f);
-            var match = KeyFiles.FirstOrDefault(k => k.Equals(name, StringComparison.OrdinalIgnoreCase));
-            if (match is null) continue;
-            Directory.CreateDirectory(sysdataDir);
-            var dest = Path.Combine(sysdataDir, match);
-            if (!File.Exists(dest) || new FileInfo(dest).Length != new FileInfo(f).Length) File.Copy(f, dest, overwrite: true);
-        }
-    }
-
-    public static bool HasKeys(string sysdataDir) =>
-        File.Exists(Path.Combine(sysdataDir, "aes_keys.txt")) || File.Exists(Path.Combine(sysdataDir, "boot9.bin"));
-
-    public const string MissingKeysMessage =
-        "This 3DS game is encrypted and Azahar can't run encrypted games. To decrypt it here, add your console's keys file " +
-        "(aes_keys.txt) as firmware on your RomM server's Nintendo 3DS platform, then sync and try again. " +
-        "A decrypted copy of the game also works.";
-
-    /// <summary>Where the keys can be read from: this launch's firmware download first, else what was installed earlier.</summary>
-    public static string? FindKeysFile(IEnumerable<string> firmware, string sysdataDir) =>
-        firmware.FirstOrDefault(f => Path.GetFileName(f).Equals("aes_keys.txt", StringComparison.OrdinalIgnoreCase))
-        ?? (File.Exists(Path.Combine(sysdataDir, "aes_keys.txt")) ? Path.Combine(sysdataDir, "aes_keys.txt") : null);
-
-    public static string? FindSeedDb(IEnumerable<string> firmware, string sysdataDir) =>
-        firmware.FirstOrDefault(f => Path.GetFileName(f).Equals("seeddb.bin", StringComparison.OrdinalIgnoreCase))
-        ?? (File.Exists(Path.Combine(sysdataDir, "seeddb.bin")) ? Path.Combine(sysdataDir, "seeddb.bin") : null);
 }

@@ -19,7 +19,7 @@ public static class ReportEndpoints
 
     public static IEndpointRouteBuilder MapReportEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/reports").RequireRateLimiting(RateLimitPolicy);
+        RouteGroupBuilder group = app.MapGroup("/api/reports").RequireRateLimiting(RateLimitPolicy);
 
         group.MapPost("/errors", (ErrorReport? body, ReportMapper mapper, ReportsDb db, IGitHubIssues github, TimeProvider clock, ILoggerFactory logs, CancellationToken ct) =>
             Store(mapper.Map(body), db, github, clock, logs, ct));
@@ -40,15 +40,17 @@ public static class ReportEndpoints
 
         // A reference is one of about a trillion, so a clash is very unlikely; if one happens it is made again. This comes before the
         // GitHub issue is opened, since the issue quotes the reference.
-        for (var attempt = 0; attempt < 5 && await db.Reports.AnyAsync(r => r.Reference == report.Reference, ct); attempt++)
+        for (int attempt = 0; attempt < 5 && await db.Reports.AnyAsync(r => r.Reference == report.Reference, ct); attempt++)
             report.Reference = ReportReference.New();
 
         if (report.Forward == ForwardStatus.Pending)
         {
             // Open the GitHub issue now if it is quick, so the answer can say where it is; if not, a background job keeps trying.
-            using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            wait.CancelAfter(GitHubWait);
-            await IssueForwarding.TryAsync(github, report, clock, logs.CreateLogger("RommClient.Api.IssueForwarding"), wait.Token);
+            using (CancellationTokenSource wait = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                wait.CancelAfter(GitHubWait);
+                await IssueForwarding.TryAsync(github, report, clock, logs.CreateLogger("RommClient.Api.IssueForwarding"), wait.Token);
+            }
         }
 
         db.Reports.Add(report);

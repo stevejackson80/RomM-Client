@@ -4,6 +4,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for controller map.</summary>
 public sealed class ControllerMapTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-map-" + Guid.NewGuid().ToString("N"));
@@ -32,8 +33,8 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void With_no_choice_every_control_is_its_default()
     {
-        var settings = new AppSettings();
-        var controls = ControllerMap.For(settings, Pad, "snes");
+        AppSettings settings = new();
+        IReadOnlyDictionary<string, PadControl> controls = ControllerMap.For(settings, Pad, "snes");
         Assert.Equal(PadControl.East, controls["a"]);
         Assert.Equal(PadControl.South, controls["b"]);
         Assert.Equal(0, ControllerMap.Changed(settings, Pad, "snes"));
@@ -73,14 +74,14 @@ public sealed class ControllerMapTests : IDisposable
         Assert.Equal(["Z", "X", "A", "S"], new[] { "b", "a", "y", "x" }.Select(id => Slot("philips-cd-i", id).Label));
 
         // Every one of their controls is something RetroArch can be told about.
-        foreach (var slug in new[] { "amiga-cd32", "intellivision", "vectrex", "pokemini", "philips-cd-i" })
+        foreach (string? slug in new[] { "amiga-cd32", "intellivision", "vectrex", "pokemini", "philips-cd-i" })
             Assert.All(C(slug).Slots, s => Assert.NotNull(PlatformControllers.RetroArchStem(PlatformControllers.RetroPadKey(s.Id))));
     }
 
     [Fact]
     public void Choices_are_kept_per_pad_and_platform_and_can_be_reset()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetControllerChoice(Pad.Key, Pad.Name, "snes", "a", PadControl.South);
         Assert.Equal(PadControl.South, ControllerMap.For(settings, Pad, "snes")["a"]);
         Assert.Equal(PadControl.East, ControllerMap.For(settings, Pad, "nes")["a"]);                                // another platform: untouched
@@ -95,8 +96,8 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void Choices_survive_being_saved_and_loaded()
     {
-        var store = new SettingsStore(Path.Combine(_root, "settings.json"));
-        var settings = store.Load();
+        SettingsStore store = new(Path.Combine(_root, "settings.json"));
+        AppSettings settings = store.Load();
         settings.SetControllerChoice(Pad.Key, Pad.Name, "psx", "cross", PadControl.East);
         store.Save(settings);
         Assert.Equal(PadControl.East, store.Load().ControllerChoice(Pad.Key, "psx", "cross"));
@@ -105,10 +106,10 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void Every_platform_slot_has_a_name_and_every_pad_control_can_be_written_for_every_emulator()
     {
-        foreach (var platform in new[] { "nes", "snes", "gb", "gbc", "gba", "n64", "genesis", "psx", "ps2", "ps3", "atari2600" })
-            foreach (var slot in PlatformControllers.For(platform).Slots)
+        foreach (string? platform in new[] { "nes", "snes", "gb", "gbc", "gba", "n64", "genesis", "psx", "ps2", "ps3", "atari2600" })
+            foreach (ControllerSlot slot in PlatformControllers.For(platform).Slots)
                 Assert.False(string.IsNullOrWhiteSpace(slot.Label), $"{platform}/{slot.Id}");
-        foreach (var control in PadControls.All)
+        foreach (PadControl control in PadControls.All)
         {
             Assert.False(string.IsNullOrEmpty(control.Label()));
             Assert.False(string.IsNullOrEmpty(control.DuckStation()));
@@ -120,8 +121,8 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void Every_slot_of_a_retro_platform_is_a_control_RetroArch_has_a_key_for()
     {
-        foreach (var platform in new[] { "nes", "snes", "gb", "gbc", "gba", "n64", "genesis", "atari2600", "psx" })
-            foreach (var slot in PlatformControllers.For(platform).Slots)
+        foreach (string? platform in new[] { "nes", "snes", "gb", "gbc", "gba", "n64", "genesis", "atari2600", "psx" })
+            foreach (ControllerSlot slot in PlatformControllers.For(platform).Slots)
                 Assert.NotNull(PlatformControllers.RetroArchStem(PlatformControllers.RetroPadKey(slot.Id)));
     }
 
@@ -130,8 +131,8 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void RetroArch_uses_the_standard_layout_until_the_player_changes_something()
     {
-        var settings = new AppSettings();
-        var text = RetroArchControls.ProfileText(Pad, "snes", ControllerMap.For(settings, Pad, "snes"));
+        AppSettings settings = new();
+        string text = RetroArchControls.ProfileText(Pad, "snes", ControllerMap.For(settings, Pad, "snes"));
         Assert.Contains("input_a_btn = \"1\"", text);
         Assert.Contains("input_b_btn = \"0\"", text);
     }
@@ -139,10 +140,10 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void RetroArch_gets_the_control_the_player_chose_for_the_platforms_button()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetControllerChoice(Pad.Key, Pad.Name, "snes", "a", PadControl.RightTrigger);   // SNES A on the right trigger
         settings.SetControllerChoice(Pad.Key, Pad.Name, "snes", "b", PadControl.LeftShoulder);
-        var text = RetroArchControls.ProfileText(Pad, "snes", ControllerMap.For(settings, Pad, "snes"));
+        string text = RetroArchControls.ProfileText(Pad, "snes", ControllerMap.For(settings, Pad, "snes"));
         Assert.Contains("input_a_axis = \"+5\"", text);
         Assert.Contains("input_b_btn = \"9\"", text);
         Assert.DoesNotContain("input_a_btn", text);
@@ -152,10 +153,10 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void RetroArch_maps_the_N64s_A_button_and_C_buttons_to_the_right_retropad_controls()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetControllerChoice(Pad.Key, Pad.Name, "n64", "b", PadControl.North);          // N64 A
         settings.SetControllerChoice(Pad.Key, Pad.Name, "n64", "rs_up", PadControl.DPadUp);     // C-up on the d-pad
-        var text = RetroArchControls.ProfileText(Pad, "n64", ControllerMap.For(settings, Pad, "n64"));
+        string text = RetroArchControls.ProfileText(Pad, "n64", ControllerMap.For(settings, Pad, "n64"));
         Assert.Contains("input_b_btn = \"3\"", text);
         Assert.Contains("input_r_y_minus_btn = \"11\"", text);
     }
@@ -163,11 +164,11 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void RetroArch_writes_the_players_profile_when_a_game_starts()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetControllerChoice(Pad.Key, Pad.Name, "snes", "a", PadControl.North);
-        var ctx = Context("snes", settings);
-        var path = Path.Combine(ctx.InstallDir, "retroarch.cfg");
-        var cfg = new FlatCfg(path);
+        LaunchContext ctx = Context("snes", settings);
+        string path = Path.Combine(ctx.InstallDir, "retroarch.cfg");
+        FlatCfg cfg = new(path);
         RetroArchControls.Apply(ctx, cfg);
         cfg.Save();
         Assert.Contains("input_player1_a_btn = \"3\"", File.ReadAllText(path));
@@ -178,10 +179,10 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void RPCS3_gets_the_players_choice_and_the_default_for_the_rest()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetControllerChoice(Pad.Key, Pad.Name, "ps3", "cross", PadControl.East);
         settings.SetControllerChoice(Pad.Key, Pad.Name, "ps3", "r2", PadControl.RightShoulder);
-        var text = Rpcs3Controls.ProfileText(Pad, ControllerMap.For(settings, Pad, "ps3"));
+        string text = Rpcs3Controls.ProfileText(Pad, ControllerMap.For(settings, Pad, "ps3"));
         Assert.Contains("    Cross: East", text);
         Assert.Contains("    R2: RB", text);
         Assert.Contains("    Circle: East", text);   // unchanged
@@ -193,11 +194,11 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void DuckStation_gets_only_the_controls_the_player_changed_and_leaves_their_own_setup_alone()
     {
-        var path = Path.Combine(_root, "settings.ini");
+        string path = Path.Combine(_root, "settings.ini");
         File.WriteAllText(path, "[Pad1]\nCross = SDL-0/A\nCircle = SDL-0/B\n");
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetControllerChoice(Pad.Key, Pad.Name, "psx", "cross", PadControl.East);
-        var ini = new IniFile(path);
+        IniFile ini = new(path);
         DuckStationControls.ApplyChoices(ini, Context("psx", settings));
         Assert.Equal("SDL-0/B", ini.Get("Pad1", "Cross"));      // Cross is now the right button
         Assert.Equal("SDL-0/B", ini.Get("Pad1", "Circle"));     // not touched
@@ -206,9 +207,9 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void DuckStation_is_left_alone_when_nothing_was_changed()
     {
-        var path = Path.Combine(_root, "settings.ini");
+        string path = Path.Combine(_root, "settings.ini");
         File.WriteAllText(path, "[Pad1]\nCross = SDL-0/X\n");
-        var ini = new IniFile(path);
+        IniFile ini = new(path);
         DuckStationControls.ApplyChoices(ini, Context("psx", new AppSettings()));
         Assert.Equal("SDL-0/X", ini.Get("Pad1", "Cross"));
     }
@@ -227,12 +228,12 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void Dolphin_gets_the_GameCube_controls_the_player_changed_and_the_standard_rest()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetControllerChoice(Pad.Key, Pad.Name, "ngc", "a", PadControl.North);
         settings.SetControllerChoice(Pad.Key, Pad.Name, "ngc", "l", PadControl.LeftShoulder);
-        var ctx = Context("ngc", settings);
+        LaunchContext ctx = Context("ngc", settings);
         DolphinControls.Apply(ctx);
-        var text = Read(ctx, Path.Combine("User", "Config", "GCPadNew.ini"));
+        string text = Read(ctx, Path.Combine("User", "Config", "GCPadNew.ini"));
         Assert.Contains("Buttons/A = `Button Y`", text);
         Assert.Contains("Triggers/L = `Shoulder L`", text);
         Assert.Contains("Triggers/L-Analog = `Shoulder L`", text);   // both of the trigger's controls follow
@@ -242,13 +243,13 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void Dolphin_gets_the_Wii_Remote_controls_the_player_changed_and_the_GameCube_pad_is_left_alone()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetControllerChoice(Pad.Key, Pad.Name, "wii", "b", PadControl.East);       // the Remote's trigger on the east button only
         settings.SetControllerChoice(Pad.Key, Pad.Name, "wii", "c", PadControl.LeftTrigger);
-        var ctx = Context("wii", settings);
+        LaunchContext ctx = Context("wii", settings);
         DolphinControls.Apply(ctx);
         DolphinControls.ApplyWiimote(ctx);
-        var wii = Read(ctx, Path.Combine("User", "Config", "WiimoteNew.ini"));
+        string wii = Read(ctx, Path.Combine("User", "Config", "WiimoteNew.ini"));
         Assert.Contains("Buttons/B = `Button B`", wii);
         Assert.Contains("Nunchuk/Buttons/C = `Trigger L`", wii);
         Assert.Contains("Buttons/A = `Button A`", wii);
@@ -258,12 +259,12 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void Azahar_gets_a_button_moved_to_another_control_and_a_stick_moved_to_the_other_stick()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetControllerChoice(Pad.Key, Pad.Name, "3ds", "zl", PadControl.LeftShoulder);
         settings.SetControllerChoice(Pad.Key, Pad.Name, "3ds", "a", PadControl.RightTrigger);
         settings.SetControllerChoice(Pad.Key, Pad.Name, "3ds", "ls_left", PadControl.RightStickLeft);
         settings.SetControllerChoice(Pad.Key, Pad.Name, "3ds", "ls_up", PadControl.RightStickUp);
-        var choices = AzaharControls.Choices(Context("3ds", settings)).ToDictionary(c => c.Key, c => c.Value);
+        Dictionary<string, string> choices = AzaharControls.Choices(Context("3ds", settings)).ToDictionary(c => c.Key, c => c.Value);
         Assert.Equal("api:controller,button:9,engine:sdl,maptype:all", choices["button_zl"]);
         Assert.Equal("api:controller,axis:5,direction:+,engine:sdl,maptype:all,threshold:0.500000", choices["button_a"]);
         Assert.Equal("api:controller,axis_x:2,axis_y:3,deadzone:0.100000,engine:sdl,maptype:all", choices["circle_pad"]);
@@ -274,14 +275,14 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void PCSX2_gets_the_players_choice_in_place_of_the_pads_old_binding_and_keeps_the_keyboard()
     {
-        var path = Path.Combine(_root, "PCSX2.ini");
+        string path = Path.Combine(_root, "PCSX2.ini");
         File.WriteAllText(path, "[Pad1]\nCross = SDL-0/A\nCross = SDL-1/A\nCross = Keyboard/X\nCircle = SDL-0/B\n");
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetControllerChoice(Pad.Key, Pad.Name, "ps2", "cross", PadControl.East);
-        var ini = new IniFile(path);
+        IniFile ini = new(path);
         DuckStationControls.ApplyChoices(ini, Context("ps2", settings), "ps2");
         ini.Save();
-        var text = File.ReadAllText(path);
+        string text = File.ReadAllText(path);
         Assert.DoesNotContain("SDL-0/A", text);
         Assert.DoesNotContain("SDL-1/A", text);
         Assert.Contains("Cross = SDL-0/B", text);
@@ -293,12 +294,12 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void When_every_choice_has_been_reset_since_the_last_game_the_defaults_are_written_back()
     {
-        var path = Path.Combine(_root, "settings.ini");
+        string path = Path.Combine(_root, "settings.ini");
         File.WriteAllText(path, "[Pad1]\nCross = SDL-0/B\nCross = SDL-1/B\n");
-        var ini = new IniFile(path);
+        IniFile ini = new(path);
         DuckStationControls.ApplyChoices(ini, Restoring("psx", new AppSettings()));
         ini.Save();
-        var text = File.ReadAllText(path);
+        string text = File.ReadAllText(path);
         Assert.Contains("Cross = SDL-0/A", text);
         Assert.DoesNotContain("Cross = SDL-0/B", text);
     }
@@ -306,10 +307,10 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void melonDS_gets_the_players_choice_for_buttons_it_can_bind_and_ignores_the_rest()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetControllerChoice(Pad.Key, Pad.Name, "nds", "a", PadControl.South);
         settings.SetControllerChoice(Pad.Key, Pad.Name, "nds", "b", PadControl.RightTrigger);   // a trigger: melonDS can't
-        var buttons = MelonDsControls.Buttons(Pad, EmulatorHost.Windows, ControllerMap.For(settings, Pad, "nds"));
+        IReadOnlyDictionary<string, int> buttons = MelonDsControls.Buttons(Pad, EmulatorHost.Windows, ControllerMap.For(settings, Pad, "nds"));
         Assert.Equal(0, buttons["A"]);       // south is button 0 on an Xbox-style pad
         Assert.Equal(0, buttons["B"]);       // unchanged: B stays on the south button (the trigger is ignored)
         Assert.Equal(2, buttons["Y"]);
@@ -324,13 +325,13 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void Every_new_platform_slot_can_be_written_for_every_emulator_that_uses_it()
     {
-        foreach (var platform in new[] { "ngc", "wii", "nds", "3ds" })
-            foreach (var slot in PlatformControllers.For(platform).Slots)
+        foreach (string? platform in new[] { "ngc", "wii", "nds", "3ds" })
+            foreach (ControllerSlot slot in PlatformControllers.For(platform).Slots)
                 Assert.False(string.IsNullOrWhiteSpace(slot.Label), $"{platform}/{slot.Id}");
         // no two controls of a controller are drawn in the same place
-        foreach (var platform in new[] { "nes", "snes", "n64", "genesis", "psx", "ngc", "wii", "nds", "3ds" })
+        foreach (string? platform in new[] { "nes", "snes", "n64", "genesis", "psx", "ngc", "wii", "nds", "3ds" })
         {
-            var slots = PlatformControllers.For(platform).Slots;
+            IReadOnlyList<ControllerSlot> slots = PlatformControllers.For(platform).Slots;
             Assert.Equal(slots.Count, slots.Select(s => s.Default).Distinct().Count());
         }
     }
@@ -339,13 +340,13 @@ public sealed class ControllerMapTests : IDisposable
     public void Defaults_put_each_platform_control_where_it_sits_on_the_pad_whatever_the_pad_has_printed_on_it()
     {
         // an Xbox pad's A is at the bottom and its B at the right, however the player's pad is labelled
-        var xbox = ControllerMap.For(new AppSettings(), Pad, "xbox360");
+        IReadOnlyDictionary<string, PadControl> xbox = ControllerMap.For(new AppSettings(), Pad, "xbox360");
         Assert.Equal(PadControl.South, xbox["xa"]);
         Assert.Equal(PadControl.East, xbox["xb"]);
         Assert.Equal(PadControl.West, xbox["xx"]);
         Assert.Equal(PadControl.North, xbox["xy"]);
         // a Nintendo pad's A is at the right and its B at the bottom
-        var snes = ControllerMap.For(new AppSettings(), Pad, "snes");
+        IReadOnlyDictionary<string, PadControl> snes = ControllerMap.For(new AppSettings(), Pad, "snes");
         Assert.Equal(PadControl.East, snes["a"]);
         Assert.Equal(PadControl.South, snes["b"]);
     }

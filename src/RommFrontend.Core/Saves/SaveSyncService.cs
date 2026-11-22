@@ -7,16 +7,6 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Core.Saves;
 
-/// <summary>How one save stands: what this computer has, what the server has, and what to do about it.</summary>
-public sealed record SaveStatus(SaveItem Item, LocalCopy? Local, ServerCopy? Server, SaveAction Action);
-
-/// <summary>The result of looking at a game's saves. <see cref="Online"/> is false when the server could not be asked.</summary>
-public sealed record SaveCheck(bool Online, IReadOnlyList<SaveStatus> Items)
-{
-    /// <summary>The saves the player has to decide about before the game starts: a server copy that differs from this computer's.</summary>
-    public IReadOnlyList<SaveStatus> NeedingChoice => Items.Where(i => i.Action is SaveAction.Download or SaveAction.Conflict).ToList();
-}
-
 /// <summary>
 /// Keeps each game's save data in step with the RomM server: looks at both sides, downloads the server's copy when the
 /// player wants it, uploads this computer's copy after play, and never replaces a local save without keeping a backup.
@@ -47,10 +37,10 @@ public sealed class SaveSyncService
 
     public async Task<SaveCheck> InspectAsync(int romId, IReadOnlyList<SaveItem> items, CancellationToken ct)
     {
-        var client = _client();
+        RommApiClient? client = _client();
         List<RommSave>? saves = null;
         List<RommState>? states = null;
-        var online = false;
+        bool online = false;
         if (client is not null)
         {
             try
@@ -62,12 +52,12 @@ public sealed class SaveSyncService
             catch (RommApiException) { /* offline or no permission: judge by this computer alone */ }
         }
 
-        var result = new List<SaveStatus>();
-        foreach (var item in items)
+        List<SaveStatus> result = new();
+        foreach (SaveItem item in items)
         {
-            var local = Describe(item);
-            var server = online ? FindServer(item, saves, states) : null;
-            var action = online ? SaveDecision.Decide(local, server, GetRecord(romId, item)) : SaveAction.None;
+            LocalCopy? local = Describe(item);
+            ServerCopy? server = online ? FindServer(item, saves, states) : null;
+            SaveAction action = online ? SaveDecision.Decide(local, server, GetRecord(romId, item)) : SaveAction.None;
             result.Add(new SaveStatus(item, local, server, action));
         }
         return new SaveCheck(online, result);
@@ -77,7 +67,7 @@ public sealed class SaveSyncService
     {
         if (item.Kind == SaveKind.Save)
         {
-            var s = saves?.Where(x => string.Equals(x.Slot, item.Slot, StringComparison.OrdinalIgnoreCase) && item.IsFiledAs(x.Emulator))
+            RommSave? s = saves?.Where(x => string.Equals(x.Slot, item.Slot, StringComparison.OrdinalIgnoreCase) && item.IsFiledAs(x.Emulator))
                            .OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
             return s is null ? null : new ServerCopy(s.Id, s.Stamp, s.ContentHash, s.UpdatedAt, s.FileSizeBytes, s.OriginDeviceId, s.Emulator);
         }
@@ -85,12 +75,12 @@ public sealed class SaveSyncService
         {
             // RomM's player and this app each file a state under its own dated name, so what is the resume point is the newest state of this
             // game that this core made (whoever saved it), whatever it is called.
-            var newest = states?.Where(x => x.Emulator is not null && item.IsFiledAs(x.Emulator)).OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
+            RommState? newest = states?.Where(x => x.Emulator is not null && item.IsFiledAs(x.Emulator)).OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
             return newest is null ? null : new ServerCopy(newest.Id, newest.Stamp, null, newest.UpdatedAt, newest.FileSizeBytes, null, newest.Emulator, newest.FileName);
         }
         // A resume point belongs to the emulator (and RetroArch core) that made it: another one cannot load it, so a state
         // with the same file name from a different emulator is not this item's copy.
-        var st = states?.Where(x => string.Equals(x.FileName, item.ServerFileName, StringComparison.OrdinalIgnoreCase) && item.IsFiledAs(x.Emulator))
+        RommState? st = states?.Where(x => string.Equals(x.FileName, item.ServerFileName, StringComparison.OrdinalIgnoreCase) && item.IsFiledAs(x.Emulator))
                         .OrderByDescending(x => x.UpdatedAt).FirstOrDefault();
         return st is null ? null : new ServerCopy(st.Id, st.Stamp, null, st.UpdatedAt, st.FileSizeBytes, null, st.Emulator, st.FileName);
     }
@@ -101,30 +91,36 @@ public sealed class SaveSyncService
         if (!item.Exists) return null;
         if (!item.IsFolder)
         {
-            var info = new FileInfo(item.LocalPath);
+            FileInfo info = new(item.LocalPath);
             return new LocalCopy(HashFile(item.LocalPath), info.LastWriteTimeUtc, info.Length);
         }
-        var files = Directory.EnumerateFiles(item.LocalPath, "*", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal).ToList();
-        using var md5 = MD5.Create();
-        foreach (var f in files)
+        List<string> files = Directory.EnumerateFiles(item.LocalPath, "*", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal).ToList();
+        using (MD5 md5 = MD5.Create())
         {
-            var rel = Path.GetRelativePath(item.LocalPath, f).Replace('\\', '/');
-            var nameBytes = System.Text.Encoding.UTF8.GetBytes(rel + "\n");
-            md5.TransformBlock(nameBytes, 0, nameBytes.Length, null, 0);
-            var content = File.ReadAllBytes(f);
-            md5.TransformBlock(content, 0, content.Length, null, 0);
+            foreach (string f in files)
+            {
+                string rel = Path.GetRelativePath(item.LocalPath, f).Replace('\\', '/');
+                byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(rel + "\n");
+                md5.TransformBlock(nameBytes, 0, nameBytes.Length, null, 0);
+                byte[] content = File.ReadAllBytes(f);
+                md5.TransformBlock(content, 0, content.Length, null, 0);
+            }
+            md5.TransformFinalBlock([], 0, 0);
+            string hash = Convert.ToHexString(md5.Hash!).ToLowerInvariant();
+            DateTime newest = files.Count == 0 ? DateTime.UtcNow : files.Max(f => File.GetLastWriteTimeUtc(f));
+            return new LocalCopy(hash, newest, files.Sum(f => new FileInfo(f).Length));
         }
-        md5.TransformFinalBlock([], 0, 0);
-        var hash = Convert.ToHexString(md5.Hash!).ToLowerInvariant();
-        var newest = files.Count == 0 ? DateTime.UtcNow : files.Max(f => File.GetLastWriteTimeUtc(f));
-        return new LocalCopy(hash, newest, files.Sum(f => new FileInfo(f).Length));
     }
 
     public static string HashFile(string path)
     {
-        using var md5 = MD5.Create();
-        using var s = File.OpenRead(path);
-        return Convert.ToHexString(md5.ComputeHash(s)).ToLowerInvariant();
+        using (MD5 md5 = MD5.Create())
+        {
+            using (FileStream s = File.OpenRead(path))
+            {
+                return Convert.ToHexString(md5.ComputeHash(s)).ToLowerInvariant();
+            }
+        }
     }
 
     // ------------------------------------------------------------------ changing things
@@ -132,11 +128,11 @@ public sealed class SaveSyncService
     /// <summary>Takes the server's copy: keeps a backup of what was here, then replaces it.</summary>
     public async Task DownloadAsync(int romId, SaveStatus status, CancellationToken ct)
     {
-        var client = _client() ?? throw new InvalidOperationException("Not connected to your server.");
-        var item = status.Item;
-        var server = status.Server ?? throw new InvalidOperationException("The server has no copy of this save.");
+        RommApiClient client = _client() ?? throw new InvalidOperationException("Not connected to your server.");
+        SaveItem item = status.Item;
+        ServerCopy server = status.Server ?? throw new InvalidOperationException("The server has no copy of this save.");
 
-        var tmp = Path.Combine(_paths.Downloads, "save-" + Guid.NewGuid().ToString("N"));
+        string tmp = Path.Combine(_paths.Downloads, "save-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_paths.Downloads);
         try
         {
@@ -149,7 +145,7 @@ public sealed class SaveSyncService
         }
         finally { try { File.Delete(tmp); } catch (IOException) { } }
 
-        var local = Describe(item);
+        LocalCopy? local = Describe(item);
         SetRecord(romId, item, new SyncRecord { LocalHash = local?.Hash ?? "", ServerStamp = server.Stamp, ServerId = server.Id, SyncedAt = DateTimeOffset.UtcNow });
         if (item.Kind == SaveKind.Save && _deviceId() is { } dev) await client.ConfirmSaveDownloadedAsync(server.Id, dev, local?.Hash, ct);
     }
@@ -160,12 +156,12 @@ public sealed class SaveSyncService
     /// </summary>
     public async Task<bool> UploadAsync(int romId, SaveStatus status, CancellationToken ct)
     {
-        var client = _client() ?? throw new InvalidOperationException("Not connected to your server.");
-        var item = status.Item;
+        RommApiClient client = _client() ?? throw new InvalidOperationException("Not connected to your server.");
+        SaveItem item = status.Item;
         if (!item.Exists) return false;
-        var local = Describe(item)!;
+        LocalCopy local = Describe(item)!;
 
-        var tmp = item.IsFolder ? Path.Combine(_paths.Downloads, "save-" + Guid.NewGuid().ToString("N") + ".zip") : item.LocalPath;
+        string tmp = item.IsFolder ? Path.Combine(_paths.Downloads, "save-" + Guid.NewGuid().ToString("N") + ".zip") : item.LocalPath;
         try
         {
             if (item.IsFolder)
@@ -173,10 +169,10 @@ public sealed class SaveSyncService
                 Directory.CreateDirectory(_paths.Downloads);
                 ZipFile.CreateFromDirectory(item.LocalPath, tmp);
             }
-            var device = _deviceId();
+            string? device = _deviceId();
             if (item.Kind == SaveKind.Save)
             {
-                var saved = status.Server is { } s && !NeedsRelabel(item, s)
+                RommSave saved = status.Server is { } s && !NeedsRelabel(item, s)
                     ? await client.UpdateSaveAsync(s.Id, device ?? "", local.Hash, tmp, item.ServerFileName, ct)
                     : await client.UploadSaveAsync(romId, item.Slot, item.Emulator, device, local.Hash, tmp, item.ServerFileName, overwrite: true, ct);
                 SetRecord(romId, item, new SyncRecord { LocalHash = local.Hash, ServerStamp = saved.Stamp, ServerId = saved.Id, SyncedAt = DateTimeOffset.UtcNow });
@@ -186,12 +182,12 @@ public sealed class SaveSyncService
                 // A state named the way RomM names them. The one this app filed last time is updated in place and renamed to the new time, so
                 // the server keeps one resume point per game from here; a state somebody else saved (the web player) is never written over:
                 // this one goes up as a new state beside it.
-                var name = item.ServerFileName;
-                var ours = status.Server is { } known && GetRecord(romId, item) is { ServerId: > 0 } last && last.ServerId == known.Id;
+                string name = item.ServerFileName;
+                bool ours = status.Server is { } known && GetRecord(romId, item) is { ServerId: > 0 } last && last.ServerId == known.Id;
                 RommState saved;
                 if (ours)
                 {
-                    var s = status.Server!;
+                    ServerCopy s = status.Server!;
                     saved = NeedsRelabel(item, s)
                         ? await client.UploadStateAsync(romId, item.Emulator, tmp, s.FileName ?? name, ct)   // the same file name again, under the new emulator name: the server moves it
                         : await client.UpdateStateAsync(s.Id, tmp, name, ct);
@@ -202,7 +198,7 @@ public sealed class SaveSyncService
             }
             else
             {
-                var saved = status.Server is { } s && !NeedsRelabel(item, s)
+                RommState saved = status.Server is { } s && !NeedsRelabel(item, s)
                     ? await client.UpdateStateAsync(s.Id, tmp, item.ServerFileName, ct)
                     : await client.UploadStateAsync(romId, item.Emulator, tmp, item.ServerFileName, ct);
                 SetRecord(romId, item, new SyncRecord { LocalHash = local.Hash, ServerStamp = saved.Stamp, ServerId = saved.Id, SyncedAt = DateTimeOffset.UtcNow });
@@ -259,11 +255,11 @@ public sealed class SaveSyncService
     /// </summary>
     public async Task<int> PushChangesAsync(int romId, IReadOnlyList<SaveItem> items, CancellationToken ct)
     {
-        var check = await InspectAsync(romId, items, ct);
+        SaveCheck check = await InspectAsync(romId, items, ct);
         if (!check.Online) { AddPending(romId, items); return 0; }
-        var sent = 0;
-        var failed = false;
-        foreach (var s in check.Items)
+        int sent = 0;
+        bool failed = false;
+        foreach (SaveStatus s in check.Items)
         {
             // Conflict here means the server changed too while this game was open; leave it for the next start to ask about.
             if (s.Action != SaveAction.Upload) continue;
@@ -279,8 +275,8 @@ public sealed class SaveSyncService
     {
         List<PendingGame> pending;
         lock (_gate) pending = LoadPending();
-        var sent = 0;
-        foreach (var p in pending)
+        int sent = 0;
+        foreach (PendingGame p in pending)
         {
             ct.ThrowIfCancellationRequested();
             sent += await PushChangesAsync(p.RomId, p.Items, ct);
@@ -290,6 +286,7 @@ public sealed class SaveSyncService
 
     public int PendingCount { get { lock (_gate) return LoadPending().Count; } }
 
+    /// <summary>A game whose saves could not be sent to the server yet, kept to try again.</summary>
     internal sealed record PendingGame(int RomId, List<SaveItem> Items);
 
     private string PendingFile => Path.Combine(_paths.Root, "saves-pending.json");
@@ -315,7 +312,7 @@ public sealed class SaveSyncService
     {
         lock (_gate)
         {
-            var list = LoadPending();
+            List<PendingGame> list = LoadPending();
             list.RemoveAll(p => p.RomId == romId);
             list.Add(new PendingGame(romId, items.ToList()));
             SavePending(list);
@@ -326,7 +323,7 @@ public sealed class SaveSyncService
     {
         lock (_gate)
         {
-            var list = LoadPending();
+            List<PendingGame> list = LoadPending();
             if (list.RemoveAll(p => p.RomId == romId) > 0) SavePending(list);
         }
     }
@@ -335,14 +332,14 @@ public sealed class SaveSyncService
     private void BackupLocal(int romId, SaveItem item)
     {
         if (!item.Exists) return;
-        var dir = Path.Combine(BackupRoot, romId.ToString(), DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
+        string dir = Path.Combine(BackupRoot, romId.ToString(), DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
         Directory.CreateDirectory(dir);
-        var name = (item.Kind == SaveKind.State ? "state-" : "save-") + item.Slot + "-" + Path.GetFileName(item.LocalPath.TrimEnd('\\', '/'));
-        var dest = Path.Combine(dir, AppPaths.Safe(name));
+        string name = (item.Kind == SaveKind.State ? "state-" : "save-") + item.Slot + "-" + Path.GetFileName(item.LocalPath.TrimEnd('\\', '/'));
+        string dest = Path.Combine(dir, AppPaths.Safe(name));
         if (item.IsFolder) CopyDirectory(item.LocalPath, dest); else File.Copy(item.LocalPath, dest, overwrite: true);
 
-        var romDir = Path.Combine(BackupRoot, romId.ToString());
-        foreach (var old in Directory.GetDirectories(romDir).OrderByDescending(d => d, StringComparer.Ordinal).Skip(KeepBackups))
+        string romDir = Path.Combine(BackupRoot, romId.ToString());
+        foreach (string? old in Directory.GetDirectories(romDir).OrderByDescending(d => d, StringComparer.Ordinal).Skip(KeepBackups))
             try { Directory.Delete(old, true); } catch (IOException) { }
     }
 
@@ -360,7 +357,7 @@ public sealed class SaveSyncService
             File.Move(downloaded, item.LocalPath, overwrite: true);
             return;
         }
-        var staging = downloaded + ".x";
+        string staging = downloaded + ".x";
         try
         {
             ZipFile.ExtractToDirectory(downloaded, staging, overwriteFiles: true);
@@ -374,9 +371,9 @@ public sealed class SaveSyncService
     private static void CopyDirectory(string src, string dst)
     {
         Directory.CreateDirectory(dst);
-        foreach (var f in Directory.GetFiles(src, "*", SearchOption.AllDirectories))
+        foreach (string f in Directory.GetFiles(src, "*", SearchOption.AllDirectories))
         {
-            var target = Path.Combine(dst, Path.GetRelativePath(src, f));
+            string target = Path.Combine(dst, Path.GetRelativePath(src, f));
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Copy(f, target, overwrite: true);
         }
@@ -388,7 +385,7 @@ public sealed class SaveSyncService
 
     public SyncRecord? GetRecord(int romId, SaveItem item)
     {
-        lock (_gate) return _records.TryGetValue(Key(romId, item), out var r) ? r : null;
+        lock (_gate) return _records.TryGetValue(Key(romId, item), out SyncRecord? r) ? r : null;
     }
 
     private void SetRecord(int romId, SaveItem item, SyncRecord record)
@@ -399,7 +396,7 @@ public sealed class SaveSyncService
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(_manifestFile)!);
-                var tmp = _manifestFile + ".tmp";
+                string tmp = _manifestFile + ".tmp";
                 File.WriteAllText(tmp, CoreJson.SerializeIndented(_records));
                 File.Move(tmp, _manifestFile, overwrite: true);
             }

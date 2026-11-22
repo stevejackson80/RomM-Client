@@ -2,6 +2,7 @@ using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for emulator failure.</summary>
 public sealed class EmulatorFailureTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-fail-" + Guid.NewGuid().ToString("N"));
@@ -22,7 +23,7 @@ public sealed class EmulatorFailureTests : IDisposable
     [Fact]
     public void Missing_mame_files_are_named_and_the_version_mismatch_is_explained()
     {
-        var finding = EmulatorFailure.Interpret("", MameLog);
+        FailureFinding finding = EmulatorFailure.Interpret("", MameLog);
         Assert.NotNull(finding.Reason);
         Assert.Contains("missing 3 files", finding.Reason);
         Assert.Contains("tes3verb.2l, tes3verb.2j, tes1verb.2k", finding.Reason);
@@ -37,7 +38,7 @@ public sealed class EmulatorFailureTests : IDisposable
     [InlineData("[ERROR] Sega CD BIOS required")]
     public void A_core_that_found_no_bios_says_to_add_the_firmware_to_romm(string line)
     {
-        var finding = EmulatorFailure.Interpret("", "[INFO] start\n" + line);
+        FailureFinding finding = EmulatorFailure.Interpret("", "[INFO] start\n" + line);
         Assert.Contains("Add it as firmware on this platform in your RomM server", finding.Reason);
         Assert.Equal(line, finding.Output);   // what the core said is still shown
     }
@@ -52,8 +53,8 @@ public sealed class EmulatorFailureTests : IDisposable
     [Fact]
     public void A_long_list_of_missing_files_is_cut_short()
     {
-        var log = string.Join("\n", Enumerable.Range(1, 9).Select(i => $"[libretro ERROR] [MAME 2003+] rom{i}.bin  NOT FOUND"));
-        var reason = EmulatorFailure.MissingRomReason(log)!;
+        string log = string.Join("\n", Enumerable.Range(1, 9).Select(i => $"[libretro ERROR] [MAME 2003+] rom{i}.bin  NOT FOUND"));
+        string reason = EmulatorFailure.MissingRomReason(log)!;
         Assert.Contains("missing 9 files", reason);
         Assert.Contains("rom6.bin and 3 more", reason);
         Assert.DoesNotContain("rom7.bin", reason);
@@ -71,7 +72,7 @@ public sealed class EmulatorFailureTests : IDisposable
             [WARN] [SDL] Couldn't open haptic device of the joypad #2
             [INFO] all fine
             """;
-        var finding = EmulatorFailure.Interpret("", log);
+        FailureFinding finding = EmulatorFailure.Interpret("", log);
         Assert.Null(finding.Reason);
         Assert.Equal("[libretro ERROR] Failed to load content: the disc image is damaged.", finding.Output);
     }
@@ -79,20 +80,20 @@ public sealed class EmulatorFailureTests : IDisposable
     [Fact]
     public void What_the_emulator_printed_itself_is_kept_instead_of_the_log()
     {
-        var finding = EmulatorFailure.Interpret("Could not open game.iso", "[libretro ERROR] something else failed");
+        FailureFinding finding = EmulatorFailure.Interpret("Could not open game.iso", "[libretro ERROR] something else failed");
         Assert.Equal("Could not open game.iso", finding.Output);
     }
 
     [Fact]
     public void Investigate_reads_only_logs_written_since_the_game_started()
     {
-        var old = Path.Combine(_root, "old.log");
+        string old = Path.Combine(_root, "old.log");
         File.WriteAllText(old, "[libretro ERROR] [MAME 2003+] stale.bin  NOT FOUND");
         File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddHours(-2));
-        var fresh = Path.Combine(_root, "retroarch-last.log");
+        string fresh = Path.Combine(_root, "retroarch-last.log");
         File.WriteAllText(fresh, "[libretro ERROR] [MAME 2003+] fresh.bin  NOT FOUND");
 
-        var finding = EmulatorFailure.Investigate(_root, DateTime.UtcNow.AddMinutes(-1), "");
+        FailureFinding finding = EmulatorFailure.Investigate(_root, DateTime.UtcNow.AddMinutes(-1), "");
         Assert.Contains("fresh.bin", finding.Reason);
         Assert.DoesNotContain("stale.bin", finding.Reason);
     }
@@ -101,20 +102,20 @@ public sealed class EmulatorFailureTests : IDisposable
     public void Another_emulators_own_log_is_used_too()
     {
         File.WriteAllText(Path.Combine(_root, "dolphin.log"), "00:01 I[Core]: starting\n00:01 E[Boot]: Could not read the disc image\n");
-        var finding = EmulatorFailure.Investigate(_root, DateTime.UtcNow.AddMinutes(-1), "");
+        FailureFinding finding = EmulatorFailure.Investigate(_root, DateTime.UtcNow.AddMinutes(-1), "");
         Assert.Contains("Could not read the disc image", finding.Output);
     }
 
     [Fact]
     public void The_message_gives_the_reason_instead_of_the_list_of_likely_causes()
     {
-        var message = EmulatorExit.Describe("RetroArch", 1, TimeSpan.FromSeconds(1), false, "", "The game's ROM set is missing 2 files.")!;
+        string message = EmulatorExit.Describe("RetroArch", 1, TimeSpan.FromSeconds(1), false, "", "The game's ROM set is missing 2 files.")!;
         Assert.Contains("RetroArch stopped with an error straight after starting (exit code 1).", message);
         Assert.Contains("The game's ROM set is missing 2 files.", message);
         Assert.DoesNotContain("It did not say why", message);
         Assert.DoesNotContain("Common causes", message);
 
-        var plain = EmulatorExit.Describe("RetroArch", 1, TimeSpan.FromSeconds(1), false, "")!;
+        string plain = EmulatorExit.Describe("RetroArch", 1, TimeSpan.FromSeconds(1), false, "")!;
         Assert.Contains("It did not say why", plain);
         Assert.Contains("Common causes", plain);
     }
@@ -122,8 +123,8 @@ public sealed class EmulatorFailureTests : IDisposable
     [Fact]
     public void Retroarch_is_asked_for_a_small_log_of_its_own()
     {
-        var install = Path.Combine(_root, "ra");
-        var ctx = new LaunchContext
+        string install = Path.Combine(_root, "ra");
+        LaunchContext ctx = new()
         {
             RomPath = Path.Combine(_root, "game.zip"), InstallDir = install, ExePath = Path.Combine(install, "retroarch.exe"),
             CorePath = Path.Combine(install, "cores", "mame2003_plus_libretro.dll"), PlatformSlug = "arcade", BiosFiles = [],
@@ -132,7 +133,7 @@ public sealed class EmulatorFailureTests : IDisposable
         EmulatorCatalog.RetroArch.Configure!(ctx);
         Assert.Contains("--verbose --log-file", EmulatorCatalog.RetroArch.BuildArguments(ctx));
         Assert.Contains("retroarch-last.log", EmulatorCatalog.RetroArch.BuildArguments(ctx));
-        var cfg = File.ReadAllText(Path.Combine(install, "retroarch.cfg"));
+        string cfg = File.ReadAllText(Path.Combine(install, "retroarch.cfg"));
         Assert.Contains("frontend_log_level = \"2\"", cfg);
         Assert.Contains("libretro_log_level = \"2\"", cfg);
     }

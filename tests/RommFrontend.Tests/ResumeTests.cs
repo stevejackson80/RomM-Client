@@ -4,6 +4,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for resume.</summary>
 public sealed class ResumeTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-resume-" + Guid.NewGuid().ToString("N"));
@@ -22,7 +23,7 @@ public sealed class ResumeTests : IDisposable
     [InlineData("pcsx2")]
     public void Emulators_the_app_can_really_drive_have_resume_available_and_on_by_default(string emulator)
     {
-        var status = Resolve(new AppSettings(), emulator, "psx");
+        ResumeStatus status = Resolve(new AppSettings(), emulator, "psx");
         Assert.True(status.Available);
         Assert.True(status.Enabled);
         Assert.Equal(ResumeSource.Default, status.Source);
@@ -39,11 +40,11 @@ public sealed class ResumeTests : IDisposable
     [InlineData("rpcs3", "ps3", "RPCS3")]
     public void Emulators_the_app_cannot_drive_never_offer_resume_and_say_why(string emulator, string platform, string name)
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetResumeForPlatform(platform, ResumeChoice.On);   // even if someone asked for it
         settings.SetResumeForGame(1, ResumeChoice.On);
 
-        var status = Resolve(settings, emulator, platform);
+        ResumeStatus status = Resolve(settings, emulator, platform);
         Assert.False(status.Available);
         Assert.False(status.Enabled);                                 // never on
         Assert.Equal(ResumeSource.Unavailable, status.Source);
@@ -56,9 +57,9 @@ public sealed class ResumeTests : IDisposable
     [InlineData(true)]
     public void Azahar_never_offers_resume_because_its_developers_say_states_are_not_for_long_term_use(bool linux)
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetResumeForPlatform("3ds", ResumeChoice.On);
-        var status = Resolve(settings, "azahar", "3ds", host: linux ? EmulatorHost.Linux : EmulatorHost.Windows);
+        ResumeStatus status = Resolve(settings, "azahar", "3ds", host: linux ? EmulatorHost.Linux : EmulatorHost.Windows);
         Assert.False(status.Available);
         Assert.False(status.Enabled);
         Assert.Contains("short-term", status.Note);
@@ -68,7 +69,7 @@ public sealed class ResumeTests : IDisposable
     [Fact]
     public void A_system_with_no_emulator_is_unavailable()
     {
-        var status = ResumePolicy.Resolve(new AppSettings(), null, EmulatorHost.Windows, "atari2600", 1);
+        ResumeStatus status = ResumePolicy.Resolve(new AppSettings(), null, EmulatorHost.Windows, "atari2600", 1);
         Assert.False(status.Available);
         Assert.False(status.Enabled);
     }
@@ -76,10 +77,10 @@ public sealed class ResumeTests : IDisposable
     [Fact]
     public void Every_emulator_either_explains_what_it_does_or_why_it_cannot()
     {
-        foreach (var e in EmulatorCatalog.All)
-            foreach (var host in new[] { EmulatorHost.Windows, EmulatorHost.Linux })
+        foreach (EmulatorDefinition e in EmulatorCatalog.All)
+            foreach (EmulatorHost? host in new[] { EmulatorHost.Windows, EmulatorHost.Linux })
             {
-                var support = e.ResumeOn(host);
+                ResumeSupport support = e.ResumeOn(host);
                 Assert.False(string.IsNullOrWhiteSpace(support.Note), $"{e.Id} on {host.Name} has no explanation");
             }
     }
@@ -89,16 +90,16 @@ public sealed class ResumeTests : IDisposable
     [Fact]
     public void A_games_own_choice_beats_its_platforms_which_beats_the_default()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         Assert.True(Resolve(settings, "duckstation", "psx", 7).Enabled);                         // default: on
 
         settings.SetResumeForPlatform("psx", ResumeChoice.Off);
-        var platform = Resolve(settings, "duckstation", "psx", 7);
+        ResumeStatus platform = Resolve(settings, "duckstation", "psx", 7);
         Assert.False(platform.Enabled);
         Assert.Equal(ResumeSource.Platform, platform.Source);
 
         settings.SetResumeForGame(7, ResumeChoice.On);                                           // this game overrides its platform
-        var game = Resolve(settings, "duckstation", "psx", 7);
+        ResumeStatus game = Resolve(settings, "duckstation", "psx", 7);
         Assert.True(game.Enabled);
         Assert.Equal(ResumeSource.Game, game.Source);
 
@@ -112,7 +113,7 @@ public sealed class ResumeTests : IDisposable
     [Fact]
     public void Platform_choices_are_shared_between_the_names_a_server_may_use_for_a_platform()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetResumeForPlatform("playstation-3", ResumeChoice.Off);
         Assert.Equal(ResumeChoice.Off, settings.ResumeForPlatform("ps3"));
         settings.SetResumeForPlatform("PS3", ResumeChoice.Default);
@@ -123,7 +124,7 @@ public sealed class ResumeTests : IDisposable
     [Fact]
     public void Damaged_stored_values_fall_back_to_the_default_and_the_choices_survive_saving()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.ResumeByGame["5"] = "maybe";
         settings.ResumeByGame["6"] = "99";
         settings.ResumeByPlatform["psx"] = "";
@@ -131,12 +132,12 @@ public sealed class ResumeTests : IDisposable
         Assert.Equal(ResumeChoice.Default, settings.ResumeForGame(6));
         Assert.Equal(ResumeChoice.Default, settings.ResumeForPlatform("psx"));
 
-        var store = new SettingsStore(Path.Combine(_root, "settings.json"));
-        var saved = new AppSettings();
+        SettingsStore store = new(Path.Combine(_root, "settings.json"));
+        AppSettings saved = new();
         saved.SetResumeForGame(7, ResumeChoice.Off);
         saved.SetResumeForPlatform("snes", ResumeChoice.On);
         store.Save(saved);
-        var loaded = store.Load();
+        AppSettings loaded = store.Load();
         Assert.Equal(ResumeChoice.Off, loaded.ResumeForGame(7));
         Assert.Equal(ResumeChoice.On, loaded.ResumeForPlatform("snes"));
     }
@@ -145,7 +146,7 @@ public sealed class ResumeTests : IDisposable
 
     private LaunchContext Context(string id, bool resume, string? rom = null, int romId = 3)
     {
-        var install = Path.Combine(_root, "emulators", id);
+        string install = Path.Combine(_root, "emulators", id);
         Directory.CreateDirectory(install);
         return new LaunchContext
         {
@@ -159,7 +160,7 @@ public sealed class ResumeTests : IDisposable
     [InlineData(false, "false")]
     public void Duckstation_saves_a_state_on_exit_only_when_resume_is_on(bool resume, string expected)
     {
-        var ctx = Context("duckstation", resume);
+        LaunchContext ctx = Context("duckstation", resume);
         EmulatorCatalog.ById("duckstation")!.Configure!(ctx);
         Assert.Equal(expected, new IniFile(Path.Combine(ctx.InstallDir, "settings.ini")).Get("Main", "SaveStateOnExit"));
     }
@@ -169,10 +170,10 @@ public sealed class ResumeTests : IDisposable
     [InlineData(false)]
     public void Duckstation_and_pcsx2_load_the_saved_state_at_start_only_when_resume_is_on(bool resume)
     {
-        var duck = EmulatorCatalog.ById("duckstation")!;
-        var pcsx2 = EmulatorCatalog.ById("pcsx2")!;
-        var d = Context("duckstation", resume);
-        var p = Context("pcsx2", resume);
+        EmulatorDefinition duck = EmulatorCatalog.ById("duckstation")!;
+        EmulatorDefinition pcsx2 = EmulatorCatalog.ById("pcsx2")!;
+        LaunchContext d = Context("duckstation", resume);
+        LaunchContext p = Context("pcsx2", resume);
         Directory.CreateDirectory(Path.GetDirectoryName(EmulatorSaves.DuckStationResume(d))!);
         File.WriteAllText(EmulatorSaves.DuckStationResume(d), "state");
         Directory.CreateDirectory(Path.GetDirectoryName(EmulatorSaves.Pcsx2Resume(p))!);
@@ -187,7 +188,7 @@ public sealed class ResumeTests : IDisposable
     [InlineData(false, "false")]
     public void Pcsx2_saves_a_state_on_shutdown_only_when_resume_is_on(bool resume, string expected)
     {
-        var ctx = Context("pcsx2", resume);
+        LaunchContext ctx = Context("pcsx2", resume);
         Directory.CreateDirectory(Path.Combine(ctx.InstallDir, "inis"));
         File.WriteAllText(Pcsx2Setup.IniPath(ctx.InstallDir), "[UI]\nSettingsVersion = 1\n");
         Pcsx2Setup.Patch(ctx);
@@ -199,9 +200,9 @@ public sealed class ResumeTests : IDisposable
     [InlineData(false, "false")]
     public void Retroarch_saves_and_loads_a_state_automatically_only_when_resume_is_on(bool resume, string expected)
     {
-        var ctx = Context("retroarch", resume);
+        LaunchContext ctx = Context("retroarch", resume);
         EmulatorCatalog.RetroArch.Configure!(ctx);
-        var lines = File.ReadAllLines(Path.Combine(ctx.InstallDir, "retroarch.cfg"));
+        string[] lines = File.ReadAllLines(Path.Combine(ctx.InstallDir, "retroarch.cfg"));
         Assert.Contains($"savestate_auto_save = \"{expected}\"", lines);
         Assert.Contains($"savestate_auto_load = \"{expected}\"", lines);
     }
@@ -209,22 +210,22 @@ public sealed class ResumeTests : IDisposable
     [Fact]
     public void With_resume_off_the_saved_state_is_neither_downloaded_nor_sent_but_the_games_own_save_still_is()
     {
-        var paths = new AppPaths(_root);
+        AppPaths paths = new(_root);
         paths.EnsureCreated();
-        var settings = new AppSettings();
-        var manager = new EmulatorManager(paths, settings, EmulatorHost.Windows);
-        var duck = EmulatorCatalog.ById("duckstation")!;
+        AppSettings settings = new();
+        EmulatorManager manager = new(paths, settings, EmulatorHost.Windows);
+        EmulatorDefinition duck = EmulatorCatalog.ById("duckstation")!;
         Directory.CreateDirectory(manager.InstallDir(duck));
         File.WriteAllText(Path.Combine(manager.InstallDir(duck), duck.ExeName), "x");          // "installed"
-        var req = manager.GetRequirement("psx")!;
+        EmulatorRequirement req = manager.GetRequirement("psx")!;
         Assert.True(req.Installed);
 
-        var on = manager.SaveItemsFor(req, Path.Combine(_root, "Game.cue"), 9);
+        IReadOnlyList<SaveItem> on = manager.SaveItemsFor(req, Path.Combine(_root, "Game.cue"), 9);
         Assert.Contains(on, i => i.Kind == SaveKind.Save);
         Assert.Contains(on, i => i.Kind == SaveKind.State);
 
         settings.SetResumeForPlatform("psx", ResumeChoice.Off);
-        var off = manager.SaveItemsFor(req, Path.Combine(_root, "Game.cue"), 9);
+        IReadOnlyList<SaveItem> off = manager.SaveItemsFor(req, Path.Combine(_root, "Game.cue"), 9);
         Assert.Contains(off, i => i.Kind == SaveKind.Save);                                      // memory cards: always
         Assert.DoesNotContain(off, i => i.Kind == SaveKind.State);
 

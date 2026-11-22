@@ -15,8 +15,8 @@ public static class AsciiLaunchPath
     /// <summary>"Pokémon Emerald Version.gba" becomes "Pokemon Emerald Version.gba"; anything left over becomes "_".</summary>
     public static string AsciiName(string name)
     {
-        var sb = new StringBuilder(name.Length);
-        foreach (var c in name.Normalize(NormalizationForm.FormD))
+        StringBuilder sb = new(name.Length);
+        foreach (char c in name.Normalize(NormalizationForm.FormD))
         {
             if (c < 128) sb.Append(c);
             else if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append('_');
@@ -33,11 +33,11 @@ public static class AsciiLaunchPath
         if (!OperatingSystem.IsWindows()) return path;   // only the Windows build of RetroArch chokes on non-ASCII paths
         if (IsAscii(path)) return path;
 
-        var dir = Path.GetDirectoryName(path) ?? "";
+        string dir = Path.GetDirectoryName(path) ?? "";
         if (IsAscii(dir) && File.Exists(path))
         {
             // Same folder, so a .cue still finds its .bin files next to it.
-            var alias = Path.Combine(dir, AsciiName(Path.GetFileName(path)));
+            string alias = Path.Combine(dir, AsciiName(Path.GetFileName(path)));
             if (File.Exists(alias) && new FileInfo(alias).Length == new FileInfo(path).Length) return alias;
             if (File.Exists(alias)) File.Delete(alias);
             if (CreateHardLink(alias, path, IntPtr.Zero)) return alias;     // free: no second copy on disk
@@ -45,7 +45,7 @@ public static class AsciiLaunchPath
             catch (IOException) { /* fall through to the short name */ }
         }
 
-        var shortPath = ShortPath(path);
+        string? shortPath = ShortPath(path);
         if (shortPath is not null && IsAscii(shortPath)) return shortPath;
 
         throw new InvalidOperationException(
@@ -55,8 +55,8 @@ public static class AsciiLaunchPath
 
     private static string? ShortPath(string path)
     {
-        var sb = new StringBuilder(520);
-        var n = GetShortPathName(path, sb, sb.Capacity);
+        StringBuilder sb = new(520);
+        uint n = GetShortPathName(path, sb, sb.Capacity);
         return n > 0 && n < sb.Capacity ? sb.ToString() : null;
     }
 

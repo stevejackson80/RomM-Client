@@ -20,7 +20,7 @@ public sealed partial class Redactor
     public Redactor(string? serverUrl, IEnumerable<string?> secrets, IEnumerable<string?> names, string? profileFolder, string? osUser, string? machine)
     {
         // Longest first, so a whole address goes before the host inside it and a folder before the user name inside it.
-        var items = new List<(string, string)>();
+        List<(string, string)> items = new();
         if (!string.IsNullOrWhiteSpace(profileFolder))
         {
             items.Add((profileFolder.TrimEnd('\\', '/'), "~"));
@@ -28,18 +28,18 @@ public sealed partial class Redactor
         }
         if (!string.IsNullOrWhiteSpace(serverUrl))
         {
-            var trimmed = serverUrl.Trim().TrimEnd('/');
+            string trimmed = serverUrl.Trim().TrimEnd('/');
             items.Add((trimmed, "[server]"));
-            if (Uri.TryCreate(trimmed.Contains("://") ? trimmed : "http://" + trimmed, UriKind.Absolute, out var uri))
+            if (Uri.TryCreate(trimmed.Contains("://") ? trimmed : "http://" + trimmed, UriKind.Absolute, out Uri? uri))
             {
                 items.Add((uri.Authority, "[server]"));
                 items.Add((uri.Host, "[server]"));
             }
         }
-        foreach (var secret in secrets)
+        foreach (string? secret in secrets)
             if (secret is { Length: >= 4 }) items.Add((secret, "[secret]"));
 
-        foreach (var (find, replace) in items.Where(i => i.Item1.Length > 0).OrderByDescending(i => i.Item1.Length))
+        foreach ((string? find, string? replace) in items.Where(i => i.Item1.Length > 0).OrderByDescending(i => i.Item1.Length))
             _literals.Add((find, replace));
 
         _words = names.Append(osUser).Append(machine)
@@ -58,9 +58,9 @@ public sealed partial class Redactor
     public string? Clean(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
-        var result = text;
+        string result = text;
 
-        foreach (var (find, replace) in _literals)
+        foreach ((string? find, string? replace) in _literals)
             result = result.Replace(find, replace, StringComparison.OrdinalIgnoreCase);
 
         result = Credentials().Replace(result, "//[credentials]@");
@@ -68,9 +68,9 @@ public sealed partial class Redactor
         result = Email().Replace(result, "[email]");
         result = PrivateAddress().Replace(result, "[address]");
 
-        foreach (var name in _words)
+        foreach (string name in _words)
         {
-            var label = string.Equals(name, _machine, StringComparison.OrdinalIgnoreCase) ? "[computer]" : "[user]";
+            string label = string.Equals(name, _machine, StringComparison.OrdinalIgnoreCase) ? "[computer]" : "[user]";
             result = Regex.Replace(result, $@"(?<![\p{{L}}\p{{N}}_]){Regex.Escape(name)}(?![\p{{L}}\p{{N}}_])", label, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }
         return result;

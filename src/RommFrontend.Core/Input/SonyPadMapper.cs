@@ -29,10 +29,10 @@ public static class SonyPadMapper
         If(Btn(7), InputAction.Soundtrack); // R2
         If(Btn(9), InputAction.Menu);      // Options
 
-        var p = pov & 0xFFFF;
+        uint p = pov & 0xFFFF;
         if (p != Neutral)
         {
-            var deg = p / 100.0; // hundredths of a degree, clockwise from up
+            double deg = p / 100.0; // hundredths of a degree, clockwise from up
             If(deg >= 315 || deg <= 45, InputAction.Up);
             If(deg is >= 45 and <= 135, InputAction.Right);
             If(deg is >= 135 and <= 225, InputAction.Down);

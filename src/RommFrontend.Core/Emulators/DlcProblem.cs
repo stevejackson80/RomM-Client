@@ -1,0 +1,6 @@
+namespace RommFrontend.Core.Emulators;
+
+/// <summary>Something wrong with a piece of downloadable content that was not installed because of it.</summary>
+/// <param name="File">The file it came in (as the server names it).</param>
+/// <param name="Reason">What is wrong, as a phrase that follows the file name ("is for another game: ...").</param>
+public sealed record DlcProblem(string File, string Reason);

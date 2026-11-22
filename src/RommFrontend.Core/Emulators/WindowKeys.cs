@@ -27,9 +27,9 @@ public static class WindowKeys
             if (!IsForeground(process)) return false;
         }
 
-        var inputs = new List<Input>();
-        foreach (var k in keys) inputs.Add(Key(k, up: false));
-        foreach (var k in keys.Reverse()) inputs.Add(Key(k, up: true));
+        List<Input> inputs = new();
+        foreach (ushort k in keys) inputs.Add(Key(k, up: false));
+        foreach (ushort k in keys.Reverse()) inputs.Add(Key(k, up: true));
         return SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<Input>()) == inputs.Count;
     }
 
@@ -37,9 +37,9 @@ public static class WindowKeys
     public static bool IsForeground(Process process)
     {
         if (!OperatingSystem.IsWindows()) return false;
-        var hwnd = GetForegroundWindow();
+        nint hwnd = GetForegroundWindow();
         if (hwnd == IntPtr.Zero) return false;
-        GetWindowThreadProcessId(hwnd, out var pid);
+        GetWindowThreadProcessId(hwnd, out int pid);
         return pid == process.Id;
     }
 
@@ -51,10 +51,10 @@ public static class WindowKeys
         keybd_event(0x12, 0, 0, UIntPtr.Zero);
         try
         {
-            var fg = GetForegroundWindow();
-            var fgThread = fg == IntPtr.Zero ? 0 : GetWindowThreadProcessId(fg, out _);
-            var me = GetCurrentThreadId();
-            var attached = fgThread != 0 && fgThread != me && AttachThreadInput(me, fgThread, true);
+            nint fg = GetForegroundWindow();
+            uint fgThread = fg == IntPtr.Zero ? 0 : GetWindowThreadProcessId(fg, out _);
+            uint me = GetCurrentThreadId();
+            bool attached = fgThread != 0 && fgThread != me && AttachThreadInput(me, fgThread, true);
             try { BringWindowToTop(window); SetForegroundWindow(window); }
             finally { if (attached) AttachThreadInput(me, fgThread, false); }
         }
@@ -67,9 +67,11 @@ public static class WindowKeys
         Union = new InputUnion { Keyboard = new KeyboardInput { VirtualKey = vk, Flags = up ? 0x0002u : 0u } },
     };
 
+    /// <summary>One Windows SendInput record (a keyboard or mouse event).</summary>
     [StructLayout(LayoutKind.Sequential)]
     private struct Input { public uint Type; public InputUnion Union; }
 
+    /// <summary>The keyboard or mouse part of a Windows SendInput record, which share the same space.</summary>
     [StructLayout(LayoutKind.Explicit)]
     private struct InputUnion
     {
@@ -77,9 +79,11 @@ public static class WindowKeys
         [FieldOffset(0)] public MouseInput Mouse;   // makes the union the size Windows expects
     }
 
+    /// <summary>The keyboard event inside a Windows SendInput record.</summary>
     [StructLayout(LayoutKind.Sequential)]
     private struct KeyboardInput { public ushort VirtualKey, ScanCode; public uint Flags, Time; public UIntPtr ExtraInfo; }
 
+    /// <summary>The mouse event inside a Windows SendInput record (here only to make the union the size Windows expects).</summary>
     [StructLayout(LayoutKind.Sequential)]
     private struct MouseInput { public int X, Y; public uint MouseData, Flags, Time; public UIntPtr ExtraInfo; }
 

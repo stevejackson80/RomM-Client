@@ -13,7 +13,7 @@ public partial class MainWindow
     internal const int SettingsTab = 6;
     internal const int AboutTab = 7;
 
-    private string ServerHost => Uri.TryCreate(_svc.Settings.ServerUrl, UriKind.Absolute, out var u) ? u.Host : _svc.Settings.ServerUrl;
+    private string ServerHost => Uri.TryCreate(_svc.Settings.ServerUrl, UriKind.Absolute, out Uri? u) ? u.Host : _svc.Settings.ServerUrl;
 
     private ActionsPage NewLibraryPage() => new("Library", "Your RomM server and what has been synced from it.", () =>
     {
@@ -35,10 +35,10 @@ public partial class MainWindow
             new("download", "Check for emulator updates", () => "Newer emulators and cores", () => EmulatorUpdates.CheckAllAsync()),
             new("platforms", "Controller test", () => "Check a controller, report a problem", () => new ControllerTestFlow(_svc, this, Joysticks).RunAsync()),
         ];
-        var host = _svc.Emulators.Host;
-        var list = EmulatorCatalog.All.Where(e => e.IsAvailableOn(host)).Select(e =>
+        EmulatorHost host = _svc.Emulators.Host;
+        List<PageRow> list = EmulatorCatalog.All.Where(e => e.IsAvailableOn(host)).Select(e =>
         {
-            var emulator = e;
+            EmulatorDefinition emulator = e;
             return new PageRow("play", emulator.Name,
                 () => _svc.Emulators.IsInstalled(emulator)
                     ? "Installed" + (_svc.Emulators.InstalledVersion(emulator) is { Length: > 0 } version ? " \u00b7 " + version : "") + (emulator.IsRetroArch ? $" · {_svc.Emulators.InstalledTargets().Count(t => t.Emulator == emulator && t.Core is not null)} cores" : "")
@@ -70,7 +70,7 @@ public partial class MainWindow
 
     private ActionsPage NewAboutPage() => new("About", "Updates, feedback and leaving the app.", () =>
     {
-        var rows = new List<PageRow>
+        List<PageRow> rows = new()
         {
             new("download", "Check for updates", () => "Version " + Core.Updates.UpdateService.CurrentVersion, () => Updates.CheckAsync(askedByUser: true)),
         };
@@ -100,9 +100,9 @@ public partial class MainWindow
 
     private async Task ChooseButtonStyleAsync()
     {
-        var current = _svc.Settings.ButtonStyleChoice;
-        var entries = ButtonStyles.Select(s => new MenuEntry(s == current ? "check" : "play", s is null ? "Automatic" : StyleName(s))).ToList();
-        var pick = await ShowMenuAsync("Button style", entries,
+        InputSource? current = _svc.Settings.ButtonStyleChoice;
+        List<MenuEntry> entries = ButtonStyles.Select(s => new MenuEntry(s == current ? "check" : "play", s is null ? "Automatic" : StyleName(s))).ToList();
+        int pick = await ShowMenuAsync("Button style", entries,
             "How buttons are named and drawn on screen. Automatic follows the controller you used last (and the keyboard); choose one to always see that style.");
         if (pick < 0) return;
         _svc.Settings.ButtonStyle = ButtonStyles[pick]?.ToString() ?? "";

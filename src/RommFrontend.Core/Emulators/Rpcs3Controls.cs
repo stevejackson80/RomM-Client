@@ -55,9 +55,9 @@ public static class Rpcs3Controls
     /// </summary>
     public static string DeviceName(GamepadInfo pad)
     {
-        var name = pad.Name.Trim();
-        var hash = name.LastIndexOf(" #", StringComparison.Ordinal);
-        if (hash > 0 && int.TryParse(name.AsSpan(hash + 2), out var number) && number > 0)
+        string name = pad.Name.Trim();
+        int hash = name.LastIndexOf(" #", StringComparison.Ordinal);
+        if (hash > 0 && int.TryParse(name.AsSpan(hash + 2), out int number) && number > 0)
             return name[..hash] + " " + number;
         return name + " 1";
     }
@@ -67,14 +67,14 @@ public static class Rpcs3Controls
     /// <summary>The profile file: player 1 on the connected pad, nobody else, with any control the player set up for this pad changed.</summary>
     public static string ProfileText(GamepadInfo pad, IReadOnlyDictionary<string, Controllers.PadControl>? controls = null)
     {
-        var text = new StringBuilder();
+        StringBuilder text = new();
         text.AppendLine("Player 1 Input:");
         text.AppendLine("  Handler: SDL");
         text.AppendLine("  Device: " + Quote(DeviceName(pad)));
         text.AppendLine("  Config:");
-        foreach (var (control, button) in Buttons)
-            text.AppendLine($"    {control}: {(controls is not null && SlotOf.TryGetValue(control, out var slot) && controls.TryGetValue(slot, out var chosen) ? chosen.Rpcs3() : button)}");
-        foreach (var (setting, value) in Tuning) text.AppendLine($"    {setting}: {value}");
+        foreach ((string? control, string? button) in Buttons)
+            text.AppendLine($"    {control}: {(controls is not null && SlotOf.TryGetValue(control, out string? slot) && controls.TryGetValue(slot, out PadControl chosen) ? chosen.Rpcs3() : button)}");
+        foreach ((string? setting, string? value) in Tuning) text.AppendLine($"    {setting}: {value}");
         text.AppendLine("  Buddy Device: \"\"");
         return text.ToString();
     }
