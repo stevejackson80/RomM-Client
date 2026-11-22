@@ -35,9 +35,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # Cone mode (the default) takes folders only; a file such as global.json needs the patterns below.
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            deploy/build-machines
-            global.json
+            /deploy/build-machines/
+            /global.json
 
       - name: Which runner is this
         run: |
@@ -98,9 +100,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # Cone mode (the default) takes folders only; a file such as global.json needs the patterns below.
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            deploy/build-machines
-            global.json
+            /deploy/build-machines/
+            /global.json
 
       - name: Which runner is this
         shell: powershell
