@@ -417,8 +417,8 @@ net user runner <PASSWORD> /add
 ```
 
 Run the Windows runners as a real local account, as above, and not as the default (*Network Service*): that account has no user session, and the installer's
-silent-install check in the release workflow cannot start there (setup exits with code 1 and writes no log). To move a runner that already exists, stop and remove it
-(`.\svc.cmd stop`, `.\svc.cmd uninstall`, `.\config.cmd remove --token <TOKEN>`), give the account the folder (`icacls <runner folder> /grant runner:(OI)(CI)F /T`) and
+silent-install check in the release workflow cannot start there (setup exits with code 1 and writes no log). To move a runner that already exists, remove it
+(`.\config.cmd remove --token <TOKEN>` stops and uninstalls its service; Windows runners have no `svc.cmd`), give the account the folder (`icacls <runner folder> /grant runner:(OI)(CI)F /T`) and
 register it again with the command above.
 
 Never put a token in the repository. The runners can read the repository's secrets, so use the machines for this repository only, and if the source is ever made
