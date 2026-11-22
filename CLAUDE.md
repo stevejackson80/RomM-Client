@@ -12,7 +12,7 @@ the emulators, and keeps saves in step with the server. Read `README.md` for the
 | `src/RommFrontend.Desktop` | The Avalonia app (native AOT). Views, dialogs, the play flow (`Services/PlayService.cs`), input. |
 | `src/RommClient.*` | The website (`Web`), the reports API, shared contracts, Aspire host. The desktop app does not depend on any of it (`docs/WEBSITE.md`). |
 | `tests/` | `RommFrontend.Tests` (Core), `RommFrontend.Desktop.Tests` (headless UI), `RommClient.Web.Tests`, `RommClient.Api.Tests`. |
-| `installer/`, `deploy/`, `tools/`, `.github/workflows/` | The Windows installer (Inno Setup) and Linux AppImage script, the website's container files, small tools, and CI and release. |
+| `installer/`, `deploy/`, `tools/`, `.github/workflows/` | The Windows installer (Inno Setup) and Linux AppImage script, the website's container files and the install scripts for the build machines (`deploy/build-machines`), small tools, and CI and release. |
 
 ## How we work
 
