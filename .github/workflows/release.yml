@@ -108,6 +108,9 @@ jobs:
             Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'RommClient-Setup*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
             throw 'The installer hung.'
           }
+          Write-Host "Running as $(whoami); TEMP=$env:TEMP; LOCALAPPDATA=$env:LOCALAPPDATA; USERPROFILE=$env:USERPROFILE"
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-3) } -MaxEvents 8 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "event: $($_.ProviderName) $($_.Message.Split([char]10)[0])" }
+          Write-Host "The setup program exited with code $($proc.ExitCode) ($((Get-Item $setup.FullName).Length) bytes); log written: $(Test-Path $log)"
           # The setup program can hand over to a second copy of itself, so also wait for the files.
           for ($i = 0; $i -lt 60 -and -not (Test-Path "$dir\RommFrontend.exe"); $i++) { Start-Sleep 1 }
           if (-not (Test-Path "$dir\RommFrontend.exe")) {
