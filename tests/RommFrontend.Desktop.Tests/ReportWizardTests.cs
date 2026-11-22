@@ -76,7 +76,10 @@ public sealed class ReportWizardTests : IDisposable
 
     private static void TypeAndDone(MainWindow w, string text)
     {
-        OnScreenKeyboard keyboard = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
+        // The keyboard opens a moment after the step is chosen, and on a busy CI machine that moment can be long.
+        ContentControl host = w.FindControl<ContentControl>("DialogHost")!;
+        for (int i = 0; i < 200 && host.Content is not OnScreenKeyboard; i++) { Thread.Sleep(20); Settle(); }
+        OnScreenKeyboard keyboard = (OnScreenKeyboard)host.Content!;
         keyboard.TypeText(text);
         Press(w, InputAction.Menu);
     }
