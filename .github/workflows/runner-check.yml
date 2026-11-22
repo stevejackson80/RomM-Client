@@ -1,11 +1,17 @@
 name: Runner check
 
-# Started by hand (Actions > Runner check > Run workflow). Checks the Linux build machine is set up as the README ("The build machines")
+# Started by hand (Actions > Runner check > Run workflow). Checks the build machines are set up as the README ("The build machines")
 # describes: who each runner is, what is installed (the install scripts' own check mode, so the list is in one place), whether the
 # machines can reach the sites the jobs download from, and whether actions/setup-dotnet works on them. It builds nothing, publishes
-# nothing and changes nothing on the machines apart from setup-dotnet's cache. Linux only: there is deliberately no Windows job yet.
+# nothing and changes nothing on the machines apart from setup-dotnet's cache.
 on:
   workflow_dispatch:
+    inputs:
+      system:
+        description: Which machines to check
+        type: choice
+        options: [linux, windows, both]
+        default: both
 
 permissions:
   contents: read
@@ -17,6 +23,7 @@ env:
 jobs:
   linux:
     name: Linux runner (job ${{ matrix.slot }})
+    if: inputs.system != 'windows'
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 15
     strategy:
@@ -73,3 +80,69 @@ jobs:
 
       - name: Hold the runner so the other jobs land elsewhere
         run: sleep 45
+
+  windows:
+    name: Windows runner (job ${{ matrix.slot }})
+    if: inputs.system != 'linux'
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # As for Linux: one job for each runner there should be, each holding its runner for a little while at the end.
+        slot: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            deploy/build-machines
+            global.json
+
+      - name: Which runner is this
+        shell: powershell
+        run: |
+          "runner:  $env:RUNNER_NAME ($env:RUNNER_OS, $env:RUNNER_ARCH)"
+          "machine: $env:COMPUTERNAME, user $env:USERNAME"
+          "system:  $([Environment]::OSVersion.VersionString), PowerShell $($PSVersionTable.PSVersion)"
+          "work:    $env:GITHUB_WORKSPACE"
+          [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "### Windows job ${{ matrix.slot }}: runner ``$env:RUNNER_NAME`` on ``$env:COMPUTERNAME```n")
+
+      - name: What is installed (the install script, check only)
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File deploy/build-machines/install-windows.ps1 -CheckOnly
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Memory and disk
+        shell: powershell
+        run: |
+          $os = Get-CimInstance Win32_OperatingSystem
+          "CPUs: $((Get-CimInstance Win32_ComputerSystem).NumberOfLogicalProcessors)"
+          "Memory: $([math]::Round($os.TotalVisibleMemorySize / 1MB)) GB total, $([math]::Round($os.FreePhysicalMemory / 1MB)) GB free"
+          Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Used -ne $null } | ForEach-Object { "{0}: {1} GB free" -f $_.Name, [math]::Round($_.Free / 1GB) }
+
+      - name: Can it reach what the jobs download from
+        shell: powershell
+        run: |
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          $failed = $false
+          foreach ($url in 'https://api.github.com', 'https://github.com', 'https://objects.githubusercontent.com', 'https://api.nuget.org/v3/index.json',
+                           'https://builds.dotnet.microsoft.com', 'https://aka.ms/vs/17/release/vs_BuildTools.exe', 'https://buildbot.libretro.com') {
+            try { $r = Invoke-WebRequest -Uri $url -Method Head -UseBasicParsing -TimeoutSec 20; "{0}  {1}" -f $r.StatusCode, $url }
+            catch { "FAILED  $url  ($($_.Exception.Message))"; $failed = $true }
+          }
+          if ($failed) { exit 1 }
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: The .NET SDK
+        shell: powershell
+        run: |
+          dotnet --version
+          dotnet --list-sdks
+
+      - name: Hold the runner so the other jobs land elsewhere
+        shell: powershell
+        run: Start-Sleep -Seconds 45
