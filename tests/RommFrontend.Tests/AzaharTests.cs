@@ -14,12 +14,12 @@ public sealed class AzaharTests : IDisposable
     /// <summary>A minimal .3ds: an NCSD header whose first partition is an NCCH with the given crypto flag byte.</summary>
     private string Rom(string name, bool encrypted)
     {
-        var bytes = new byte[0x4200];
+        byte[] bytes = new byte[0x4200];
         "NCSD"u8.CopyTo(bytes.AsSpan(0x100));
         BitConverter.GetBytes(0x20u).CopyTo(bytes, 0x120);                 // partition 0 at 0x20 * 0x200 = 0x4000
         "NCCH"u8.CopyTo(bytes.AsSpan(0x4000 + 0x100));
         bytes[0x4000 + 0x188 + 7] = encrypted ? (byte)0x00 : (byte)0x04;   // bit 2 = "no crypto"
-        var path = Path.Combine(_root, name);
+        string path = Path.Combine(_root, name);
         File.WriteAllBytes(path, bytes);
         return path;
     }
@@ -30,7 +30,7 @@ public sealed class AzaharTests : IDisposable
     [Fact]
     public void Files_that_arent_3ds_games_are_left_alone()
     {
-        var junk = Path.Combine(_root, "notes.3ds");
+        string junk = Path.Combine(_root, "notes.3ds");
         File.WriteAllText(junk, "this is not a game");
         Assert.Null(N3dsRom.IsEncrypted(junk));
         Assert.Null(N3dsRom.IsEncrypted(Path.Combine(_root, "missing.3ds")));
@@ -39,7 +39,7 @@ public sealed class AzaharTests : IDisposable
 
     private LaunchContext Context(string rom, params string[] bios)
     {
-        var install = Path.Combine(_root, "azahar");
+        string install = Path.Combine(_root, "azahar");
         Directory.CreateDirectory(install);
         return new LaunchContext
         {
@@ -50,7 +50,7 @@ public sealed class AzaharTests : IDisposable
 
     private string Firmware(string name)
     {
-        var path = Path.Combine(_root, "firmware", name);
+        string path = Path.Combine(_root, "firmware", name);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, "keys");
         return path;
@@ -59,18 +59,18 @@ public sealed class AzaharTests : IDisposable
     [Fact]
     public void The_game_is_passed_last_because_azahar_ignores_it_anywhere_else()
     {
-        var ctx = Context("C:\\g\\Mario.3ds");
+        LaunchContext ctx = Context("C:\\g\\Mario.3ds");
         Assert.Equal("-f \"C:\\g\\Mario.3ds\"", EmulatorCatalog.ById("azahar")!.BuildArguments(ctx));
     }
 
     [Fact]
     public void Keys_from_the_server_are_installed_and_let_an_encrypted_game_start()
     {
-        var ctx = Context(Rom("retail.3ds", true), Firmware("aes_keys.txt"), Firmware("seeddb.bin"), Firmware("unrelated.bin"));
+        LaunchContext ctx = Context(Rom("retail.3ds", true), Firmware("aes_keys.txt"), Firmware("seeddb.bin"), Firmware("unrelated.bin"));
 
         EmulatorCatalog.ById("azahar")!.Configure!(ctx);
 
-        var sysdata = Path.Combine(ctx.InstallDir, "user", "sysdata");
+        string sysdata = Path.Combine(ctx.InstallDir, "user", "sysdata");
         Assert.True(File.Exists(Path.Combine(sysdata, "aes_keys.txt")));
         Assert.True(File.Exists(Path.Combine(sysdata, "seeddb.bin")));
         Assert.False(File.Exists(Path.Combine(sysdata, "unrelated.bin")));
@@ -79,7 +79,7 @@ public sealed class AzaharTests : IDisposable
     [Fact]
     public void A_decrypted_game_needs_no_keys()
     {
-        var ctx = Context(Rom("clean.3ds", false));
+        LaunchContext ctx = Context(Rom("clean.3ds", false));
         EmulatorCatalog.ById("azahar")!.Configure!(ctx);   // no exception
         Assert.True(Directory.Exists(Path.Combine(ctx.InstallDir, "user", "sysdata")));
     }
@@ -87,17 +87,17 @@ public sealed class AzaharTests : IDisposable
     [Fact]
     public void Keys_already_installed_keep_working_when_the_server_is_unreachable()
     {
-        var first = Context(Rom("retail.3ds", true), Firmware("aes_keys.txt"));
+        LaunchContext first = Context(Rom("retail.3ds", true), Firmware("aes_keys.txt"));
         EmulatorCatalog.ById("azahar")!.Configure!(first);
 
-        var offline = Context(Rom("retail.3ds", true));               // no firmware list this time
+        LaunchContext offline = Context(Rom("retail.3ds", true));               // no firmware list this time
         EmulatorCatalog.ById("azahar")!.Configure!(offline);          // still fine: the keys are already there
     }
 
     [Fact]
     public void Key_file_names_match_regardless_of_case()
     {
-        var sysdata = Path.Combine(_root, "sysdata");
+        string sysdata = Path.Combine(_root, "sysdata");
         AzaharKeys.Install([Firmware("AES_KEYS.TXT")], sysdata);
         Assert.True(AzaharKeys.HasKeys(sysdata));
     }

@@ -61,9 +61,9 @@ internal sealed class SdlJoystickReader : IJoystickReader
 
     public static SdlJoystickReader? Open(JoystickEntry entry)
     {
-        var joystick = Sdl.OpenJoystick(entry.Id);
+        nint joystick = Sdl.OpenJoystick(entry.Id);
         if (joystick == 0) return null;
-        var gamepad = entry.IsGamepad ? Sdl.Open(entry.Id) : 0;
+        nint gamepad = entry.IsGamepad ? Sdl.Open(entry.Id) : 0;
         return new SdlJoystickReader(entry, joystick, gamepad);
     }
 
@@ -73,19 +73,19 @@ internal sealed class SdlJoystickReader : IJoystickReader
     public PadSnapshot Read()
     {
         Sdl.Update();
-        var buttons = new bool[_buttons];
-        for (var i = 0; i < _buttons; i++) buttons[i] = Sdl.JoystickButton(_joystick, i);
-        var axes = new short[_axes];
-        for (var i = 0; i < _axes; i++) axes[i] = Sdl.JoystickAxis(_joystick, i);
-        var hats = new byte[_hats];
-        for (var i = 0; i < _hats; i++) hats[i] = Sdl.JoystickHat(_joystick, i);
+        bool[] buttons = new bool[_buttons];
+        for (int i = 0; i < _buttons; i++) buttons[i] = Sdl.JoystickButton(_joystick, i);
+        short[] axes = new short[_axes];
+        for (int i = 0; i < _axes; i++) axes[i] = Sdl.JoystickAxis(_joystick, i);
+        byte[] hats = new byte[_hats];
+        for (int i = 0; i < _hats; i++) hats[i] = Sdl.JoystickHat(_joystick, i);
 
-        var controls = new HashSet<PadControl>();
-        var gamepadAxes = new short[6];
+        HashSet<PadControl> controls = new();
+        short[] gamepadAxes = new short[6];
         if (_gamepad != 0)
         {
-            for (var b = 0; b <= Sdl.ButtonDpadRight; b++) if (Sdl.Button(_gamepad, b)) controls.Add((PadControl)b);
-            for (var a = 0; a < 6; a++) gamepadAxes[a] = Sdl.Axis(_gamepad, a);
+            for (int b = 0; b <= Sdl.ButtonDpadRight; b++) if (Sdl.Button(_gamepad, b)) controls.Add((PadControl)b);
+            for (int a = 0; a < 6; a++) gamepadAxes[a] = Sdl.Axis(_gamepad, a);
             if (gamepadAxes[0] < -StickPressed) controls.Add(PadControl.LeftStickLeft);
             if (gamepadAxes[0] > StickPressed) controls.Add(PadControl.LeftStickRight);
             if (gamepadAxes[1] < -StickPressed) controls.Add(PadControl.LeftStickUp);

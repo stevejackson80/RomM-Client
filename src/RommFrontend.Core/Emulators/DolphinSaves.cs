@@ -19,23 +19,25 @@ public static class DolphinSaves
     {
         try
         {
-            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var magic = ReadAt(file, 0, 4);
-            if (magic is null) return null;
-
-            // Where the 128-byte disc header (starting with the 6-letter game ID) sits depends on the file format.
-            var offset = Encoding.ASCII.GetString(magic) switch
+            using (FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
-                "WBFS" => 0x200L,        // WBFS keeps a copy of the disc header after its own
-                "WIA\u0001" or "RVZ\u0001" => 0x58L,   // WIA / RVZ: stored uncompressed in the file header
-                "CISO" => 0x8000L,       // CISO: the disc follows a 32 KB header
-                _ => IsGcz(magic) ? -1L : 0L,   // a plain disc image (ISO, GCM) starts with it; GCZ is compressed, so can't be read cheaply
-            };
-            if (offset < 0) return null;
+                byte[]? magic = ReadAt(file, 0, 4);
+                if (magic is null) return null;
 
-            var id = ReadAt(file, offset, 4);
-            if (id is null || !id.All(b => b is >= 0x30 and <= 0x7A)) return null;   // letters and digits only, or this isn't a disc
-            return Encoding.ASCII.GetString(id);
+                // Where the 128-byte disc header (starting with the 6-letter game ID) sits depends on the file format.
+                long offset = Encoding.ASCII.GetString(magic) switch
+                {
+                    "WBFS" => 0x200L,        // WBFS keeps a copy of the disc header after its own
+                    "WIA\u0001" or "RVZ\u0001" => 0x58L,   // WIA / RVZ: stored uncompressed in the file header
+                    "CISO" => 0x8000L,       // CISO: the disc follows a 32 KB header
+                    _ => IsGcz(magic) ? -1L : 0L,   // a plain disc image (ISO, GCM) starts with it; GCZ is compressed, so can't be read cheaply
+                };
+                if (offset < 0) return null;
+
+                byte[]? id = ReadAt(file, offset, 4);
+                if (id is null || !id.All(b => b is >= 0x30 and <= 0x7A)) return null;   // letters and digits only, or this isn't a disc
+                return Encoding.ASCII.GetString(id);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
@@ -46,7 +48,7 @@ public static class DolphinSaves
     {
         if (file.Length < offset + count) return null;
         file.Seek(offset, SeekOrigin.Begin);
-        var buffer = new byte[count];
+        byte[] buffer = new byte[count];
         return file.Read(buffer, 0, count) == count ? buffer : null;
     }
 
@@ -77,11 +79,11 @@ public static class DolphinSaves
     /// </summary>
     public static string GameCubeCard(LaunchContext ctx)
     {
-        var folder = GcFolder(ctx);
-        var name = CardBaseName(ctx);
+        string folder = GcFolder(ctx);
+        string name = CardBaseName(ctx);
         if (Directory.Exists(folder))
         {
-            var existing = Directory.GetFiles(folder, name + ".*.raw").OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+            List<string> existing = Directory.GetFiles(folder, name + ".*.raw").OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
             if (existing.Count > 0) return existing[0];
         }
         return Path.Combine(folder, $"{name}.{RegionFolder(GameId(ctx.RomPath))}.raw");

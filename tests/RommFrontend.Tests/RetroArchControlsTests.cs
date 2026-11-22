@@ -21,7 +21,7 @@ public sealed class RetroArchControlsTests : IDisposable
     [Fact]
     public void The_profile_is_for_the_sdl2_driver_and_names_the_exact_pad()
     {
-        var text = RetroArchControls.ProfileText(EightBitDo);
+        string text = RetroArchControls.ProfileText(EightBitDo);
         Assert.Contains("input_driver = \"sdl2\"", text);
         Assert.Contains("input_device = \"XInput Controller\"", text);
         Assert.Contains("input_vendor_id = \"11720\"", text);
@@ -31,7 +31,7 @@ public sealed class RetroArchControlsTests : IDisposable
     [Fact]
     public void The_layout_is_SDLs_gamepad_layout_so_the_stick_and_buttons_agree_with_the_pad()
     {
-        var text = RetroArchControls.ProfileText(EightBitDo);
+        string text = RetroArchControls.ProfileText(EightBitDo);
         Assert.Contains("input_b_btn = \"0\"", text);          // south
         Assert.Contains("input_a_btn = \"1\"", text);          // east
         Assert.Contains("input_up_btn = \"11\"", text);        // the d-pad is buttons, not a hat
@@ -42,12 +42,12 @@ public sealed class RetroArchControlsTests : IDisposable
     [Fact]
     public void Windows_writes_player_ones_buttons_into_the_config_whatever_the_core()
     {
-        var ctx = Context(EmulatorHost.Windows, EightBitDo);
-        var path = Path.Combine(_root, "retroarch.cfg");
-        var cfg = new FlatCfg(path);
+        LaunchContext ctx = Context(EmulatorHost.Windows, EightBitDo);
+        string path = Path.Combine(_root, "retroarch.cfg");
+        FlatCfg cfg = new(path);
         RetroArchControls.Apply(ctx, cfg);
         cfg.Save();
-        var text = File.ReadAllText(path);
+        string text = File.ReadAllText(path);
         Assert.Contains("input_joypad_driver = \"sdl2\"", text);
         Assert.Contains("input_autodetect_enable = \"false\"", text);
         Assert.Contains("input_player1_b_btn = \"0\"", text);
@@ -59,16 +59,16 @@ public sealed class RetroArchControlsTests : IDisposable
     [Fact]
     public void Nothing_is_written_on_Linux_and_autodetect_stays_on_with_no_pad()
     {
-        var path = Path.Combine(_root, "retroarch.cfg");
-        var linux = new FlatCfg(path);
+        string path = Path.Combine(_root, "retroarch.cfg");
+        FlatCfg linux = new(path);
         RetroArchControls.Apply(Context(EmulatorHost.Linux, EightBitDo), linux);
         linux.Save();
         Assert.False(File.Exists(path) && File.ReadAllText(path).Contains("input_player1"));
 
-        var none = new FlatCfg(path);
+        FlatCfg none = new(path);
         RetroArchControls.Apply(Context(EmulatorHost.Windows, null), none);
         none.Save();
-        var text = File.ReadAllText(path);
+        string text = File.ReadAllText(path);
         Assert.Contains("input_autodetect_enable = \"true\"", text);
         Assert.DoesNotContain("input_player1", text);
     }

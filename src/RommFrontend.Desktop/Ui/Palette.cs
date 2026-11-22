@@ -57,7 +57,7 @@ internal static class Palette
     /// <summary>The tinted detail panel: accent at the top fading into the panel colour.</summary>
     public static IBrush HeroFill(Color accent, byte alpha = 0x90)
     {
-        var panel = ((SolidColorBrush)Panel).Color;
+        Color panel = ((SolidColorBrush)Panel).Color;
         return new LinearGradientBrush
         {
             StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
@@ -109,7 +109,7 @@ internal static class Icons
 
     public static Control Make(string name, double size, IBrush? brush = null, double stroke = 2) => new Path
     {
-        Data = Geometry.Parse(Paths.TryGetValue(name, out var d) ? d : Paths["status"]),
+        Data = Geometry.Parse(Paths.TryGetValue(name, out string? d) ? d : Paths["status"]),
         Stroke = brush ?? Palette.Fg, StrokeThickness = stroke,
         StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round,
         Width = size, Height = size, Stretch = Stretch.Uniform,

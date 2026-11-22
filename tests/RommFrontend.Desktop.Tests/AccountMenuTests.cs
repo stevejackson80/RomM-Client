@@ -21,20 +21,20 @@ public sealed class AccountMenuTests : IDisposable
     private (MainWindow Window, AppServices Services, string BobId) Open(bool ask = false, bool second = true, Func<CancellationToken, Task<RommFrontend.Core.Updates.UpdateInfo?>>? updateCheck = null, bool atStart = true)
     {
         Directory.CreateDirectory(_root);
-        var file = Path.Combine(_root, "settings.json");
-        var s = new AppSettings { ServerUrl = "http://127.0.0.1:9", Username = "alice", AutoSyncOnStart = false, CheckForUpdates = false, Fullscreen = false, ReportsUrl = "off" };
+        string file = Path.Combine(_root, "settings.json");
+        AppSettings s = new() { ServerUrl = "http://127.0.0.1:9", Username = "alice", AutoSyncOnStart = false, CheckForUpdates = false, Fullscreen = false, ReportsUrl = "off" };
         s.SetSecret("pw");
         new SettingsStore(file).Save(s);
 
-        var svc = AppServices.CreateAt(_root, file, null);
-        var bob = second ? svc.AddAccount("http://127.0.0.1:9", "bob", "pw2", isToken: false) : null;
+        AppServices svc = AppServices.CreateAt(_root, file, null);
+        AccountEntry? bob = second ? svc.AddAccount("http://127.0.0.1:9", "bob", "pw2", isToken: false) : null;
         svc = AppServices.CreateAt(_root, file, svc.Accounts.Original!.Id);   // alice again (adding made bob the active one)
         // Adding bob wrote the shared settings with their defaults, which turn the update check back on: it would ask the real releases
         // list and, whenever a newer release is out, cover the screen with its question part-way through a test.
         svc.Settings.CheckForUpdates = updateCheck is not null;
         svc.Settings.AutoSyncOnStart = false;
 
-        var window = _window = new MainWindow(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1440, Height = 900, AskWhoIsPlaying = ask, CheckAppUpdateAtStart = atStart };
+        MainWindow window = _window = new MainWindow(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1440, Height = 900, AskWhoIsPlaying = ask, CheckAppUpdateAtStart = atStart };
         if (updateCheck is not null) window.Updates = new UpdateFlow(svc, window, updateCheck);
         window.Show();
         Settle();
@@ -43,7 +43,7 @@ public sealed class AccountMenuTests : IDisposable
 
     private static void Settle()
     {
-        for (var i = 0; i < 6; i++)
+        for (int i = 0; i < 6; i++)
         {
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -66,13 +66,13 @@ public sealed class AccountMenuTests : IDisposable
 
     private static void Press(MainWindow w, params InputAction[] actions)
     {
-        foreach (var a in actions) { w.OnAction(a); Settle(); }
+        foreach (InputAction a in actions) { w.OnAction(a); Settle(); }
     }
 
     /// <summary>Types into the on-screen keyboard that is open and finishes (as a physical keyboard and Done would).</summary>
     private static void TypeAndDone(MainWindow w, string text)
     {
-        var keyboard = (RommFrontend.Desktop.Views.OnScreenKeyboard)w.FindControl<Avalonia.Controls.ContentControl>("DialogHost")!.Content!;
+        OnScreenKeyboard keyboard = (RommFrontend.Desktop.Views.OnScreenKeyboard)w.FindControl<Avalonia.Controls.ContentControl>("DialogHost")!.Content!;
         keyboard.TypeText(text);
         Press(w, InputAction.Menu);
     }
@@ -81,13 +81,13 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void The_update_check_runs_before_who_is_playing_is_shown() => Headless.Run(() =>
     {
-        var pickerWasUp = new List<bool>();
+        List<bool> pickerWasUp = new();
         Task<RommFrontend.Core.Updates.UpdateInfo?> Check(CancellationToken _)
         {
             pickerWasUp.Add(_window!.GetVisualDescendants().OfType<ProfilePickerView>().Any());
             return Task.FromResult<RommFrontend.Core.Updates.UpdateInfo?>(null);
         }
-        var (w, _, _) = Open(ask: true, updateCheck: Check);
+        (MainWindow? w, AppServices _, string _) = Open(ask: true, updateCheck: Check);
         Settle();
         Assert.Equal([false], pickerWasUp);   // asked once, and the picker was not on screen yet
         Assert.Contains("Who's playing?", Texts(w));   // and the picker follows
@@ -97,7 +97,7 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void The_update_check_runs_at_start_with_a_single_account_too() => Headless.Run(() =>
     {
-        var calls = 0;
+        int calls = 0;
         Open(ask: true, second: false, updateCheck: _ => { calls++; return Task.FromResult<RommFrontend.Core.Updates.UpdateInfo?>(null); });
         Settle();
         Assert.Equal(1, calls);
@@ -106,7 +106,7 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void A_window_opened_by_changing_account_does_not_check_for_an_update_again() => Headless.Run(() =>
     {
-        var calls = 0;
+        int calls = 0;
         Open(ask: false, updateCheck: _ => { calls++; return Task.FromResult<RommFrontend.Core.Updates.UpdateInfo?>(null); }, atStart: false);
         Settle();
         Assert.Equal(0, calls);
@@ -115,8 +115,8 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void With_two_accounts_start_up_asks_who_is_playing() => Headless.Run(() =>
     {
-        var (w, _, _) = Open(ask: true);
-        var texts = Texts(w);
+        (MainWindow? w, AppServices _, string _) = Open(ask: true);
+        List<string> texts = Texts(w);
         Assert.Contains("Who's playing?", texts);
         Assert.Contains("alice", texts);
         Assert.Contains("bob", texts);
@@ -128,14 +128,14 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void Choosing_the_account_used_last_opens_the_library() => Headless.Run(() =>
     {
-        var (w, _, _) = Open(ask: true);
+        (MainWindow? w, AppServices _, string _) = Open(ask: true);
         string? switched = null;
         w.AccountSwitchRequested += (id, _) => switched = id;
 
         Press(w, InputAction.Accept);   // alice is highlighted: she played last
 
         Assert.Null(switched);
-        var texts = Texts(w);
+        List<string> texts = Texts(w);
         Assert.DoesNotContain("Who's playing?", texts);
         Assert.True(w.FindControl<Avalonia.Controls.Control>("Tabs")!.IsVisible);
     });
@@ -143,7 +143,7 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void Choosing_another_account_reopens_the_app_as_them() => Headless.Run(() =>
     {
-        var (w, _, bobId) = Open(ask: true);
+        (MainWindow? w, AppServices _, string? bobId) = Open(ask: true);
         string? switched = null;
         w.AccountSwitchRequested += (id, _) => switched = id;
 
@@ -155,7 +155,7 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void The_start_up_screen_can_add_an_account() => Headless.Run(() =>
     {
-        var (w, _, _) = Open(ask: true);
+        (MainWindow? w, AppServices _, string _) = Open(ask: true);
         Press(w, InputAction.Right, InputAction.Right, InputAction.Accept);   // the last tile
         Assert.Contains("Add an account", Texts(w));
     });
@@ -163,7 +163,7 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void Back_on_the_start_up_screen_asks_about_quitting() => Headless.Run(() =>
     {
-        var (w, _, _) = Open(ask: true);
+        (MainWindow? w, AppServices _, string _) = Open(ask: true);
         Press(w, InputAction.Back);
         Assert.Contains("Quit RomM Frontend?", Texts(w));
     });
@@ -171,8 +171,8 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void A_single_account_is_asked_too_and_the_screen_can_add_another() => Headless.Run(() =>
     {
-        var (w, _, _) = Open(ask: true, second: false);
-        var texts = Texts(w);
+        (MainWindow? w, AppServices _, string _) = Open(ask: true, second: false);
+        List<string> texts = Texts(w);
         Assert.Contains("Who's playing?", texts);
         Assert.Contains("alice", texts);
         Assert.Contains("Add account", texts);
@@ -186,7 +186,7 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void A_window_not_started_normally_is_not_asked() => Headless.Run(() =>
     {
-        var (w, _, _) = Open(ask: false);   // for example after switching account, which must not ask again
+        (MainWindow? w, AppServices _, string _) = Open(ask: false);   // for example after switching account, which must not ask again
         Assert.DoesNotContain("Who's playing?", Texts(w));
         Assert.True(w.FindControl<Avalonia.Controls.Control>("Tabs")!.IsVisible);
     });
@@ -194,7 +194,7 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void The_top_bar_shows_who_is_signed_in() => Headless.Run(() =>
     {
-        var (w, _, _) = Open();
+        (MainWindow? w, AppServices _, string _) = Open();
         Assert.Contains("alice", Texts(w));
         Shot(w, "accounts-topbar");
     });
@@ -202,10 +202,10 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void The_menu_has_an_accounts_row_naming_the_account_and_server() => Headless.Run(() =>
     {
-        var (w, _, _) = Open();
+        (MainWindow? w, AppServices _, string _) = Open();
         w.ShowTab(MainWindow.LibraryTab);
         Settle();
-        var texts = Texts(w);
+        List<string> texts = Texts(w);
         Assert.Contains("Accounts", texts);
         Assert.Contains("alice · 127.0.0.1:9", texts);
         Press(w, InputAction.Back);
@@ -214,13 +214,13 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void The_accounts_menu_lists_every_account_and_can_switch_to_another() => Headless.Run(() =>
     {
-        var (w, _, bobId) = Open();
+        (MainWindow? w, AppServices _, string? bobId) = Open();
         string? switched = null;
         w.AccountSwitchRequested += (id, _) => switched = id;
 
         _ = new AccountsMenu(w.Services, w).ShowAsync();
         Settle();
-        var texts = Texts(w);
+        List<string> texts = Texts(w);
         Assert.Contains("alice", texts);
         Assert.Contains("bob", texts);
         Assert.Contains("Add account", texts);
@@ -236,7 +236,7 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void An_account_can_be_removed_after_asking() => Headless.Run(() =>
     {
-        var (w, svc, bobId) = Open();
+        (MainWindow? w, AppServices? svc, string? bobId) = Open();
         _ = new AccountsMenu(w.Services, w).ShowAsync();
         Settle();
 
@@ -259,7 +259,7 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void Only_the_owner_can_remove_an_account_a_wrong_password_removes_nothing() => Headless.Run(() =>
     {
-        var (w, svc, bobId) = Open();
+        (MainWindow? w, AppServices? svc, string? bobId) = Open();
         _ = new AccountsMenu(w.Services, w).ShowAsync();
         Settle();
 
@@ -284,7 +284,7 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void Closing_the_password_box_cancels_the_removal() => Headless.Run(() =>
     {
-        var (w, svc, bobId) = Open();
+        (MainWindow? w, AppServices? svc, string? bobId) = Open();
         _ = new AccountsMenu(w.Services, w).ShowAsync();
         Settle();
         Press(w, InputAction.Down, InputAction.Accept);          // bob
@@ -297,8 +297,8 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void Removing_the_signed_in_account_goes_back_to_who_is_playing_when_others_remain() => Headless.Run(() =>
     {
-        var (w, svc, bobId) = Open();
-        var asked = false;
+        (MainWindow? w, AppServices? svc, string? bobId) = Open();
+        bool asked = false;
         string? switched = "not called";
         w.WhoIsPlayingRequested += () => asked = true;
         w.AccountSwitchRequested += (id, _) => switched = id;
@@ -319,8 +319,8 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void Removing_the_only_account_goes_to_the_first_run_screen() => Headless.Run(() =>
     {
-        var (w, svc, _) = Open(second: false);
-        var asked = false;
+        (MainWindow? w, AppServices? svc, string _) = Open(second: false);
+        bool asked = false;
         string? switched = "not called";
         w.WhoIsPlayingRequested += () => asked = true;
         w.AccountSwitchRequested += (id, _) => switched = id;
@@ -340,7 +340,7 @@ public sealed class AccountMenuTests : IDisposable
     [Fact]
     public void Add_account_opens_the_sign_in_screen_for_another_account() => Headless.Run(() =>
     {
-        var (w, _, _) = Open();
+        (MainWindow? w, AppServices _, string _) = Open();
         _ = new AccountsMenu(w.Services, w).ShowAsync();
         Settle();
 

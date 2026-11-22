@@ -36,8 +36,8 @@ internal static class KeyMap
     /// <param name="typing">text is being typed somewhere (a text box, or the on-screen keyboard)</param>
     public static InputAction? Map(KeyEventArgs e, bool inText, bool typing)
     {
-        var ctrl = (e.KeyModifiers & KeyModifiers.Control) != 0;
-        var shift = (e.KeyModifiers & KeyModifiers.Shift) != 0;
+        bool ctrl = (e.KeyModifiers & KeyModifiers.Control) != 0;
+        bool shift = (e.KeyModifiers & KeyModifiers.Shift) != 0;
         return e.Key switch
         {
             Key.Up => InputAction.Up,

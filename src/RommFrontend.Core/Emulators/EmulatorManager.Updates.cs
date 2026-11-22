@@ -45,14 +45,14 @@ public sealed partial class EmulatorManager
 
     private Dictionary<string, DateTimeOffset> ReadRecords()
     {
-        var map = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
+        Dictionary<string, DateTimeOffset> map = new(StringComparer.Ordinal);
         try
         {
             if (!File.Exists(RecordsFile)) return map;
-            foreach (var line in File.ReadAllLines(RecordsFile))
+            foreach (string line in File.ReadAllLines(RecordsFile))
             {
-                var tab = line.IndexOf('\t');
-                if (tab > 0 && DateTimeOffset.TryParse(line[(tab + 1)..], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var when))
+                int tab = line.IndexOf('\t');
+                if (tab > 0 && DateTimeOffset.TryParse(line[(tab + 1)..], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset when))
                     map[line[..tab]] = when;
             }
         }
@@ -67,7 +67,7 @@ public sealed partial class EmulatorManager
         {
             try
             {
-                var map = ReadRecords();
+                Dictionary<string, DateTimeOffset> map = ReadRecords();
                 map[key] = at ?? DateTimeOffset.UtcNow;
                 Directory.CreateDirectory(paths.Emulators);
                 File.WriteAllLines(RecordsFile, map.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "\t" + p.Value.ToString("o", CultureInfo.InvariantCulture)));
@@ -94,12 +94,12 @@ public sealed partial class EmulatorManager
     /// </summary>
     private DateTimeOffset InstalledAt(EmulatorDefinition e, string? core)
     {
-        var key = core is null ? e.Id : CoreKey(e, core);
+        string key = core is null ? e.Id : CoreKey(e, core);
         lock (RecordsLock)
         {
-            var records = ReadRecords();
-            records.TryGetValue(key, out var recorded);
-            if (e.IsRetroArch && (!records.TryGetValue(StableKey, out var stableSince) || !records.ContainsKey(key) || recorded < stableSince)) return DateTimeOffset.MinValue;
+            Dictionary<string, DateTimeOffset> records = ReadRecords();
+            records.TryGetValue(key, out DateTimeOffset recorded);
+            if (e.IsRetroArch && (!records.TryGetValue(StableKey, out DateTimeOffset stableSince) || !records.ContainsKey(key) || recorded < stableSince)) return DateTimeOffset.MinValue;
             if (records.ContainsKey(key)) return recorded;
         }
         return core is null
@@ -115,11 +115,11 @@ public sealed partial class EmulatorManager
     public bool KeepFormerDefaults(IEnumerable<string> platformSlugs)
     {
         if (settings.FormerCoreDefaultsKept) return false;
-        var retroarch = EmulatorCatalog.RetroArch;
-        var changed = false;
-        foreach (var slug in platformSlugs.Distinct())
+        EmulatorDefinition retroarch = EmulatorCatalog.RetroArch;
+        bool changed = false;
+        foreach (string? slug in platformSlugs.Distinct())
         {
-            if (!PlatformCatalog.FormerDefaults.TryGetValue(PlatformCatalog.Canonical(slug), out var former)) continue;
+            if (!PlatformCatalog.FormerDefaults.TryGetValue(PlatformCatalog.Canonical(slug), out string? former)) continue;
             if (settings.EmulatorForPlatform(slug) is not null) continue;
             if (!IsInstalled(retroarch, former)) continue;
             settings.SetEmulatorForPlatform(slug, new EmulatorChoice(retroarch.Id, former).Key);
@@ -133,13 +133,13 @@ public sealed partial class EmulatorManager
 
     private Dictionary<string, string> ReadVersions()
     {
-        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        Dictionary<string, string> map = new(StringComparer.Ordinal);
         try
         {
             if (!File.Exists(VersionsFile)) return map;
-            foreach (var line in File.ReadAllLines(VersionsFile))
+            foreach (string line in File.ReadAllLines(VersionsFile))
             {
-                var tab = line.IndexOf('\t');
+                int tab = line.IndexOf('\t');
                 if (tab > 0 && tab < line.Length - 1) map[line[..tab]] = line[(tab + 1)..];
             }
         }
@@ -161,7 +161,7 @@ public sealed partial class EmulatorManager
         {
             try
             {
-                var map = ReadVersions();
+                Dictionary<string, string> map = ReadVersions();
                 map[key] = label.Trim();
                 WriteVersions(map);
             }
@@ -173,7 +173,7 @@ public sealed partial class EmulatorManager
     /// <summary>The version of the installed emulator or core, when it is known: recorded when it was installed or updated, or worked out when a check found nothing newer.</summary>
     public string? InstalledVersion(EmulatorDefinition e, string? core = null)
     {
-        lock (RecordsLock) return ReadVersions().TryGetValue(core is null ? e.Id : CoreKey(e, core), out var v) ? v : null;
+        lock (RecordsLock) return ReadVersions().TryGetValue(core is null ? e.Id : CoreKey(e, core), out string? v) ? v : null;
     }
 
     /// <summary>
@@ -188,7 +188,7 @@ public sealed partial class EmulatorManager
     /// <summary>How many of the RetroArch platforms are set to Custom controls, and how many there are.</summary>
     public (int Custom, int Total) RetroArchControlsCount()
     {
-        var all = RetroArchPlatforms();
+        IReadOnlyList<string> all = RetroArchPlatforms();
         return (all.Count(p => settings.ControllerModeFor(p) == Controllers.ControllerMode.Custom), all.Count);
     }
 
@@ -198,7 +198,7 @@ public sealed partial class EmulatorManager
     /// </summary>
     public void SetRetroArchControls(Controllers.ControllerMode mode)
     {
-        foreach (var platform in RetroArchPlatforms()) settings.SetControllerMode(platform, mode);
+        foreach (string platform in RetroArchPlatforms()) settings.SetControllerMode(platform, mode);
         settingsChanged?.Invoke();
     }
 
@@ -210,8 +210,8 @@ public sealed partial class EmulatorManager
     public DateTimeOffset? InstalledSince(EmulatorDefinition e, string? core = null)
     {
         if (!IsInstalled(e, core)) return null;
-        var key = core is null ? e.Id : CoreKey(e, core);
-        lock (RecordsLock) { if (ReadRecords().TryGetValue(key, out var recorded)) return recorded; }
+        string key = core is null ? e.Id : CoreKey(e, core);
+        lock (RecordsLock) { if (ReadRecords().TryGetValue(key, out DateTimeOffset recorded)) return recorded; }
         return core is null ? new DateTimeOffset(Directory.GetCreationTimeUtc(InstallDir(e)), TimeSpan.Zero)
             : new DateTimeOffset(File.GetCreationTimeUtc(CorePath(e, core)!), TimeSpan.Zero);
     }
@@ -224,12 +224,12 @@ public sealed partial class EmulatorManager
     {
         if (core is not null)
         {
-            var file = CorePath(e, core)!;
+            string file = CorePath(e, core)!;
             if (File.Exists(file)) File.Delete(file);
             ForgetRecords(k => k == CoreKey(e, core));
             return;
         }
-        var dir = InstallDir(e);
+        string dir = InstallDir(e);
         if (Directory.Exists(dir)) Directory.Delete(dir, true);
         ForgetRecords(k => k == e.Id || k.StartsWith(e.Id + "/", StringComparison.Ordinal) || (e.IsRetroArch && k == StableKey));
     }
@@ -240,15 +240,15 @@ public sealed partial class EmulatorManager
         {
             try
             {
-                var versions = ReadVersions();
+                Dictionary<string, string> versions = ReadVersions();
                 if (versions.Keys.Where(match).ToList() is { Count: > 0 } oldVersions)
                 {
-                    foreach (var k in oldVersions) versions.Remove(k);
+                    foreach (string? k in oldVersions) versions.Remove(k);
                     WriteVersions(versions);
                 }
-                var map = ReadRecords();
+                Dictionary<string, DateTimeOffset> map = ReadRecords();
                 if (map.Keys.Where(match).ToList() is not { Count: > 0 } gone) return;
-                foreach (var k in gone) map.Remove(k);
+                foreach (string? k in gone) map.Remove(k);
                 File.WriteAllLines(RecordsFile, map.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "\t" + p.Value.ToString("o", CultureInfo.InvariantCulture)));
             }
             catch (IOException) { }
@@ -258,7 +258,7 @@ public sealed partial class EmulatorManager
     /// <summary>The installed RetroArch cores: "gambatte_libretro" and so on.</summary>
     private IEnumerable<string> InstalledCores(EmulatorDefinition e)
     {
-        var dir = Path.Combine(InstallDir(e), "cores");
+        string dir = Path.Combine(InstallDir(e), "cores");
         return Directory.Exists(dir)
             ? Directory.EnumerateFiles(dir, "*_libretro." + Host.LibraryExtension).Select(f => Path.GetFileNameWithoutExtension(f)).OrderBy(c => c, StringComparer.Ordinal)
             : [];
@@ -267,8 +267,8 @@ public sealed partial class EmulatorManager
     /// <summary>Every emulator that is installed, with every RetroArch core that is.</summary>
     public IReadOnlyList<(EmulatorDefinition Emulator, string? Core)> InstalledTargets()
     {
-        var targets = new List<(EmulatorDefinition, string?)>();
-        foreach (var e in EmulatorCatalog.All.Where(x => x.IsAvailableOn(Host)))
+        List<(EmulatorDefinition, string?)> targets = new();
+        foreach (EmulatorDefinition? e in EmulatorCatalog.All.Where(x => x.IsAvailableOn(Host)))
         {
             if (FindExe(e) is null) continue;
             targets.Add((e, null));
@@ -280,7 +280,7 @@ public sealed partial class EmulatorManager
     /// <summary>What plays a platform: its emulator and, for RetroArch, its core, whichever of them are installed.</summary>
     public IReadOnlyList<(EmulatorDefinition Emulator, string? Core)> TargetsFor(EmulatorRequirement req)
     {
-        var targets = new List<(EmulatorDefinition, string?)>();
+        List<(EmulatorDefinition, string?)> targets = new();
         if (FindExe(req.Emulator) is null) return targets;
         targets.Add((req.Emulator, null));
         if (req.Core is { } core && File.Exists(CorePath(req.Emulator, core))) targets.Add((req.Emulator, core));
@@ -295,32 +295,35 @@ public sealed partial class EmulatorManager
 
     public async Task<UpdateCheckResult> CheckAsync(IReadOnlyList<(EmulatorDefinition Emulator, string? Core)> targets, CancellationToken ct)
     {
-        using var gate = new SemaphoreSlim(4);   // a few at a time: GitHub and the build servers are polite to a few questions, not a flood
-        var found = new List<EmulatorUpdate>();
-        var failed = 0;
-        await Task.WhenAll(targets.Select(async target =>
+        // A few at a time: GitHub and the build servers are polite to a few questions, not a flood.
+        using (SemaphoreSlim gate = new(4))
         {
-            await gate.WaitAsync(ct);
-            try
+            List<EmulatorUpdate> found = new();
+            int failed = 0;
+            await Task.WhenAll(targets.Select(async target =>
             {
-                var (e, core) = target;
-                DownloadSource source = core is null ? e.SourceFor(Host) : new LibretroStable(Host.BuildbotFolder, "RetroArch_cores.7z");
-                var build = await source.ResolveBuildAsync(Http, ct);
-                var installed = InstalledAt(e, core);
-                var key = core is null ? e.Id : CoreKey(e, core);
-                if (build.Published is { } published && published > installed)
-                    lock (found) found.Add(new EmulatorUpdate(key, e, core, build, installed, InstalledVersion(e, core)));
-                else if (build.Label is { Length: > 0 } label && InstalledVersion(e, core) is null && IsInstalled(e, core))
-                    RecordVersion(key, label);   // nothing newer than what is installed, so what is installed is this one
-            }
-            catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException or IOException or TaskCanceledException && !ct.IsCancellationRequested)
-            {
-                Interlocked.Increment(ref failed);   // offline, rate limited, or the page changed: not an update, and not worth stopping for
-            }
-            finally { gate.Release(); }
-        }));
-        ct.ThrowIfCancellationRequested();
-        return new UpdateCheckResult(found.OrderBy(u => u.Emulator.Name, StringComparer.OrdinalIgnoreCase).ThenBy(u => u.Core, StringComparer.Ordinal).ToList(), targets.Count, failed);
+                await gate.WaitAsync(ct);
+                try
+                {
+                    (EmulatorDefinition? e, string? core) = target;
+                    DownloadSource source = core is null ? e.SourceFor(Host) : new LibretroStable(Host.BuildbotFolder, "RetroArch_cores.7z");
+                    LatestBuild build = await source.ResolveBuildAsync(Http, ct);
+                    DateTimeOffset installed = InstalledAt(e, core);
+                    string key = core is null ? e.Id : CoreKey(e, core);
+                    if (build.Published is { } published && published > installed)
+                        lock (found) found.Add(new EmulatorUpdate(key, e, core, build, installed, InstalledVersion(e, core)));
+                    else if (build.Label is { Length: > 0 } label && InstalledVersion(e, core) is null && IsInstalled(e, core))
+                        RecordVersion(key, label);   // nothing newer than what is installed, so what is installed is this one
+                }
+                catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or System.Text.Json.JsonException or IOException or TaskCanceledException && !ct.IsCancellationRequested)
+                {
+                    Interlocked.Increment(ref failed);   // offline, rate limited, or the page changed: not an update, and not worth stopping for
+                }
+                finally { gate.Release(); }
+            }));
+            ct.ThrowIfCancellationRequested();
+            return new UpdateCheckResult(found.OrderBy(u => u.Emulator.Name, StringComparer.OrdinalIgnoreCase).ThenBy(u => u.Core, StringComparer.Ordinal).ToList(), targets.Count, failed);
+        }
     }
 
     /// <summary>
@@ -329,9 +332,9 @@ public sealed partial class EmulatorManager
     /// </summary>
     public async Task UpdateAsync(EmulatorUpdate update, IProgress<(string stage, double fraction)>? progress, CancellationToken ct, IReadOnlyCollection<string>? withCores = null)
     {
-        var e = update.Emulator;
-        var dir = InstallDir(e);
-        var build = update.Build;
+        EmulatorDefinition e = update.Emulator;
+        string dir = InstallDir(e);
+        LatestBuild build = update.Build;
         if (update.Core is { } core)
         {
             // RetroArch's cores come out of one archive: when several are updated together they are all unpacked in the one pass, so the
@@ -360,20 +363,20 @@ public sealed partial class EmulatorManager
     /// </summary>
     public async Task<IReadOnlyList<UpdateOutcome>> UpdateAllAsync(IEnumerable<EmulatorUpdate> updates, Action<EmulatorUpdate, (string stage, double fraction)>? report, CancellationToken ct)
     {
-        var list = updates.ToList();
-        var locks = list.Select(u => u.Emulator.Id).Distinct().ToDictionary(id => id, _ => new SemaphoreSlim(1));
+        List<EmulatorUpdate> list = updates.ToList();
+        Dictionary<string, SemaphoreSlim> locks = list.Select(u => u.Emulator.Id).Distinct().ToDictionary(id => id, _ => new SemaphoreSlim(1));
         try
         {
             // Stopping (the token) ends each outcome as cancelled rather than throwing, so what had finished is still reported.
             return await Task.WhenAll(list.Select(async u =>
             {
-                var gate = locks[u.Emulator.Id];
-                var entered = false;
+                SemaphoreSlim gate = locks[u.Emulator.Id];
+                bool entered = false;
                 try
                 {
                     await gate.WaitAsync(ct);
                     entered = true;
-                    var sameCores = list.Where(x => x.Emulator.Id == u.Emulator.Id && x.Core is not null).Select(x => x.Core!).ToList();
+                    List<string> sameCores = list.Where(x => x.Emulator.Id == u.Emulator.Id && x.Core is not null).Select(x => x.Core!).ToList();
                     await UpdateAsync(u, new Progress<(string, double)>(p => report?.Invoke(u, p)), ct, sameCores);
                     return new UpdateOutcome(u, null);
                 }
@@ -384,6 +387,6 @@ public sealed partial class EmulatorManager
                 finally { if (entered) gate.Release(); }
             }));
         }
-        finally { foreach (var l in locks.Values) l.Dispose(); }
+        finally { foreach (SemaphoreSlim l in locks.Values) l.Dispose(); }
     }
 }

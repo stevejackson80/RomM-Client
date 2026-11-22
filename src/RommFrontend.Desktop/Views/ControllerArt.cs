@@ -217,7 +217,7 @@ internal static class ControllerArt
     /// <summary>A joystick seen from above: a square base, the stick in the middle and the fire button(s), with the console's switches when it has them.</summary>
     private static Art Joystick(bool console, bool twoFire)
     {
-        var spots = new List<Spot> { C("b", 175, 95, 22, Red) };
+        List<Spot> spots = new() { C("b", 175, 95, 22, Red) };
         if (twoFire) spots.Add(C("a", 345, 95, 22, Red));
         if (console) { spots.Add(B("select", 190, 262, 64, 20, Grey)); spots.Add(B("start", 266, 262, 64, 20, Grey)); }
         return Make([new(140, 55, 240, 240, 24)], [new(222, 135, 76, 80, 38)], [], DPad(260, 175), spots);

@@ -9,7 +9,7 @@ public sealed class RetroArchFirmwareTests
     [Fact]
     public void A_3do_game_needs_one_of_operas_bioses_and_the_message_names_the_platform_and_what_to_add()
     {
-        var problem = RetroArchFirmware.Problem("3do", "opera_libretro", "3DO Interactive Multiplayer", []);
+        string? problem = RetroArchFirmware.Problem("3do", "opera_libretro", "3DO Interactive Multiplayer", []);
         Assert.NotNull(problem);
         Assert.Contains("3DO Interactive Multiplayer games need a 3DO BIOS (for example panafz10.bin)", problem);
         Assert.Contains("Add it as firmware on the platform in RomM", problem);
@@ -56,10 +56,10 @@ public sealed class RetroArchFirmwareTests
     [Fact]
     public void Every_rule_is_for_a_platform_and_cores_that_exist()
     {
-        foreach (var rule in RetroArchFirmware.Rules)
+        foreach (RetroArchFirmware.Rule rule in RetroArchFirmware.Rules)
         {
-            Assert.True(PlatformCatalog.RetroArchCoreOptions.TryGetValue(rule.Platform, out var cores), $"{rule.Platform} is not a RetroArch platform");
-            foreach (var core in rule.Cores) Assert.Contains(core, cores!);
+            Assert.True(PlatformCatalog.RetroArchCoreOptions.TryGetValue(rule.Platform, out string[]? cores), $"{rule.Platform} is not a RetroArch platform");
+            foreach (string core in rule.Cores) Assert.Contains(core, cores!);
         }
     }
 }

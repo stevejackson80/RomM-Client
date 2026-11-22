@@ -68,7 +68,7 @@ public sealed class RommApiClient : IDisposable
                 catch (RommApiException) when (!string.IsNullOrEmpty(_username))
                 {
                     // Older servers / token endpoint disabled: use HTTP Basic.
-                    var raw = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{_username}:{_secret}"));
+                    string raw = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{_username}:{_secret}"));
                     _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", raw);
                 }
             }
@@ -95,19 +95,25 @@ public sealed class RommApiClient : IDisposable
 
     private async Task<string> RequestTokenAsync(string scope, CancellationToken ct)
     {
-        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        using (FormUrlEncodedContent content = new(new Dictionary<string, string>
         {
             ["grant_type"] = "password",
             ["username"] = _username ?? "",
             ["password"] = _secret ?? "",
             ["scope"] = scope,
-        });
-        using var resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/token") { Content = content }, ct);
-        var body = await resp.Content.ReadAsStringAsync(ct);
-        if (!resp.IsSuccessStatusCode)
-            throw new RommApiException($"Login failed ({(int)resp.StatusCode}). Check username/password.", resp.StatusCode);
-        using var doc = JsonDocument.Parse(body);
-        return doc.RootElement.GetProperty("access_token").GetString() ?? "";
+        }))
+        {
+            using (HttpResponseMessage resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/token") { Content = content }, ct))
+            {
+                string body = await resp.Content.ReadAsStringAsync(ct);
+                if (!resp.IsSuccessStatusCode)
+                    throw new RommApiException($"Login failed ({(int)resp.StatusCode}). Check username/password.", resp.StatusCode);
+                using (JsonDocument doc = JsonDocument.Parse(body))
+                {
+                    return doc.RootElement.GetProperty("access_token").GetString() ?? "";
+                }
+            }
+        }
     }
 
     private AuthenticationHeaderValue? _writeAuth;
@@ -132,9 +138,9 @@ public sealed class RommApiClient : IDisposable
     private async Task<HttpResponseMessage> SendRawAsync(Func<HttpRequestMessage> make, CancellationToken ct,
         HttpCompletionOption option = HttpCompletionOption.ResponseContentRead)
     {
-        var request = make();
-        var reliesOnSignIn = request.Headers.Authorization is null && _http.DefaultRequestHeaders.Authorization is { Scheme: "Bearer" };   // it carries no sign-in of its own
-        var signIns = Volatile.Read(ref _signIns);
+        HttpRequestMessage request = make();
+        bool reliesOnSignIn = request.Headers.Authorization is null && _http.DefaultRequestHeaders.Authorization is { Scheme: "Bearer" };   // it carries no sign-in of its own
+        int signIns = Volatile.Read(ref _signIns);
         HttpResponseMessage resp;
         try { resp = await _http.SendAsync(request, option, ct); }
         catch (HttpRequestException ex) { throw new RommApiException($"Cannot reach {_baseUrl}: {ex.Message}", null, ex); }
@@ -164,11 +170,15 @@ public sealed class RommApiClient : IDisposable
     private async Task<T> GetJsonAsync<T>(string path, CancellationToken ct)
     {
         await EnsureAuthenticatedAsync(ct);
-        using var resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Get, _baseUrl + path), ct);
-        if (!resp.IsSuccessStatusCode)
-            throw new RommApiException($"GET {path} failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
-        await using var s = await resp.Content.ReadAsStreamAsync(ct);
-        return (await CoreJson.DeserializeAsync<T>(s, ct))!;
+        using (HttpResponseMessage resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Get, _baseUrl + path), ct))
+        {
+            if (!resp.IsSuccessStatusCode)
+                throw new RommApiException($"GET {path} failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
+            await using (Stream s = await resp.Content.ReadAsStreamAsync(ct))
+            {
+                return (await CoreJson.DeserializeAsync<T>(s, ct))!;
+            }
+        }
     }
 
     public async Task<bool> TestConnectionAsync(CancellationToken ct = default)
@@ -184,10 +194,10 @@ public sealed class RommApiClient : IDisposable
     public async Task<List<RommRom>> GetAllRomsAsync(IProgress<(int done, int total)>? progress = null, CancellationToken ct = default)
     {
         const int pageSize = 500;
-        var all = new List<RommRom>();
-        for (var offset = 0; ; offset += pageSize)
+        List<RommRom> all = new();
+        for (int offset = 0; ; offset += pageSize)
         {
-            var el = await GetJsonAsync<JsonElement>($"/api/roms?limit={pageSize}&offset={offset}&order_by=name&order_dir=asc", ct);
+            JsonElement el = await GetJsonAsync<JsonElement>($"/api/roms?limit={pageSize}&offset={offset}&order_by=name&order_dir=asc", ct);
             List<RommRom> items; int total;
             if (el.ValueKind == JsonValueKind.Array)
             {
@@ -196,7 +206,7 @@ public sealed class RommApiClient : IDisposable
             }
             else
             {
-                var page = el.ToObject<RommPage<RommRom>>() ?? new();
+                RommPage<RommRom> page = el.ToObject<RommPage<RommRom>>() ?? new();
                 items = page.Items; total = page.Total;
             }
             all.AddRange(items);
@@ -218,7 +228,7 @@ public sealed class RommApiClient : IDisposable
     /// </summary>
     public string RomContentPath(int romId, string fileName, IReadOnlyList<int>? fileIds)
     {
-        var path = $"/api/roms/{romId}/content/{Uri.EscapeDataString(fileName)}";
+        string path = $"/api/roms/{romId}/content/{Uri.EscapeDataString(fileName)}";
         return fileIds is { Count: > 0 } ? $"{path}?file_ids={string.Join(',', fileIds)}" : path;
     }
 
@@ -231,18 +241,22 @@ public sealed class RommApiClient : IDisposable
         try
         {
             // The request owns the file stream of an upload; disposing it releases the file (the emulator or a later sync may need it).
-            using var resp = await SendRawAsync(() => request = new HttpRequestMessage(method, _baseUrl + path) { Content = content() }, ct);
-            if (!resp.IsSuccessStatusCode)
-                throw new RommApiException($"{method} {path.Split('?')[0]} failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
-            await using var s = await resp.Content.ReadAsStreamAsync(ct);
-            return (await CoreJson.DeserializeAsync<T>(s, ct))!;
+            using (HttpResponseMessage resp = await SendRawAsync(() => request = new HttpRequestMessage(method, _baseUrl + path) { Content = content() }, ct))
+            {
+                if (!resp.IsSuccessStatusCode)
+                    throw new RommApiException($"{method} {path.Split('?')[0]} failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
+                await using (Stream s = await resp.Content.ReadAsStreamAsync(ct))
+                {
+                    return (await CoreJson.DeserializeAsync<T>(s, ct))!;
+                }
+            }
         }
         finally { request?.Dispose(); }
     }
 
     private static MultipartFormDataContent FileForm(string field, string fileName, string filePath)
     {
-        var form = new MultipartFormDataContent();
+        MultipartFormDataContent form = new();
         form.Add(new StreamContent(File.OpenRead(filePath)), field, fileName);
         return form;
     }
@@ -255,15 +269,15 @@ public sealed class RommApiClient : IDisposable
     public async Task UploadRomFileAsync(int platformId, int romId, string folder, string filePath, string fileName,
         IProgress<(long done, long? total)>? progress, CancellationToken ct = default)
     {
-        var auth = await WriteAuthAsync(ct);
-        var total = new FileInfo(filePath).Length;
-        var chunks = total == 0 ? 0 : (int)((total + UploadChunkBytes - 1) / UploadChunkBytes);
-        var chunkSize = chunks == 0 ? 0 : (total + chunks - 1) / chunks;   // the server expects equal chunks and a shorter last one
+        AuthenticationHeaderValue auth = await WriteAuthAsync(ct);
+        long total = new FileInfo(filePath).Length;
+        int chunks = total == 0 ? 0 : (int)((total + UploadChunkBytes - 1) / UploadChunkBytes);
+        long chunkSize = chunks == 0 ? 0 : (total + chunks - 1) / chunks;   // the server expects equal chunks and a shorter last one
 
         string startBody;
-        using (var ms = new MemoryStream())
+        using (MemoryStream ms = new())
         {
-            using (var w = new Utf8JsonWriter(ms))
+            using (Utf8JsonWriter w = new(ms))
             {
                 w.WriteStartObject();
                 w.WriteNumber("rom_id", romId);
@@ -275,64 +289,76 @@ public sealed class RommApiClient : IDisposable
             startBody = Encoding.UTF8.GetString(ms.ToArray());
         }
 
-        using var start = await SendRawAsync(() =>
+        using (HttpResponseMessage start = await SendRawAsync(() =>
         {
-            var req = new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/roms/upload/start") { Content = new StringContent(startBody, Encoding.UTF8, "application/json") };
+            HttpRequestMessage req = new(HttpMethod.Post, _baseUrl + "/api/roms/upload/start") { Content = new StringContent(startBody, Encoding.UTF8, "application/json") };
             req.Headers.Authorization = auth;
             req.Headers.Add("x-upload-platform", platformId.ToString());
             req.Headers.Add("x-upload-filename", Uri.EscapeDataString(fileName));
             req.Headers.Add("x-upload-total-size", total.ToString());
             req.Headers.Add("x-upload-total-chunks", chunks.ToString());
             return req;
-        }, ct);
-        if (start.StatusCode == HttpStatusCode.Conflict) return;   // already on the server
-        await ThrowIfFailedAsync(start, "start the upload");
-        string uploadId;
-        using (var doc = JsonDocument.Parse(await start.Content.ReadAsStringAsync(ct)))
-            uploadId = doc.RootElement.GetProperty("upload_id").GetString() ?? throw new RommApiException("The server did not start the upload.");
+        }, ct))
+        {
+            if (start.StatusCode == HttpStatusCode.Conflict) return;   // already on the server
+            await ThrowIfFailedAsync(start, "start the upload");
+            string uploadId;
+            using (JsonDocument doc = JsonDocument.Parse(await start.Content.ReadAsStringAsync(ct)))
+            {
+                    uploadId = doc.RootElement.GetProperty("upload_id").GetString() ?? throw new RommApiException("The server did not start the upload.");
+            }
 
-        try
-        {
-            await using var file = File.OpenRead(filePath);
-            var buffer = new byte[chunkSize];
-            long sent = 0;
-            for (var i = 0; i < chunks; i++)
+            try
             {
-                var count = (int)Math.Min(chunkSize, total - sent);
-                await file.ReadExactlyAsync(buffer.AsMemory(0, count), ct);
-                var index = i;
-                using var put = await SendRawAsync(() =>
+                await using (FileStream file = File.OpenRead(filePath))
                 {
-                    var req = new HttpRequestMessage(HttpMethod.Put, $"{_baseUrl}/api/roms/upload/{uploadId}") { Content = new ByteArrayContent(buffer, 0, count) };
-                    req.Headers.Authorization = auth;
-                    req.Headers.Add("x-chunk-index", index.ToString());
-                    return req;
-                }, ct);
-                await ThrowIfFailedAsync(put, "upload the file");
-                sent += count;
-                progress?.Report((sent, total));
+                    byte[] buffer = new byte[chunkSize];
+                    long sent = 0;
+                    for (int i = 0; i < chunks; i++)
+                    {
+                        int count = (int)Math.Min(chunkSize, total - sent);
+                        await file.ReadExactlyAsync(buffer.AsMemory(0, count), ct);
+                        int index = i;
+                        using (HttpResponseMessage put = await SendRawAsync(() =>
+                        {
+                            HttpRequestMessage req = new(HttpMethod.Put, $"{_baseUrl}/api/roms/upload/{uploadId}") { Content = new ByteArrayContent(buffer, 0, count) };
+                            req.Headers.Authorization = auth;
+                            req.Headers.Add("x-chunk-index", index.ToString());
+                            return req;
+                        }, ct))
+                        {
+                            await ThrowIfFailedAsync(put, "upload the file");
+                            sent += count;
+                            progress?.Report((sent, total));
+                        }
+                    }
+                    using (HttpResponseMessage done = await SendRawAsync(() =>
+                    {
+                        HttpRequestMessage req = new(HttpMethod.Post, $"{_baseUrl}/api/roms/upload/{uploadId}/complete");
+                        req.Headers.Authorization = auth;
+                        return req;
+                    }, ct))
+                    {
+                        if (done.StatusCode != HttpStatusCode.Conflict) await ThrowIfFailedAsync(done, "finish the upload");
+                    }
+                }
             }
-            using var done = await SendRawAsync(() =>
+            catch
             {
-                var req = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/api/roms/upload/{uploadId}/complete");
-                req.Headers.Authorization = auth;
-                return req;
-            }, ct);
-            if (done.StatusCode != HttpStatusCode.Conflict) await ThrowIfFailedAsync(done, "finish the upload");
-        }
-        catch
-        {
-            try   // free the server's partly received copy
-            {
-                using var cancel = await SendRawAsync(() =>
+                try   // free the server's partly received copy
                 {
-                    var req = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/api/roms/upload/{uploadId}/cancel");
-                    req.Headers.Authorization = auth;
-                    return req;
-                }, CancellationToken.None);
+                    using (HttpResponseMessage cancel = await SendRawAsync(() =>
+                    {
+                        HttpRequestMessage req = new(HttpMethod.Post, $"{_baseUrl}/api/roms/upload/{uploadId}/cancel");
+                        req.Headers.Authorization = auth;
+                        return req;
+                    }, CancellationToken.None))
+                    {
+                    }
+                }
+                catch (RommApiException) { }
+                throw;
             }
-            catch (RommApiException) { }
-            throw;
         }
     }
 
@@ -345,11 +371,13 @@ public sealed class RommApiClient : IDisposable
         string? detail = null;
         try
         {
-            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
-            if (doc.RootElement.TryGetProperty("detail", out var d) && d.ValueKind == JsonValueKind.String) detail = d.GetString();
+            using (JsonDocument doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync()))
+            {
+                if (doc.RootElement.TryGetProperty("detail", out JsonElement d) && d.ValueKind == JsonValueKind.String) detail = d.GetString();
+            }
         }
         catch (JsonException) { }
-        var reason = resp.StatusCode == HttpStatusCode.Forbidden
+        string reason = resp.StatusCode == HttpStatusCode.Forbidden
             ? "your RomM account or API key isn't allowed to add files"
             : detail ?? $"{(int)resp.StatusCode} {resp.ReasonPhrase}";
         throw new RommApiException($"The server would not {what}: {reason}.", resp.StatusCode);
@@ -362,7 +390,7 @@ public sealed class RommApiClient : IDisposable
     /// <summary>Uploads a save as a new one. With <paramref name="overwrite"/> it replaces the server's save in that slot.</summary>
     public Task<RommSave> UploadSaveAsync(int romId, string slot, string emulator, string? deviceId, string hash, string filePath, string serverName, bool overwrite, CancellationToken ct = default)
     {
-        var q = $"/api/saves?rom_id={romId}&slot={Uri.EscapeDataString(slot)}&emulator={Uri.EscapeDataString(emulator)}&content_hash={hash}&overwrite={(overwrite ? "true" : "false")}"
+        string q = $"/api/saves?rom_id={romId}&slot={Uri.EscapeDataString(slot)}&emulator={Uri.EscapeDataString(emulator)}&content_hash={hash}&overwrite={(overwrite ? "true" : "false")}"
                 + (deviceId is null ? "" : "&device_id=" + Uri.EscapeDataString(deviceId));
         return SendJsonAsync<RommSave>(HttpMethod.Post, q, () => FileForm("saveFile", serverName, filePath), ct);
     }
@@ -377,7 +405,7 @@ public sealed class RommApiClient : IDisposable
     /// <summary>Tells the server this device now has that version of the save (feeds RomM's own sync view).</summary>
     public async Task ConfirmSaveDownloadedAsync(int saveId, string deviceId, string? hash, CancellationToken ct = default)
     {
-        var json = CoreJson.Serialize(new SaveDownloadedBody { DeviceId = deviceId, ContentHash = hash });
+        string json = CoreJson.Serialize(new SaveDownloadedBody { DeviceId = deviceId, ContentHash = hash });
         try { await SendJsonAsync<JsonElement>(HttpMethod.Post, $"/api/saves/{saveId}/downloaded", () => new StringContent(json, Encoding.UTF8, "application/json"), ct); }
         catch (RommApiException) { /* informational only */ }
     }
@@ -402,7 +430,7 @@ public sealed class RommApiClient : IDisposable
     /// <summary>Renames a state's file on the server (its picture follows). Fails with a conflict when another state of the game has the name.</summary>
     public Task<RommState> RenameStateAsync(int stateId, string fileName, CancellationToken ct = default)
     {
-        var json = "{\"file_name\":\"" + System.Text.Json.JsonEncodedText.Encode(fileName) + "\"}";   // by hand: the AOT build serialises only the types it knows
+        string json = "{\"file_name\":\"" + System.Text.Json.JsonEncodedText.Encode(fileName) + "\"}";   // by hand: the AOT build serialises only the types it knows
         return SendJsonAsync<RommState>(HttpMethod.Put, $"/api/states/{stateId}/file-name", () => new StringContent(json, Encoding.UTF8, "application/json"), ct);
     }
 
@@ -432,8 +460,8 @@ public sealed class RommApiClient : IDisposable
     {
         try
         {
-            var el = await GetJsonAsync<JsonElement>("/api/users/me", ct);
-            return el.ValueKind == JsonValueKind.Object && el.TryGetProperty("username", out var u) ? u.GetString() : null;
+            JsonElement el = await GetJsonAsync<JsonElement>("/api/users/me", ct);
+            return el.ValueKind == JsonValueKind.Object && el.TryGetProperty("username", out JsonElement u) ? u.GetString() : null;
         }
         catch (RommApiException) { return null; }
     }
@@ -443,12 +471,12 @@ public sealed class RommApiClient : IDisposable
     {
         try
         {
-            var el = await GetJsonAsync<JsonElement>("/api/users/me", ct);
+            JsonElement el = await GetJsonAsync<JsonElement>("/api/users/me", ct);
             if (el.ValueKind != JsonValueKind.Object) return null;
             return new UserProfile(
-                el.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.Number ? id.GetInt32() : 0,
-                el.TryGetProperty("username", out var u) ? u.GetString() ?? "" : "",
-                el.TryGetProperty("avatar_path", out var a) && a.ValueKind == JsonValueKind.String ? a.GetString() : null);
+                el.TryGetProperty("id", out JsonElement id) && id.ValueKind == JsonValueKind.Number ? id.GetInt32() : 0,
+                el.TryGetProperty("username", out JsonElement u) ? u.GetString() ?? "" : "",
+                el.TryGetProperty("avatar_path", out JsonElement a) && a.ValueKind == JsonValueKind.String ? a.GetString() : null);
         }
         catch (RommApiException) { return null; }
     }
@@ -460,9 +488,9 @@ public sealed class RommApiClient : IDisposable
     public async Task<bool> DownloadAvatarAsync(UserProfile profile, string destination, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(profile.AvatarPath)) return false;
-        var candidates = new List<string> { "/assets/romm/assets/" + profile.AvatarPath!.TrimStart('/') };
+        List<string> candidates = new() { "/assets/romm/assets/" + profile.AvatarPath!.TrimStart('/') };
         if (profile.Id > 0) candidates.Add($"/api/users/{profile.Id}/avatar");
-        foreach (var path in candidates)
+        foreach (string path in candidates)
         {
             try
             {
@@ -478,24 +506,30 @@ public sealed class RommApiClient : IDisposable
     public async Task<bool> DeviceExistsAsync(string deviceId, CancellationToken ct = default)
     {
         await EnsureAuthenticatedAsync(ct);
-        var path = "/api/devices/" + Uri.EscapeDataString(deviceId);
-        using var resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Get, _baseUrl + path), ct);
-        if (resp.IsSuccessStatusCode) return true;
-        if (resp.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden) return false;
-        throw new RommApiException($"GET {path} failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
+        string path = "/api/devices/" + Uri.EscapeDataString(deviceId);
+        using (HttpResponseMessage resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Get, _baseUrl + path), ct))
+        {
+            if (resp.IsSuccessStatusCode) return true;
+            if (resp.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden) return false;
+            throw new RommApiException($"GET {path} failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
+        }
     }
 
     /// <summary>Registers this computer under the logged-in user and returns the server's device id.</summary>
     public async Task<string> RegisterDeviceAsync(DeviceRegistration device, CancellationToken ct = default)
     {
         await EnsureAuthenticatedAsync(ct);
-        var json = CoreJson.Serialize(device);
-        using var resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/devices")
-            { Content = new StringContent(json, Encoding.UTF8, "application/json") }, ct);
-        if (!resp.IsSuccessStatusCode)
-            throw new RommApiException($"POST /api/devices failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
-        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
-        return doc.RootElement.GetProperty("device_id").GetString() ?? throw new RommApiException("The server did not return a device id.");
+        string json = CoreJson.Serialize(device);
+        using (HttpResponseMessage resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/devices")
+            { Content = new StringContent(json, Encoding.UTF8, "application/json") }, ct))
+        {
+            if (!resp.IsSuccessStatusCode)
+                throw new RommApiException($"POST /api/devices failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
+            using (JsonDocument doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct)))
+            {
+                return doc.RootElement.GetProperty("device_id").GetString() ?? throw new RommApiException("The server did not return a device id.");
+            }
+        }
     }
 
     /// <summary>Every play session recorded on the server (all devices).</summary>
@@ -506,28 +540,34 @@ public sealed class RommApiClient : IDisposable
     public async Task<PlaySessionIngestResponse> IngestPlaySessionsAsync(PlaySessionIngestPayload payload, CancellationToken ct = default)
     {
         await EnsureAuthenticatedAsync(ct);
-        var json = CoreJson.Serialize(payload);
-        using var resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/play-sessions")
-            { Content = new StringContent(json, Encoding.UTF8, "application/json") }, ct);
-        if (!resp.IsSuccessStatusCode)
-            throw new RommApiException($"POST /api/play-sessions failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
-        await using var s = await resp.Content.ReadAsStreamAsync(ct);
-        return (await CoreJson.DeserializeAsync<PlaySessionIngestResponse>(s, ct)) ?? new();
+        string json = CoreJson.Serialize(payload);
+        using (HttpResponseMessage resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Post, _baseUrl + "/api/play-sessions")
+            { Content = new StringContent(json, Encoding.UTF8, "application/json") }, ct))
+        {
+            if (!resp.IsSuccessStatusCode)
+                throw new RommApiException($"POST /api/play-sessions failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
+            await using (Stream s = await resp.Content.ReadAsStreamAsync(ct))
+            {
+                return (await CoreJson.DeserializeAsync<PlaySessionIngestResponse>(s, ct)) ?? new();
+            }
+        }
     }
 
     /// <summary>Saves your status, completion, rating, difficulty and backlog flags for a game; returns the stored record.</summary>
     public async Task<RommRomUser?> UpdateRomPropsAsync(int romId, RomUserWrite data, bool updateLastPlayed, CancellationToken ct = default)
     {
         await EnsureAuthenticatedAsync(ct);
-        var json = CoreJson.Serialize(data);
-        var path = $"/api/roms/{romId}/props" + (updateLastPlayed ? "?update_last_played=true" : "");
-        using var resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Put, _baseUrl + path)
-            { Content = new StringContent(json, Encoding.UTF8, "application/json") }, ct);
-        if (!resp.IsSuccessStatusCode)
-            throw new RommApiException($"PUT {path} failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
-        var body = await resp.Content.ReadAsStringAsync(ct);
-        try { return CoreJson.Deserialize<RommRomUser>(body); }
-        catch (JsonException) { return null; }
+        string json = CoreJson.Serialize(data);
+        string path = $"/api/roms/{romId}/props" + (updateLastPlayed ? "?update_last_played=true" : "");
+        using (HttpResponseMessage resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Put, _baseUrl + path)
+            { Content = new StringContent(json, Encoding.UTF8, "application/json") }, ct))
+        {
+            if (!resp.IsSuccessStatusCode)
+                throw new RommApiException($"PUT {path} failed: {(int)resp.StatusCode} {resp.ReasonPhrase}", resp.StatusCode);
+            string body = await resp.Content.ReadAsStringAsync(ct);
+            try { return CoreJson.Deserialize<RommRomUser>(body); }
+            catch (JsonException) { return null; }
+        }
     }
 
     /// <summary>Full details for one game, including its file list (the list endpoint omits files).</summary>
@@ -543,7 +583,7 @@ public sealed class RommApiClient : IDisposable
         await EnsureAuthenticatedAsync(ct);
         return await SendRawAsync(() =>
         {
-            var req = new HttpRequestMessage(headOnly ? HttpMethod.Head : HttpMethod.Get, _baseUrl + path);
+            HttpRequestMessage req = new(headOnly ? HttpMethod.Head : HttpMethod.Get, _baseUrl + path);
             if (!string.IsNullOrEmpty(rangeHeader)) req.Headers.TryAddWithoutValidation("Range", rangeHeader);
             return req;
         }, ct, HttpCompletionOption.ResponseHeadersRead);
@@ -557,7 +597,7 @@ public sealed class RommApiClient : IDisposable
     {
         if (pathOrUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return pathOrUrl;
         // Servers return either a full "/assets/romm/resources/..." path or a bare resource-relative one.
-        var path = pathOrUrl.StartsWith("/assets/", StringComparison.Ordinal)
+        string path = pathOrUrl.StartsWith("/assets/", StringComparison.Ordinal)
             ? pathOrUrl
             : "/assets/romm/resources/" + pathOrUrl.TrimStart('/');
         return _baseUrl + path.Replace(" ", "%20");
@@ -567,11 +607,13 @@ public sealed class RommApiClient : IDisposable
     public async Task DownloadAsync(string pathOrUrl, string destination, IProgress<(long done, long? total)>? progress, CancellationToken ct)
     {
         await EnsureAuthenticatedAsync(ct);
-        var url = pathOrUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? pathOrUrl : _baseUrl + pathOrUrl;
-        using var resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Get, url), ct, HttpCompletionOption.ResponseHeadersRead);
-        if (!resp.IsSuccessStatusCode)
-            throw new RommApiException($"Download failed: {(int)resp.StatusCode} {resp.ReasonPhrase} ({pathOrUrl})", resp.StatusCode);
-        await HttpDownload.CopyToFileAsync(resp, destination, progress, ct);
+        string url = pathOrUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? pathOrUrl : _baseUrl + pathOrUrl;
+        using (HttpResponseMessage resp = await SendRawAsync(() => new HttpRequestMessage(HttpMethod.Get, url), ct, HttpCompletionOption.ResponseHeadersRead))
+        {
+            if (!resp.IsSuccessStatusCode)
+                throw new RommApiException($"Download failed: {(int)resp.StatusCode} {resp.ReasonPhrase} ({pathOrUrl})", resp.StatusCode);
+            await HttpDownload.CopyToFileAsync(resp, destination, progress, ct);
+        }
     }
 
     public void Dispose() { _http.Dispose(); _authLock.Dispose(); }
@@ -587,22 +629,24 @@ public static class HttpDownload
         IProgress<(long done, long? total)>? progress, CancellationToken ct)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        var part = destination + ".part";
-        var total = resp.Content.Headers.ContentLength;
+        string part = destination + ".part";
+        long? total = resp.Content.Headers.ContentLength;
         try
         {
-            await using (var src = await resp.Content.ReadAsStreamAsync(ct))
-            await using (var dst = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
+            await using (Stream src = await resp.Content.ReadAsStreamAsync(ct))
             {
-                var buf = new byte[81920];
-                long done = 0; int n; var last = Environment.TickCount64;
-                while ((n = await src.ReadAsync(buf, ct)) > 0)
+                await using (FileStream dst = new(part, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
                 {
-                    await dst.WriteAsync(buf.AsMemory(0, n), ct);
-                    done += n;
-                    if (Environment.TickCount64 - last > 100) { progress?.Report((done, total)); last = Environment.TickCount64; }
+                    byte[] buf = new byte[81920];
+                    long done = 0; int n; long last = Environment.TickCount64;
+                    while ((n = await src.ReadAsync(buf, ct)) > 0)
+                    {
+                        await dst.WriteAsync(buf.AsMemory(0, n), ct);
+                        done += n;
+                        if (Environment.TickCount64 - last > 100) { progress?.Report((done, total)); last = Environment.TickCount64; }
+                    }
+                    progress?.Report((done, total));
                 }
-                progress?.Report((done, total));
             }
             File.Move(part, destination, overwrite: true);
         }

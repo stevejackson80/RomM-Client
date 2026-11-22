@@ -12,10 +12,10 @@ public sealed record XboxFiles(string? Mcpx, string? Bios, string? Hdd)
     public static XboxFiles Classify(IEnumerable<string> files)
     {
         string? mcpx = null, bios = null, hdd = null;
-        foreach (var f in files)
+        foreach (string f in files)
         {
-            var name = Path.GetFileName(f);
-            var ext = Path.GetExtension(f).ToLowerInvariant();
+            string name = Path.GetFileName(f);
+            string ext = Path.GetExtension(f).ToLowerInvariant();
             long size;
             try { size = new FileInfo(f).Length; } catch (IOException) { continue; }
 
@@ -32,7 +32,7 @@ public sealed record XboxFiles(string? Mcpx, string? Bios, string? Hdd)
     /// <summary>What to tell the player when something is missing, or null when xemu has everything it needs.</summary>
     public string? Problem()
     {
-        var missing = new List<string>();
+        List<string> missing = new();
         if (Mcpx is null) missing.Add("the MCPX boot ROM (mcpx_1.0.bin)");
         if (Bios is null) missing.Add("a modified BIOS (e.g. Complex_4627.bin)");
         if (Hdd is null) missing.Add("a hard disk image (.qcow2)");

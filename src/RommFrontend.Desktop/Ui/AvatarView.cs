@@ -23,8 +23,8 @@ internal sealed class AvatarView : Border
             return;
         }
 
-        var initial = string.IsNullOrWhiteSpace(label) ? "?" : label.Trim()[..1].ToUpperInvariant();
-        var colour = Colors[Math.Abs(StableHash(label)) % Colors.Length];
+        string initial = string.IsNullOrWhiteSpace(label) ? "?" : label.Trim()[..1].ToUpperInvariant();
+        string colour = Colors[Math.Abs(StableHash(label)) % Colors.Length];
         Background = Palette.Hex(colour);
         Child = new TextBlock
         {
@@ -33,5 +33,5 @@ internal sealed class AvatarView : Border
         };
     }
 
-    private static int StableHash(string s) { var h = 17; foreach (var c in s) h = h * 31 + c; return h; }
+    private static int StableHash(string s) { int h = 17; foreach (char c in s) h = h * 31 + c; return h; }
 }

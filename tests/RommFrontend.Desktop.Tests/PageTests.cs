@@ -6,6 +6,8 @@ using Avalonia.VisualTree;
 using RommFrontend.Core.Input;
 using RommFrontend.Desktop.Views;
 using RommFrontend.Desktop;
+using RommFrontend.Core.Storage;
+using RommFrontend.Desktop.Ui;
 
 namespace RommFrontend.Desktop.Tests;
 
@@ -13,7 +15,7 @@ public sealed class PageTests
 {
     private static MainWindow Open(int tab = 0)
     {
-        var window = new MainWindow(Fixture.Services, new Services.SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
+        MainWindow window = new(Fixture.Services, new Services.SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(tab);
         Settle();
@@ -22,7 +24,7 @@ public sealed class PageTests
 
     private static void Settle()
     {
-        for (var i = 0; i < 4; i++)
+        for (int i = 0; i < 4; i++)
         {
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -49,7 +51,7 @@ public sealed class PageTests
     public void Pictures_of_every_page_can_be_taken() => Headless.Run(() =>
     {
         if (Environment.GetEnvironmentVariable("ROMM_SCREENSHOT_DIR") is not { Length: > 0 }) return;
-        var w = Open();
+        MainWindow w = Open();
         Shot(w, "home");
         w.OnAction(InputAction.Down); w.OnAction(InputAction.Right); Settle();
         Shot(w, "home-selected");
@@ -58,12 +60,12 @@ public sealed class PageTests
         w.OnAction(InputAction.Back); w.ShowTab(2); Settle(); Shot(w, "collections");
         w.OnAction(InputAction.Accept); Settle(); Shot(w, "collection-games");
         w.ShowTab(3); Settle();
-        var box = ((Control)w.FindControl<ContentControl>("ViewHost")!.Content!).GetVisualDescendants().OfType<TextBox>().First();
+        TextBox box = ((Control)w.FindControl<ContentControl>("ViewHost")!.Content!).GetVisualDescendants().OfType<TextBox>().First();
         box.Text = "mar"; Settle(); Shot(w, "search");
         w.SetDevice(InputSource.Xbox);
         w.OnAction(InputAction.Back); Settle();
         w.OnAction(InputAction.Search); Settle();
-        var osk = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
+        OnScreenKeyboard osk = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
         osk.TypeText("mar"); Settle(); Shot(w, "keyboard");
         w.OnAction(InputAction.Back); Settle();
         w.OnAction(InputAction.Menu); Settle(); Shot(w, "menu");
@@ -72,8 +74,8 @@ public sealed class PageTests
     [Fact]
     public void Home_shows_the_totals_and_the_three_rows() => Headless.Run(() =>
     {
-        var w = Open();
-        var texts = Texts(w);
+        MainWindow w = Open();
+        List<string> texts = Texts(w);
 
         Assert.IsType<HomeView>(CurrentPage(w));
         Assert.Contains("Continue playing", texts);
@@ -87,9 +89,9 @@ public sealed class PageTests
     [Fact]
     public void The_shoulder_buttons_walk_through_every_page() => Headless.Run(() =>
     {
-        var w = Open();
-        var seen = new List<Type>();
-        for (var i = 0; i < 8; i++)
+        MainWindow w = Open();
+        List<Type> seen = new();
+        for (int i = 0; i < 8; i++)
         {
             seen.Add(CurrentPage(w).GetType());
             w.OnAction(InputAction.PageRight);
@@ -102,15 +104,15 @@ public sealed class PageTests
     [Fact]
     public void Platforms_lists_every_platform_and_opens_its_games() => Headless.Run(() =>
     {
-        var w = Open(1);
-        var texts = Texts(w);
+        MainWindow w = Open(1);
+        List<string> texts = Texts(w);
         Assert.Contains("Sega Genesis", texts);
         Assert.Contains("Super Nintendo", texts);
 
-        foreach (var _ in new[] { 1, 2 }) { w.OnAction(InputAction.Right); Settle(); }   // Sega Genesis comes after Nintendo's two
+        foreach (int _ in new[] { 1, 2 }) { w.OnAction(InputAction.Right); Settle(); }   // Sega Genesis comes after Nintendo's two
         w.OnAction(InputAction.Accept);
         Settle();
-        var games = Assert.IsType<GamesView>(CurrentPage(w));
+        GamesView games = Assert.IsType<GamesView>(CurrentPage(w));
         Assert.Contains("Altered Beast", Texts(games));
         Assert.DoesNotContain("Chrono Trigger", Texts(games));   // a different platform
 
@@ -122,16 +124,16 @@ public sealed class PageTests
     [Fact]
     public void Collections_shows_sections_and_opens_a_collection_with_its_games() => Headless.Run(() =>
     {
-        var w = Open(2);
-        var texts = Texts(w);
+        MainWindow w = Open(2);
+        List<string> texts = Texts(w);
         Assert.Contains("My collections", texts);
         Assert.Contains("Genres", texts);
         Assert.Contains("Franchises", texts);
 
         w.OnAction(InputAction.Accept);   // Favourites
         Settle();
-        var games = Assert.IsType<GamesView>(CurrentPage(w));
-        var shown = Texts(games);
+        GamesView games = Assert.IsType<GamesView>(CurrentPage(w));
+        List<string> shown = Texts(games);
         Assert.Contains("Chrono Trigger", shown);
         Assert.Contains("Desert Strike", shown);
         Assert.DoesNotContain("Altered Beast", shown);
@@ -140,12 +142,12 @@ public sealed class PageTests
     [Fact]
     public void Search_lists_every_game_and_filters_as_you_type() => Headless.Run(() =>
     {
-        var w = Open(3);
-        var page = Assert.IsType<GamesView>(CurrentPage(w));
-        var list = page.GetVisualDescendants().OfType<ListBox>().First(l => l.ItemCount == 10);
+        MainWindow w = Open(3);
+        GamesView page = Assert.IsType<GamesView>(CurrentPage(w));
+        ListBox list = page.GetVisualDescendants().OfType<ListBox>().First(l => l.ItemCount == 10);
         Assert.Equal(10, list.ItemCount);
 
-        var box = page.GetVisualDescendants().OfType<TextBox>().First();
+        TextBox box = page.GetVisualDescendants().OfType<TextBox>().First();
         box.Text = "mario";
         Settle();
         Assert.Equal(1, list.ItemCount);
@@ -158,7 +160,7 @@ public sealed class PageTests
     [Fact]
     public void Up_from_the_top_of_a_page_focuses_the_bar_and_down_returns() => Headless.Run(() =>
     {
-        var w = Open(1);
+        MainWindow w = Open(1);
         w.OnAction(InputAction.Up);
         Settle();
         w.OnAction(InputAction.Right);   // changes page while the bar has the focus
@@ -172,7 +174,7 @@ public sealed class PageTests
     [Fact]
     public void There_is_no_menu_button_and_back_from_a_page_returns_home() => Headless.Run(() =>
     {
-        var w = Open();
+        MainWindow w = Open();
         w.OnAction(InputAction.Menu);                       // nothing opens: the menu is gone
         Settle();
         Assert.False(w.HasDialogOpen);
@@ -191,8 +193,8 @@ public sealed class PageTests
     [Fact]
     public void A_chosen_button_style_stays_whatever_device_is_used_and_Automatic_follows_it() => Headless.Run(() =>
     {
-        var w = Open();
-        var settings = Fixture.Services.Settings;
+        MainWindow w = Open();
+        AppSettings settings = Fixture.Services.Settings;
         try
         {
             w.ShowTab(MainWindow.SettingsTab);
@@ -227,11 +229,11 @@ public sealed class PageTests
     [Fact]
     public void A_narrow_bar_keeps_only_the_current_pages_name_so_the_signs_are_not_hidden() => Headless.Run(() =>
     {
-        var w = Open();
-        var bar = w.FindControl<RommFrontend.Desktop.Ui.TabBar>("Tabs")!;
+        MainWindow w = Open();
+        TabBar bar = w.FindControl<RommFrontend.Desktop.Ui.TabBar>("Tabs")!;
         w.Width = 1400; w.Height = 900; Settle();
         Assert.True(bar.IsCompact);
-        var texts = Texts(w);
+        List<string> texts = Texts(w);
         Assert.Contains("Home", texts);
         Assert.DoesNotContain("Emulators", texts);   // the others are just icons (with a tooltip)
 
@@ -242,20 +244,20 @@ public sealed class PageTests
     [Fact]
     public void The_four_new_pages_hold_what_the_main_menu_did() => Headless.Run(() =>
     {
-        var w = Open();
-        var all = new Dictionary<int, string[]>
+        MainWindow w = Open();
+        Dictionary<int, string[]> all = new()
         {
             [MainWindow.LibraryTab] = ["Sync library", "Accounts", "Server settings"],
             [MainWindow.EmulatorsTab] = ["Check for emulator updates", "Controller test"],
             [MainWindow.SettingsTab] = ["Fullscreen", "Autoplay soundtracks", "Discord status", "Button style"],
             [MainWindow.AboutTab] = ["Check for updates", "Quit"],
         };
-        foreach (var (tab, labels) in all)
+        foreach ((int tab, string[]? labels) in all)
         {
             w.ShowTab(tab);
             Settle();
-            var texts = Texts(w);
-            foreach (var label in labels) Assert.Contains(label, texts);
+            List<string> texts = Texts(w);
+            foreach (string label in labels) Assert.Contains(label, texts);
         }
     });
 }

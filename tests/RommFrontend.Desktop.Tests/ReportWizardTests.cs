@@ -3,6 +3,7 @@ using System.Text;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
+using RommFrontend.Core;
 using RommFrontend.Core.Emulators;
 using RommFrontend.Core.Input;
 using RommFrontend.Core.Reports;
@@ -41,11 +42,11 @@ public sealed class ReportWizardTests : IDisposable
 
     private static (MainWindow Window, Recording Service) Open(Func<HttpRequestMessage, HttpResponseMessage>? answer = null)
     {
-        var svc = Fixture.Services;
+        AppServices svc = Fixture.Services;
         svc.Settings.ReportsUrl = "http://localhost:5080";
-        var service = new Recording(answer ?? (_ => Created()));
+        Recording service = new(answer ?? (_ => Created()));
         svc.Reports = new ReportService(svc.Settings, svc.Activity, null, new HttpClient(service));
-        var window = new MainWindow(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
+        MainWindow window = new(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(0);
         Settle();
@@ -54,12 +55,12 @@ public sealed class ReportWizardTests : IDisposable
 
     private static void Settle()
     {
-        for (var i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+        for (int i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
     }
 
     private static void WaitFor(MainWindow w, string text)
     {
-        for (var i = 0; i < 200 && !Texts(w).Any(t => t.Contains(text)); i++) { Thread.Sleep(20); Settle(); }
+        for (int i = 0; i < 200 && !Texts(w).Any(t => t.Contains(text)); i++) { Thread.Sleep(20); Settle(); }
     }
 
     private static List<string> Texts(Avalonia.Visual root) =>
@@ -69,12 +70,12 @@ public sealed class ReportWizardTests : IDisposable
 
     private static void Press(MainWindow w, params InputAction[] actions)
     {
-        foreach (var a in actions) { w.OnAction(a); Settle(); }
+        foreach (InputAction a in actions) { w.OnAction(a); Settle(); }
     }
 
     private static void TypeAndDone(MainWindow w, string text)
     {
-        var keyboard = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
+        OnScreenKeyboard keyboard = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
         keyboard.TypeText(text);
         Press(w, InputAction.Menu);
     }
@@ -95,7 +96,7 @@ public sealed class ReportWizardTests : IDisposable
     [Fact]
     public void The_steps_run_in_order_and_nothing_is_sent_until_the_player_says_so() => Headless.Run(() =>
     {
-        var (w, service) = Open();
+        (MainWindow? w, Recording? service) = Open();
         StartFromMenu(w);
         Assert.True(Shows(w, "Step 1 of 5 · What is the problem about?"));
         Assert.Contains("Controller or input", Texts(w));
@@ -104,7 +105,7 @@ public sealed class ReportWizardTests : IDisposable
         Assert.True(Shows(w, "Step 2 of 5 · Describe the problem briefly"));
         TypeAndDone(w, "Right stick is stuck");
         Assert.True(Shows(w, "Step 3 of 5"));
-        var keyboard = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
+        OnScreenKeyboard keyboard = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
         keyboard.TypeText("Plug the pad in\nPush the right stick");     // several lines
         Press(w, InputAction.Menu);
         Assert.True(Shows(w, "Step 4 of 5 · Would you like a reply?"));
@@ -112,7 +113,7 @@ public sealed class ReportWizardTests : IDisposable
 
         WaitFor(w, "Step 5 of 5");
         Assert.True(Shows(w, "Step 5 of 5 · Send this report?"));
-        var texts = Texts(w);
+        List<string> texts = Texts(w);
         Assert.Contains("Controller or input", texts);
         Assert.Contains(texts, t => t.Contains("Right stick is stuck"));
         Assert.Contains(texts, t => t.Contains("Plug the pad in") && t.Contains("Push the right stick"));
@@ -121,7 +122,7 @@ public sealed class ReportWizardTests : IDisposable
 
         Press(w, InputAction.Accept);                                  // Send
         WaitFor(w, Reference);
-        var request = Assert.Single(service.Requests);
+        (string Url, string Body) request = Assert.Single(service.Requests);
         Assert.Equal("http://localhost:5080/api/reports/issues", request.Url);
         Assert.Contains("Right stick is stuck", request.Body);
         Assert.Contains("\"area\":\"Controller or input\"", request.Body);
@@ -132,14 +133,14 @@ public sealed class ReportWizardTests : IDisposable
     [Fact]
     public void An_emulator_problem_asks_which_one_and_attaches_its_log_file() => Headless.Run(() =>
     {
-        var svc = Fixture.Services;
-        var dolphin = EmulatorCatalog.ById("dolphin")!;
-        var logs = Path.Combine(svc.Emulators.InstallDir(dolphin), "User", "Logs");
+        AppServices svc = Fixture.Services;
+        EmulatorDefinition dolphin = EmulatorCatalog.ById("dolphin")!;
+        string logs = Path.Combine(svc.Emulators.InstallDir(dolphin), "User", "Logs");
         Directory.CreateDirectory(logs);
         File.WriteAllText(Path.Combine(logs, "dolphin.log"), "CORE: starting\nVIDEO: something went wrong\n");
         try
         {
-            var (w, service) = Open();
+            (MainWindow? w, Recording? service) = Open();
             StartFromMenu(w);
             Pick(w, 0);                                                // An emulator
             Assert.True(Shows(w, "Step 1 of 5 · Which emulator?"));
@@ -154,7 +155,7 @@ public sealed class ReportWizardTests : IDisposable
 
             Press(w, InputAction.Accept);
             WaitFor(w, Reference);
-            var body = Assert.Single(service.Requests).Body;
+            string body = Assert.Single(service.Requests).Body;
             Assert.Contains("\"emulator\":\"Dolphin\"", body);
             Assert.Contains("something went wrong", body);
         }
@@ -164,7 +165,7 @@ public sealed class ReportWizardTests : IDisposable
     [Fact]
     public void Back_goes_to_the_step_before_and_backing_out_of_the_first_step_sends_nothing() => Headless.Run(() =>
     {
-        var (w, service) = Open();
+        (MainWindow? w, Recording? service) = Open();
         StartFromMenu(w);
         Pick(w, 8);                                                    // Something else
         Assert.True(Shows(w, "Step 2 of 5"));
@@ -179,13 +180,13 @@ public sealed class ReportWizardTests : IDisposable
     [Fact]
     public void The_title_is_needed_and_is_limited_to_sixty_characters() => Headless.Run(() =>
     {
-        var (w, _) = Open();
+        (MainWindow? w, Recording _) = Open();
         StartFromMenu(w);
         Pick(w, 8);
         Press(w, InputAction.Menu);                                    // Done with nothing typed
         Assert.Contains("A short description is needed", Texts(w));
         Press(w, InputAction.Accept);                                  // OK: the keyboard is back
-        var keyboard = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
+        OnScreenKeyboard keyboard = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
         keyboard.TypeText(new string('x', 100));
         Assert.Equal(60, keyboard.Text.Length);
         Assert.Contains("60 / 60", Texts(w));
@@ -195,7 +196,7 @@ public sealed class ReportWizardTests : IDisposable
     [Fact]
     public void An_email_that_is_not_one_is_refused_and_a_good_one_goes_in_the_report_but_is_shown_as_private() => Headless.Run(() =>
     {
-        var (w, service) = Open();
+        (MainWindow? w, Recording? service) = Open();
         StartFromMenu(w);
         Pick(w, 8);
         TypeAndDone(w, "Odd thing");
@@ -218,7 +219,7 @@ public sealed class ReportWizardTests : IDisposable
     [Fact]
     public void A_failure_starts_the_same_steps_with_the_area_title_and_what_the_app_showed_filled_in() => Headless.Run(() =>
     {
-        var (w, service) = Open();
+        (MainWindow? w, Recording? service) = Open();
         _ = w.ShowProblemAsync("Couldn't download the game", "Could not reach http://127.0.0.1:9 for the game.", new ProblemInfo("PlayStation 3", "RPCS3"));
         Settle();
         Press(w, InputAction.Down, InputAction.Accept);                // Send error report
@@ -230,7 +231,7 @@ public sealed class ReportWizardTests : IDisposable
         Press(w, InputAction.Accept);                                  // no reply
 
         WaitFor(w, "Step 4 of 4");
-        var texts = Texts(w);
+        List<string> texts = Texts(w);
         Assert.Contains(texts, t => t.Contains("Could not reach [server] for the game."));   // the server address is gone
         Assert.DoesNotContain(texts, t => t.Contains("127.0.0.1"));
         Assert.Contains("PlayStation 3", texts);
@@ -239,7 +240,7 @@ public sealed class ReportWizardTests : IDisposable
 
         Press(w, InputAction.Accept);
         WaitFor(w, Reference);
-        var request = Assert.Single(service.Requests);
+        (string Url, string Body) request = Assert.Single(service.Requests);
         Assert.Equal("http://localhost:5080/api/reports/issues", request.Url);
         Assert.DoesNotContain("127.0.0.1", request.Body);
         Assert.Contains("download the game", request.Body);   // (the apostrophe is escaped in JSON)
@@ -252,16 +253,16 @@ public sealed class ReportWizardTests : IDisposable
         Headless.Run(() =>
         {
             Directory.CreateDirectory(dir);
-            foreach (var (name, options) in new[]
+            foreach ((string? name, KeyboardOptions? options) in new[]
             {
                 ("wizard-summary", new KeyboardOptions { Title = "Step 2 of 5 · Describe the problem briefly", Subtitle = "A short title, up to 60 characters.", Initial = "Right stick is stuck", MaxLength = 60, ShowCount = true }),
                 ("wizard-steps", new KeyboardOptions { Title = "Step 3 of 5 · How can it be made to happen again?", Subtitle = "One step on each line (use the New line key). This helps a lot, but you can leave it empty: press Done with nothing typed.", Initial = "Plug the pad in\nPush the right stick", MaxLength = 4000, Multiline = true }),
             })
             {
-                var keyboard = new OnScreenKeyboard(options, InputSource.Nintendo);
-                var window = new Window { Width = 1000, Height = 800, Content = new Grid { Background = Avalonia.Media.Brushes.Black, Children = { keyboard } } };
+                OnScreenKeyboard keyboard = new(options, InputSource.Nintendo);
+                Window window = new() { Width = 1000, Height = 800, Content = new Grid { Background = Avalonia.Media.Brushes.Black, Children = { keyboard } } };
                 window.Show();
-                for (var i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+                for (int i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
 #pragma warning disable CS0618
                 window.CaptureRenderedFrame()?.Save(Path.Combine(dir, name + ".png"));
 #pragma warning restore CS0618
@@ -273,8 +274,8 @@ public sealed class ReportWizardTests : IDisposable
     [Fact]
     public void When_sending_fails_the_player_is_told_why_and_can_try_again() => Headless.Run(() =>
     {
-        var calls = 0;
-        var (w, service) = Open(_ => ++calls == 1 ? new HttpResponseMessage(HttpStatusCode.TooManyRequests) : Created());
+        int calls = 0;
+        (MainWindow? w, Recording? service) = Open(_ => ++calls == 1 ? new HttpResponseMessage(HttpStatusCode.TooManyRequests) : Created());
         _ = w.ShowProblemAsync("Sync failed", "It did not work.");
         Settle();
         Press(w, InputAction.Down, InputAction.Accept);

@@ -25,9 +25,13 @@ public sealed class XeniaDlcTests : IDisposable
 
     private void AddZip(string name, string packageName, byte[] package)
     {
-        using var zip = ZipFile.Open(Path.Combine(Dlc, name), ZipArchiveMode.Create);
-        using var s = zip.CreateEntry(packageName).Open();
-        s.Write(package);
+        using (ZipArchive zip = ZipFile.Open(Path.Combine(Dlc, name), ZipArchiveMode.Create))
+        {
+            using (Stream s = zip.CreateEntry(packageName).Open())
+            {
+                s.Write(package);
+            }
+        }
     }
 
     private DlcInstallResult Install(uint? game = Game) => XeniaDlc.Install(Content, Dlc, () => game);
@@ -35,13 +39,13 @@ public sealed class XeniaDlcTests : IDisposable
     [Fact]
     public void A_whole_package_checks_out_and_unpacks_with_its_folders()
     {
-        var bytes = StfsTestPackage.Build(SomeFiles());
-        var package = Open(bytes);
+        byte[] bytes = StfsTestPackage.Build(SomeFiles());
+        StfsPackage package = Open(bytes);
         Assert.Empty(package.Verify());
         Assert.Equal("Pack 1", package.Info.DisplayName);
         Assert.Equal("Test Game", package.Info.TitleName);
 
-        var folder = Path.Combine(_root, "out");
+        string folder = Path.Combine(_root, "out");
         package.ExtractTo(folder);
         Assert.Equal(StfsTestPackage.Bytes(10000, 1), File.ReadAllBytes(Path.Combine(folder, "a.bin")));
         Assert.Equal(StfsTestPackage.Bytes(4096, 2), File.ReadAllBytes(Path.Combine(folder, "Folder", "b.bin")));
@@ -50,13 +54,13 @@ public sealed class XeniaDlcTests : IDisposable
     [Fact]
     public void A_package_with_more_than_one_group_of_blocks_checks_out_and_unpacks()
     {
-        var big = StfsTestPackage.Bytes(400 * 4096 - 17, 9);
-        var bytes = StfsTestPackage.Build([new("big.bin", big), new("small.bin", StfsTestPackage.Bytes(5, 3))], extraBlocks: 5);
-        var package = Open(bytes);
+        byte[] big = StfsTestPackage.Bytes(400 * 4096 - 17, 9);
+        byte[] bytes = StfsTestPackage.Build([new("big.bin", big), new("small.bin", StfsTestPackage.Bytes(5, 3))], extraBlocks: 5);
+        StfsPackage package = Open(bytes);
         Assert.Empty(package.Verify());
         Assert.Equal(bytes.Length, package.ExpectedLength);
 
-        var folder = Path.Combine(_root, "out");
+        string folder = Path.Combine(_root, "out");
         package.ExtractTo(folder);
         Assert.Equal(big, File.ReadAllBytes(Path.Combine(folder, "big.bin")));
     }
@@ -64,12 +68,12 @@ public sealed class XeniaDlcTests : IDisposable
     [Fact]
     public void Files_whose_blocks_are_not_in_a_row_are_followed_along_their_chain()
     {
-        var one = StfsTestPackage.Bytes(3 * 4096, 4);
-        var two = StfsTestPackage.Bytes(2 * 4096 + 100, 5);
-        var package = Open(StfsTestPackage.Build([new("one.bin", one, Chained: true), new("two.bin", two, Chained: true)]));
+        byte[] one = StfsTestPackage.Bytes(3 * 4096, 4);
+        byte[] two = StfsTestPackage.Bytes(2 * 4096 + 100, 5);
+        StfsPackage package = Open(StfsTestPackage.Build([new("one.bin", one, Chained: true), new("two.bin", two, Chained: true)]));
         Assert.Empty(package.Verify());
 
-        var folder = Path.Combine(_root, "out");
+        string folder = Path.Combine(_root, "out");
         package.ExtractTo(folder);
         Assert.Equal(one, File.ReadAllBytes(Path.Combine(folder, "one.bin")));
         Assert.Equal(two, File.ReadAllBytes(Path.Combine(folder, "two.bin")));
@@ -80,7 +84,7 @@ public sealed class XeniaDlcTests : IDisposable
     [InlineData("a hash table", 0xB000 + 4096 + 0x30)]
     public void A_damaged_block_or_hash_table_is_found(string what, int at)
     {
-        var bytes = StfsTestPackage.Build(SomeFiles());
+        byte[] bytes = StfsTestPackage.Build(SomeFiles());
         bytes[at] ^= 0xFF;
         Assert.True(Open(bytes).Verify().Count > 0, what);
     }
@@ -88,11 +92,11 @@ public sealed class XeniaDlcTests : IDisposable
     [Fact]
     public void A_changed_header_is_found_and_so_is_a_package_that_is_cut_short_or_has_more_on_the_end()
     {
-        var changed = StfsTestPackage.Build(SomeFiles());
+        byte[] changed = StfsTestPackage.Build(SomeFiles());
         changed[0x411 + 3] ^= 1;
         Assert.Contains(Open(changed).Verify(), p => p.Contains("header"));
 
-        var whole = StfsTestPackage.Build(SomeFiles());
+        byte[] whole = StfsTestPackage.Build(SomeFiles());
         Assert.Contains(Open(whole[..^4096]).Verify(), p => p.Contains("cut short"));
         Assert.Contains(Open([.. whole, .. new byte[100]]).Verify(), p => p.Contains("longer"));
     }
@@ -102,11 +106,11 @@ public sealed class XeniaDlcTests : IDisposable
     {
         AddZip("Pack 1.zip", "ABCDEF0123456789", StfsTestPackage.Build(SomeFiles()));
 
-        var result = Install();
+        DlcInstallResult result = Install();
 
         Assert.Equal(1, result.Installed);
         Assert.Empty(result.Problems);
-        var (folder, header) = XeniaDlc.Target(Content, Game, "ABCDEF0123456789");
+        (string? folder, string? header) = XeniaDlc.Target(Content, Game, "ABCDEF0123456789");
         Assert.EndsWith(Path.Combine("0000000000000000", "4D5307D1", "00000002", "ABCDEF0123456789"), folder);
         Assert.True(File.Exists(Path.Combine(folder, "a.bin")));
         Assert.Equal(XeniaDlc.HeaderFile(Open(StfsTestPackage.Build(SomeFiles())).Info, "ABCDEF0123456789"), File.ReadAllBytes(header));
@@ -118,7 +122,7 @@ public sealed class XeniaDlcTests : IDisposable
     {
         AddZip("Pack 1.zip", "ABCDEF0123456789", StfsTestPackage.Build(SomeFiles()));
         Install();
-        var again = Install();
+        DlcInstallResult again = Install();
         Assert.Equal(0, again.Installed);
         Assert.Equal(1, again.AlreadyThere);
     }
@@ -134,7 +138,7 @@ public sealed class XeniaDlcTests : IDisposable
     public void Files_that_are_not_packages_are_ignored()
     {
         File.WriteAllText(Path.Combine(Dlc, "readme.txt"), "hello");
-        var result = Install();
+        DlcInstallResult result = Install();
         Assert.Equal(0, result.Installed);
         Assert.Empty(result.Problems);
     }
@@ -142,13 +146,13 @@ public sealed class XeniaDlcTests : IDisposable
     [Fact]
     public void A_damaged_package_is_not_installed_and_the_player_is_told_once()
     {
-        var bytes = StfsTestPackage.Build(SomeFiles());
+        byte[] bytes = StfsTestPackage.Build(SomeFiles());
         bytes[0xB000 + 3 * 4096 + 10] ^= 0xFF;
         AddZip("Pack 1.zip", "ABCDEF0123456789", bytes);
 
-        var first = Install();
+        DlcInstallResult first = Install();
         Assert.Equal(0, first.Installed);
-        var problem = Assert.Single(first.Problems);
+        DlcProblem problem = Assert.Single(first.Problems);
         Assert.Contains("Pack 1.zip", problem.File);
         Assert.Contains("Pack 1.zip", first.ProblemText());
         Assert.False(Directory.Exists(Path.Combine(Content, "0000000000000000")));
@@ -160,9 +164,9 @@ public sealed class XeniaDlcTests : IDisposable
     public void A_package_for_another_game_is_left_out_and_named()
     {
         AddZip("Other.zip", "ABCDEF0123456789", StfsTestPackage.Build(SomeFiles(), titleId: 0x4D530910, titleName: "Other Game"));
-        var result = Install();
+        DlcInstallResult result = Install();
         Assert.Equal(0, result.Installed);
-        var text = Assert.Single(result.Problems).Reason;
+        string text = Assert.Single(result.Problems).Reason;
         Assert.Contains("Other Game", text);
         Assert.Contains("4D530910", text);
     }
@@ -184,8 +188,13 @@ public sealed class XeniaDlcTests : IDisposable
     [Fact]
     public void A_ZIP_with_no_package_in_it_is_reported()
     {
-        using (var zip = ZipFile.Open(Path.Combine(Dlc, "Empty.zip"), ZipArchiveMode.Create))
-        using (var s = zip.CreateEntry("notes.txt").Open()) s.Write("hello"u8);
+        using (ZipArchive zip = ZipFile.Open(Path.Combine(Dlc, "Empty.zip"), ZipArchiveMode.Create))
+        {
+            using (Stream s = zip.CreateEntry("notes.txt").Open())
+            {
+                s.Write("hello"u8);
+            }
+        }
         Assert.Contains("no Xbox 360 content package", Assert.Single(Install().Problems).Reason);
     }
 
@@ -199,19 +208,19 @@ public sealed class XeniaDlcTests : IDisposable
     [Fact]
     public void The_title_ID_is_read_from_a_game_executable_in_a_disc_image_a_folder_and_on_its_own()
     {
-        var xex = Xex(0x545107D7);
-        var xexPath = Path.Combine(_root, "game.xex");
+        byte[] xex = Xex(0x545107D7);
+        string xexPath = Path.Combine(_root, "game.xex");
         File.WriteAllBytes(xexPath, xex);
         Assert.Equal(0x545107D7u, XboxDiscImage.TryReadTitleId(xexPath));
 
-        var folder = Path.Combine(_root, "extracted");
+        string folder = Path.Combine(_root, "extracted");
         Directory.CreateDirectory(folder);
         File.WriteAllBytes(Path.Combine(folder, "default.xex"), xex);
         Assert.Equal(0x545107D7u, XboxDiscImage.TryReadTitleId(folder));
 
-        foreach (var offset in new long[] { 0, 0x2080000 })
+        foreach (long offset in new long[] { 0, 0x2080000 })
         {
-            var iso = Path.Combine(_root, $"game-{offset}.iso");
+            string iso = Path.Combine(_root, $"game-{offset}.iso");
             File.WriteAllBytes(iso, Image(xex, offset));
             Assert.Equal(0x545107D7u, XboxDiscImage.TryReadTitleId(iso));
         }
@@ -220,7 +229,7 @@ public sealed class XeniaDlcTests : IDisposable
     [Fact]
     public void The_title_ID_is_not_known_for_something_that_is_not_a_game()
     {
-        var path = Path.Combine(_root, "junk.iso");
+        string path = Path.Combine(_root, "junk.iso");
         File.WriteAllBytes(path, new byte[100000]);
         Assert.Null(XboxDiscImage.TryReadTitleId(path));
         Assert.Null(XboxDiscImage.TryReadTitleId(Path.Combine(_root, "missing.iso")));
@@ -228,7 +237,7 @@ public sealed class XeniaDlcTests : IDisposable
 
     private static byte[] Xex(uint titleId)
     {
-        var b = new byte[0x200];
+        byte[] b = new byte[0x200];
         Encoding.ASCII.GetBytes("XEX2").CopyTo(b, 0);
         Be(b, 0x14, 1);
         Be(b, 0x18, 0x00040006);
@@ -240,12 +249,12 @@ public sealed class XeniaDlcTests : IDisposable
     /// <summary>A disc image with the game's file system at <paramref name="partition"/> and default.xex in its top folder.</summary>
     private static byte[] Image(byte[] xex, long partition)
     {
-        var image = new byte[partition + 40 * 2048 + xex.Length];
-        var volume = (int)partition + 32 * 2048;
+        byte[] image = new byte[partition + 40 * 2048 + xex.Length];
+        int volume = (int)partition + 32 * 2048;
         Encoding.ASCII.GetBytes("MICROSOFT*XBOX*MEDIA").CopyTo(image, volume);
         Le(image, volume + 0x14, 33);          // the root folder's sector
         Le(image, volume + 0x18, 2048);
-        var entry = (int)partition + 33 * 2048;
+        int entry = (int)partition + 33 * 2048;
         Le(image, entry + 4, 34);              // default.xex starts here
         Le(image, entry + 8, (uint)xex.Length);
         image[entry + 12] = 0x20;

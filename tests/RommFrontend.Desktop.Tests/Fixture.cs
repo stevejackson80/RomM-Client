@@ -24,7 +24,7 @@ internal static class Fixture
 
     private static AppServices Build()
     {
-        var dir = Path.Combine(AppContext.BaseDirectory, "data");
+        string dir = Path.Combine(AppContext.BaseDirectory, "data");
         if (Directory.Exists(dir)) Directory.Delete(dir, true);
         Directory.CreateDirectory(dir);
 
@@ -32,7 +32,7 @@ internal static class Fixture
         {
             Copy(source, dir, "library.json", "history.json", "settings.json");
             CopyDir(Path.Combine(source, "covers"), Path.Combine(dir, "covers"));
-            var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(Path.Combine(dir, "settings.json")))!;
+            AppSettings s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(Path.Combine(dir, "settings.json")))!;
             s.AutoSyncOnStart = false;
             s.CheckForUpdates = false;
             s.ReportsUrl = "off";
@@ -41,12 +41,12 @@ internal static class Fixture
         }
         else
         {
-            var settings = new AppSettings { ServerUrl = "http://127.0.0.1:9", Username = "me", AutoSyncOnStart = false, CheckForUpdates = false, Fullscreen = false, SecretIsToken = true, ReportsUrl = "off" };
+            AppSettings settings = new() { ServerUrl = "http://127.0.0.1:9", Username = "me", AutoSyncOnStart = false, CheckForUpdates = false, Fullscreen = false, SecretIsToken = true, ReportsUrl = "off" };
             settings.SetSecret("test-token");
             File.WriteAllText(Path.Combine(dir, "settings.json"), JsonSerializer.Serialize(settings));
             File.WriteAllText(Path.Combine(dir, "library.json"), LibraryJson);
             // The soundtrack of game 101 is already saved on this computer, so it plays without a server.
-            var audio = Path.Combine(dir, "cache", "audio", "101");
+            string audio = Path.Combine(dir, "cache", "audio", "101");
             Directory.CreateDirectory(audio);
             File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tone.wav"), Path.Combine(audio, "tone.wav"));
             File.WriteAllText(Path.Combine(dir, "history.json"),
@@ -57,7 +57,7 @@ internal static class Fixture
 
     private static void Copy(string from, string to, params string[] files)
     {
-        foreach (var f in files)
+        foreach (string f in files)
             if (File.Exists(Path.Combine(from, f))) File.Copy(Path.Combine(from, f), Path.Combine(to, f), true);
     }
 
@@ -65,7 +65,7 @@ internal static class Fixture
     {
         if (!Directory.Exists(from)) return;
         Directory.CreateDirectory(to);
-        foreach (var f in Directory.GetFiles(from)) File.Copy(f, Path.Combine(to, Path.GetFileName(f)), true);
+        foreach (string f in Directory.GetFiles(from)) File.Copy(f, Path.Combine(to, Path.GetFileName(f)), true);
     }
 
     private const string LibraryJson = """

@@ -24,7 +24,7 @@ public sealed class ControllerConfigTests
 
     private static AppServices NewServices()
     {
-        var root = Path.Combine(Path.GetTempPath(), "romm-pad-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(Path.GetTempPath(), "romm-pad-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         return AppServices.CreateAt(root, Path.Combine(root, "settings.json"), null);
     }
@@ -34,19 +34,19 @@ public sealed class ControllerConfigTests
 
     private static (ControllerConfigDialog Dialog, AppServices Svc, FakePads Pads) Open(string platform = "snes", params GamepadInfo[] pads)
     {
-        var svc = NewServices();
-        var probe = new FakePads(pads);
+        AppServices svc = NewServices();
+        FakePads probe = new(pads);
         return (new ControllerConfigDialog(svc, platform, "Super Nintendo", probe, InputSource.Xbox), svc, probe);
     }
 
-    private static void Press(ControllerConfigDialog d, params InputAction[] actions) { foreach (var a in actions) d.Handle(a); }
+    private static void Press(ControllerConfigDialog d, params InputAction[] actions) { foreach (InputAction a in actions) d.Handle(a); }
 
     [Fact]
     public void It_starts_on_the_controller_row_showing_the_pad_and_every_default()
     {
         Headless.Run(() =>
         {
-            var (d, _, _) = Open("snes", EightBitDo);
+            (ControllerConfigDialog? d, AppServices _, FakePads _) = Open("snes", EightBitDo);
             Assert.Equal(0, d.Row);
             Assert.Contains("XInput Controller", d.RowValues[0]);
             Assert.Equal("A · default", d.RowValues[1]);   // SNES A
@@ -59,7 +59,7 @@ public sealed class ControllerConfigTests
     {
         Headless.Run(() =>
         {
-            var (d, svc, _) = Open("snes", EightBitDo);
+            (ControllerConfigDialog? d, AppServices? svc, FakePads _) = Open("snes", EightBitDo);
             Press(d, InputAction.Down, InputAction.Right);   // SNES A: east -> west
             Assert.Equal(PadControl.West, svc.Settings.ControllerChoice(EightBitDo.Key, "snes", "a"));
             Assert.Equal("Y", d.RowValues[1]);
@@ -74,7 +74,7 @@ public sealed class ControllerConfigTests
     {
         Headless.Run(() =>
         {
-            var (d, svc, pads) = Open("snes", EightBitDo);
+            (ControllerConfigDialog? d, AppServices? svc, FakePads? pads) = Open("snes", EightBitDo);
             pads.Held.Add(PadControl.South);                 // held when listening starts: not the answer
             Press(d, InputAction.Down, InputAction.Accept);
             Assert.True(d.Listening);
@@ -100,7 +100,7 @@ public sealed class ControllerConfigTests
     {
         Headless.Run(() =>
         {
-            var (d, svc, pads) = Open("snes", EightBitDo);
+            (ControllerConfigDialog? d, AppServices? svc, FakePads? pads) = Open("snes", EightBitDo);
             Press(d, InputAction.Down, InputAction.Accept, InputAction.Back);
             Assert.False(d.Listening);
             Assert.True(pads.Navigation);
@@ -117,7 +117,7 @@ public sealed class ControllerConfigTests
     {
         Headless.Run(() =>
         {
-            var (d, svc, pads) = Open("snes", EightBitDo);
+            (ControllerConfigDialog? d, AppServices? svc, FakePads? pads) = Open("snes", EightBitDo);
             Press(d, InputAction.Down, InputAction.Accept);
             pads.Held.Add(PadControl.East);        // the pad's A button, which is Back in the app
             d.Listen();
@@ -138,13 +138,13 @@ public sealed class ControllerConfigTests
     {
         Headless.Run(() =>
         {
-            var (d, svc, _) = Open("snes", EightBitDo);
+            (ControllerConfigDialog? d, AppServices? svc, FakePads _) = Open("snes", EightBitDo);
             svc.Settings.SetControllerChoice(Dualshock.Key, Dualshock.Name, "snes", "a", PadControl.North);   // another pad's choice
             Press(d, InputAction.Down, InputAction.Right, InputAction.Down, InputAction.Right);
             Assert.Contains("2 changed", d.RowValues[^1]);
 
             Press(d, InputAction.Up);
-            for (var i = 0; i < 20; i++) Press(d, InputAction.Down);   // to the last row
+            for (int i = 0; i < 20; i++) Press(d, InputAction.Down);   // to the last row
             Press(d, InputAction.Accept);
             Assert.Equal("Nothing changed", d.RowValues[^1]);
             Assert.Equal(PadControl.North, svc.Settings.ControllerChoice(Dualshock.Key, "snes", "a"));   // not touched
@@ -157,7 +157,7 @@ public sealed class ControllerConfigTests
     {
         Headless.Run(() =>
         {
-            var (d, svc, _) = Open("snes", EightBitDo);
+            (ControllerConfigDialog? d, AppServices? svc, FakePads _) = Open("snes", EightBitDo);
             Press(d, InputAction.Down, InputAction.Right, InputAction.Options);
             Assert.Null(svc.Settings.ControllerChoice(EightBitDo.Key, "snes", "a"));
         });
@@ -168,7 +168,7 @@ public sealed class ControllerConfigTests
     {
         Headless.Run(() =>
         {
-            var (d, svc, _) = Open("snes", Dualshock, EightBitDo);   // the first is the one in use
+            (ControllerConfigDialog? d, AppServices? svc, FakePads _) = Open("snes", Dualshock, EightBitDo);   // the first is the one in use
             Assert.Contains("PS4 Controller", d.RowValues[0]);
             Press(d, InputAction.Right, InputAction.Left);           // on the pad row: no other pad to switch to
             Assert.Contains("PS4 Controller", d.RowValues[0]);
@@ -183,9 +183,9 @@ public sealed class ControllerConfigTests
     {
         Headless.Run(() =>
         {
-            var svc = NewServices();
+            AppServices svc = NewServices();
             svc.Settings.SetControllerChoice(EightBitDo.Key, EightBitDo.Name, "snes", "a", PadControl.North);
-            var d = new ControllerConfigDialog(svc, "snes", "Super Nintendo", new FakePads(), InputSource.Xbox);
+            ControllerConfigDialog d = new(svc, "snes", "Super Nintendo", new FakePads(), InputSource.Xbox);
             Assert.Empty(d.RowValues);
             Assert.Equal(PadControl.North, svc.Settings.ControllerChoice(EightBitDo.Key, "snes", "a"));   // still remembered for when it is connected
         });
@@ -196,7 +196,7 @@ public sealed class ControllerConfigTests
     {
         Headless.Run(() =>
         {
-            var d = new ControllerConfigDialog(NewServices(), "snes", "Super Nintendo", new FakePads(), InputSource.Xbox);
+            ControllerConfigDialog d = new(NewServices(), "snes", "Super Nintendo", new FakePads(), InputSource.Xbox);
             Assert.Empty(d.RowValues);
             Press(d, InputAction.Down, InputAction.Accept, InputAction.Back);
             Assert.True(d.Result.IsCompleted);
@@ -208,7 +208,7 @@ public sealed class ControllerConfigTests
     {
         Headless.Run(() =>
         {
-            var (d, _, _) = Open("nes", EightBitDo);
+            (ControllerConfigDialog? d, AppServices _, FakePads _) = Open("nes", EightBitDo);
             Assert.True(d.Theirs.Has("up"));
             Assert.True(d.Theirs.Has("a"));
             Assert.False(d.Theirs.Has("l2"));   // an NES pad has no triggers
@@ -221,7 +221,7 @@ public sealed class ControllerConfigTests
     {
         Headless.Run(() =>
         {
-            var (d, _, _) = Open(platform, EightBitDo);
+            (ControllerConfigDialog? d, AppServices _, FakePads _) = Open(platform, EightBitDo);
             Assert.Equal(PlatformControllers.For(platform).Slots.Count + 2, d.RowValues.Count);   // the pad, the controls and reset
         });
     }
@@ -234,15 +234,15 @@ public sealed class ControllerConfigTests
         if (Environment.GetEnvironmentVariable("ROMM_CONTROLLER_SCREENSHOT") is not { Length: > 0 } dir) return;
         Headless.Run(() =>
         {
-            foreach (var platform in new[] { "snes", "ps3", "n64" })
+            foreach (string? platform in new[] { "snes", "ps3", "n64" })
             {
-                var svc = NewServices();
+                AppServices svc = NewServices();
                 svc.Settings.SetControllerChoice(EightBitDo.Key, EightBitDo.Name, platform, PlatformControllers.For(platform).Slots[0].Id, PadControl.RightTrigger);
-                var dialog = new ControllerConfigDialog(svc, platform, platform, new FakePads(EightBitDo, Dualshock), InputSource.Xbox, platform == "wii" ? "Dolphin" : "xemu", platform == "wii");
+                ControllerConfigDialog dialog = new(svc, platform, platform, new FakePads(EightBitDo, Dualshock), InputSource.Xbox, platform == "wii" ? "Dolphin" : "xemu", platform == "wii");
                 Press(dialog, InputAction.Down, InputAction.Down);
-                var window = new Window { Width = 1600, Height = 900, Content = new Grid { Background = Avalonia.Media.Brushes.Black, Children = { dialog } } };
+                Window window = new() { Width = 1600, Height = 900, Content = new Grid { Background = Avalonia.Media.Brushes.Black, Children = { dialog } } };
                 window.Show();
-                for (var i = 0; i < 4; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+                for (int i = 0; i < 4; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
                 Directory.CreateDirectory(dir);
 #pragma warning disable CS0618
                 window.CaptureRenderedFrame()?.Save(Path.Combine(dir, $"controller-{platform}.png"));
@@ -260,8 +260,8 @@ public sealed class ControllerConfigTests
     {
         Headless.Run(() =>
         {
-            var (d, _, _) = Open(platform, EightBitDo);
-            foreach (var slot in PlatformControllers.For(platform).Slots)
+            (ControllerConfigDialog? d, AppServices _, FakePads _) = Open(platform, EightBitDo);
+            foreach (ControllerSlot slot in PlatformControllers.For(platform).Slots)
                 Assert.True(d.Theirs.Has(slot.Id), $"{platform}: {slot.Id} is not drawn");
         });
     }
@@ -270,9 +270,9 @@ public sealed class ControllerConfigTests
     public void The_Xbox_controllers_call_their_buttons_the_Xbox_way_round()
     {
         // an Xbox pad's A is at the bottom and its B at the right: the reverse of the names on a Nintendo pad
-        foreach (var platform in new[] { "xbox", "xbox360" })
+        foreach (string? platform in new[] { "xbox", "xbox360" })
         {
-            var controller = PlatformControllers.For(platform);
+            PlatformController controller = PlatformControllers.For(platform);
             Assert.Equal(PadControl.South, controller.Find("xa")!.Default);
             Assert.Equal("A", controller.Find("xa")!.Label);
             Assert.Equal(PadControl.East, controller.Find("xb")!.Default);
@@ -286,13 +286,13 @@ public sealed class ControllerConfigTests
     {
         Headless.Run(() =>
         {
-            var (d, svc, _) = Open("xbox", EightBitDo);
-            var slots = PlatformControllers.For("xbox").Slots.Count;
+            (ControllerConfigDialog? d, AppServices? svc, FakePads _) = Open("xbox", EightBitDo);
+            int slots = PlatformControllers.For("xbox").Slots.Count;
             Assert.Equal(slots + 4 + 2, d.RowValues.Count);
             Assert.DoesNotContain(d.RowValues, v => v.Contains("Left trigger"));    // no trigger or stick direction to move
             Assert.Equal("Off", d.RowValues[slots + 1]);
 
-            for (var i = 0; i < slots + 2; i++) Press(d, InputAction.Down);          // onto "Invert left stick Y"
+            for (int i = 0; i < slots + 2; i++) Press(d, InputAction.Down);          // onto "Invert left stick Y"
             Press(d, InputAction.Accept);
             Assert.True(svc.Settings.ControllerToggle(EightBitDo.Key, "xbox", "invert_left_y"));
             Assert.Equal("On", d.RowValues[slots + 2]);
@@ -312,7 +312,7 @@ public sealed class ControllerConfigTests
     {
         Headless.Run(() =>
         {
-            var (d, svc, _) = Open("snes", EightBitDo);
+            (ControllerConfigDialog? d, AppServices? svc, FakePads _) = Open("snes", EightBitDo);
             Assert.Equal("A", d.Theirs.Caption("a"));                          // SNES A is on the 8BitDo's right button, which is printed A
             Assert.Equal("B", d.Theirs.Caption("b"));
             Assert.Equal(SpotState.Assigned, d.Theirs.StateOf("a"));

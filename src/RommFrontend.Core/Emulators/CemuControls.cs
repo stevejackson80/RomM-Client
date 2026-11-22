@@ -44,9 +44,9 @@ public static class CemuControls
     /// <summary>The XInput slot (0 to 3) of a pad: SDL names XInput pads "XInput Controller #1" for slot 0.</summary>
     internal static int XInputSlot(GamepadInfo pad)
     {
-        var name = pad.Name.Trim();
-        var hash = name.LastIndexOf('#');
-        return hash >= 0 && int.TryParse(name.AsSpan(hash + 1), out var n) && n is >= 1 and <= 4 ? n - 1 : 0;
+        string name = pad.Name.Trim();
+        int hash = name.LastIndexOf('#');
+        return hash >= 0 && int.TryParse(name.AsSpan(hash + 1), out int n) && n is >= 1 and <= 4 ? n - 1 : 0;
     }
 
     /// <summary>The number of an XInput button in Cemu (the bit of XInput's button flags), or null for one XInput does not report (the Guide button).</summary>
@@ -76,11 +76,11 @@ public static class CemuControls
     /// </summary>
     public static IReadOnlyList<string> CemuGuids(GamepadInfo pad, IEnumerable<(int Vendor, int Product, string Guid)> seenWithoutXInput)
     {
-        var list = new List<string> { pad.Guid.Trim().ToLowerInvariant() };
-        foreach (var (vendor, product, guid) in seenWithoutXInput)
+        List<string> list = new() { pad.Guid.Trim().ToLowerInvariant() };
+        foreach ((int vendor, int product, string? guid) in seenWithoutXInput)
         {
             if (vendor != pad.VendorId || product != pad.ProductId || guid.Length != 32) continue;
-            var g = guid.ToLowerInvariant();
+            string g = guid.ToLowerInvariant();
             list.Add(g);
             if (g.EndsWith("0000", StringComparison.Ordinal)) list.Add(g[..28] + "7200");
         }
@@ -89,18 +89,18 @@ public static class CemuControls
 
     private static void Controller(StringBuilder sb, string api, string uuid, string name, IReadOnlyDictionary<string, PadControl> controls, bool xinput)
     {
-        var controller = PlatformControllers.For("wiiu");
+        PlatformController controller = PlatformControllers.For("wiiu");
         sb.Append("\t<controller>\n\t\t<api>").Append(api).Append("</api>\n\t\t<uuid>").Append(SecurityElement.Escape(uuid)).Append("</uuid>\n");
         sb.Append("\t\t<display_name>").Append(SecurityElement.Escape(name)).Append("</display_name>\n");
         // Rumble is a strength from 0 (off, Cemu's own default for a new profile) to 1.
         sb.Append("\t\t<motion>false</motion>\n\t\t<rumble>1</rumble>\n");
-        foreach (var part in new[] { "axis", "rotation", "trigger" })
+        foreach (string? part in new[] { "axis", "rotation", "trigger" })
             sb.Append("\t\t<").Append(part).Append(">\n\t\t\t<deadzone>0.25</deadzone>\n\t\t\t<range>1</range>\n\t\t</").Append(part).Append(">\n");
         sb.Append("\t\t<mappings>\n");
-        foreach (var (slot, mapping) in Buttons)
+        foreach ((string? slot, int mapping) in Buttons)
         {
-            var control = controls.TryGetValue(slot, out var chosen) ? chosen : controller.Find(slot)!.Default;
-            var button = xinput ? XInputButton(control) : ButtonNumber(control);
+            PadControl control = controls.TryGetValue(slot, out PadControl chosen) ? chosen : controller.Find(slot)!.Default;
+            int? button = xinput ? XInputButton(control) : ButtonNumber(control);
             if (button is null) continue;
             sb.Append("\t\t\t<entry>\n\t\t\t\t<mapping>").Append(mapping).Append("</mapping>\n\t\t\t\t<button>")
               .Append(button).Append("</button>\n\t\t\t</entry>\n");
@@ -111,13 +111,13 @@ public static class CemuControls
     /// <summary>The profile for this pad with these choices (a slot with no choice is on the control the controller screen starts with).</summary>
     internal static string Profile(GamepadInfo pad, IReadOnlyDictionary<string, PadControl> controls, EmulatorHost host, IReadOnlyList<string>? sdlGuids = null)
     {
-        var sb = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<emulated_controller>\n\t<type>Wii U Pro Controller</type>\n");
+        StringBuilder sb = new("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<emulated_controller>\n\t<type>Wii U Pro Controller</type>\n");
         // XInput is the fallback for when the GUID Cemu's SDL gives the pad could not be found (only the app's own is listed): with it found,
         // the SDL input does the work, so a pad that does not connect through SDL shows up at once instead of being covered by XInput.
-        var sdlKnown = sdlGuids is { Count: > 1 };
+        bool sdlKnown = sdlGuids is { Count: > 1 };
         if (UsesXInput(pad, host) && !sdlKnown)
             Controller(sb, "XInput", XInputSlot(pad).ToString(), pad.DisplayName, controls, xinput: true);
-        foreach (var guid in sdlGuids ?? [pad.Guid.Trim().ToLowerInvariant()])
+        foreach (string guid in sdlGuids ?? [pad.Guid.Trim().ToLowerInvariant()])
             if (guid.Length > 0) Controller(sb, "SDLController", "0_" + guid, pad.DisplayName, controls, xinput: false);
         sb.Append("</emulated_controller>\n");
         return sb.ToString();
@@ -127,11 +127,11 @@ public static class CemuControls
     public static void Apply(LaunchContext ctx, string portableDir)
     {
         if (ctx.Gamepad is not { Guid.Length: > 0 } pad) return;
-        var file = ProfilePath(portableDir);
+        string file = ProfilePath(portableDir);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         IReadOnlyList<string> guids;
         try { guids = GuidsSeenByCemu(pad); } catch (Exception e) when (e is not OperationCanceledException) { guids = [pad.Guid.Trim().ToLowerInvariant()]; }
-        var text = Profile(pad, ctx.Controls, ctx.Host, guids);
+        string text = Profile(pad, ctx.Controls, ctx.Host, guids);
         if (!File.Exists(file) || File.ReadAllText(file) != text) File.WriteAllText(file, text, new UTF8Encoding(false));
     }
 }

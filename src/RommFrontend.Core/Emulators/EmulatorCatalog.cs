@@ -12,9 +12,9 @@ public static class EmulatorCatalog
     private static void CopyBios(IEnumerable<string> files, string destDir)
     {
         Directory.CreateDirectory(destDir);
-        foreach (var f in files)
+        foreach (string f in files)
         {
-            var dest = Path.Combine(destDir, Path.GetFileName(f));
+            string dest = Path.Combine(destDir, Path.GetFileName(f));
             if (!File.Exists(dest) || new FileInfo(dest).Length != new FileInfo(f).Length)
                 File.Copy(f, dest, overwrite: true);
         }
@@ -46,7 +46,7 @@ public static class EmulatorCatalog
 
     /// <summary>The folder inside system a firmware file belongs in for a core ("" for system itself).</summary>
     internal static string FirmwareFolder(string? core, string fileName) =>
-        core is not null && FirmwareFolders.TryGetValue(core, out var dir)
+        core is not null && FirmwareFolders.TryGetValue(core, out string? dir)
             // Kronos's two cartridge ROMs (".ic1") are looked for in system itself, not its own folder.
             && !(core == "kronos_libretro" && fileName.EndsWith(".ic1", StringComparison.OrdinalIgnoreCase))
             ? dir : "";
@@ -76,11 +76,11 @@ public static class EmulatorCatalog
 
     internal static IReadOnlyList<SaveItem> RetroArchSaves(LaunchContext ctx)
     {
-        var name = Path.GetFileNameWithoutExtension(ctx.RomPath);
-        var core = CoreName(ctx);
-        var identity = RetroArchIdentity(ctx);
-        var legacy = RetroArchLegacyIdentity(ctx);
-        var former = EmulatorManager.RetroArchFormerIdentityFor(core);
+        string name = Path.GetFileNameWithoutExtension(ctx.RomPath);
+        string? core = CoreName(ctx);
+        string identity = RetroArchIdentity(ctx);
+        string? legacy = RetroArchLegacyIdentity(ctx);
+        string? former = EmulatorManager.RetroArchFormerIdentityFor(core);
         return
         [
             new SaveItem("autosave", SaveKind.Save, Path.Combine(RetroArchSaveDir(ctx), name + ".srm"), identity, core, LegacyEmulator: legacy, FormerEmulator: former),
@@ -109,9 +109,9 @@ public static class EmulatorCatalog
         Configure = ctx =>
         {
             // Each core's firmware goes in the folder that core reads (see FirmwareFolders) and nowhere else; most read system itself.
-            foreach (var group in ctx.BiosFiles.GroupBy(f => FirmwareFolder(CoreName(ctx), Path.GetFileName(f))))
+            foreach (IGrouping<string, string> group in ctx.BiosFiles.GroupBy(f => FirmwareFolder(CoreName(ctx), Path.GetFileName(f))))
                 CopyBios(group, group.Key.Length == 0 ? Path.Combine(ctx.InstallDir, "system") : Path.Combine(ctx.InstallDir, "system", group.Key));
-            var cfg = new FlatCfg(Path.Combine(ctx.InstallDir, "retroarch.cfg"));
+            FlatCfg cfg = new(Path.Combine(ctx.InstallDir, "retroarch.cfg"));
             cfg.Set("video_fullscreen", "true");
             cfg.Set("video_windowed_fullscreen", "true");
             cfg.Set("system_directory", Path.Combine(ctx.InstallDir, "system"));
@@ -159,8 +159,8 @@ public static class EmulatorCatalog
         BuildArguments = ctx =>
         {
             // Caprice32 only loads a cartridge as ".cpr", so a raw dump is wrapped as one first.
-            var game = CoreName(ctx) == "cap32_libretro" ? CpcCartridge.Launchable(ctx.RomPath) : ctx.RomPath;
-            var args = $"-L {Q(ctx.CorePath!)} --fullscreen --verbose --log-file {Q(Path.Combine(ctx.InstallDir, "retroarch-last.log"))} {Q(game)}";
+            string game = CoreName(ctx) == "cap32_libretro" ? CpcCartridge.Launchable(ctx.RomPath) : ctx.RomPath;
+            string args = $"-L {Q(ctx.CorePath!)} --fullscreen --verbose --log-file {Q(Path.Combine(ctx.InstallDir, "retroarch-last.log"))} {Q(game)}";
             // The Linux AppImage would otherwise read and write its settings under the user's home folder instead of ours.
             return ctx.Host.IsLinux ? $"--config {Q(Path.Combine(ctx.InstallDir, "retroarch.cfg"))} {args}" : args;
         },
@@ -183,7 +183,7 @@ public static class EmulatorCatalog
             {
                 Touch(Path.Combine(ctx.InstallDir, "portable.txt"));
                 CopyBios(ctx.BiosFiles, Path.Combine(ctx.InstallDir, "bios"));
-                var ini = new IniFile(Path.Combine(ctx.InstallDir, "settings.ini"));
+                IniFile ini = new(Path.Combine(ctx.InstallDir, "settings.ini"));
                 ini.Set("Main", "SetupWizardIncomplete", "false");
                 ini.Set("Main", "StartFullscreen", "true");
                 ini.Set("AutoUpdater", "CheckAtStartup", "false");   // the app checks for emulator updates itself
@@ -249,7 +249,7 @@ public static class EmulatorCatalog
             Configure = ctx =>
             {
                 Touch(Path.Combine(ctx.InstallDir, "portable.txt"));
-                var ini = new IniFile(Path.Combine(ctx.InstallDir, "User", "Config", "Dolphin.ini"));
+                IniFile ini = new(Path.Combine(ctx.InstallDir, "User", "Config", "Dolphin.ini"));
                 ini.Set("Display", "Fullscreen", "True");
                 ini.Set("Interface", "ConfirmStop", "False");
                 ini.Set("Interface", "UsePanicHandlers", "False");
@@ -275,7 +275,7 @@ public static class EmulatorCatalog
             Resume = ResumeSupport.No("PPSSPP has save states, but the app has no way to make it save one when you quit or load one when it starts, so resume isn't available yet."),
             Configure = ctx =>
             {
-                var ini = new IniFile(Path.Combine(ctx.InstallDir, "memstick", "PSP", "SYSTEM", "ppsspp.ini"));
+                IniFile ini = new(Path.Combine(ctx.InstallDir, "memstick", "PSP", "SYSTEM", "ppsspp.ini"));
                 ini.Set("General", "FirstRun", "False");
                 ini.Set("General", "CheckForNewVersion", "False");
                 ini.Set("Graphics", "FullScreen", "True");
@@ -303,7 +303,7 @@ public static class EmulatorCatalog
             Configure = ctx =>
             {
                 CopyBios(ctx.BiosFiles, ctx.InstallDir); // bios7/bios9/firmware.bin next to exe (portable)
-                var ini = new IniFile(Path.Combine(ctx.InstallDir, "melonDS.toml"));
+                IniFile ini = new(Path.Combine(ctx.InstallDir, "melonDS.toml"));
                 MelonDsControls.Apply(ctx, ini);       // a fresh melonDS has no controller buttons assigned
                 MelonDsControls.ApplyUserName(ctx, ini);   // and calls the DS user "melonDS"
                 ini.Save();
@@ -327,11 +327,11 @@ public static class EmulatorCatalog
             Resume = ResumeSupport.No("Azahar's developers say save states are only for short-term use: an Azahar update can make older ones unusable, so they must not replace in-game saves. Only the game's own saves are synced."),
             Configure = ctx =>
             {
-                var sysdata = Path.Combine(ctx.InstallDir, "user", "sysdata"); // portable mode keeps everything beside the exe
+                string sysdata = Path.Combine(ctx.InstallDir, "user", "sysdata"); // portable mode keeps everything beside the exe
                 Directory.CreateDirectory(sysdata);
                 AzaharKeys.Install(ctx.BiosFiles, sysdata);   // used for system files some games need; not for the game itself
                 // Gamepad controls and no exit confirmation, which a fresh Azahar lacks.
-                var config = new IniFile(Path.Combine(ctx.InstallDir, "user", "config", "qt-config.ini"));
+                IniFile config = new(Path.Combine(ctx.InstallDir, "user", "config", "qt-config.ini"));
                 AzaharControls.Apply(config, ctx);
                 // The app checks for emulator updates itself; Azahar's own start-up check is off.
                 config.Set("UI", @"Updater\check_for_update_on_start\default", "false");
@@ -342,11 +342,11 @@ public static class EmulatorCatalog
             PrepareRom = (ctx, progress, ct) => Task.Run(() =>
             {
                 if (N3dsRom.IsEncrypted(ctx.RomPath) != true) return;
-                var sysdata = Path.Combine(ctx.InstallDir, "user", "sysdata");
+                string sysdata = Path.Combine(ctx.InstallDir, "user", "sysdata");
                 progress?.Report(("Preparing the 3DS game", double.NaN));
-                var outcome = N3dsDecryptor.Prepare(ctx.RomPath, () =>
+                N3dsDecryptor.Outcome outcome = N3dsDecryptor.Prepare(ctx.RomPath, () =>
                 {
-                    var keysFile = AzaharKeys.FindKeysFile(ctx.BiosFiles, sysdata) ?? throw new InvalidOperationException(AzaharKeys.MissingKeysMessage);
+                    string keysFile = AzaharKeys.FindKeysFile(ctx.BiosFiles, sysdata) ?? throw new InvalidOperationException(AzaharKeys.MissingKeysMessage);
                     return N3dsKeys.Load(keysFile, AzaharKeys.FindSeedDb(ctx.BiosFiles, sysdata));
                 }, new Progress<double>(f => progress?.Report(("Decrypting the 3DS game", f))), ct);
                 if (N3dsRom.IsEncrypted(ctx.RomPath) == true)
@@ -376,7 +376,7 @@ public static class EmulatorCatalog
             // A settings file before the first start spares a controller player Cemu's "Getting started" window (see CemuSetup).
             Configure = ctx =>
             {
-                var portable = Path.Combine(ctx.InstallDir, "portable");
+                string portable = Path.Combine(ctx.InstallDir, "portable");
                 CemuSetup.EnsureSettings(portable);                      // settings (with sound on the default device) before the first start
                 CemuSetup.InstallKeys(ctx.BiosFiles, portable);          // the server's keys.txt, which decrypts disc images
                 CemuControls.Apply(ctx, portable);                       // player 1's Wii U Pro Controller on the pad in use
@@ -406,19 +406,19 @@ public static class EmulatorCatalog
             SaveItems = EmulatorSaves.Xemu,
             Configure = ctx =>
             {
-                var xbox = XboxFiles.Classify(ctx.BiosFiles);
+                XboxFiles xbox = XboxFiles.Classify(ctx.BiosFiles);
                 if (xbox.Problem() is { } problem) throw new InvalidOperationException(problem);
 
-                var dir = Path.Combine(ctx.InstallDir, "xbox");
+                string dir = Path.Combine(ctx.InstallDir, "xbox");
                 Directory.CreateDirectory(dir);
                 CopyBios([xbox.Mcpx!, xbox.Bios!], dir);
                 // Each game gets a hard disk image of its own, started from the server's blank one, because the Xbox keeps
                 // its saves on the disk: that makes a game's saves a single file that can be synced on its own.
-                var hdd = EmulatorSaves.XemuDisk(ctx);
+                string hdd = EmulatorSaves.XemuDisk(ctx);
                 if (!File.Exists(hdd)) File.Copy(xbox.Hdd!, hdd); // never overwrite: it holds the saves
 
                 Touch(Path.Combine(ctx.InstallDir, "xemu.toml")); // an xemu.toml beside the exe turns on portable mode
-                var toml = new IniFile(Path.Combine(ctx.InstallDir, "xemu.toml"));
+                IniFile toml = new(Path.Combine(ctx.InstallDir, "xemu.toml"));
                 toml.Set("general", "show_welcome", "false");
                 toml.Set("general.updates", "check", "false");   // the app checks for emulator updates itself
                 toml.Set("general", "skip_boot_anim", "true");
@@ -448,7 +448,7 @@ public static class EmulatorCatalog
             Configure = ctx =>
             {
                 Touch(Path.Combine(ctx.InstallDir, "portable.txt"));
-                var toml = new IniFile(Path.Combine(ctx.InstallDir, "xenia-canary.config.toml"));
+                IniFile toml = new(Path.Combine(ctx.InstallDir, "xenia-canary.config.toml"));
                 toml.Set("General", "discord", "false");
                 // Xenia's controller hotkeys make Y toggle fullscreen and the d-pad change titles mid-game, so keep them off.
                 toml.Set("General", "controller_hotkeys", "false");
@@ -456,7 +456,7 @@ public static class EmulatorCatalog
                 XeniaControls.Apply(ctx, toml);
 
                 // Games only save with a signed-in profile: reuse one that exists, else make an offline one, and log it in.
-                var xuid = XeniaProfile.EnsureProfile(Path.Combine(ctx.InstallDir, "content"), XeniaProfile.SanitizeGamertag(ctx.PlayerName));
+                string xuid = XeniaProfile.EnsureProfile(Path.Combine(ctx.InstallDir, "content"), XeniaProfile.SanitizeGamertag(ctx.PlayerName));
                 if (string.IsNullOrEmpty(toml.Get("Profiles", "logged_profile_slot_0_xuid")?.Trim('"', '\'')))
                     toml.Set("Profiles", "logged_profile_slot_0_xuid", "\"" + xuid + "\"");
                 toml.Save();
@@ -514,12 +514,12 @@ public static class EmulatorCatalog
     public static IReadOnlyList<EmulatorChoiceInfo> ChoicesFor(string platformSlug, EmulatorHost? host = null)
     {
         host ??= EmulatorHost.Current;
-        var key = PlatformCatalog.Canonical(platformSlug);
-        var list = new List<EmulatorChoiceInfo>();
-        foreach (var e in Standalone.Where(e => e.Platforms.Contains(key) && e.IsAvailableOn(host)))
+        string key = PlatformCatalog.Canonical(platformSlug);
+        List<EmulatorChoiceInfo> list = new();
+        foreach (EmulatorDefinition? e in Standalone.Where(e => e.Platforms.Contains(key) && e.IsAvailableOn(host)))
             list.Add(new(new EmulatorChoice(e.Id), e, e.Name, list.Count == 0));
-        if (RetroArch.IsAvailableOn(host) && PlatformCatalog.RetroArchCoreOptions.TryGetValue(key, out var cores))
-            foreach (var core in cores)
+        if (RetroArch.IsAvailableOn(host) && PlatformCatalog.RetroArchCoreOptions.TryGetValue(key, out string[]? cores))
+            foreach (string core in cores)
                 list.Add(new(new EmulatorChoice(RetroArch.Id, core), RetroArch, "RetroArch \u00b7 " + PlatformCatalog.CoreLabel(core), list.Count == 0));
         return list;
     }
@@ -539,11 +539,11 @@ public static class EmulatorCatalog
     /// </summary>
     public static EmulatorChoiceInfo? Resolve(string platformSlug, string? gameChoice, string? platformChoice, EmulatorHost? host = null)
     {
-        var valid = ChoicesFor(platformSlug, host);
+        IReadOnlyList<EmulatorChoiceInfo> valid = ChoicesFor(platformSlug, host);
         return Match(valid, gameChoice) ?? Match(valid, platformChoice) ?? valid.FirstOrDefault();
     }
 
     /// <summary>Picks the emulator for a platform: the platform's choice if it is valid, else the default.</summary>
     public static EmulatorDefinition? ForPlatform(string platformSlug, IReadOnlyDictionary<string, string>? overrides = null, EmulatorHost? host = null) =>
-        Resolve(platformSlug, null, overrides is not null && overrides.TryGetValue(platformSlug, out var c) ? c : null, host)?.Emulator;
+        Resolve(platformSlug, null, overrides is not null && overrides.TryGetValue(platformSlug, out string? c) ? c : null, host)?.Emulator;
 }

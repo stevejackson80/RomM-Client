@@ -8,9 +8,9 @@ public sealed class WiiPointerMenuTests
     [Fact]
     public void The_menu_offers_the_three_pointer_modes_with_the_current_one_ticked()
     {
-        foreach (var current in WiiPointerMenu.Modes)
+        foreach (WiiPointerMode current in WiiPointerMenu.Modes)
         {
-            var entries = WiiPointerMenu.Entries(current);
+            IReadOnlyList<MenuEntry> entries = WiiPointerMenu.Entries(current);
             Assert.Equal(3, entries.Count);
             Assert.Equal(["Right stick", "Motion (move the controller)", "Motion, left/right reversed"], entries.Select(e => e.Label));
             Assert.Single(entries, e => e.Icon == "check");
@@ -40,6 +40,6 @@ public sealed class WiiPointerMenuTests
     [Fact]
     public void The_value_beside_the_row_is_short_enough_to_fit()
     {
-        foreach (var mode in WiiPointerMenu.Modes) Assert.InRange(WiiPointerMenu.Value(mode).Length, 1, 20);
+        foreach (WiiPointerMode mode in WiiPointerMenu.Modes) Assert.InRange(WiiPointerMenu.Value(mode).Length, 1, 20);
     }
 }

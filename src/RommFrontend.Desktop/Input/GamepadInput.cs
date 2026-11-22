@@ -1,4 +1,6 @@
 using Avalonia.Threading;
+using RommFrontend.Core.Controllers;
+using RommFrontend.Core.Emulators;
 using RommFrontend.Core.Input;
 
 namespace RommFrontend.Desktop.Input;
@@ -66,9 +68,9 @@ internal sealed class GamepadInput : IDisposable, IPadProbe, IJoystickSource
     /// </summary>
     private void AddDatabaseMappings()
     {
-        foreach (var id in Sdl.Joysticks().Where(i => !Sdl.IsGamepad(i)))
+        foreach (uint id in Sdl.Joysticks().Where(i => !Sdl.IsGamepad(i)))
         {
-            var guid = Sdl.JoystickGuid(id);
+            string guid = Sdl.JoystickGuid(id);
             if (!_triedDatabase.Add(guid)) continue;
             if (RommFrontend.Core.Controllers.ControllerDb.Default.SdlMappingFor(guid) is { } line && Sdl.AddMapping(line) >= 0) _fromDatabase.Add(guid);
         }
@@ -77,14 +79,14 @@ internal sealed class GamepadInput : IDisposable, IPadProbe, IJoystickSource
     private void Rescan_()
     {
         AddDatabaseMappings();
-        var ids = Sdl.Gamepads();
-        foreach (var gone in _open.Keys.Where(id => !ids.Contains(id)).ToList())
+        List<uint> ids = Sdl.Gamepads();
+        foreach (uint gone in _open.Keys.Where(id => !ids.Contains(id)).ToList())
         {
             Sdl.Close(_open[gone]);
             _open.Remove(gone);
         }
-        foreach (var id in ids.Where(id => !_open.ContainsKey(id)))
-            if (Sdl.Open(id) is var pad && pad != 0) _open[id] = pad;
+        foreach (uint id in ids.Where(id => !_open.ContainsKey(id)))
+            if (Sdl.Open(id) is nint pad && pad != 0) _open[id] = pad;
 
         Connected = _open.Count == 0 ? null
             : SourceOf(_open.Values.FirstOrDefault(p => Sdl.IsPlayStation(Sdl.Type(p)), _open.Values.First()));
@@ -99,7 +101,7 @@ internal sealed class GamepadInput : IDisposable, IPadProbe, IJoystickSource
     {
         get
         {
-            var pad = _lastUsed is { } id && _open.TryGetValue(id, out var used) ? used : _open.Values.FirstOrDefault();
+            nint pad = _lastUsed is { } id && _open.TryGetValue(id, out nint used) ? used : _open.Values.FirstOrDefault();
             return pad == 0 ? null : InfoOf(pad);
         }
     }
@@ -110,10 +112,10 @@ internal sealed class GamepadInput : IDisposable, IPadProbe, IJoystickSource
 
     private RommFrontend.Core.Emulators.GamepadInfo InfoOf(nint pad)
     {
-        var type = Sdl.Type(pad);
-        var family = Sdl.IsPlayStation(type) ? RommFrontend.Core.Emulators.GamepadFamily.PlayStation
+        int type = Sdl.Type(pad);
+        GamepadFamily family = Sdl.IsPlayStation(type) ? RommFrontend.Core.Emulators.GamepadFamily.PlayStation
             : Sdl.IsXbox(type) ? RommFrontend.Core.Emulators.GamepadFamily.Xbox : RommFrontend.Core.Emulators.GamepadFamily.Other;
-        var info = new RommFrontend.Core.Emulators.GamepadInfo(Sdl.Name(pad), family, Sdl.Vendor(pad), Sdl.Product(pad), Sdl.Guid(pad), Sdl.Mapping(pad), Sdl.JoystickIndex(pad), Sdl.IsNintendo(type), _fromDatabase.Contains(Sdl.Guid(pad)));
+        GamepadInfo info = new(Sdl.Name(pad), family, Sdl.Vendor(pad), Sdl.Product(pad), Sdl.Guid(pad), Sdl.Mapping(pad), Sdl.JoystickIndex(pad), Sdl.IsNintendo(type), _fromDatabase.Contains(Sdl.Guid(pad)));
         return info;
     }
 
@@ -128,14 +130,14 @@ internal sealed class GamepadInput : IDisposable, IPadProbe, IJoystickSource
 
     public IReadOnlySet<RommFrontend.Core.Controllers.PadControl> Pressed(RommFrontend.Core.Emulators.GamepadInfo pad)
     {
-        var held = new HashSet<RommFrontend.Core.Controllers.PadControl>();
-        foreach (var p in _open.Values.Where(p => InfoOf(p).Key == pad.Key))
+        HashSet<PadControl> held = new();
+        foreach (nint p in _open.Values.Where(p => InfoOf(p).Key == pad.Key))
         {
             // SDL's button numbers 0-14 are the first fifteen controls, in the same order.
-            for (var b = 0; b <= Sdl.ButtonDpadRight; b++)
+            for (int b = 0; b <= Sdl.ButtonDpadRight; b++)
                 if (Sdl.Button(p, b)) held.Add((RommFrontend.Core.Controllers.PadControl)b);
-            var lx = Sdl.Axis(p, Sdl.AxisLeftX); var ly = Sdl.Axis(p, Sdl.AxisLeftY);
-            var rx = Sdl.Axis(p, Sdl.AxisRightX); var ry = Sdl.Axis(p, Sdl.AxisRightY);
+            short lx = Sdl.Axis(p, Sdl.AxisLeftX); short ly = Sdl.Axis(p, Sdl.AxisLeftY);
+            short rx = Sdl.Axis(p, Sdl.AxisRightX); short ry = Sdl.Axis(p, Sdl.AxisRightY);
             if (lx < -StickPressed) held.Add(RommFrontend.Core.Controllers.PadControl.LeftStickLeft);
             if (lx > StickPressed) held.Add(RommFrontend.Core.Controllers.PadControl.LeftStickRight);
             if (ly < -StickPressed) held.Add(RommFrontend.Core.Controllers.PadControl.LeftStickUp);   // SDL has "up" negative
@@ -174,25 +176,25 @@ internal sealed class GamepadInput : IDisposable, IPadProbe, IJoystickSource
 
     private void Poll()
     {
-        var now = DateTime.UtcNow;
+        DateTime now = DateTime.UtcNow;
         Sdl.Update();
         if (now >= _nextScan) { _nextScan = now + Rescan; Rescan_(); }
 
         if (!Enabled)
         {
             _repeater.Reset();
-            var chord = _open.Values.Any(p => PadMapper.IsQuitChord(Read(p)));
+            bool chord = _open.Values.Any(p => PadMapper.IsQuitChord(Read(p)));
             if (_quit.Update(chord, now)) QuitGameRequested?.Invoke();
             return;
         }
         _quit.Reset();
         if (!_windowActive()) { _repeater.Reset(); return; }
 
-        var held = new HashSet<InputAction>();
+        HashSet<InputAction> held = new();
         InputSource? used = null;
-        foreach (var (id, pad) in _open)
+        foreach ((uint id, nint pad) in _open)
         {
-            var before = held.Count;
+            int before = held.Count;
             PadMapper.Map(Read(pad), held);
             if (held.Count > before)
             {
@@ -202,13 +204,13 @@ internal sealed class GamepadInput : IDisposable, IPadProbe, IJoystickSource
         }
 
         if (used is { } device) DeviceUsed?.Invoke(device);
-        foreach (var action in _repeater.Update(held, now)) ActionRaised?.Invoke(action);
+        foreach (InputAction action in _repeater.Update(held, now)) ActionRaised?.Invoke(action);
     }
 
     public void Dispose()
     {
         _timer.Stop();
-        foreach (var pad in _open.Values) Sdl.Close(pad);
+        foreach (nint pad in _open.Values) Sdl.Close(pad);
         _open.Clear();
         if (_started) Sdl.Quit();
     }

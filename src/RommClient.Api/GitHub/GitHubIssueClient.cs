@@ -31,43 +31,47 @@ public sealed class GitHubIssueClient(HttpClient http, IOptions<GitHubOptions> o
         if (!Enabled) throw new GitHubException("GitHub is not set up on this server.", retryable: false);
 
         string json;
-        using (var ms = new MemoryStream())
+        using (MemoryStream ms = new())
         {
-            using (var w = new Utf8JsonWriter(ms))
+            using (Utf8JsonWriter w = new(ms))
             {
                 w.WriteStartObject();
                 w.WriteString("title", title);
                 w.WriteString("body", body);
                 w.WriteStartArray("labels");
-                foreach (var label in Options.Labels) w.WriteStringValue(label);
+                foreach (string label in Options.Labels) w.WriteStringValue(label);
                 w.WriteEndArray();
                 w.WriteEndObject();
             }
             json = Encoding.UTF8.GetString(ms.ToArray());
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"repos/{Options.Repository}/issues")
+        using (HttpRequestMessage request = new(HttpMethod.Post, $"repos/{Options.Repository}/issues")
         {
             Content = new StringContent(json, Encoding.UTF8, "application/json"),
-        };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Options.Token);
-
-        HttpResponseMessage response;
-        try { response = await http.SendAsync(request, ct); }
-        catch (HttpRequestException ex) { throw new GitHubException("Could not reach GitHub: " + ex.Message, retryable: true); }
-
-        using (response)
+        })
         {
-            var text = await response.Content.ReadAsStringAsync(ct);
-            if (!response.IsSuccessStatusCode)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Options.Token);
+
+            HttpResponseMessage response;
+            try { response = await http.SendAsync(request, ct); }
+            catch (HttpRequestException ex) { throw new GitHubException("Could not reach GitHub: " + ex.Message, retryable: true); }
+
+            using (response)
             {
-                var retryable = (int)response.StatusCode is 408 or 429 or >= 500 || response.Headers.Contains("Retry-After");
-                throw new GitHubException($"GitHub answered {(int)response.StatusCode}: {Short(text)}", retryable);
+                string text = await response.Content.ReadAsStringAsync(ct);
+                if (!response.IsSuccessStatusCode)
+                {
+                    bool retryable = (int)response.StatusCode is 408 or 429 or >= 500 || response.Headers.Contains("Retry-After");
+                    throw new GitHubException($"GitHub answered {(int)response.StatusCode}: {Short(text)}", retryable);
+                }
+                using (JsonDocument doc = JsonDocument.Parse(text))
+                {
+                    int number = doc.RootElement.GetProperty("number").GetInt32();
+                    string url = doc.RootElement.GetProperty("html_url").GetString() ?? "";
+                    return (number, url);
+                }
             }
-            using var doc = JsonDocument.Parse(text);
-            var number = doc.RootElement.GetProperty("number").GetInt32();
-            var url = doc.RootElement.GetProperty("html_url").GetString() ?? "";
-            return (number, url);
         }
     }
 

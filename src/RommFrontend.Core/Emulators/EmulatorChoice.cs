@@ -11,7 +11,7 @@ public sealed record EmulatorChoice(string EmulatorId, string? Core = null)
     public static EmulatorChoice? Parse(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
-        var parts = text.Trim().Split('/', 2);
+        string[] parts = text.Trim().Split('/', 2);
         return parts[0].Length == 0 ? null : new(parts[0], parts.Length == 2 && parts[1].Length > 0 ? parts[1] : null);
     }
 }

@@ -30,7 +30,7 @@ public sealed class StatsService
     /// <summary>Queue a finished session. Returns false when it was too short to count.</summary>
     public bool Record(int romId, DateTime startUtc, DateTime endUtc)
     {
-        var length = endUtc - startUtc;
+        TimeSpan length = endUtc - startUtc;
         if (length < MinSession) return false;
         lock (_gate)
         {
@@ -54,7 +54,7 @@ public sealed class StatsService
 
     /// <summary>Total time played: what the server knows plus anything still waiting to be sent.</summary>
     public long TotalMs(LibrarySnapshot? snap, int romId) =>
-        (snap is not null && snap.Playtime.TryGetValue(romId, out var s) ? s.TotalMs : 0) + PendingMs(romId);
+        (snap is not null && snap.Playtime.TryGetValue(romId, out PlayTimeStat? s) ? s.TotalMs : 0) + PendingMs(romId);
 
     /// <summary>Sends everything pending. Returns how many sessions the server now has; failures leave the queue untouched.</summary>
     public async Task<int> FlushAsync(RommApiClient client, CancellationToken ct)
@@ -68,13 +68,13 @@ public sealed class StatsService
         catch (RommApiException) { return 0; } // offline, or the server refused: try again next time
 
         // "created", "duplicate" and "skipped" (already there) are both finished with; anything else stays queued.
-        var done = resp.Results.Where(r => r.Status is "created" or "skipped" or "duplicate").Select(r => r.Index).ToHashSet();
+        HashSet<int> done = resp.Results.Where(r => r.Status is "created" or "skipped" or "duplicate").Select(r => r.Index).ToHashSet();
         if (resp.Results.Count == 0 && resp.CreatedCount + resp.SkippedCount >= batch.Count)
             done = Enumerable.Range(0, batch.Count).ToHashSet();
 
         lock (_gate)
         {
-            foreach (var i in done.Where(i => i >= 0 && i < batch.Count)) _pending.Remove(batch[i]);
+            foreach (int i in done.Where(i => i >= 0 && i < batch.Count)) _pending.Remove(batch[i]);
             Save();
         }
         return done.Count;
@@ -106,7 +106,7 @@ public sealed class StatsService
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
-            var tmp = _file + ".tmp";
+            string tmp = _file + ".tmp";
             File.WriteAllText(tmp, CoreJson.Serialize(_pending));
             File.Move(tmp, _file, overwrite: true);
         }

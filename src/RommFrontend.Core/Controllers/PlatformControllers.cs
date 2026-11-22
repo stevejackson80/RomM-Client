@@ -221,7 +221,7 @@ public static class PlatformControllers
 
     /// <summary>The controller of a platform (the generic RetroPad when it has none of its own).</summary>
     public static PlatformController For(string platformSlug) =>
-        ByPlatform.TryGetValue(PlatformCatalog.Canonical(platformSlug), out var c) ? c : RetroPad;
+        ByPlatform.TryGetValue(PlatformCatalog.Canonical(platformSlug), out PlatformController? c) ? c : RetroPad;
 
     /// <summary>True if the platform has a controller of its own rather than the generic one.</summary>
     public static bool HasOwn(string platformSlug) => ByPlatform.ContainsKey(PlatformCatalog.Canonical(platformSlug));

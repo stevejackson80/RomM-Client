@@ -12,7 +12,7 @@ public sealed class ResumeMenuTests
 {
     private static MainWindow Open(int tab)
     {
-        var window = new MainWindow(Fixture.Services, new Services.SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
+        MainWindow window = new(Fixture.Services, new Services.SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(tab);
         Settle();
@@ -21,7 +21,7 @@ public sealed class ResumeMenuTests
 
     private static void Settle()
     {
-        for (var i = 0; i < 4; i++)
+        for (int i = 0; i < 4; i++)
         {
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -33,7 +33,7 @@ public sealed class ResumeMenuTests
 
     private static void Press(MainWindow w, params InputAction[] actions)
     {
-        foreach (var a in actions) { w.OnAction(a); Settle(); }
+        foreach (InputAction a in actions) { w.OnAction(a); Settle(); }
     }
 
     private static Core.Storage.AppSettings Settings => Fixture.Services.Settings;
@@ -55,10 +55,10 @@ public sealed class ResumeMenuTests
     public void The_choices_are_listed_in_the_order_they_map_back_with_the_current_one_ticked()
     {
         Assert.Equal([ResumeChoice.Default, ResumeChoice.On, ResumeChoice.Off], ResumeMenu.Choices);
-        foreach (var current in ResumeMenu.Choices)
+        foreach (ResumeChoice current in ResumeMenu.Choices)
         {
-            var platform = ResumeMenu.PlatformChoices(current);
-            var game = ResumeMenu.GameChoices(current, new ResumeStatus(true, true, ResumeSource.Default, "x"));
+            IReadOnlyList<MenuEntry> platform = ResumeMenu.PlatformChoices(current);
+            IReadOnlyList<MenuEntry> game = ResumeMenu.GameChoices(current, new ResumeStatus(true, true, ResumeSource.Default, "x"));
             Assert.Equal(3, platform.Count);
             Assert.Single(platform, e => e.Icon == "check");
             Assert.Equal("check", platform[Array.IndexOf(ResumeMenu.Choices, current)].Icon);
@@ -69,9 +69,9 @@ public sealed class ResumeMenuTests
     [Fact]
     public void Values_say_what_will_happen_and_where_it_came_from()
     {
-        var on = new ResumeStatus(true, true, ResumeSource.Default, "x");
-        var fromPlatform = new ResumeStatus(true, false, ResumeSource.Platform, "x");
-        var none = new ResumeStatus(false, false, ResumeSource.Unavailable, "why");
+        ResumeStatus on = new(true, true, ResumeSource.Default, "x");
+        ResumeStatus fromPlatform = new(true, false, ResumeSource.Platform, "x");
+        ResumeStatus none = new(false, false, ResumeSource.Unavailable, "why");
 
         Assert.Equal("On", ResumeMenu.GameValue(on));
         Assert.Equal("Off (platform setting)", ResumeMenu.GameValue(fromPlatform));
@@ -90,10 +90,10 @@ public sealed class ResumeMenuTests
     {
         try
         {
-            var w = Open(1);                                   // the platforms page
+            MainWindow w = Open(1);                                   // the platforms page
             Press(w, InputAction.Right, InputAction.Right);    // Sega Genesis (after Nintendo's two)
             Press(w, InputAction.Options);
-            var menu = Texts(w);
+            List<string> menu = Texts(w);
             Assert.Contains("Sega Genesis · emulators", menu);
             Assert.Contains("Resume points", menu);
             Assert.Contains("On (default)", menu);              // RetroArch can do it, so it is on unless told otherwise
@@ -117,13 +117,13 @@ public sealed class ResumeMenuTests
     {
         try
         {
-            var w = Open(1);
+            MainWindow w = Open(1);
             // Nintendo Wii (the first platform), played with Dolphin, which cannot save a state when it closes
             Press(w, InputAction.Options);
             Assert.Contains("Not available", Texts(w));
 
             Press(w, InputAction.Accept);                      // Resume points
-            var dialog = Texts(w);
+            List<string> dialog = Texts(w);
             Shot(w, "resume-unavailable");
             Assert.Contains("Resume points aren't available", dialog);
             Assert.Contains(dialog, t => t.Contains("Dolphin can load a save state"));
@@ -142,16 +142,16 @@ public sealed class ResumeMenuTests
         try
         {
             Settings.SetResumeForPlatform("genesis", ResumeChoice.Off);
-            var w = Open(1);
+            MainWindow w = Open(1);
             Press(w, InputAction.Right, InputAction.Right);      // Sega Genesis (after Nintendo's two)
             Press(w, InputAction.Accept);                        // its games: Altered Beast is selected
             Press(w, InputAction.Options);
-            var menu = Texts(w);
+            List<string> menu = Texts(w);
             Assert.Contains("Resume point", menu);
             Assert.Contains("Off (platform setting)", menu);    // it follows the platform for now
             Shot(w, "resume-game-options");
 
-            for (var i = 0; i < 7; i++) Press(w, InputAction.Down);   // past the six progress rows and the emulator
+            for (int i = 0; i < 7; i++) Press(w, InputAction.Down);   // past the six progress rows and the emulator
             Press(w, InputAction.Accept);
             Assert.Contains("Same as the platform (off)", Texts(w));
             Press(w, InputAction.Down, InputAction.Accept);      // On, for this game only
@@ -171,14 +171,14 @@ public sealed class ResumeMenuTests
     {
         try
         {
-            var w = Open(1);
+            MainWindow w = Open(1);
             Press(w, InputAction.Accept);                        // Nintendo Wii (the first platform): Wii Sports
             Press(w, InputAction.Options);
             Assert.Contains("Not available", Texts(w));
 
-            for (var i = 0; i < 7; i++) Press(w, InputAction.Down);   // six progress rows, the emulator, then the resume point
+            for (int i = 0; i < 7; i++) Press(w, InputAction.Down);   // six progress rows, the emulator, then the resume point
             Press(w, InputAction.Accept);
-            var dialog = Texts(w);
+            List<string> dialog = Texts(w);
             Assert.Contains("Resume point isn't available", dialog);
             Assert.Contains(dialog, t => t.Contains("Dolphin"));
             Assert.DoesNotContain(dialog, t => t.StartsWith("Same as the platform"));

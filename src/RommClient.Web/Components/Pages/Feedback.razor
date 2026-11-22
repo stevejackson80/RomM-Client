@@ -81,17 +81,17 @@
         // The hidden field is for programs that fill in every box: a person never sees it. They are told it worked and nothing is sent.
         if (!string.IsNullOrEmpty(Model!.Website)) { Done = true; Reference = ReportReference.New(); return; }
 
-        var visitor = Http?.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        string visitor = Http?.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         if (!Throttle.Allow(visitor))
         {
             Problem = "You have sent a few messages just now. Please wait a few minutes before sending another.";
             return;
         }
 
-        var result = await Reports.SendFeedbackAsync(new FeedbackReport
+        SendResult result = await Reports.SendFeedbackAsync(new FeedbackReport
         {
             Client = new ClientInfo { AppVersion = "website" },
-            Rating = int.TryParse(Model!.Rating, out var rating) ? rating : null,
+            Rating = int.TryParse(Model!.Rating, out int rating) ? rating : null,
             Message = Model!.Message ?? "",
             Contact = string.IsNullOrWhiteSpace(Model!.Contact) ? null : Model!.Contact.Trim(),
         });

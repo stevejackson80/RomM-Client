@@ -16,8 +16,8 @@ public sealed class FlatCfg
 
     public void Set(string key, string value)
     {
-        var line = $"{key} = \"{value}\"";
-        var i = _lines.FindIndex(l => l.StartsWith(key + " ", StringComparison.Ordinal) || l.StartsWith(key + "=", StringComparison.Ordinal));
+        string line = $"{key} = \"{value}\"";
+        int i = _lines.FindIndex(l => l.StartsWith(key + " ", StringComparison.Ordinal) || l.StartsWith(key + "=", StringComparison.Ordinal));
         if (i >= 0) _lines[i] = line; else _lines.Add(line);
     }
 
@@ -47,9 +47,9 @@ public sealed class IniFile
     private static string StripComment(string v)
     {
         char quote = default;
-        for (var i = 0; i < v.Length; i++)
+        for (int i = 0; i < v.Length; i++)
         {
-            var c = v[i];
+            char c = v[i];
             if (quote != default) { if (c == quote) quote = default; }
             else if (c == '"' || c == (char)39) quote = c;
             else if (c == '#') return v[..i];
@@ -60,11 +60,11 @@ public sealed class IniFile
     /// <summary>True when any line for this key in the section has a value starting with <paramref name="prefix"/>.</summary>
     public bool HasValue(string section, string key, string prefix)
     {
-        var s = _lines.FindIndex(l => l.Trim().Equals($"[{section}]", StringComparison.OrdinalIgnoreCase));
+        int s = _lines.FindIndex(l => l.Trim().Equals($"[{section}]", StringComparison.OrdinalIgnoreCase));
         if (s < 0) return false;
-        for (var i = s + 1; i < _lines.Count && !_lines[i].TrimStart().StartsWith('['); i++)
+        for (int i = s + 1; i < _lines.Count && !_lines[i].TrimStart().StartsWith('['); i++)
         {
-            var t = _lines[i].Split('=', 2);
+            string[] t = _lines[i].Split('=', 2);
             if (t.Length == 2 && t[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase) && t[1].Trim().StartsWith(prefix, StringComparison.Ordinal)) return true;
         }
         return false;
@@ -73,13 +73,13 @@ public sealed class IniFile
     /// <summary>Removes every line for a key in the section (so the program that reads the file falls back to its own default for it).</summary>
     public void Remove(string section, string key)
     {
-        var s = _lines.FindIndex(l => l.Trim().Equals($"[{section}]", StringComparison.OrdinalIgnoreCase));
+        int s = _lines.FindIndex(l => l.Trim().Equals($"[{section}]", StringComparison.OrdinalIgnoreCase));
         if (s < 0) return;
-        var end = s + 1;
+        int end = s + 1;
         while (end < _lines.Count && !_lines[end].TrimStart().StartsWith('[')) end++;
-        for (var i = end - 1; i > s; i--)
+        for (int i = end - 1; i > s; i--)
         {
-            var t = _lines[i].Split('=', 2);
+            string[] t = _lines[i].Split('=', 2);
             if (t.Length == 2 && t[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase)) _lines.RemoveAt(i);
         }
     }
@@ -87,13 +87,13 @@ public sealed class IniFile
     /// <summary>Removes every line for a key in the section whose value starts with <paramref name="prefix"/> (the other lines for the key stay).</summary>
     public void RemoveValues(string section, string key, string prefix)
     {
-        var s = _lines.FindIndex(l => l.Trim().Equals($"[{section}]", StringComparison.OrdinalIgnoreCase));
+        int s = _lines.FindIndex(l => l.Trim().Equals($"[{section}]", StringComparison.OrdinalIgnoreCase));
         if (s < 0) return;
-        var end = s + 1;
+        int end = s + 1;
         while (end < _lines.Count && !_lines[end].TrimStart().StartsWith('[')) end++;
-        for (var i = end - 1; i > s; i--)
+        for (int i = end - 1; i > s; i--)
         {
-            var t = _lines[i].Split('=', 2);
+            string[] t = _lines[i].Split('=', 2);
             if (t.Length == 2 && t[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase) && t[1].Trim().StartsWith(prefix, StringComparison.Ordinal)) _lines.RemoveAt(i);
         }
     }
@@ -101,10 +101,10 @@ public sealed class IniFile
     /// <summary>Adds another line for a key that may repeat (an input with several bindings), after any it already has.</summary>
     public void Append(string section, string key, string value)
     {
-        var header = $"[{section}]";
-        var s = _lines.FindIndex(l => l.Trim().Equals(header, StringComparison.OrdinalIgnoreCase));
+        string header = $"[{section}]";
+        int s = _lines.FindIndex(l => l.Trim().Equals(header, StringComparison.OrdinalIgnoreCase));
         if (s < 0) { Set(section, key, value); return; }
-        var end = s + 1;
+        int end = s + 1;
         while (end < _lines.Count && !_lines[end].TrimStart().StartsWith('[')) end++;
         while (end > s + 1 && string.IsNullOrWhiteSpace(_lines[end - 1])) end--;   // keep it with the section, not the blank line after it
         _lines.Insert(end, $"{key} = {value}");
@@ -113,12 +113,12 @@ public sealed class IniFile
     /// <summary>The current value of a key, or null when it is not set.</summary>
     public string? Get(string section, string key)
     {
-        var header = $"[{section}]";
-        var s = _lines.FindIndex(l => l.Trim().Equals(header, StringComparison.OrdinalIgnoreCase));
+        string header = $"[{section}]";
+        int s = _lines.FindIndex(l => l.Trim().Equals(header, StringComparison.OrdinalIgnoreCase));
         if (s < 0) return null;
-        for (var i = s + 1; i < _lines.Count && !_lines[i].TrimStart().StartsWith('['); i++)
+        for (int i = s + 1; i < _lines.Count && !_lines[i].TrimStart().StartsWith('['); i++)
         {
-            var t = _lines[i].Split('=', 2);
+            string[] t = _lines[i].Split('=', 2);
             if (t.Length == 2 && t[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))
             {
                 return StripComment(t[1]).Trim();
@@ -129,8 +129,8 @@ public sealed class IniFile
 
     public void Set(string section, string key, string value)
     {
-        var header = $"[{section}]";
-        var s = _lines.FindIndex(l => l.Trim().Equals(header, StringComparison.OrdinalIgnoreCase));
+        string header = $"[{section}]";
+        int s = _lines.FindIndex(l => l.Trim().Equals(header, StringComparison.OrdinalIgnoreCase));
         if (s < 0)
         {
             if (_lines.Count > 0 && _lines[^1].Length > 0) _lines.Add("");
@@ -138,11 +138,11 @@ public sealed class IniFile
             _lines.Add($"{key} = {value}");
             return;
         }
-        var end = s + 1;
+        int end = s + 1;
         while (end < _lines.Count && !_lines[end].TrimStart().StartsWith('[')) end++;
-        for (var i = s + 1; i < end; i++)
+        for (int i = s + 1; i < end; i++)
         {
-            var t = _lines[i].Split('=', 2);
+            string[] t = _lines[i].Split('=', 2);
             if (t.Length == 2 && t[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))
             {
                 _lines[i] = $"{key} = {value}";

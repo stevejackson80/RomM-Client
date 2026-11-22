@@ -3,6 +3,7 @@ using System.Text;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
+using RommFrontend.Core;
 using RommFrontend.Core.Input;
 using RommFrontend.Core.Reports;
 using RommFrontend.Desktop.Services;
@@ -40,12 +41,12 @@ public sealed class ReportingTests : IDisposable
     /// <summary>A window with reporting set up (or not) and a stand-in for the service that remembers what it was sent.</summary>
     private static (MainWindow Window, Recording Service) Open(bool configured = true, Func<HttpRequestMessage, HttpResponseMessage>? answer = null)
     {
-        var svc = Fixture.Services;
+        AppServices svc = Fixture.Services;
         svc.Settings.ReportsUrl = configured ? "http://localhost:5080" : ReportService.Off;
-        var service = new Recording(answer ?? (_ => Created()));
+        Recording service = new(answer ?? (_ => Created()));
         svc.Reports = new ReportService(svc.Settings, svc.Activity, null, new HttpClient(service));
 
-        var window = new MainWindow(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
+        MainWindow window = new(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(0);
         Settle();
@@ -54,7 +55,7 @@ public sealed class ReportingTests : IDisposable
 
     private static void Settle()
     {
-        for (var i = 0; i < 4; i++)
+        for (int i = 0; i < 4; i++)
         {
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -64,7 +65,7 @@ public sealed class ReportingTests : IDisposable
     /// <summary>Lets work that finishes on another thread (sending) complete, up to a few seconds.</summary>
     private static void WaitFor(MainWindow w, string text)
     {
-        for (var i = 0; i < 150 && !Texts(w).Contains(text); i++) { Thread.Sleep(20); Settle(); }
+        for (int i = 0; i < 150 && !Texts(w).Contains(text); i++) { Thread.Sleep(20); Settle(); }
     }
 
     private static List<string> Texts(Avalonia.Visual root) =>
@@ -72,14 +73,14 @@ public sealed class ReportingTests : IDisposable
 
     private static void Press(MainWindow w, params InputAction[] actions)
     {
-        foreach (var a in actions) { w.OnAction(a); Settle(); }
+        foreach (InputAction a in actions) { w.OnAction(a); Settle(); }
     }
 
     private static void Down(MainWindow w, int times) => Press(w, Enumerable.Repeat(InputAction.Down, times).ToArray());
 
     private static void TypeAndDone(MainWindow w, string text)
     {
-        var keyboard = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
+        OnScreenKeyboard keyboard = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
         keyboard.TypeText(text);
         Press(w, InputAction.Menu);
     }
@@ -91,7 +92,7 @@ public sealed class ReportingTests : IDisposable
     [Fact]
     public void Without_an_address_the_menu_has_no_reporting_and_a_failure_has_only_ok() => Headless.Run(() =>
     {
-        var (w, service) = Open(configured: false);
+        (MainWindow? w, Recording? service) = Open(configured: false);
         w.ShowTab(MainWindow.AboutTab);
         Settle();
         Assert.DoesNotContain("Send feedback", Texts(w));
@@ -108,7 +109,7 @@ public sealed class ReportingTests : IDisposable
     [Fact]
     public void With_an_address_the_menu_offers_feedback_and_problem_reports() => Headless.Run(() =>
     {
-        var (w, _) = Open();
+        (MainWindow? w, Recording _) = Open();
         w.ShowTab(MainWindow.AboutTab);
         Settle();
         Assert.Contains("Send feedback", Texts(w));
@@ -131,7 +132,7 @@ public sealed class ReportingTests : IDisposable
     [Fact]
     public void Feedback_is_reviewed_and_sent_only_when_the_player_chooses_Send() => Headless.Run(() =>
     {
-        var (w, service) = Open();
+        (MainWindow? w, Recording? service) = Open();
         OpenFeedback(w);
         Assert.Contains("How is RomM Client for you?", Texts(w));
 
@@ -149,7 +150,7 @@ public sealed class ReportingTests : IDisposable
         Press(w, InputAction.Accept);                  // Send
         WaitFor(w, "Sent");
 
-        var request = Assert.Single(service.Requests);
+        (string Url, string Body) request = Assert.Single(service.Requests);
         Assert.Equal("http://localhost:5080/api/reports/feedback", request.Url);
         Assert.Contains("A lovely app.", request.Body);
         Assert.Contains("Sent", Texts(w));
@@ -159,7 +160,7 @@ public sealed class ReportingTests : IDisposable
     [Fact]
     public void Cancelling_at_the_review_sends_nothing() => Headless.Run(() =>
     {
-        var (w, service) = Open();
+        (MainWindow? w, Recording? service) = Open();
         OpenFeedback(w);
         Press(w, InputAction.Accept);
         TypeAndDone(w, "Never mind.");
@@ -175,7 +176,7 @@ public sealed class ReportingTests : IDisposable
     [Fact]
     public void Typing_nothing_ends_the_flow_without_sending() => Headless.Run(() =>
     {
-        var (w, service) = Open();
+        (MainWindow? w, Recording? service) = Open();
         OpenFeedback(w);
         Press(w, InputAction.Accept);
         Press(w, InputAction.Menu);                    // the keyboard closed with nothing typed
@@ -188,7 +189,7 @@ public sealed class ReportingTests : IDisposable
     [Fact]
     public void Closing_a_failure_with_OK_sends_nothing_and_is_remembered_for_a_later_report() => Headless.Run(() =>
     {
-        var (w, service) = Open();
+        (MainWindow? w, Recording? service) = Open();
         _ = w.ShowProblemAsync("Update failed", "It did not work.");
         Settle();
         Press(w, InputAction.Accept);                     // OK, the first answer

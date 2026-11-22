@@ -41,7 +41,7 @@ public sealed class AppPaths
     /// <summary>The rules behind <see cref="DefaultRoot"/>, with the inputs passed in so they can be tested.</summary>
     public static string ResolveRoot(string baseDirectory, Func<string, string?> getEnvironmentVariable, string localAppData)
     {
-        var overridden = getEnvironmentVariable(DataDirVariable);
+        string? overridden = getEnvironmentVariable(DataDirVariable);
         if (!string.IsNullOrWhiteSpace(overridden)) return Path.GetFullPath(overridden);
 
         if (File.Exists(Path.Combine(baseDirectory, InstalledMarker)))
@@ -76,7 +76,7 @@ public sealed class AppPaths
 
     public void EnsureCreated()
     {
-        foreach (var d in new[] { Root, Covers, Roms, Bios, Audio, Emulators, Downloads, Logs })
+        foreach (string? d in new[] { Root, Covers, Roms, Bios, Audio, Emulators, Downloads, Logs })
             Directory.CreateDirectory(d);
     }
 

@@ -33,9 +33,9 @@ public static class RetroArchFirmware
     /// </summary>
     public static string? Problem(string platformSlug, string? core, string platformTitle, IReadOnlyList<string> biosFiles)
     {
-        var platform = PlatformCatalog.Canonical(platformSlug);
-        var names = biosFiles.Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var rule in Rules)
+        string platform = PlatformCatalog.Canonical(platformSlug);
+        HashSet<string?> names = biosFiles.Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (Rule rule in Rules)
         {
             if (rule.Platform != platform) continue;
             if (rule.Cores.Length > 0 && (core is null || !rule.Cores.Contains(core, StringComparer.OrdinalIgnoreCase))) continue;

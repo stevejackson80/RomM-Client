@@ -6,7 +6,7 @@ public sealed class PadActionTests
 {
     private static HashSet<InputAction> Actions(PadState state)
     {
-        var set = new HashSet<InputAction>();
+        HashSet<InputAction> set = new();
         PadMapper.Map(state, set);
         return set;
     }
@@ -49,9 +49,9 @@ public sealed class PadActionTests
     [Fact]
     public void A_held_direction_fires_at_once_then_after_a_delay_then_steadily()
     {
-        var repeater = new ActionRepeater();
-        var held = new HashSet<InputAction> { InputAction.Down };
-        var t0 = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        ActionRepeater repeater = new();
+        HashSet<InputAction> held = new() { InputAction.Down };
+        DateTime t0 = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
 
         Assert.Equal([InputAction.Down], repeater.Update(held, t0));                                  // the press
         Assert.Empty(repeater.Update(held, t0 + TimeSpan.FromMilliseconds(200)));                     // still waiting
@@ -63,9 +63,9 @@ public sealed class PadActionTests
     [Fact]
     public void Accept_fires_once_per_press_and_a_new_press_fires_again()
     {
-        var repeater = new ActionRepeater();
-        var held = new HashSet<InputAction> { InputAction.Accept };
-        var t0 = DateTime.UtcNow;
+        ActionRepeater repeater = new();
+        HashSet<InputAction> held = new() { InputAction.Accept };
+        DateTime t0 = DateTime.UtcNow;
 
         Assert.Equal([InputAction.Accept], repeater.Update(held, t0));
         Assert.Empty(repeater.Update(held, t0 + TimeSpan.FromSeconds(5)));                            // holding A does not repeat

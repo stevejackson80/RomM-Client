@@ -32,7 +32,7 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             if (t._holding && request.RequestUri!.Host == "api.github.com") await t._hold.WaitAsync(ct);   // an answer that has not come yet
-            return t._routes.TryGetValue(request.Method + " " + request.RequestUri, out var route) ? route() : new HttpResponseMessage(HttpStatusCode.NotFound);
+            return t._routes.TryGetValue(request.Method + " " + request.RequestUri, out Func<HttpResponseMessage>? route) ? route() : new HttpResponseMessage(HttpStatusCode.NotFound);
         }
     }
 
@@ -41,23 +41,30 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
 
     private void Release(string repo, string asset, string url, string published = "2026-11-10T12:00:00Z", string tag = "v2")
     {
-        var json = "{\"tag_name\":\"" + tag + "\",\"published_at\":\"" + published + "\",\"assets\":[{\"name\":\"" + asset + "\",\"browser_download_url\":\"" + url + "\",\"updated_at\":\"" + published + "\"}]}";
+        string json = "{\"tag_name\":\"" + tag + "\",\"published_at\":\"" + published + "\",\"assets\":[{\"name\":\"" + asset + "\",\"browser_download_url\":\"" + url + "\",\"updated_at\":\"" + published + "\"}]}";
         _routes["GET https://api.github.com/repos/" + repo + "/releases/latest"] = () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
     }
 
     private static byte[] Zip(string exe, string text)
     {
-        using var memory = new MemoryStream();
-        using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
-        using (var w = new StreamWriter(zip.CreateEntry(exe).Open())) w.Write(text);
-        return memory.ToArray();
+        using (MemoryStream memory = new())
+        {
+            using (ZipArchive zip = new(memory, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                using (StreamWriter w = new(zip.CreateEntry(exe).Open()))
+                {
+                    w.Write(text);
+                }
+            }
+            return memory.ToArray();
+        }
     }
 
     private void Serve(string url, byte[] bytes) => _routes["GET " + url] = () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
 
     private void Install(AppServices svc, string id, string exe)
     {
-        var dir = Path.Combine(svc.Paths.Emulators, id);
+        string dir = Path.Combine(svc.Paths.Emulators, id);
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, exe), "old");
         svc.Emulators.RecordInstalled(id, new DateTimeOffset(Nov1));
@@ -66,13 +73,13 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
     private MainWindow Open(out AppServices svc)
     {
         Directory.CreateDirectory(_root);
-        var file = Path.Combine(_root, "settings.json");
-        var settings = new AppSettings { ServerUrl = "http://127.0.0.1:9", Username = "alice", AutoSyncOnStart = false, CheckForUpdates = false, Fullscreen = false, ReportsUrl = "off" };
+        string file = Path.Combine(_root, "settings.json");
+        AppSettings settings = new() { ServerUrl = "http://127.0.0.1:9", Username = "alice", AutoSyncOnStart = false, CheckForUpdates = false, Fullscreen = false, ReportsUrl = "off" };
         settings.SetSecret("pw");
         new SettingsStore(file).Save(settings);
         svc = AppServices.CreateAt(_root, file, null);
         svc.UseEmulatorHttp(_http, EmulatorHost.Windows);   // the file names and download names the tests set up are Windows', on every system
-        var window = new MainWindow(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
+        MainWindow window = new(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(1);
         Settle();
@@ -81,12 +88,12 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
 
     private static void Settle()
     {
-        for (var i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+        for (int i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
     }
 
     private static void WaitUntil(Func<bool> done)
     {
-        for (var i = 0; i < 300 && !done(); i++) { Thread.Sleep(20); Settle(); }
+        for (int i = 0; i < 300 && !done(); i++) { Thread.Sleep(20); Settle(); }
     }
 
     private static List<string> Texts(Avalonia.Visual root) =>
@@ -94,14 +101,14 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
 
     private static void Press(MainWindow w, params InputAction[] actions)
     {
-        foreach (var a in actions) { w.OnAction(a); Settle(); }
+        foreach (InputAction a in actions) { w.OnAction(a); Settle(); }
     }
 
     private static TabBar BarOf(MainWindow w) => w.FindControl<TabBar>("Tabs")!;
 
     private static EmulatorUpdate Update(string id, string? core = null)
     {
-        var e = EmulatorCatalog.ById(id)!;
+        EmulatorDefinition e = EmulatorCatalog.ById(id)!;
         return new EmulatorUpdate(core is null ? id : id + "/" + core, e, core, new LatestBuild("https://dl/" + id, id + ".zip", new DateTimeOffset(2026, 11, 10, 0, 0, 0, TimeSpan.Zero), "v2"), new DateTimeOffset(Nov1));
     }
 
@@ -110,10 +117,10 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
     [Fact]
     public void The_sign_says_Checking_emulators_while_they_are_looked_at_and_never_hides_a_sync_that_is_running() => Headless.Run(() =>
     {
-        var w = Open(out _);
+        MainWindow w = Open(out _);
         Assert.False(BarOf(w).IsSyncing);
 
-        var cts = w.BeginEmulatorCheck();
+        CancellationTokenSource? cts = w.BeginEmulatorCheck();
         Assert.NotNull(cts);
         Settle();
         Assert.True(BarOf(w).IsSyncing);
@@ -129,12 +136,12 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
     [Fact]
     public void The_start_up_check_shows_the_sign_while_it_waits_and_opens_the_updates_screen_when_something_is_newer() => Headless.Run(() =>
     {
-        var w = Open(out var svc);
+        MainWindow w = Open(out AppServices? svc);
         Install(svc, "duckstation", DuckExe);
         Release("stenzek/duckstation", "duckstation-windows-x64-release.zip", "https://dl/duck.zip");
         _holding = true;
 
-        var check = w.EmulatorUpdates.BackgroundAsync();
+        Task check = w.EmulatorUpdates.BackgroundAsync();
         WaitUntil(() => BarOf(w).IsSyncing);
         Assert.Equal("Checking emulators", BarOf(w).SyncText);
         Assert.False(w.HasDialogOpen);                        // nothing covers the screen while it looks
@@ -155,7 +162,7 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
     [Fact]
     public void The_start_up_check_runs_at_most_once_a_week()
     {
-        var now = new DateTimeOffset(2026, 11, 21, 12, 0, 0, TimeSpan.Zero);
+        DateTimeOffset now = new(2026, 11, 21, 12, 0, 0, TimeSpan.Zero);
         Assert.True(EmulatorUpdateFlow.Due(null, now));                              // never run
         Assert.False(EmulatorUpdateFlow.Due(now.AddDays(-6).AddHours(-23), now));    // just under a week
         Assert.True(EmulatorUpdateFlow.Due(now.AddDays(-7), now));
@@ -165,19 +172,19 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
     [Fact]
     public void A_start_up_check_inside_the_week_does_nothing_and_one_that_ran_records_the_time() => Headless.Run(() =>
     {
-        var w = Open(out var svc);
+        MainWindow w = Open(out AppServices? svc);
         Install(svc, "duckstation", DuckExe);
         Release("stenzek/duckstation", "duckstation-windows-x64-release.zip", "https://dl/duck.zip");
         svc.Settings.EmulatorsCheckedAt = DateTimeOffset.UtcNow.AddDays(-2);
 
-        var skipped = w.EmulatorUpdates.BackgroundAsync();
+        Task skipped = w.EmulatorUpdates.BackgroundAsync();
         WaitUntil(() => skipped.IsCompleted);
         Assert.False(w.HasDialogOpen);                       // checked two days ago: not again yet
         Assert.False(BarOf(w).IsSyncing);
 
-        var before = DateTimeOffset.UtcNow.AddDays(-8);
+        DateTimeOffset before = DateTimeOffset.UtcNow.AddDays(-8);
         svc.Settings.EmulatorsCheckedAt = before;
-        var check = w.EmulatorUpdates.BackgroundAsync();
+        Task check = w.EmulatorUpdates.BackgroundAsync();
         WaitUntil(() => w.HasDialogOpen);
         Press(w, InputAction.Back);
         WaitUntil(() => check.IsCompleted);
@@ -187,8 +194,8 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
     [Fact]
     public void Nothing_is_asked_at_start_up_when_no_emulator_is_installed() => Headless.Run(() =>
     {
-        var w = Open(out _);
-        var check = w.EmulatorUpdates.BackgroundAsync();
+        MainWindow w = Open(out _);
+        Task check = w.EmulatorUpdates.BackgroundAsync();
         WaitUntil(() => check.IsCompleted);
         Assert.False(w.HasDialogOpen);
         Assert.False(BarOf(w).IsSyncing);
@@ -199,14 +206,14 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
     [Fact]
     public void The_main_menu_and_a_platforms_options_offer_to_check_for_emulator_updates() => Headless.Run(() =>
     {
-        var w = Open(out var svc);
+        MainWindow w = Open(out AppServices? svc);
         w.ShowTab(MainWindow.EmulatorsTab);
         Settle();
         Assert.Contains("Check for emulator updates", Texts(w));
         Press(w, InputAction.Back);
 
         // The platform's menu only has the row once the emulator it uses is installed.
-        var psx = svc.Emulators.GetRequirement("psx")!;
+        EmulatorRequirement psx = svc.Emulators.GetRequirement("psx")!;
         Assert.False(psx.Installed);
         Install(svc, "duckstation", DuckExe);
         Assert.True(svc.Emulators.GetRequirement("psx")!.Installed);
@@ -217,109 +224,119 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
     [Fact]
     public void Everything_is_ticked_a_row_can_be_unticked_and_the_button_counts_what_is_ticked() => Headless.Run(() =>
     {
-        var updates = new[] { Update("duckstation"), Update("cemu"), Update("dolphin") };
-        using var dialog = new EmulatorUpdatesDialog(updates, () => { }, InputSource.Xbox);
-        Assert.All(updates, u => Assert.True(dialog.IsTicked(u)));
-        Assert.Equal(3, dialog.Selected.Count);
+        EmulatorUpdate[] updates = new[] { Update("duckstation"), Update("cemu"), Update("dolphin") };
+        using (EmulatorUpdatesDialog dialog = new(updates, () => { }, InputSource.Xbox))
+        {
+            Assert.All(updates, u => Assert.True(dialog.IsTicked(u)));
+            Assert.Equal(3, dialog.Selected.Count);
 
-        dialog.Handle(InputAction.Accept);                     // the first row
-        Assert.False(dialog.IsTicked(updates[0]));
-        Assert.Equal(2, dialog.Selected.Count);
+            dialog.Handle(InputAction.Accept);                     // the first row
+            Assert.False(dialog.IsTicked(updates[0]));
+            Assert.Equal(2, dialog.Selected.Count);
 
-        dialog.Handle(InputAction.Options);                    // some are ticked: untick all would be wrong; Options ticks all when any is off
-        Assert.Equal(3, dialog.Selected.Count);
-        dialog.Handle(InputAction.Options);                    // and with all ticked it unticks them
-        Assert.Empty(dialog.Selected);
+            dialog.Handle(InputAction.Options);                    // some are ticked: untick all would be wrong; Options ticks all when any is off
+            Assert.Equal(3, dialog.Selected.Count);
+            dialog.Handle(InputAction.Options);                    // and with all ticked it unticks them
+            Assert.Empty(dialog.Selected);
 
-        foreach (var _ in updates) dialog.Handle(InputAction.Down);
-        dialog.Handle(InputAction.Accept);                     // "Update" with nothing ticked does nothing
-        Assert.False(dialog.ChoiceTask.IsCompleted);
-        dialog.Handle(InputAction.Back);
-        Assert.False(dialog.ChoiceTask.Result);                // Back is "not now"
+            foreach (EmulatorUpdate? _ in updates) dialog.Handle(InputAction.Down);
+            dialog.Handle(InputAction.Accept);                     // "Update" with nothing ticked does nothing
+            Assert.False(dialog.ChoiceTask.IsCompleted);
+            dialog.Handle(InputAction.Back);
+            Assert.False(dialog.ChoiceTask.Result);                // Back is "not now"
+        }
     });
 
     [Fact]
     public void Choosing_Update_starts_exactly_what_is_ticked() => Headless.Run(() =>
     {
-        var updates = new[] { Update("duckstation"), Update("cemu") };
-        using var dialog = new EmulatorUpdatesDialog(updates, () => { }, InputSource.Xbox);
-        dialog.Handle(InputAction.Down);
-        dialog.Handle(InputAction.Accept);                     // untick Cemu
-        dialog.Handle(InputAction.Down);                       // the Update button
-        dialog.Handle(InputAction.Accept);
-        Assert.True(dialog.ChoiceTask.Result);
-        Assert.Equal(["duckstation"], dialog.Selected.Select(u => u.Key));
+        EmulatorUpdate[] updates = new[] { Update("duckstation"), Update("cemu") };
+        using (EmulatorUpdatesDialog dialog = new(updates, () => { }, InputSource.Xbox))
+        {
+            dialog.Handle(InputAction.Down);
+            dialog.Handle(InputAction.Accept);                     // untick Cemu
+            dialog.Handle(InputAction.Down);                       // the Update button
+            dialog.Handle(InputAction.Accept);
+            Assert.True(dialog.ChoiceTask.Result);
+            Assert.Equal(["duckstation"], dialog.Selected.Select(u => u.Key));
+        }
     });
 
     [Fact]
     public void Each_line_shows_its_own_progress_and_then_how_it_went() => Headless.Run(() =>
     {
-        var updates = new[] { Update("duckstation"), Update("cemu"), Update("dolphin") };
-        using var dialog = new EmulatorUpdatesDialog(updates, () => { }, InputSource.Xbox);
-        dialog.Handle(InputAction.Down);
-        dialog.Handle(InputAction.Down);
-        dialog.Handle(InputAction.Accept);                     // untick Dolphin
-        dialog.BeginRunning();
-        Settle();
+        EmulatorUpdate[] updates = new[] { Update("duckstation"), Update("cemu"), Update("dolphin") };
+        using (EmulatorUpdatesDialog dialog = new(updates, () => { }, InputSource.Xbox))
+        {
+            dialog.Handle(InputAction.Down);
+            dialog.Handle(InputAction.Down);
+            dialog.Handle(InputAction.Accept);                     // untick Dolphin
+            dialog.BeginRunning();
+            Settle();
 
-        dialog.Report(updates[0], ("Downloading DuckStation", 0.4));
-        dialog.Report(updates[1], ("Extracting", double.NaN));
-        Settle();
-        Assert.Equal("Downloading DuckStation", dialog.StatusOf(updates[0]));
-        Assert.Equal("Extracting", dialog.StatusOf(updates[1]));
+            dialog.Report(updates[0], ("Downloading DuckStation", 0.4));
+            dialog.Report(updates[1], ("Extracting", double.NaN));
+            Settle();
+            Assert.Equal("Downloading DuckStation", dialog.StatusOf(updates[0]));
+            Assert.Equal("Extracting", dialog.StatusOf(updates[1]));
 
-        dialog.Finish([new UpdateOutcome(updates[0], null), new UpdateOutcome(updates[1], new IOException("disk full"))], stopped: false);
-        Assert.Equal("Updated", dialog.StatusOf(updates[0]));
-        Assert.Equal("Couldn't update: disk full", dialog.StatusOf(updates[1]));
-        Assert.Contains("1 updated", dialog.Summary);
-        Assert.Contains("1 could not be updated", dialog.Summary);
+            dialog.Finish([new UpdateOutcome(updates[0], null), new UpdateOutcome(updates[1], new IOException("disk full"))], stopped: false);
+            Assert.Equal("Updated", dialog.StatusOf(updates[0]));
+            Assert.Equal("Couldn't update: disk full", dialog.StatusOf(updates[1]));
+            Assert.Contains("1 updated", dialog.Summary);
+            Assert.Contains("1 could not be updated", dialog.Summary);
 
-        dialog.Handle(InputAction.Accept);
-        Assert.True(dialog.Closed.IsCompleted);
+            dialog.Handle(InputAction.Accept);
+            Assert.True(dialog.Closed.IsCompleted);
+        }
     });
 
     [Fact]
     public void Up_and_Down_scroll_the_list_while_updating_and_on_the_result() => Headless.Run(() =>
     {
-        var updates = Enumerable.Range(0, 14).Select(i => Update("retroarch", "core" + i + "_libretro")).ToArray();
-        using var dialog = new EmulatorUpdatesDialog(updates, () => { }, InputSource.Xbox);
-        var host = new Window { Width = 1200, Height = 900, Content = dialog };
-        host.Show();
-        dialog.BeginRunning();
-        Settle();
-        var scroll = dialog.GetVisualDescendants().OfType<ScrollViewer>().First();
-        Assert.True(scroll.Extent.Height > scroll.Viewport.Height);   // there is more than fits
+        EmulatorUpdate[] updates = Enumerable.Range(0, 14).Select(i => Update("retroarch", "core" + i + "_libretro")).ToArray();
+        using (EmulatorUpdatesDialog dialog = new(updates, () => { }, InputSource.Xbox))
+        {
+            Window host = new() { Width = 1200, Height = 900, Content = dialog };
+            host.Show();
+            dialog.BeginRunning();
+            Settle();
+            ScrollViewer scroll = dialog.GetVisualDescendants().OfType<ScrollViewer>().First();
+            Assert.True(scroll.Extent.Height > scroll.Viewport.Height);   // there is more than fits
 
-        dialog.Handle(InputAction.Down);
-        Settle();
-        Assert.True(scroll.Offset.Y > 0);                              // while updating
+            dialog.Handle(InputAction.Down);
+            Settle();
+            Assert.True(scroll.Offset.Y > 0);                              // while updating
 
-        dialog.Finish(updates.Select(u => new UpdateOutcome(u, null)).ToList(), stopped: false);
-        scroll.Offset = default;
-        dialog.Handle(InputAction.Down);
-        dialog.Handle(InputAction.Down);
-        Settle();
-        var down = scroll.Offset.Y;
-        Assert.True(down > 0);                                         // and on the finished list
-        dialog.Handle(InputAction.Up);
-        Settle();
-        Assert.True(scroll.Offset.Y < down);
-        Assert.False(dialog.Closed.IsCompleted);                       // scrolling is not closing
-        host.Close();
+            dialog.Finish(updates.Select(u => new UpdateOutcome(u, null)).ToList(), stopped: false);
+            scroll.Offset = default;
+            dialog.Handle(InputAction.Down);
+            dialog.Handle(InputAction.Down);
+            Settle();
+            double down = scroll.Offset.Y;
+            Assert.True(down > 0);                                         // and on the finished list
+            dialog.Handle(InputAction.Up);
+            Settle();
+            Assert.True(scroll.Offset.Y < down);
+            Assert.False(dialog.Closed.IsCompleted);                       // scrolling is not closing
+            host.Close();
+        }
     });
 
     [Fact]
     public void Back_while_downloading_stops_them_and_what_was_stopped_says_so() => Headless.Run(() =>
     {
-        var updates = new[] { Update("duckstation") };
-        using var dialog = new EmulatorUpdatesDialog(updates, () => { }, InputSource.Xbox);
-        dialog.BeginRunning();
-        Assert.False(dialog.Token.IsCancellationRequested);
-        dialog.Handle(InputAction.Back);
-        Assert.True(dialog.Token.IsCancellationRequested);
-        dialog.Finish([new UpdateOutcome(updates[0], new OperationCanceledException())], stopped: true);
-        Assert.Equal("Stopped", dialog.StatusOf(updates[0]));
-        Assert.DoesNotContain("could not be updated", dialog.Summary);
+        EmulatorUpdate[] updates = new[] { Update("duckstation") };
+        using (EmulatorUpdatesDialog dialog = new(updates, () => { }, InputSource.Xbox))
+        {
+            dialog.BeginRunning();
+            Assert.False(dialog.Token.IsCancellationRequested);
+            dialog.Handle(InputAction.Back);
+            Assert.True(dialog.Token.IsCancellationRequested);
+            dialog.Finish([new UpdateOutcome(updates[0], new OperationCanceledException())], stopped: true);
+            Assert.Equal("Stopped", dialog.StatusOf(updates[0]));
+            Assert.DoesNotContain("could not be updated", dialog.Summary);
+        }
     });
 
     // ------------------------------------------------------------------ end to end
@@ -327,7 +344,7 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
     [Fact]
     public void The_main_menu_check_lists_what_is_newer_and_the_ticked_ones_are_installed_side_by_side() => Headless.Run(() =>
     {
-        var w = Open(out var svc);
+        MainWindow w = Open(out AppServices? svc);
         Install(svc, "duckstation", DuckExe);
         Install(svc, "cemu", "Cemu.exe");
         Release("stenzek/duckstation", "duckstation-windows-x64-release.zip", "https://dl/duck.zip");
@@ -335,7 +352,7 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
         Serve("https://dl/duck.zip", Zip(DuckExe, "new duck"));
         Serve("https://dl/cemu.zip", Zip("Cemu.exe", "new cemu"));
 
-        var flow = w.EmulatorUpdates.CheckAllAsync();
+        Task flow = w.EmulatorUpdates.CheckAllAsync();
         WaitUntil(() => Texts(w).Contains("2 emulator updates are available"));
         Assert.Contains("Cemu (Wii U)", Texts(w));
         Assert.Contains("DuckStation", Texts(w));
@@ -354,11 +371,11 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
     [Fact]
     public void The_main_menu_check_says_so_when_everything_is_the_newest() => Headless.Run(() =>
     {
-        var w = Open(out var svc);
+        MainWindow w = Open(out AppServices? svc);
         Install(svc, "duckstation", DuckExe);
         Release("stenzek/duckstation", "duckstation-windows-x64-release.zip", "https://dl/duck.zip", published: "2026-10-01T00:00:00Z");   // before the install
 
-        var flow = w.EmulatorUpdates.CheckAllAsync();
+        Task flow = w.EmulatorUpdates.CheckAllAsync();
         WaitUntil(() => Texts(w).Contains("Emulators are up to date"));
         Press(w, InputAction.Accept);
         WaitUntil(() => flow.IsCompleted);
@@ -367,12 +384,12 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
     [Fact]
     public void A_platforms_check_asks_first_and_then_installs_like_a_first_install() => Headless.Run(() =>
     {
-        var w = Open(out var svc);
+        MainWindow w = Open(out AppServices? svc);
         Install(svc, "duckstation", DuckExe);
         Release("stenzek/duckstation", "duckstation-windows-x64-release.zip", "https://dl/duck.zip");
         Serve("https://dl/duck.zip", Zip(DuckExe, "new duck"));
 
-        var flow = w.EmulatorUpdates.CheckPlatformAsync("psx", "PlayStation");
+        Task flow = w.EmulatorUpdates.CheckPlatformAsync("psx", "PlayStation");
         WaitUntil(() => Texts(w).Contains("Update available"));
         Assert.Equal("old", File.ReadAllText(Path.Combine(svc.Paths.Emulators, "duckstation", DuckExe)));   // nothing is changed before the answer
         Assert.Contains("Download and install", Texts(w));
@@ -387,11 +404,11 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
     [Fact]
     public void A_platforms_check_declined_changes_nothing() => Headless.Run(() =>
     {
-        var w = Open(out var svc);
+        MainWindow w = Open(out AppServices? svc);
         Install(svc, "duckstation", DuckExe);
         Release("stenzek/duckstation", "duckstation-windows-x64-release.zip", "https://dl/duck.zip");
 
-        var flow = w.EmulatorUpdates.CheckPlatformAsync("psx", "PlayStation");
+        Task flow = w.EmulatorUpdates.CheckPlatformAsync("psx", "PlayStation");
         WaitUntil(() => Texts(w).Contains("Update available"));
         Press(w, InputAction.Right, InputAction.Accept);        // "Not now"
         WaitUntil(() => flow.IsCompleted);
@@ -401,8 +418,8 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
     [Fact]
     public void A_platform_whose_emulator_is_not_installed_has_nothing_to_update() => Headless.Run(() =>
     {
-        var w = Open(out _);
-        var flow = w.EmulatorUpdates.CheckPlatformAsync("psx", "PlayStation");
+        MainWindow w = Open(out _);
+        Task flow = w.EmulatorUpdates.CheckPlatformAsync("psx", "PlayStation");
         WaitUntil(() => Texts(w).Contains("Nothing to update"));
         Press(w, InputAction.Accept);
         WaitUntil(() => flow.IsCompleted);

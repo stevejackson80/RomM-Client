@@ -5,6 +5,8 @@ using RommFrontend.Core.Api;
 using RommFrontend.Core.Emulators;
 using RommFrontend.Core.Saves;
 using RommFrontend.Core.Stats;
+using System.Diagnostics;
+using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Desktop.Services;
 
@@ -27,9 +29,9 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
         .GroupBy(s => s.Item.Kind == SaveKind.State)
         .Select(g =>
         {
-            var server = g.Max(s => s.Server!.UpdatedAt);
-            var local = g.Where(s => s.Local is not null).Select(s => s.Local!.UpdatedAt).DefaultIfEmpty().Max();
-            var name = g.Key ? "Saved position (resume point)" : "In-game save";
+            DateTimeOffset server = g.Max(s => s.Server!.UpdatedAt);
+            DateTimeOffset local = g.Where(s => s.Local is not null).Select(s => s.Local!.UpdatedAt).DefaultIfEmpty().Max();
+            string name = g.Key ? "Saved position (resume point)" : "In-game save";
             return $"•  {name}: server {When(server)}" + (g.Any(s => s.Local is not null) ? $", this computer {When(local)}" : ", none on this computer");
         }).ToList();
 
@@ -40,11 +42,11 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
     /// </summary>
     private async Task<bool> PrepareSavesAsync(RommRom rom, IReadOnlyList<SaveItem> items, EmulatorRequirement req, string romPath)
     {
-        var client = services.Client;
+        RommApiClient? client = services.Client;
         if (client is null) return true;
 
         SaveCheck check;
-        using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+        using (CancellationTokenSource cts = new(TimeSpan.FromSeconds(10)))
         {
             try
             {
@@ -55,19 +57,19 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
         }
         if (!check.Online) return true;
 
-        var need = check.NeedingChoice;
+        IReadOnlyList<SaveStatus> need = check.NeedingChoice;
         if (need.Count == 0) return true;
 
-        var lines = Lines(need);
+        List<string> lines = Lines(need);
         // Short button names (they have to fit a row of four); the message says what each one does.
         const string ServerChoice = "Server", LocalChoice = "Local", NewChoice = "New", CancelChoice = "Cancel";
-        var hasLocal = need.Any(s => s.Local is not null);
-        var options = new List<string> { ServerChoice };
+        bool hasLocal = need.Any(s => s.Local is not null);
+        List<string> options = new() { ServerChoice };
         if (hasLocal) options.Add(LocalChoice);
         options.Add(NewChoice);
         options.Add(CancelChoice);
 
-        var pick = await ui.ChoiceAsync($"Saved progress \u2013 {rom.Title}",
+        int pick = await ui.ChoiceAsync($"Saved progress \u2013 {rom.Title}",
             "Your RomM server has saved progress for this game that differs from this computer's.\n\n" + string.Join("\n", lines) +
             "\n\nServer \u2013 continue with the server's save" +
             (hasLocal ? "\nLocal \u2013 keep this computer's save" : "") +
@@ -75,30 +77,32 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
             0, options.ToArray());
         if (pick < 0 || options[pick] == CancelChoice) return false;
 
-        var choice = options[pick];
+        string choice = options[pick];
         try
         {
             if (choice == ServerChoice)
             {
-                using var progress = ui.BeginProgress("Downloading your save");
-                foreach (var s in need) await services.Saves.DownloadAsync(rom.Id, s, progress.Token);
-                // A leftover resume point from this computer would be loaded over the save just downloaded: set it aside.
-                foreach (var s in check.Items.Where(i => !need.Contains(i) && i.Item.Kind == SaveKind.State && i.Local is not null))
-                    services.Saves.DiscardLocal(rom.Id, s);
+                using (ProgressDialog progress = ui.BeginProgress("Downloading your save"))
+                {
+                    foreach (SaveStatus s in need) await services.Saves.DownloadAsync(rom.Id, s, progress.Token);
+                    // A leftover resume point from this computer would be loaded over the save just downloaded: set it aside.
+                    foreach (SaveStatus? s in check.Items.Where(i => !need.Contains(i) && i.Item.Kind == SaveKind.State && i.Local is not null))
+                        services.Saves.DiscardLocal(rom.Id, s);
+                }
             }
             else if (choice == LocalChoice)
             {
-                foreach (var s in need.Where(n => n.Local is not null)) services.Saves.KeepLocal(rom.Id, s);
+                foreach (SaveStatus? s in need.Where(n => n.Local is not null)) services.Saves.KeepLocal(rom.Id, s);
             }
             else
             {
                 services.Emulators.ClearEmulatorSaves(req, romPath, rom.Id); // the emulator's own folders too, or it would still find the old save
-                foreach (var s in check.Items.Where(i => i.Local is not null || i.Server is not null)) services.Saves.StartFresh(rom.Id, s);
+                foreach (SaveStatus? s in check.Items.Where(i => i.Local is not null || i.Server is not null)) services.Saves.StartFresh(rom.Id, s);
             }
         }
         catch (Exception ex) when (ex is RommApiException or IOException or InvalidOperationException)
         {
-            var again = await ui.ChoiceAsync("Couldn't get your save", ex.Message + "\n\nPlay with what is on this computer instead?", 1, ["Play anyway", "Cancel"]);
+            int again = await ui.ChoiceAsync("Couldn't get your save", ex.Message + "\n\nPlay with what is on this computer instead?", 1, ["Play anyway", "Cancel"]);
             return again == 0;
         }
         return true;
@@ -110,11 +114,15 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
         if (services.Client is null) return;
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            playing?.SetDetail("Sending your progress to the server\u2026");
-            using var progress = playing is null ? ui.BeginProgress("Saving your progress to the server") : null;
-            await services.EnsureDeviceAsync(services.Client);
-            await services.Saves.PushChangesAsync(rom.Id, items, cts.Token);
+            using (CancellationTokenSource cts = new(TimeSpan.FromSeconds(30)))
+            {
+                playing?.SetDetail("Sending your progress to the server\u2026");
+                using (ProgressDialog? progress = playing is null ? ui.BeginProgress("Saving your progress to the server") : null)
+                {
+                    await services.EnsureDeviceAsync(services.Client);
+                    await services.Saves.PushChangesAsync(rom.Id, items, cts.Token);
+                }
+            }
         }
         catch (Exception ex) when (ex is OperationCanceledException or RommApiException or IOException)
         {
@@ -132,15 +140,15 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
     /// <summary>What the "Playing" screen shows: the platform, what plays the game, whether it resumes, and how long it has been played.</summary>
     private PlayingInfo PlayingInfoFor(RommRom rom, RommPlatform platform, EmulatorRequirement req, IReadOnlyList<SaveItem> saveItems)
     {
-        var emulator = EmulatorLabel(req);
-        var chips = new List<string> { platform.Title, emulator };
-        var resume = ResumePolicy.Resolve(services.Settings, req.Emulator, services.Emulators.Host, platform.Slug, rom.Id);
+        string emulator = EmulatorLabel(req);
+        List<string> chips = new() { platform.Title, emulator };
+        ResumeStatus resume = ResumePolicy.Resolve(services.Settings, req.Emulator, services.Emulators.Host, platform.Slug, rom.Id);
         if (resume.Available)
             chips.Add(!resume.Enabled ? "Resume point off"
                 : saveItems.Any(i => i.Kind == SaveKind.State && i.Exists) ? "Resuming where you left off" : "Resume point on");
         if (services.Client is not null && saveItems.Count > 0) chips.Add("Saves sync to your server");
 
-        var played = services.Library.Current is { } lib && lib.Playtime.TryGetValue(rom.Id, out var s) ? s : null;
+        PlayTimeStat? played = services.Library.Current is { } lib && lib.Playtime.TryGetValue(rom.Id, out PlayTimeStat? s) ? s : null;
         DateTimeOffset? last = played?.LastEnd is { } end ? new DateTimeOffset(DateTime.SpecifyKind(end, DateTimeKind.Utc))
             : services.History.Recent(int.MaxValue).FirstOrDefault(h => h.RomId == rom.Id)?.LastPlayed;
         return new PlayingInfo(rom.Title, emulator, chips, StatsFormat.Duration(played?.TotalMs ?? 0), StatsFormat.Ago(last, DateTimeOffset.Now));
@@ -151,8 +159,10 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
     {
         try
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
-            if (await services.Cache.GetCoverAsync(rom, cts.Token) is { } file && Ui.Images.Load(file, 400) is { } bitmap) playing.SetCover(bitmap);
+            using (CancellationTokenSource cts = new(TimeSpan.FromSeconds(8)))
+            {
+                if (await services.Cache.GetCoverAsync(rom, cts.Token) is { } file && Ui.Images.Load(file, 400) is { } bitmap) playing.SetCover(bitmap);
+            }
         }
         catch (Exception) { /* no cover: the letter tile stays */ }
     }
@@ -160,12 +170,12 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
     /// <summary>Closes the game that is running, if any: politely first, then by force if it ignores that.</summary>
     public void StopRunningGame()
     {
-        var proc = _running;
+        Process? proc = _running;
         if (proc is null) return;
         _stopRequested = true;   // the player asked for this, so the exit is not a failure
-        var req = _runningReq;
-        var romPath = _runningRomPath;
-        var romId = _runningRomId;
+        EmulatorRequirement? req = _runningReq;
+        string romPath = _runningRomPath;
+        int romId = _runningRomId;
         _ = Task.Run(async () =>
         {
             try
@@ -174,15 +184,19 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                 if (req is not null)
                 {
                     // e.g. save a state first, for emulators that can't do it when they close
-                    using var cap = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-                    try { await services.Emulators.BeforeStopAsync(req, romPath, romId, proc, cap.Token); }
-                    catch (OperationCanceledException) { }
+                    using (CancellationTokenSource cap = new(TimeSpan.FromSeconds(10)))
+                    {
+                        try { await services.Emulators.BeforeStopAsync(req, romPath, romId, proc, cap.Token); }
+                        catch (OperationCanceledException) { }
+                    }
                 }
                 if (proc.HasExited) return;
                 ProcessControl.RequestClose(proc);
-                using var grace = new CancellationTokenSource(TimeSpan.FromSeconds(4));
-                try { await proc.WaitForExitAsync(grace.Token); }
-                catch (OperationCanceledException) { if (!proc.HasExited) proc.Kill(entireProcessTree: true); }
+                using (CancellationTokenSource grace = new(TimeSpan.FromSeconds(4)))
+                {
+                    try { await proc.WaitForExitAsync(grace.Token); }
+                    catch (OperationCanceledException) { if (!proc.HasExited) proc.Kill(entireProcessTree: true); }
+                }
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { /* already gone */ }
         });
@@ -194,7 +208,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
     /// </summary>
     internal async Task TellAboutControlsAsync(RommPlatform platform, EmulatorRequirement req)
     {
-        var settings = services.Settings;
+        AppSettings settings = services.Settings;
         if (!Core.Controllers.ControllerSupport.Uses(req.Emulator.Id)) return;
         if (settings.ControllerModeFor(platform.Slug) != Core.Controllers.ControllerMode.EmulatorOwn || settings.ControllerHintSeen(platform.Slug)) return;
         settings.MarkControllerHintSeen(platform.Slug);
@@ -204,17 +218,17 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
 
     public async Task PlayAsync(RommRom rom)
     {
-        var platform = services.Library.Current?.Platforms.FirstOrDefault(p => p.Id == rom.PlatformId);
+        RommPlatform? platform = services.Library.Current?.Platforms.FirstOrDefault(p => p.Id == rom.PlatformId);
         if (platform is null)
         {
             await ui.ChoiceAsync("Unknown platform", "This game's platform is missing from the local library. Try syncing.", "OK");
             return;
         }
 
-        var req = services.Emulators.GetRequirement(platform.Slug, rom.Id);   // the game's own choice, else its platform's
+        EmulatorRequirement? req = services.Emulators.GetRequirement(platform.Slug, rom.Id);   // the game's own choice, else its platform's
         if (req is null)
         {
-            var host = services.Emulators.Host;
+            EmulatorHost host = services.Emulators.Host;
             await ui.ChoiceAsync("No emulator available",
                 host.IsLinux
                     ? $"There is no built-in emulator for {platform.Title} on Linux yet. Games for the retro consoles RetroArch covers (NES, SNES, Mega Drive, Game Boy and more) can be played."
@@ -226,15 +240,17 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
         {
             if (!req.Installed)
             {
-                var what = req.Core is null ? req.Emulator.Name : $"{req.Emulator.Name} with the {req.Core} core";
-                var choice = await ui.ChoiceAsync("Emulator required",
+                string what = req.Core is null ? req.Emulator.Name : $"{req.Emulator.Name} with the {req.Core} core";
+                int choice = await ui.ChoiceAsync("Emulator required",
                     $"{platform.Title} games need {what} ({services.Emulators.DownloadSize(req)}).\n\n" +
                     "It will be downloaded from its official source and configured automatically.",
                     "Install", "Cancel");
                 if (choice != 0) return;
 
-                using var install = ui.BeginProgress($"Installing {req.Emulator.Name}");
-                await services.Emulators.InstallAsync(req, install, install.Token);
+                using (ProgressDialog install = ui.BeginProgress($"Installing {req.Emulator.Name}"))
+                {
+                    await services.Emulators.InstallAsync(req, install, install.Token);
+                }
             }
 
             await TellAboutControlsAsync(platform, req);
@@ -242,7 +258,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
             string romPath;
             IReadOnlyList<string> bios;
             string? dlcProblems = null;   // extra content that was not installed because it was not right, to tell the player about
-            using (var prep = ui.BeginProgress(rom.Title))
+            using (ProgressDialog prep = ui.BeginProgress(rom.Title))
             {
                 bios = await services.Cache.EnsureFirmwareAsync(platform, prep, prep.Token);
                 if ((req.Emulator.CheckFirmware?.Invoke(bios, services.Emulators.InstallDir(req.Emulator))
@@ -263,42 +279,44 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
             if (dlcProblems is not null) await ui.ChoiceAsync("Some extra content was not installed", dlcProblems, "OK");
 
             // Bring this game's saved progress up to date from the server (asks the player when it differs from this computer's).
-            var saveItems = services.Emulators.SaveItemsFor(req, romPath, rom.Id, rom.FsNameNoExt);
+            IReadOnlyList<SaveItem> saveItems = services.Emulators.SaveItemsFor(req, romPath, rom.Id, rom.FsNameNoExt);
             services.SaveGuard.Claim(saveItems);   // another account's saves in a shared emulator folder are set aside first
             if (saveItems.Count > 0 && !await PrepareSavesAsync(rom, saveItems, req, romPath)) return;
 
             services.History.Record(rom.Id); // feeds the "Continue playing" row
             // This window stays where it is, under a dialog that says what is happening, so there is an answer on screen the
             // moment the emulator is asked to start and again the moment it closes.
-            var playing = ui.BeginPlaying(PlayingInfoFor(rom, platform, req, saveItems), StopRunningGame);
+            PlayingDialog playing = ui.BeginPlaying(PlayingInfoFor(rom, platform, req, saveItems), StopRunningGame);
             _ = ShowCoverAsync(rom, playing);
             ui.SetGameRunning(true);
-            var started = DateTime.UtcNow;
+            DateTime started = DateTime.UtcNow;
             string? failure = null;
             _stopRequested = false;
             try
             {
                 services.Activity.Add($"Starting a {platform.Title} game in {EmulatorLabel(req)}");
-                using var proc = await services.Emulators.LaunchAsync(req, romPath, bios, CancellationToken.None, rom.Id, ui.CurrentGamepad);
-                _running = proc;
-                _runningReq = req;
-                _runningRomPath = romPath;
-                _runningRomId = rom.Id;
-                playing.Set(PlayingStage.Playing);
-                services.Presence.Playing(new Core.Discord.PresenceInfo(rom.Title, platform.Title, EmulatorLabel(req), new DateTimeOffset(started, TimeSpan.Zero)));   // on Discord, if the player turned that on
-                _ = services.Emulators.AfterStartAsync(req, romPath, rom.Id, proc, CancellationToken.None);
-                _ = WindowFocus.BringToFrontAsync(proc); // this window is still up, so make sure the emulator opens in front of it
-                try { await proc.WaitForExitAsync(); }
-                finally { _running = null; }
-                services.EmulatorLogs.Remember(req.Emulator.Id, OutputTail.Of(proc));   // kept in memory for a problem report, if the player sends one
-                var output = OutputTail.Of(proc);
-                var ran = DateTime.UtcNow - started;
-                failure = EmulatorExit.Describe(req.Emulator.Name, proc.ExitCode, ran, _stopRequested, output);
-                if (failure is not null)
+                using (Process proc = await services.Emulators.LaunchAsync(req, romPath, bios, CancellationToken.None, rom.Id, ui.CurrentGamepad))
                 {
-                    // It stopped badly: look in the logs it wrote for the reason (a missing ROM file, a missing BIOS) and say it in words.
-                    var finding = EmulatorFailure.Investigate(services.Emulators.InstallDir(req.Emulator), started, output);
-                    failure = EmulatorExit.Describe(req.Emulator.Name, proc.ExitCode, ran, _stopRequested, finding.Output, finding.Reason);
+                    _running = proc;
+                    _runningReq = req;
+                    _runningRomPath = romPath;
+                    _runningRomId = rom.Id;
+                    playing.Set(PlayingStage.Playing);
+                    services.Presence.Playing(new Core.Discord.PresenceInfo(rom.Title, platform.Title, EmulatorLabel(req), new DateTimeOffset(started, TimeSpan.Zero)));   // on Discord, if the player turned that on
+                    _ = services.Emulators.AfterStartAsync(req, romPath, rom.Id, proc, CancellationToken.None);
+                    _ = WindowFocus.BringToFrontAsync(proc); // this window is still up, so make sure the emulator opens in front of it
+                    try { await proc.WaitForExitAsync(); }
+                    finally { _running = null; }
+                    services.EmulatorLogs.Remember(req.Emulator.Id, OutputTail.Of(proc));   // kept in memory for a problem report, if the player sends one
+                    string output = OutputTail.Of(proc);
+                    TimeSpan ran = DateTime.UtcNow - started;
+                    failure = EmulatorExit.Describe(req.Emulator.Name, proc.ExitCode, ran, _stopRequested, output);
+                    if (failure is not null)
+                    {
+                        // It stopped badly: look in the logs it wrote for the reason (a missing ROM file, a missing BIOS) and say it in words.
+                        FailureFinding finding = EmulatorFailure.Investigate(services.Emulators.InstallDir(req.Emulator), started, output);
+                        failure = EmulatorExit.Describe(req.Emulator.Name, proc.ExitCode, ran, _stopRequested, finding.Output, finding.Reason);
+                    }
                 }
             }
             finally

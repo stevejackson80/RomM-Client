@@ -21,35 +21,35 @@ public static partial class LibraryGrouping
 
     public static bool IsSaveOrState(RommRom rom)
     {
-        var ext = (rom.FsExtension ?? Path.GetExtension(rom.FsName)).TrimStart('.');
+        string ext = (rom.FsExtension ?? Path.GetExtension(rom.FsName)).TrimStart('.');
         return ext.Length > 0 && (SaveExtensions.Contains(ext) || NumberedState().IsMatch(ext));
     }
 
     /// <summary>Returns the visible games in the server's original order.</summary>
     public static List<RommRom> Apply(IReadOnlyList<RommRom> roms)
     {
-        var groups = new Dictionary<(int Platform, string Key), List<RommRom>>();
-        var firstSeen = new Dictionary<RommRom, int>(ReferenceEqualityComparer.Instance);
-        var result = new List<RommRom>();
+        Dictionary<(int Platform, string Key), List<RommRom>> groups = new();
+        Dictionary<RommRom, int> firstSeen = new(ReferenceEqualityComparer.Instance);
+        List<RommRom> result = new();
 
-        for (var i = 0; i < roms.Count; i++)
+        for (int i = 0; i < roms.Count; i++)
         {
-            var rom = roms[i];
+            RommRom rom = roms[i];
             if (IsSaveOrState(rom)) continue;
             rom.AlternateVersions = new(); // recomputed from scratch on every sync
 
             if (MetadataKey(rom) is not { } key) { firstSeen[rom] = i; result.Add(rom); continue; }
-            if (!groups.TryGetValue((rom.PlatformId, key), out var members))
+            if (!groups.TryGetValue((rom.PlatformId, key), out List<RommRom>? members))
                 groups[(rom.PlatformId, key)] = members = new();
             members.Add(rom);
             firstSeen[rom] = i;
         }
 
-        foreach (var members in groups.Values)
+        foreach (List<RommRom> members in groups.Values)
         {
             // The base game is the one with the plainest name ("Sonic the Hedgehog" before "Sonic the Hedgehog FM").
-            var ordered = members.OrderBy(r => Path.GetFileNameWithoutExtension(r.FsName).Length).ThenBy(r => r.Id).ToList();
-            var primary = ordered[0];
+            List<RommRom> ordered = members.OrderBy(r => Path.GetFileNameWithoutExtension(r.FsName).Length).ThenBy(r => r.Id).ToList();
+            RommRom primary = ordered[0];
             primary.AlternateVersions = ordered.Skip(1).OrderBy(r => r.Id).ToList();
             result.Add(primary);
         }

@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
 using RommFrontend.Core.Input;
+using RommFrontend.Core.Storage;
 using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Tests;
@@ -10,7 +11,7 @@ public sealed class PlatformsPageTests
 {
     private static MainWindow Open()
     {
-        var window = new MainWindow(Fixture.Services, new Services.SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
+        MainWindow window = new(Fixture.Services, new Services.SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(1);
         Settle();
@@ -19,7 +20,7 @@ public sealed class PlatformsPageTests
 
     private static void Settle()
     {
-        for (var i = 0; i < 6; i++)
+        for (int i = 0; i < 6; i++)
         {
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -31,7 +32,7 @@ public sealed class PlatformsPageTests
 
     private static void Press(MainWindow w, params InputAction[] actions)
     {
-        foreach (var a in actions) { w.OnAction(a); Settle(); }
+        foreach (InputAction a in actions) { w.OnAction(a); Settle(); }
     }
 
     private static PlatformsView Page(MainWindow w) => w.GetVisualDescendants().OfType<PlatformsView>().Single();
@@ -49,8 +50,8 @@ public sealed class PlatformsPageTests
     [Fact]
     public void The_platforms_are_under_a_heading_for_their_manufacturer() => Headless.Run(() =>
     {
-        var w = Open();
-        var texts = Texts(w);
+        MainWindow w = Open();
+        List<string> texts = Texts(w);
         Assert.Contains("Nintendo", texts);
         Assert.Contains("Sega", texts);
         Assert.Contains("2 platforms", texts);   // Nintendo: the Wii and the Super Nintendo
@@ -61,8 +62,8 @@ public sealed class PlatformsPageTests
     [Fact]
     public void The_highlight_moves_across_and_between_the_groups() => Headless.Run(() =>
     {
-        var w = Open();
-        var page = Page(w);
+        MainWindow w = Open();
+        PlatformsView page = Page(w);
         Assert.Equal("Nintendo Wii", page.SelectedTitle);
 
         Press(w, InputAction.Right);
@@ -86,7 +87,7 @@ public sealed class PlatformsPageTests
     [Fact]
     public void Up_from_the_first_group_reaches_the_tab_bar() => Headless.Run(() =>
     {
-        var w = Open();
+        MainWindow w = Open();
         Press(w, InputAction.Up);                            // the bar takes the highlight; the platform stays
         Assert.Equal("Nintendo Wii", Page(w).SelectedTitle);
     });
@@ -96,28 +97,28 @@ public sealed class PlatformsPageTests
     [Fact]
     public void An_emulator_that_is_not_installed_can_be_downloaded_from_the_platforms_options() => Headless.Run(() =>
     {
-        var w = Open();
+        MainWindow w = Open();
         Assert.Contains(Texts(w), t => t.Contains("download it from Options"));          // the panel says so
 
         Press(w, InputAction.Right, InputAction.Right);                                // Sega Genesis (RetroArch, not installed here)
         Press(w, InputAction.Options);
-        var menu = Texts(w);
-        var page = (RommFrontend.Desktop.Views.ActionsPage)w.FindControl<ContentControl>("ViewHost")!.Content!;
+        List<string> menu = Texts(w);
+        ActionsPage page = (RommFrontend.Desktop.Views.ActionsPage)w.FindControl<ContentControl>("ViewHost")!.Content!;
         Assert.Contains("Sega Genesis · emulators", menu);
         Assert.Contains("RetroArch · Genesis Plus GX · default", menu);
         Assert.Contains(menu, t => t.StartsWith("In use · Not installed · ", StringComparison.Ordinal));
         Assert.Contains(menu, t => t.Contains(RommFrontend.Core.Emulators.EmulatorCatalog.RetroArch.ApproxSizeFor(Fixture.Services.Emulators.Host), StringComparison.Ordinal));   // the size differs between Windows and Linux
 
-        var row = page.Labels.ToList().FindIndex(l => l.StartsWith("RetroArch · Genesis Plus GX", StringComparison.Ordinal));
+        int row = page.Labels.ToList().FindIndex(l => l.StartsWith("RetroArch · Genesis Plus GX", StringComparison.Ordinal));
         Press(w, Enumerable.Repeat(InputAction.Down, row).ToArray());
         Press(w, InputAction.Accept);                                                  // what can be done with it
-        var actions = Texts(w);
+        List<string> actions = Texts(w);
         Assert.Contains("Install", actions);
         Assert.DoesNotContain("Remove", actions);                                      // nothing installed to remove or update
         Assert.DoesNotContain("Check for an update", actions);
 
         Press(w, InputAction.Accept);                                                  // Install
-        var question = Texts(w);
+        List<string> question = Texts(w);
         Assert.Contains("Install RetroArch · Genesis Plus GX?", question);
         Assert.Contains(question, t => t.Contains("will be downloaded from its official source"));
 
@@ -131,20 +132,20 @@ public sealed class PlatformsPageTests
     [Fact]
     public void A_platforms_controls_are_the_emulators_own_until_Custom_is_chosen_and_Custom_opens_the_controller_screen() => Headless.Run(() =>
     {
-        var settings = Fixture.Services.Settings;
+        AppSettings settings = Fixture.Services.Settings;
         try
         {
             settings.ControllerModes.Clear();
-            var w = Open();
+            MainWindow w = Open();
             Press(w, InputAction.Right, InputAction.Right);                               // Sega Genesis
             Press(w, InputAction.Options);
-            var texts = Texts(w);
+            List<string> texts = Texts(w);
             Assert.Contains("Controls", texts);
             Assert.Contains("Emulator's own", texts);                                     // the default, shown beside the row
 
             Press(w, InputAction.Down);                                                   // Resume points, then Controls
             Press(w, InputAction.Accept);
-            var menu = Texts(w);
+            List<string> menu = Texts(w);
             Assert.Contains("Emulator's own (default)", menu);
             Assert.Contains("Custom", menu);
             Assert.DoesNotContain("Change the controls", menu);                           // only once Custom

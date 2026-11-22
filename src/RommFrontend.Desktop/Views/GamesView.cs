@@ -19,6 +19,8 @@ using RommFrontend.Core.Library;
 using RommFrontend.Core.Stats;
 using RommFrontend.Desktop.Input;
 using RommFrontend.Desktop.Ui;
+using RommFrontend.Core.Updates;
+using RommFrontend.Core.Saves;
 
 namespace RommFrontend.Desktop.Views;
 
@@ -82,7 +84,7 @@ public sealed partial class GamesView : UserControl, IView
         _host = host;
         _source = source;
         _accent = Palette.ParseAccent(source.AccentHex);
-        var accentBrush = Palette.Brush(_accent);
+        IBrush accentBrush = Palette.Brush(_accent);
         Focusable = true;
 
         Hints =
@@ -96,18 +98,18 @@ public sealed partial class GamesView : UserControl, IView
         ];
 
         // A list that mixes platforms names each game's platform and tints it with that platform's colour.
-        var platforms = (svc.Library.Current?.Platforms ?? new()).ToDictionary(p => p.Id);
-        var brushes = new Dictionary<int, IBrush>();
+        Dictionary<int, RommPlatform> platforms = (svc.Library.Current?.Platforms ?? new()).ToDictionary(p => p.Id);
+        Dictionary<int, IBrush> brushes = new();
         GameItem Make(RommRom r)
         {
-            if (!source.MixedPlatforms || !platforms.TryGetValue(r.PlatformId, out var p))
+            if (!source.MixedPlatforms || !platforms.TryGetValue(r.PlatformId, out RommPlatform? p))
                 return new GameItem(r, svc.Cache.IsRomCached(r), accentBrush);
-            if (!brushes.TryGetValue(p.Id, out var b)) brushes[p.Id] = b = Palette.Brush(Palette.ParseAccent(PlatformStyle.AccentHex(p.Slug, p.FamilyName)));
+            if (!brushes.TryGetValue(p.Id, out IBrush? b)) brushes[p.Id] = b = Palette.Brush(Palette.ParseAccent(PlatformStyle.AccentHex(p.Slug, p.FamilyName)));
             return new GameItem(r, svc.Cache.IsRomCached(r), b, p.Title);
         }
 
         _all = source.Roms.OrderBy(r => r.Title, StringComparer.OrdinalIgnoreCase).Select(Make).ToList();
-        foreach (var g in _all) g.Played = PlayedText(g.Rom);
+        foreach (GameItem g in _all) g.Played = PlayedText(g.Rom);
 
         _suggestPanel = new Border
         {
@@ -153,7 +155,7 @@ public sealed partial class GamesView : UserControl, IView
 
     private void BuildLayout()
     {
-        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
+        DockPanel header = new() { Margin = new Thickness(0, 0, 0, 14) };
         DockPanel.SetDock(_backButton, Dock.Right);
         header.Children.Add(_backButton);
         header.Children.Add(new StackPanel
@@ -165,8 +167,8 @@ public sealed partial class GamesView : UserControl, IView
         _list.ItemTemplate = new FuncDataTemplate<GameItem>((g, _) => g is null ? new Border() : BuildRow(g), supportsRecycling: false);
         _suggestList.ItemTemplate = new FuncDataTemplate<Suggestion>((s, _) =>
         {
-            var row = new DockPanel { Margin = new Thickness(10, 6) };
-            var detail = new TextBlock { Text = s?.Detail ?? "", FontSize = 15, Margin = new Thickness(14, 0, 0, 0), Foreground = Palette.Muted, VerticalAlignment = VerticalAlignment.Center };
+            DockPanel row = new() { Margin = new Thickness(10, 6) };
+            TextBlock detail = new() { Text = s?.Detail ?? "", FontSize = 15, Margin = new Thickness(14, 0, 0, 0), Foreground = Palette.Muted, VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(detail, Dock.Right);
             row.Children.Add(detail);
             row.Children.Add(new TextBlock { Text = s?.Title ?? "", FontSize = 20, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Palette.Fg });
@@ -177,8 +179,8 @@ public sealed partial class GamesView : UserControl, IView
         _hero.Child = BuildDetail();
 
         // One grid: the header spans the page; the search box and list are on the left, the detail panel on the right.
-        var listArea = new Grid { Children = { _list, _emptyText, _suggestPanel } };
-        var columns = new Grid
+        Grid listArea = new() { Children = { _list, _emptyText, _suggestPanel } };
+        Grid columns = new()
         {
             ColumnDefinitions = new ColumnDefinitions("*,28,560"), RowDefinitions = new RowDefinitions("Auto,Auto,*"),
             Margin = new Thickness(48, 8, 48, 12),
@@ -200,15 +202,15 @@ public sealed partial class GamesView : UserControl, IView
 
     private Control BuildDetail()
     {
-        var coverFrame = new Border
+        Border coverFrame = new()
         {
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(12),
             ClipToBounds = true, Margin = new Thickness(0, 0, 0, 14), Child = _cover,
             BoxShadow = BoxShadows.Parse("0 8 28 0 #8C000000"),
         };
         _statsCard.Child = _statsRows;
-        var soundText = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _soundTitle, _soundInfo, _soundProgress } };
-        var soundRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+        StackPanel soundText = new() { VerticalAlignment = VerticalAlignment.Center, Children = { _soundTitle, _soundInfo, _soundProgress } };
+        Grid soundRow = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
         soundRow.Children.Add(_soundIcon);
         Grid.SetColumn(soundText, 1);
         soundRow.Children.Add(soundText);
@@ -220,8 +222,8 @@ public sealed partial class GamesView : UserControl, IView
         _readMoreBox.Child = _readMore;
         _readMoreBox.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
         _readMoreBox.PointerReleased += (_, _) => { if (Selected is { } open) _ = ShowDescriptionAsync(open.Rom); };
-        var info = new StackPanel { Children = { _detailTitle, _detailChips, _detailSummary, _readMoreBox, _statsCard, _soundCard, _playButton } };
-        var grid = new Grid { Margin = new Thickness(28, 24, 28, 22), RowDefinitions = new RowDefinitions("*,Auto") };
+        StackPanel info = new() { Children = { _detailTitle, _detailChips, _detailSummary, _readMoreBox, _statsCard, _soundCard, _playButton } };
+        Grid grid = new() { Margin = new Thickness(28, 24, 28, 22), RowDefinitions = new RowDefinitions("*,Auto") };
         grid.Children.Add(coverFrame);
         Grid.SetRow(info, 1);
         grid.Children.Add(info);
@@ -230,53 +232,53 @@ public sealed partial class GamesView : UserControl, IView
 
     private Control BuildRow(GameItem g)
     {
-        var ring = new Border
+        Border ring = new()
         {
             CornerRadius = new CornerRadius(14), BorderBrush = g.AccentBrush, BorderThickness = new Thickness(2.5), Opacity = 0,
             Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(100) }],
         };
-        var wash = new Border
+        Border wash = new()
         {
             CornerRadius = new CornerRadius(14), Background = g.AccentBrush, Opacity = 0, IsHitTestVisible = false,
             Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(140) }],
         };
 
-        var initial = new TextBlock { Text = g.Initial, FontSize = 26, FontWeight = FontWeight.Bold, Opacity = 0.3, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Fg };
-        var thumb = new Image { Stretch = Stretch.UniformToFill, Source = g.Thumb };
-        var thumbBox = new Border
+        TextBlock initial = new() { Text = g.Initial, FontSize = 26, FontWeight = FontWeight.Bold, Opacity = 0.3, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Fg };
+        Image thumb = new() { Stretch = Stretch.UniformToFill, Source = g.Thumb };
+        Border thumbBox = new()
         {
             Width = 56, Height = 72, CornerRadius = new CornerRadius(8), Background = Palette.Hex("#33000000"), ClipToBounds = true,
             VerticalAlignment = VerticalAlignment.Center, Child = new Grid { Children = { initial, thumb } },
         };
 
-        var meta = new TextBlock { Text = g.Meta, FontSize = 14, Margin = new Thickness(0, 3, 0, 0), Foreground = Palette.Muted, TextTrimming = TextTrimming.CharacterEllipsis };
-        var text = new StackPanel
+        TextBlock meta = new() { Text = g.Meta, FontSize = 14, Margin = new Thickness(0, 3, 0, 0), Foreground = Palette.Muted, TextTrimming = TextTrimming.CharacterEllipsis };
+        StackPanel text = new()
         {
             Margin = new Thickness(16, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
             Children = { new TextBlock { Text = g.Title, FontSize = 21, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Palette.Fg }, meta },
         };
 
-        var soundtrack = Icons.Make("music", 20, g.AccentBrush, 1.8);
+        Control soundtrack = Icons.Make("music", 20, g.AccentBrush, 1.8);
         soundtrack.Margin = new Thickness(0, 0, 12, 0);
         soundtrack.IsVisible = g.HasSoundtrack;
-        var downloaded = Icons.Make("check", 20, Palette.Fg, 2.2);
+        Control downloaded = Icons.Make("check", 20, Palette.Fg, 2.2);
         downloaded.IsVisible = g.Cached;
-        var badges = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { soundtrack, downloaded } };
+        StackPanel badges = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { soundtrack, downloaded } };
 
-        var content = new Grid { Margin = new Thickness(12, 0, 18, 0), ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
+        Grid content = new() { Margin = new Thickness(12, 0, 18, 0), ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
         content.Children.Add(thumbBox);
         Grid.SetColumn(text, 1);
         content.Children.Add(text);
         Grid.SetColumn(badges, 2);
         content.Children.Add(badges);
 
-        var card = new Border
+        Border card = new()
         {
             Background = Palette.Panel, CornerRadius = new CornerRadius(14), RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative),
             Child = new Grid { Children = { wash, ring, content } },
         };
         // The selected card grows a little to the right; the right margin leaves room so the ring isn't cut off by the list's edge.
-        var row = new Grid { Height = 88, Margin = new Thickness(0, 3, 26, 3), Children = { card }, Tag = g };
+        Grid row = new() { Height = 88, Margin = new Thickness(0, 3, 26, 3), Children = { card }, Tag = g };
 
         void ApplyGrowth() => card.RenderTransform = g.Selected ? new ScaleTransform(SelectedGrowth(card.Bounds.Width), 1.03) : null;
         card.SizeChanged += (_, _) => ApplyGrowth();   // the growth is a fixed number of pixels, so it follows the window width
@@ -342,7 +344,7 @@ public sealed partial class GamesView : UserControl, IView
         if (_source.Platform is not { } platform) return;
         try
         {
-            var file = await _svc.Cache.GetPlatformIconAsync(platform);
+            string? file = await _svc.Cache.GetPlatformIconAsync(platform);
             if (file != null && Images.LoadFull(file) is { } bmp) _platformIcon.Source = bmp;
         }
         catch (Exception) { /* the letter placeholder stays */ }
@@ -352,9 +354,9 @@ public sealed partial class GamesView : UserControl, IView
     {
         _chips.Children.Clear();
         _chips.Children.Add(Palette.Chip(_all.Count == 1 ? "1 game" : $"{_all.Count} games", 15));
-        var downloaded = _all.Count(g => g.Cached);
+        int downloaded = _all.Count(g => g.Cached);
         if (downloaded > 0) _chips.Children.Add(Palette.Chip($"{downloaded} downloaded", 15, Palette.Brush(_accent)));
-        var sound = _all.Count(g => g.HasSoundtrack);
+        int sound = _all.Count(g => g.HasSoundtrack);
         if (sound > 0) _chips.Children.Add(Palette.Chip($"♪ {sound} with soundtrack", 15));
     }
 
@@ -374,9 +376,9 @@ public sealed partial class GamesView : UserControl, IView
 
     public void OnShown()
     {
-        foreach (var g in _all) g.Cached = _svc.Cache.IsRomCached(g.Rom);
+        foreach (GameItem g in _all) g.Cached = _svc.Cache.IsRomCached(g.Rom);
         UpdateChips();
-        var i = _list.SelectedIndex;
+        int i = _list.SelectedIndex;
         ApplyFilter(_searchBox.Text ?? "", keepSelection: true);
         if (i >= 0 && i < _list.ItemCount) _list.SelectedIndex = i;
         // The list was just refilled, which puts it back at the top: once it has been laid out, bring the selection into view again.
@@ -393,8 +395,8 @@ public sealed partial class GamesView : UserControl, IView
     private void ApplyFilter(string text, bool keepSelection = false)
     {
         _appliedFilter = text;
-        var q = text.Trim();
-        var items = q.Length == 0 ? _all : _all.Where(g => GameSearch.Rank(g.Title, q) >= 0).ToList();
+        string q = text.Trim();
+        List<GameItem> items = q.Length == 0 ? _all : _all.Where(g => GameSearch.Rank(g.Title, q) >= 0).ToList();
         _list.ItemsSource = items;
         _emptyText.IsVisible = items.Count == 0;
         _emptyText.Text = q.Length == 0 ? "No games." : $"No games match “{q}”.";
@@ -408,7 +410,7 @@ public sealed partial class GamesView : UserControl, IView
         await _thumbGate.WaitAsync();
         try
         {
-            var file = await _svc.Cache.GetCoverAsync(g.Rom);
+            string? file = await _svc.Cache.GetCoverAsync(g.Rom);
             if (file != null && Images.Load(file, 120) is { } bmp) g.Thumb = bmp;
         }
         catch (Exception) { /* no cover: the initial placeholder stays */ }
@@ -417,7 +419,7 @@ public sealed partial class GamesView : UserControl, IView
 
     private static GameItem? FindRow(object? source)
     {
-        for (var v = source as Visual; v != null; v = v.GetVisualParent())
+        for (Visual? v = source as Visual; v != null; v = v.GetVisualParent())
             if (v is Grid { Tag: GameItem g }) return g;
         return null;
     }
@@ -442,7 +444,7 @@ public sealed partial class GamesView : UserControl, IView
     private void UpdateDropdown()
     {
         if (!_searchBox.IsFocused || (_searchBox.Text ?? "").Trim().Length == 0) { _suggestPanel.IsVisible = false; return; }
-        var matches = Suggest(_searchBox.Text ?? "");
+        IReadOnlyList<Suggestion> matches = Suggest(_searchBox.Text ?? "");
         _suggestList.ItemsSource = matches;
         _suggestList.SelectedIndex = matches.Count > 0 ? 0 : -1;
         _suggestPanel.IsVisible = matches.Count > 0;
@@ -450,7 +452,7 @@ public sealed partial class GamesView : UserControl, IView
 
     private Suggestion? SuggestionUnder(object? source)
     {
-        for (var v = source as Visual; v != null; v = v.GetVisualParent())
+        for (Visual? v = source as Visual; v != null; v = v.GetVisualParent())
             if (v is ListBoxItem { DataContext: Suggestion s }) return s;
         return null;
     }
@@ -476,7 +478,7 @@ public sealed partial class GamesView : UserControl, IView
 
     private async Task EditWithKeyboardAsync()
     {
-        var result = await _host.ShowKeyboardAsync(new KeyboardOptions
+        KeyboardResult result = await _host.ShowKeyboardAsync(new KeyboardOptions
         {
             Title = _source.IsSearchPage ? "Search all games" : $"Search {_source.Title}",
             Initial = _searchBox.Text ?? "",
@@ -502,12 +504,12 @@ public sealed partial class GamesView : UserControl, IView
 
     private async void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        foreach (var removed in e.RemovedItems.OfType<GameItem>()) removed.Selected = false;
-        foreach (var added in e.AddedItems.OfType<GameItem>()) added.Selected = true;
+        foreach (GameItem removed in e.RemovedItems.OfType<GameItem>()) removed.Selected = false;
+        foreach (GameItem added in e.AddedItems.OfType<GameItem>()) added.Selected = true;
 
         _coverCts?.Cancel();
         _coverCts = new CancellationTokenSource();
-        var ct = _coverCts.Token;
+        CancellationToken ct = _coverCts.Token;
 
         if (Selected is not { } g)
         {
@@ -524,7 +526,7 @@ public sealed partial class GamesView : UserControl, IView
         }
 
         _shown = g;
-        var rom = g.Rom;
+        RommRom rom = g.Rom;
         _detailTitle.Text = rom.Title;
         _detailSummary.Text = rom.Summary ?? "";
         _readMoreBox.IsVisible = IsLong(rom);
@@ -537,7 +539,7 @@ public sealed partial class GamesView : UserControl, IView
         try
         {
             await Task.Delay(120, ct);   // don't fetch covers while the player is scrolling quickly
-            var file = await _svc.Cache.GetCoverAsync(rom, ct);
+            string? file = await _svc.Cache.GetCoverAsync(rom, ct);
             if (file is null || ct.IsCancellationRequested) return;
             if (Images.Load(file, 700) is { } bmp) _cover.Source = bmp;
         }
@@ -548,7 +550,7 @@ public sealed partial class GamesView : UserControl, IView
     private void UpdateDetailChips(GameItem g)
     {
         _detailChips.Children.Clear();
-        foreach (var region in g.Rom.Regions) _detailChips.Children.Add(Palette.Chip(region));
+        foreach (string region in g.Rom.Regions) _detailChips.Children.Add(Palette.Chip(region));
         if (Format.Bytes(RomFiles.GameSizeBytes(g.Rom)) is { Length: > 0 } size) _detailChips.Children.Add(Palette.Chip(size));
         if (g.Rom.AlternateVersions.Count > 0) _detailChips.Children.Add(Palette.Chip($"{g.Rom.AlternateVersions.Count + 1} versions"));
         _detailChips.Children.Add(g.Cached
@@ -564,8 +566,8 @@ public sealed partial class GamesView : UserControl, IView
     /// <summary>Row text: total time played and your status on the server.</summary>
     private string PlayedText(RommRom rom)
     {
-        var parts = new List<string>();
-        if (PlaytimeMs(rom) is > 0 and var ms) parts.Add(StatsFormat.Duration(ms) + " played");
+        List<string> parts = new();
+        if (PlaytimeMs(rom) is > 0 and long ms) parts.Add(StatsFormat.Duration(ms) + " played");
         if (rom.RomUser?.Status is { Length: > 0 } st) parts.Add(RomStatus.Display(st));
         if (rom.RomUser is { Backlogged: true }) parts.Add("Backlog");
         return string.Join("  ·  ", parts);
@@ -573,27 +575,27 @@ public sealed partial class GamesView : UserControl, IView
 
     private void OnStatsChanged() => Dispatcher.UIThread.Post(() =>
     {
-        foreach (var g in _all) g.Played = PlayedText(g.Rom);
+        foreach (GameItem g in _all) g.Played = PlayedText(g.Rom);
         if (Selected is { } sel) UpdateStatsPanel(sel);
     });
 
     /// <summary>The "Your progress" card under the cover: playtime, last played, status, completion and rating.</summary>
     private void UpdateStatsPanel(GameItem g)
     {
-        var rom = g.Rom;
-        var user = rom.RomUser;
+        RommRom rom = g.Rom;
+        RommRomUser? user = rom.RomUser;
         _statsRows.Children.Clear();
         void Row(string label, string value, bool accent = false)
         {
-            var grid = new Grid { Margin = new Thickness(0, 3, 0, 3), ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            Grid grid = new() { Margin = new Thickness(0, 3, 0, 3), ColumnDefinitions = new ColumnDefinitions("*,Auto") };
             grid.Children.Add(new TextBlock { Text = label, FontSize = 15, Foreground = Palette.Muted });
-            var v = new TextBlock { Text = value, FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = accent ? Palette.Brush(_accent) : Palette.Fg };
+            TextBlock v = new() { Text = value, FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = accent ? Palette.Brush(_accent) : Palette.Fg };
             Grid.SetColumn(v, 1);
             grid.Children.Add(v);
             _statsRows.Children.Add(grid);
         }
 
-        var ms = PlaytimeMs(rom);
+        long ms = PlaytimeMs(rom);
         Row("Time played", StatsFormat.Duration(ms), accent: ms > 0);
         Row("Last played", StatsFormat.Ago(user?.LastPlayed, DateTimeOffset.Now));
         Row("Status", RomStatus.Display(user?.Status), accent: user?.Status is RomStatus.Finished or RomStatus.Completed100);
@@ -625,7 +627,7 @@ public sealed partial class GamesView : UserControl, IView
     /// <summary>The whole description in a scrollable box (it does not fit in the detail panel).</summary>
     private async Task ShowDescriptionAsync(RommRom rom)
     {
-        var paragraphs = (rom.Summary ?? "").Replace("\r\n", "\n").Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        List<NoteBlock> paragraphs = (rom.Summary ?? "").Replace("\r\n", "\n").Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(t => new RommFrontend.Core.Updates.NoteBlock(RommFrontend.Core.Updates.NoteKind.Paragraph, t)).ToList();
         await _host.ShowNotesChoiceAsync(rom.Title, "About this game", paragraphs, ["Close"]);
     }
@@ -633,43 +635,45 @@ public sealed partial class GamesView : UserControl, IView
     /// <summary>Downloads the game to this computer now (what pressing play would do first), with progress and a way to cancel.</summary>
     private async Task DownloadGameAsync(GameItem g)
     {
-        using var progress = _host.BeginProgress($"Downloading {g.Title}");
-        string romPath;
-        try { romPath = await _svc.Cache.EnsureRomAsync(g.Rom, progress, progress.Token); }
-        catch (OperationCanceledException) { return; }
-        catch (Exception ex)
+        using (ProgressDialog progress = _host.BeginProgress($"Downloading {g.Title}"))
         {
-            progress.Dispose();
-            await _host.ShowProblemAsync("Couldn't download the game", ex.Message, ProblemInfo.For(_svc, g.Rom));
-            return;
-        }
-        g.Cached = true;   // the tick beside it in the list
-        UpdateChips();
+            string romPath;
+            try { romPath = await _svc.Cache.EnsureRomAsync(g.Rom, progress, progress.Token); }
+            catch (OperationCanceledException) { return; }
+            catch (Exception ex)
+            {
+                progress.Dispose();
+                await _host.ShowProblemAsync("Couldn't download the game", ex.Message, ProblemInfo.For(_svc, g.Rom));
+                return;
+            }
+            g.Cached = true;   // the tick beside it in the list
+            UpdateChips();
 
-        // Extra content kept with the game (PSP downloadable content so far) comes with it, when the emulator can use it.
-        if (_svc.Emulators.GetRequirement(g.Rom.PlatformSlug ?? "", g.Rom.Id) is not { Installed: true } req) return;
-        string? dlcProblems = null;
-        try { dlcProblems = (await _svc.Emulators.EnsureDlcAsync(req, g.Rom, romPath, _svc.Cache, progress, progress.Token))?.ProblemText(); }
-        catch (OperationCanceledException) { }
-        catch (Exception ex)
-        {
+            // Extra content kept with the game (PSP downloadable content so far) comes with it, when the emulator can use it.
+            if (_svc.Emulators.GetRequirement(g.Rom.PlatformSlug ?? "", g.Rom.Id) is not { Installed: true } req) return;
+            string? dlcProblems = null;
+            try { dlcProblems = (await _svc.Emulators.EnsureDlcAsync(req, g.Rom, romPath, _svc.Cache, progress, progress.Token))?.ProblemText(); }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                progress.Dispose();
+                await _host.ShowProblemAsync("The game downloaded, but its extra content didn't", ex.Message + "\n\nIt is tried again the next time the game starts.", ProblemInfo.For(_svc, g.Rom));
+                return;
+            }
+            if (dlcProblems is null) return;
             progress.Dispose();
-            await _host.ShowProblemAsync("The game downloaded, but its extra content didn't", ex.Message + "\n\nIt is tried again the next time the game starts.", ProblemInfo.For(_svc, g.Rom));
-            return;
+            await _host.ShowProblemAsync("Some extra content was not installed", dlcProblems, ProblemInfo.For(_svc, g.Rom));
         }
-        if (dlcProblems is null) return;
-        progress.Dispose();
-        await _host.ShowProblemAsync("Some extra content was not installed", dlcProblems, ProblemInfo.For(_svc, g.Rom));
     }
 
     /// <summary>Edit status, completion, rating, difficulty and flags; each change is saved to the server straight away.</summary>
     private async Task EditProgressAsync(GameItem g)
     {
-        var rom = g.Rom;
+        RommRom rom = g.Rom;
         while (true)
         {
-            var u = rom.RomUser ?? new RommRomUser { Id = -1 };
-            var entries = new List<MenuEntry>
+            RommRomUser u = rom.RomUser ?? new RommRomUser { Id = -1 };
+            List<MenuEntry> entries = new()
             {
                 new("status", "Status", RomStatus.Display(u.Status)),
                 new("progress", "Completion", $"{u.Completion}%"),
@@ -679,36 +683,36 @@ public sealed partial class GamesView : UserControl, IView
                 new("play", "Now playing", u.NowPlaying ? "On" : "Off"),
             };
             // Settings that stay on this computer, below the progress that is saved to the server.
-            var emulator = ResumeMenu.EmulatorFor(_svc, rom.PlatformSlug, rom.Id);   // this game's own choice, else its platform's
-            var resume = ResumePolicy.Resolve(_svc.Settings, emulator, _svc.Emulators.Host, rom.PlatformSlug ?? "", rom.Id);
-            var emulatorRow = -1;
-            var emulatorChoices = EmulatorCatalog.ChoicesFor(rom.PlatformSlug ?? "", _svc.Emulators.Host);
+            EmulatorDefinition? emulator = ResumeMenu.EmulatorFor(_svc, rom.PlatformSlug, rom.Id);   // this game's own choice, else its platform's
+            ResumeStatus resume = ResumePolicy.Resolve(_svc.Settings, emulator, _svc.Emulators.Host, rom.PlatformSlug ?? "", rom.Id);
+            int emulatorRow = -1;
+            IReadOnlyList<EmulatorChoiceInfo> emulatorChoices = EmulatorCatalog.ChoicesFor(rom.PlatformSlug ?? "", _svc.Emulators.Host);
             if (emulatorChoices.Count > 0)
             {
-                var slugNow = rom.PlatformSlug ?? "";
-                var current = EmulatorCatalog.Resolve(slugNow, _svc.Settings.EmulatorForGame(rom.Id), _svc.Settings.EmulatorForPlatform(slugNow), _svc.Emulators.Host)!;
+                string slugNow = rom.PlatformSlug ?? "";
+                EmulatorChoiceInfo current = EmulatorCatalog.Resolve(slugNow, _svc.Settings.EmulatorForGame(rom.Id), _svc.Settings.EmulatorForPlatform(slugNow), _svc.Emulators.Host)!;
                 emulatorRow = entries.Count;
                 entries.Add(new("play", "Emulator", EmulatorChoiceMenu.Value(current,
                     EmulatorCatalog.Match(emulatorChoices, _svc.Settings.EmulatorForGame(rom.Id)) is not null,
                     EmulatorCatalog.Match(emulatorChoices, _svc.Settings.EmulatorForPlatform(slugNow)) is not null, forGame: true)));
             }
-            var resumeRow = -1;
+            int resumeRow = -1;
             if (emulator is not null)
             {
                 resumeRow = entries.Count;
                 entries.Add(new("play", "Resume point", ResumeMenu.GameValue(resume)));
             }
-            var isWii = WiiPointerMenu.IsWii(rom.PlatformSlug);
-            var pointerRow = -1;
+            bool isWii = WiiPointerMenu.IsWii(rom.PlatformSlug);
+            int pointerRow = -1;
             if (isWii)
             {
                 pointerRow = entries.Count;
                 entries.Add(new("play", "Wii pointer", WiiPointerMenu.Value(_svc.Settings.WiiPointerFor(rom.Id))));
             }
-            var emuSettings = new EmulatorSettingsMenu(_svc, _host);
-            var optionsRow = -1;
-            var textRow = -1;
-            var platformSlug = rom.PlatformSlug ?? "";
+            EmulatorSettingsMenu emuSettings = new(_svc, _host);
+            int optionsRow = -1;
+            int textRow = -1;
+            string platformSlug = rom.PlatformSlug ?? "";
             if (emulator is not null)
             {
                 if (emuSettings.OptionsRowValue(emulator, platformSlug, rom.Id) is { } summary)
@@ -720,16 +724,16 @@ public sealed partial class GamesView : UserControl, IView
                 entries.Add(new("menu", "Extra arguments", emuSettings.TextRowValue(emulator, platformSlug, rom.Id)));
             }
             // On this computer only: delete its saved progress, or the downloaded game (rows appear only when there is something to delete).
-            var gameData = new GameDataMenu(_svc, _host);
-            var saveRow = -1;
-            var removeRow = -1;
-            var localSaves = (await gameData.LocalSavesAsync(rom)).Items;
+            GameDataMenu gameData = new(_svc, _host);
+            int saveRow = -1;
+            int removeRow = -1;
+            List<SaveItem> localSaves = (await gameData.LocalSavesAsync(rom)).Items;
             if (localSaves.Count > 0)
             {
                 saveRow = entries.Count;
                 entries.Add(new("back", "Delete local save", "Start this game over on this computer; a backup is kept", Danger: true));
             }
-            var downloadRow = -1;
+            int downloadRow = -1;
             if (_svc.Cache.IsRomCached(rom))
             {
                 removeRow = entries.Count;
@@ -738,16 +742,16 @@ public sealed partial class GamesView : UserControl, IView
             else
             {
                 downloadRow = entries.Count;   // fetch it now, so it starts at once when played
-                var size = Format.Bytes(rom.FsSizeBytes);
+                string size = Format.Bytes(rom.FsSizeBytes);
                 entries.Add(new("download", "Download game", size.Length > 0 ? $"{size} · starts at once when played" : "Starts at once when played"));
             }
-            var updatesRow = -1;
+            int updatesRow = -1;
             if (GameUpdatesMenu.Applies(emulator))
             {
                 updatesRow = entries.Count;
                 entries.Add(new("download", "Game updates", "Check Sony's servers for patches and install them in RPCS3"));
             }
-            var pick = await _host.ShowMenuAsync("Options", entries,
+            int pick = await _host.ShowMenuAsync("Options", entries,
                 g.Title + (entries.Count > 6 ? " · progress is saved to your RomM server, the other settings on this computer" : " · progress is saved to your RomM server"));
             if (pick < 0) return;
 
@@ -784,8 +788,8 @@ public sealed partial class GamesView : UserControl, IView
                     await _host.ChoiceAsync("Resume point isn't available", ResumeMenu.WhyNot(resume), "OK");
                     continue;
                 }
-                var platformLevel = ResumePolicy.Resolve(_svc.Settings, emulator, _svc.Emulators.Host, rom.PlatformSlug ?? "", -1);   // what the platform alone says
-                var chosen = await _host.ShowMenuAsync("Resume point", ResumeMenu.GameChoices(_svc.Settings.ResumeForGame(rom.Id), platformLevel),
+                ResumeStatus platformLevel = ResumePolicy.Resolve(_svc.Settings, emulator, _svc.Emulators.Host, rom.PlatformSlug ?? "", -1);   // what the platform alone says
+                int chosen = await _host.ShowMenuAsync("Resume point", ResumeMenu.GameChoices(_svc.Settings.ResumeForGame(rom.Id), platformLevel),
                     ResumeMenu.Explain(resume));
                 if (chosen >= 0)
                 {
@@ -797,8 +801,8 @@ public sealed partial class GamesView : UserControl, IView
 
             if (pick == pointerRow)
             {
-                var current = _svc.Settings.WiiPointerFor(rom.Id);
-                var chosen = await _host.ShowMenuAsync("Wii pointer", WiiPointerMenu.Entries(current),
+                WiiPointerMode current = _svc.Settings.WiiPointerFor(rom.Id);
+                int chosen = await _host.ShowMenuAsync("Wii pointer", WiiPointerMenu.Entries(current),
                     "How the cursor is moved. Right stick works on any controller; Motion needs one with motion sensors.");
                 if (chosen >= 0)
                 {
@@ -808,7 +812,7 @@ public sealed partial class GamesView : UserControl, IView
                 continue;   // nothing to send to the server
             }
 
-            var w = new RomUserWrite
+            RomUserWrite w = new()
             {
                 IsMainSibling = u.IsMainSibling, Backlogged = u.Backlogged, NowPlaying = u.NowPlaying, Hidden = u.Hidden,
                 Rating = u.Rating, Difficulty = u.Difficulty, Completion = u.Completion, Status = u.Status,
@@ -817,9 +821,9 @@ public sealed partial class GamesView : UserControl, IView
             {
                 case 0:
                 {
-                    var choices = RomStatus.All.Select(x => new MenuEntry(x == u.Status ? "check" : "status", RomStatus.Display(x))).ToList();
+                        List<MenuEntry> choices = RomStatus.All.Select(x => new MenuEntry(x == u.Status ? "check" : "status", RomStatus.Display(x))).ToList();
                     choices.Add(new MenuEntry("back", "Clear status"));
-                    var c = await _host.ShowMenuAsync("Status", choices, null);
+                        int c = await _host.ShowMenuAsync("Status", choices, null);
                     if (c < 0) continue;
                     w.Status = c < RomStatus.All.Count ? RomStatus.All[c] : null;
                     if (w.Status == RomStatus.Completed100) w.Completion = 100;
@@ -827,8 +831,8 @@ public sealed partial class GamesView : UserControl, IView
                 }
                 case 1:
                 {
-                    var steps = new[] { 0, 10, 25, 50, 75, 90, 100 };
-                    var c = await _host.ShowMenuAsync("Completion", steps.Select(x => new MenuEntry(x == u.Completion ? "check" : "progress", $"{x}%")).ToList(), null);
+                        int[] steps = new[] { 0, 10, 25, 50, 75, 90, 100 };
+                        int c = await _host.ShowMenuAsync("Completion", steps.Select(x => new MenuEntry(x == u.Completion ? "check" : "progress", $"{x}%")).ToList(), null);
                     if (c < 0) continue;
                     w.Completion = steps[c];
                     break;
@@ -836,8 +840,8 @@ public sealed partial class GamesView : UserControl, IView
                 case 2:
                 case 3:
                 {
-                    var current = pick == 2 ? u.Rating : u.Difficulty;
-                    var c = await _host.ShowMenuAsync(pick == 2 ? "Rating" : "Difficulty",
+                        int current = pick == 2 ? u.Rating : u.Difficulty;
+                        int c = await _host.ShowMenuAsync(pick == 2 ? "Rating" : "Difficulty",
                         Enumerable.Range(0, 11).Select(x => new MenuEntry(x == current ? "check" : "status", x == 0 ? "Not set" : $"{x} / 10")).ToList(), null);
                     if (c < 0) continue;
                     if (pick == 2) w.Rating = c; else w.Difficulty = c;
@@ -849,8 +853,8 @@ public sealed partial class GamesView : UserControl, IView
 
             try
             {
-                var client = _svc.Client ?? throw new InvalidOperationException("Not connected to your server.");
-                var saved = await client.UpdateRomPropsAsync(rom.Id, w, updateLastPlayed: false);
+                RommApiClient client = _svc.Client ?? throw new InvalidOperationException("Not connected to your server.");
+                RommRomUser? saved = await client.UpdateRomPropsAsync(rom.Id, w, updateLastPlayed: false);
                 await _svc.Library.ApplyRomUserAsync(rom.Id, saved ?? ToRecord(w, u));
                 _svc.NotifyStatsChanged();
             }
@@ -885,8 +889,8 @@ public sealed partial class GamesView : UserControl, IView
     {
         if (_list.ItemCount == 0 || _list.ItemsSource is not IReadOnlyList<GameItem> items) return;
         static char Initial(GameItem g) => g.Title.Length == 0 ? '#' : char.IsLetter(g.Title[0]) ? char.ToUpperInvariant(g.Title[0]) : '#';
-        var i = Math.Max(0, _list.SelectedIndex);
-        var start = Initial(items[i]);
+        int i = Math.Max(0, _list.SelectedIndex);
+        char start = Initial(items[i]);
         if (dir > 0)
         {
             while (i < items.Count - 1 && Initial(items[i]) == start) i++;
@@ -894,7 +898,7 @@ public sealed partial class GamesView : UserControl, IView
         else
         {
             while (i > 0 && Initial(items[i]) == start) i--;           // leave current letter
-            var letter = Initial(items[i]);
+            char letter = Initial(items[i]);
             while (i > 0 && Initial(items[i - 1]) == letter) i--;      // go to start of previous letter
         }
         _list.SelectedIndex = i;
@@ -903,7 +907,7 @@ public sealed partial class GamesView : UserControl, IView
 
     public bool Handle(InputAction action)
     {
-        var searching = IsSearching;
+        bool searching = IsSearching;
         switch (action)
         {
             case InputAction.Right:

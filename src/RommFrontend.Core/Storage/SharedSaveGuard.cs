@@ -44,15 +44,15 @@ public sealed class SharedSaveGuard
     /// <summary>Makes this account the owner of the saves in the emulators' shared folders. Returns how many were set aside or put back.</summary>
     public int Claim(IEnumerable<SaveItem> items)
     {
-        var owners = LoadOwners();
-        var original = _accounts.Original?.Id;
-        var moved = 0;
-        var changed = false;
-        foreach (var item in items.Where(IsShared))
+        Dictionary<string, string> owners = LoadOwners();
+        string? original = _accounts.Original?.Id;
+        int moved = 0;
+        bool changed = false;
+        foreach (SaveItem? item in items.Where(IsShared))
         {
-            var key = Path.GetFullPath(item.LocalPath);
+            string key = Path.GetFullPath(item.LocalPath);
             // A save nobody has claimed was made before accounts existed, so it is the original account's.
-            var owner = owners.TryGetValue(key, out var o) ? o : original ?? _me;
+            string owner = owners.TryGetValue(key, out string? o) ? o : original ?? _me;
             if (owner != _me)
             {
                 if (item.Exists && _accounts.Find(owner) is { } other)
@@ -62,7 +62,7 @@ public sealed class SharedSaveGuard
                 }
                 if (Unpark(_paths, key, item.IsFolder)) moved++;
             }
-            if (!owners.TryGetValue(key, out var recorded) || recorded != _me) { owners[key] = _me; changed = true; }
+            if (!owners.TryGetValue(key, out string? recorded) || recorded != _me) { owners[key] = _me; changed = true; }
         }
         if (changed)
         {
@@ -76,16 +76,16 @@ public sealed class SharedSaveGuard
 
     private static void Park(AppPaths owner, string key, bool isFolder)
     {
-        var slot = Slot(owner, key);
+        string slot = Slot(owner, key);
         if (Directory.Exists(slot)) Directory.Delete(slot, true);
         Directory.CreateDirectory(slot);
-        var target = Path.Combine(slot, "item");
+        string target = Path.Combine(slot, "item");
         if (isFolder) Directory.Move(key, target); else File.Move(key, target);
     }
 
     private static bool Unpark(AppPaths me, string key, bool isFolder)
     {
-        var parked = Path.Combine(Slot(me, key), "item");
+        string parked = Path.Combine(Slot(me, key), "item");
         if (isFolder ? !Directory.Exists(parked) : !File.Exists(parked)) return false;
         if (isFolder ? Directory.Exists(key) : File.Exists(key)) return false;   // something is there that is not ours to replace
         Directory.CreateDirectory(Path.GetDirectoryName(key)!);

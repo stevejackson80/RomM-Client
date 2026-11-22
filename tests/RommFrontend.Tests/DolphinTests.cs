@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Saves;
 using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
@@ -31,22 +32,24 @@ public sealed class DolphinTests : IDisposable
     [Fact]
     public async Task One_feed_gives_the_windows_build_or_the_linux_appimage_for_the_system_asked_about()
     {
-        using var http = new HttpClient(new FeedHandler());
-        var dolphin = EmulatorCatalog.ById("dolphin")!;
+        using (HttpClient http = new(new FeedHandler()))
+        {
+            EmulatorDefinition dolphin = EmulatorCatalog.ById("dolphin")!;
 
-        var (windowsUrl, windowsName) = await dolphin.SourceFor(EmulatorHost.Windows).ResolveAsync(http, default);
-        var (linuxUrl, linuxName) = await dolphin.SourceFor(EmulatorHost.Linux).ResolveAsync(http, default);
+            (string? windowsUrl, string? windowsName) = await dolphin.SourceFor(EmulatorHost.Windows).ResolveAsync(http, default);
+            (string? linuxUrl, string? linuxName) = await dolphin.SourceFor(EmulatorHost.Linux).ResolveAsync(http, default);
 
-        Assert.Equal("dolphin-2609b-x64.7z", windowsName);      // not the arm64 or macOS build
-        Assert.Equal("dolphin-2609b-x64.AppImage", linuxName);   // not the arm64 AppImage or the Flatpak
-        Assert.EndsWith("x64.7z", windowsUrl);
-        Assert.EndsWith("x64.AppImage", linuxUrl);
+            Assert.Equal("dolphin-2609b-x64.7z", windowsName);      // not the arm64 or macOS build
+            Assert.Equal("dolphin-2609b-x64.AppImage", linuxName);   // not the arm64 AppImage or the Flatpak
+            Assert.EndsWith("x64.7z", windowsUrl);
+            Assert.EndsWith("x64.AppImage", linuxUrl);
+        }
     }
 
     [Fact]
     public void Dolphin_is_an_unpacked_appimage_on_linux_that_keeps_its_user_folder_in_the_install()
     {
-        var dolphin = EmulatorCatalog.ById("dolphin")!;
+        EmulatorDefinition dolphin = EmulatorCatalog.ById("dolphin")!;
         Assert.Equal("Dolphin.exe", dolphin.ExeNameFor(EmulatorHost.Windows));
         Assert.Equal("AppRun", dolphin.ExeNameFor(EmulatorHost.Linux));
         Assert.Contains(dolphin.Linux!.DataLinks!, l => l.Base == XdgBase.Config && l.Name == "dolphin-emu" && l.Target == "User/Config");
@@ -68,7 +71,7 @@ public sealed class DolphinTests : IDisposable
 
     private LaunchContext Context(GamepadInfo? pad, EmulatorHost host, string platform = "ngc", string? rom = null, int romId = 0)
     {
-        var paths = new AppPaths(_root);
+        AppPaths paths = new(_root);
         return new LaunchContext
         {
             RomPath = rom ?? Path.Combine(_root, "game.iso"), InstallDir = Path.Combine(_root, "dolphin"), ExePath = Path.Combine(_root, "dolphin", "Dolphin.exe"),
@@ -79,10 +82,10 @@ public sealed class DolphinTests : IDisposable
     [Fact]
     public void Gamecube_pad_one_is_mapped_to_the_connected_controller_with_dolphins_own_bindings()
     {
-        var ctx = Context(new GamepadInfo("Xbox Series X Controller", GamepadFamily.Xbox), EmulatorHost.Windows);
+        LaunchContext ctx = Context(new GamepadInfo("Xbox Series X Controller", GamepadFamily.Xbox), EmulatorHost.Windows);
         EmulatorCatalog.ById("dolphin")!.Configure!(ctx);
 
-        var ini = new IniFile(Path.Combine(ctx.InstallDir, "User", "Config", "GCPadNew.ini"));
+        IniFile ini = new(Path.Combine(ctx.InstallDir, "User", "Config", "GCPadNew.ini"));
         Assert.Equal("XInput/0/Gamepad", ini.Get("GCPad1", "Device"));
         Assert.Equal("`Button A`", ini.Get("GCPad1", "Buttons/A"));
         Assert.Equal("`Shoulder R`", ini.Get("GCPad1", "Buttons/Z"));
@@ -91,20 +94,20 @@ public sealed class DolphinTests : IDisposable
         Assert.Equal("`Trigger L`", ini.Get("GCPad1", "Triggers/L-Analog"));
 
         // the general settings are still written
-        var general = new IniFile(Path.Combine(ctx.InstallDir, "User", "Config", "Dolphin.ini"));
+        IniFile general = new(Path.Combine(ctx.InstallDir, "User", "Config", "Dolphin.ini"));
         Assert.Equal("True", general.Get("Display", "Fullscreen"));
     }
 
     [Fact]
     public void With_no_controller_connected_an_existing_pad_mapping_is_left_alone()
     {
-        var first = Context(new GamepadInfo("PS5 Controller", GamepadFamily.PlayStation), EmulatorHost.Linux);
+        LaunchContext first = Context(new GamepadInfo("PS5 Controller", GamepadFamily.PlayStation), EmulatorHost.Linux);
         EmulatorCatalog.ById("dolphin")!.Configure!(first);
 
-        var later = Context(null, EmulatorHost.Linux);
+        LaunchContext later = Context(null, EmulatorHost.Linux);
         EmulatorCatalog.ById("dolphin")!.Configure!(later);
 
-        var ini = new IniFile(Path.Combine(later.InstallDir, "User", "Config", "GCPadNew.ini"));
+        IniFile ini = new(Path.Combine(later.InstallDir, "User", "Config", "GCPadNew.ini"));
         Assert.Equal("SDL/0/PS5 Controller", ini.Get("GCPad1", "Device"));
     }
 
@@ -112,10 +115,10 @@ public sealed class DolphinTests : IDisposable
 
     private string Disc(string name, int offset, string id, byte[]? magic = null)
     {
-        var bytes = new byte[offset + 0x100];
+        byte[] bytes = new byte[offset + 0x100];
         magic?.CopyTo(bytes, 0);
         Encoding.ASCII.GetBytes(id).CopyTo(bytes, offset);
-        var path = Path.Combine(_root, name);
+        string path = Path.Combine(_root, name);
         File.WriteAllBytes(path, bytes);
         return path;
     }
@@ -148,8 +151,8 @@ public sealed class DolphinTests : IDisposable
     {
         Assert.Equal("524d4745", DolphinSaves.TitleFolderName("RMGE"));
 
-        var ctx = Context(null, EmulatorHost.Windows, "wii", Disc("wii.iso", 0, "RMGE01"));
-        var item = Assert.Single(DolphinSaves.Items(ctx));
+        LaunchContext ctx = Context(null, EmulatorHost.Windows, "wii", Disc("wii.iso", 0, "RMGE01"));
+        SaveItem item = Assert.Single(DolphinSaves.Items(ctx));
         Assert.True(item.IsFolder);
         Assert.Equal(Path.Combine(ctx.InstallDir, "User", "Wii", "title", "00010000", "524d4745"), item.LocalPath);
         Assert.Equal("524d4745.zip", item.ServerFileName);
@@ -166,19 +169,19 @@ public sealed class DolphinTests : IDisposable
     [Fact]
     public void Each_gamecube_game_gets_a_memory_card_of_its_own_in_slot_a()
     {
-        var one = Context(null, EmulatorHost.Windows, "ngc", Disc("a.iso", 0, "GALE01"), romId: 7);
-        var two = Context(null, EmulatorHost.Windows, "ngc", Disc("b.iso", 0, "GZLE01"), romId: 8);
-        var dolphin = EmulatorCatalog.ById("dolphin")!;
+        LaunchContext one = Context(null, EmulatorHost.Windows, "ngc", Disc("a.iso", 0, "GALE01"), romId: 7);
+        LaunchContext two = Context(null, EmulatorHost.Windows, "ngc", Disc("b.iso", 0, "GZLE01"), romId: 8);
+        EmulatorDefinition dolphin = EmulatorCatalog.ById("dolphin")!;
         dolphin.Configure!(one);
 
-        var ini = new IniFile(Path.Combine(one.InstallDir, "User", "Config", "Dolphin.ini"));
+        IniFile ini = new(Path.Combine(one.InstallDir, "User", "Config", "Dolphin.ini"));
         Assert.Equal("1", ini.Get("Core", "SlotA"));
         // Dolphin adds the game's region to the configured name, so the synced file is the one it really writes
         Assert.EndsWith("romm-7.raw", ini.Get("Core", "MemcardAPath"));
         Assert.EndsWith("romm-7.USA.raw", DolphinSaves.GameCubeCard(one));
         Assert.EndsWith("romm-8.USA.raw", DolphinSaves.GameCubeCard(two));
 
-        var item = Assert.Single(dolphin.SaveItems!(one));
+        SaveItem item = Assert.Single(dolphin.SaveItems!(one));
         Assert.False(item.IsFolder);
         Assert.Equal(DolphinSaves.GameCubeCard(one), item.LocalPath);
     }
@@ -186,9 +189,9 @@ public sealed class DolphinTests : IDisposable
     [Fact]
     public void A_wii_game_leaves_the_memory_card_settings_alone()
     {
-        var ctx = Context(null, EmulatorHost.Windows, "wii", Disc("w.iso", 0, "RMGE01"));
+        LaunchContext ctx = Context(null, EmulatorHost.Windows, "wii", Disc("w.iso", 0, "RMGE01"));
         EmulatorCatalog.ById("dolphin")!.Configure!(ctx);
-        var ini = new IniFile(Path.Combine(ctx.InstallDir, "User", "Config", "Dolphin.ini"));
+        IniFile ini = new(Path.Combine(ctx.InstallDir, "User", "Config", "Dolphin.ini"));
         Assert.Null(ini.Get("Core", "MemcardAPath"));
     }
 
@@ -197,10 +200,10 @@ public sealed class DolphinTests : IDisposable
     [Fact]
     public void A_wii_game_gets_an_emulated_wii_remote_with_a_nunchuk_on_the_connected_pad()
     {
-        var ctx = Context(new GamepadInfo("Xbox Series X Controller", GamepadFamily.Xbox), EmulatorHost.Windows, "wii", Disc("wii.iso", 0, "RMGE01"));
+        LaunchContext ctx = Context(new GamepadInfo("Xbox Series X Controller", GamepadFamily.Xbox), EmulatorHost.Windows, "wii", Disc("wii.iso", 0, "RMGE01"));
         EmulatorCatalog.ById("dolphin")!.Configure!(ctx);
 
-        var ini = new IniFile(Path.Combine(ctx.InstallDir, "User", "Config", "WiimoteNew.ini"));
+        IniFile ini = new(Path.Combine(ctx.InstallDir, "User", "Config", "WiimoteNew.ini"));
         Assert.Equal("1", ini.Get("Wiimote1", "Source"));                          // an emulated remote, not a real one
         Assert.Equal("XInput/0/Gamepad", ini.Get("Wiimote1", "Device"));
         Assert.Equal("Nunchuk", ini.Get("Wiimote1", "Extension"));
@@ -219,10 +222,10 @@ public sealed class DolphinTests : IDisposable
     [Fact]
     public void The_wii_remote_uses_the_same_pad_naming_as_the_gamecube_pad_on_each_system()
     {
-        var linux = Context(new GamepadInfo("PS4 Controller", GamepadFamily.PlayStation), EmulatorHost.Linux, "wii", Disc("w.iso", 0, "RMGE01"));
+        LaunchContext linux = Context(new GamepadInfo("PS4 Controller", GamepadFamily.PlayStation), EmulatorHost.Linux, "wii", Disc("w.iso", 0, "RMGE01"));
         EmulatorCatalog.ById("dolphin")!.Configure!(linux);
-        var wii = new IniFile(Path.Combine(linux.InstallDir, "User", "Config", "WiimoteNew.ini"));
-        var gc = new IniFile(Path.Combine(linux.InstallDir, "User", "Config", "GCPadNew.ini"));
+        IniFile wii = new(Path.Combine(linux.InstallDir, "User", "Config", "WiimoteNew.ini"));
+        IniFile gc = new(Path.Combine(linux.InstallDir, "User", "Config", "GCPadNew.ini"));
         Assert.Equal("SDL/0/PS4 Controller", wii.Get("Wiimote1", "Device"));
         Assert.Equal(gc.Get("GCPad1", "Device"), wii.Get("Wiimote1", "Device"));      // a Wii game can still use a GameCube controller
     }
@@ -230,12 +233,12 @@ public sealed class DolphinTests : IDisposable
     [Fact]
     public void A_gamecube_game_or_no_controller_leaves_the_wii_remote_alone()
     {
-        var gameCube = Context(new GamepadInfo("Controller", GamepadFamily.Other), EmulatorHost.Windows, "ngc", Disc("gc.iso", 0, "GALE01"));
+        LaunchContext gameCube = Context(new GamepadInfo("Controller", GamepadFamily.Other), EmulatorHost.Windows, "ngc", Disc("gc.iso", 0, "GALE01"));
         EmulatorCatalog.ById("dolphin")!.Configure!(gameCube);
         Assert.False(File.Exists(Path.Combine(gameCube.InstallDir, "User", "Config", "WiimoteNew.ini")));
         Assert.True(File.Exists(Path.Combine(gameCube.InstallDir, "User", "Config", "GCPadNew.ini")));
 
-        var noPad = Context(null, EmulatorHost.Windows, "wii", Disc("w2.iso", 0, "RMGE01"));
+        LaunchContext noPad = Context(null, EmulatorHost.Windows, "wii", Disc("w2.iso", 0, "RMGE01"));
         EmulatorCatalog.ById("dolphin")!.Configure!(noPad);
         Assert.False(File.Exists(Path.Combine(noPad.InstallDir, "User", "Config", "WiimoteNew.ini")));
     }
@@ -250,7 +253,7 @@ public sealed class DolphinTests : IDisposable
             "Pad N", "Pad S", "Pad W", "Pad E", "Trigger L", "Trigger R", "Motor L", "Motor R",
             "Left X-", "Left X+", "Left Y-", "Left Y+", "Right X-", "Right X+", "Right Y-", "Right Y+",
         ];
-        var used = DolphinControls.WiimoteBindings.Concat(DolphinControls.Bindings)
+        List<string> used = DolphinControls.WiimoteBindings.Concat(DolphinControls.Bindings)
             .SelectMany(b => System.Text.RegularExpressions.Regex.Matches(b.Binding, "`([^`]+)`").Select(m => m.Groups[1].Value))
             .Distinct().ToList();
         Assert.NotEmpty(used);
@@ -263,7 +266,7 @@ public sealed class DolphinTests : IDisposable
 
     private LaunchContext WiiGame(WiiPointerMode mode)
     {
-        var ctx = Context(new GamepadInfo("PS4 Controller", GamepadFamily.PlayStation), EmulatorHost.Windows, "wii", Disc("wii.iso", 0, "RMGE01"));
+        LaunchContext ctx = Context(new GamepadInfo("PS4 Controller", GamepadFamily.PlayStation), EmulatorHost.Windows, "wii", Disc("wii.iso", 0, "RMGE01"));
         return new LaunchContext
         {
             RomPath = ctx.RomPath, InstallDir = ctx.InstallDir, ExePath = ctx.ExePath, PlatformSlug = ctx.PlatformSlug, BiosFiles = [],
@@ -276,9 +279,9 @@ public sealed class DolphinTests : IDisposable
     [Fact]
     public void The_right_stick_is_the_default_pointer_and_switches_the_pads_motion_pointing_off()
     {
-        var ctx = WiiGame(WiiPointerMode.RightStick);
+        LaunchContext ctx = WiiGame(WiiPointerMode.RightStick);
         EmulatorCatalog.ById("dolphin")!.Configure!(ctx);
-        var ini = Wiimote(ctx);
+        IniFile ini = Wiimote(ctx);
         Assert.Equal("False", ini.Get("Wiimote1", "IMUIR/Enabled"));
         Assert.Equal("`Right Y+`", ini.Get("Wiimote1", "IR/Up"));                  // the stick drives the cursor
         Assert.Equal("`Gyro Yaw Left`", ini.Get("Wiimote1", "IMUGyroscope/Yaw Left"));   // shaking and tilting still reach the game
@@ -287,9 +290,9 @@ public sealed class DolphinTests : IDisposable
     [Fact]
     public void Motion_pointing_is_switched_on_with_the_sensors_the_right_way_round()
     {
-        var ctx = WiiGame(WiiPointerMode.Motion);
+        LaunchContext ctx = WiiGame(WiiPointerMode.Motion);
         EmulatorCatalog.ById("dolphin")!.Configure!(ctx);
-        var ini = Wiimote(ctx);
+        IniFile ini = Wiimote(ctx);
         Assert.Equal("True", ini.Get("Wiimote1", "IMUIR/Enabled"));
         Assert.Equal("`Gyro Yaw Left`", ini.Get("Wiimote1", "IMUGyroscope/Yaw Left"));
         Assert.Equal("`Gyro Yaw Right`", ini.Get("Wiimote1", "IMUGyroscope/Yaw Right"));
@@ -298,9 +301,9 @@ public sealed class DolphinTests : IDisposable
     [Fact]
     public void Reversed_motion_swaps_left_and_right_and_switching_back_restores_them()
     {
-        var reversed = WiiGame(WiiPointerMode.MotionReversed);
+        LaunchContext reversed = WiiGame(WiiPointerMode.MotionReversed);
         EmulatorCatalog.ById("dolphin")!.Configure!(reversed);
-        var ini = Wiimote(reversed);
+        IniFile ini = Wiimote(reversed);
         Assert.Equal("True", ini.Get("Wiimote1", "IMUIR/Enabled"));
         Assert.Equal("`Gyro Yaw Right`", ini.Get("Wiimote1", "IMUGyroscope/Yaw Left"));
         Assert.Equal("`Gyro Yaw Left`", ini.Get("Wiimote1", "IMUGyroscope/Yaw Right"));
@@ -315,7 +318,7 @@ public sealed class DolphinTests : IDisposable
     [Fact]
     public void The_choice_is_kept_per_game_and_defaults_to_the_right_stick()
     {
-        var settings = new RommFrontend.Core.Storage.AppSettings();
+        AppSettings settings = new();
         Assert.Equal(WiiPointerMode.RightStick, settings.WiiPointerFor(231));
 
         settings.SetWiiPointer(231, WiiPointerMode.Motion);
@@ -336,9 +339,9 @@ public sealed class DolphinTests : IDisposable
     [Fact]
     public void The_choice_survives_being_saved_and_loaded()
     {
-        var file = Path.Combine(_root, "settings.json");
-        var store = new RommFrontend.Core.Storage.SettingsStore(file);
-        var settings = new RommFrontend.Core.Storage.AppSettings();
+        string file = Path.Combine(_root, "settings.json");
+        SettingsStore store = new(file);
+        AppSettings settings = new();
         settings.SetWiiPointer(231, WiiPointerMode.MotionReversed);
         store.Save(settings);
 
@@ -348,12 +351,12 @@ public sealed class DolphinTests : IDisposable
     [Fact]
     public void The_game_is_started_with_the_choice_made_for_that_game()
     {
-        var paths = new AppPaths(_root);
+        AppPaths paths = new(_root);
         paths.EnsureCreated();
-        var settings = new RommFrontend.Core.Storage.AppSettings();
+        AppSettings settings = new();
         settings.SetWiiPointer(231, WiiPointerMode.Motion);
-        var manager = new EmulatorManager(paths, settings, EmulatorHost.Windows);
-        var req = manager.GetRequirement("wii")!;
+        EmulatorManager manager = new(paths, settings, EmulatorHost.Windows);
+        EmulatorRequirement req = manager.GetRequirement("wii")!;
 
         Assert.Equal(WiiPointerMode.Motion, manager.BuildContext(req, Path.Combine(_root, "d.exe"), "a.iso", [], 231).WiiPointer);
         Assert.Equal(WiiPointerMode.RightStick, manager.BuildContext(req, Path.Combine(_root, "d.exe"), "b.iso", [], 232).WiiPointer);

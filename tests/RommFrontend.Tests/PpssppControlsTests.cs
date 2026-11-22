@@ -31,8 +31,8 @@ public sealed class PpssppControlsTests : IDisposable
 
     private static AppSettings Choose(GamepadInfo pad, params (string Slot, PadControl Control)[] choices)
     {
-        var s = new AppSettings();
-        foreach (var (slot, control) in choices) s.SetControllerChoice(pad.Key, pad.Name, "psp", slot, control);
+        AppSettings s = new();
+        foreach ((string? slot, PadControl control) in choices) s.SetControllerChoice(pad.Key, pad.Name, "psp", slot, control);
         return s;
     }
 
@@ -48,7 +48,7 @@ public sealed class PpssppControlsTests : IDisposable
     [Fact]
     public void With_no_file_every_control_is_written_for_the_pad_in_use()
     {
-        var text = Launch(new AppSettings(), Xbox);
+        string text = Launch(new AppSettings(), Xbox);
         Assert.Equal("20-96", Value(text, "Cross"));
         Assert.Equal("20-109", Value(text, "Select"));
         Assert.Equal("20-108", Value(text, "Start"));
@@ -62,7 +62,7 @@ public sealed class PpssppControlsTests : IDisposable
     [Fact]
     public void The_analogue_stick_moved_to_the_right_stick_is_written_for_an_Xbox_style_pad()
     {
-        var text = Launch(Choose(Xbox, ("ls_up", PadControl.RightStickUp), ("ls_down", PadControl.RightStickDown), ("ls_left", PadControl.RightStickLeft), ("ls_right", PadControl.RightStickRight)), Xbox);
+        string text = Launch(Choose(Xbox, ("ls_up", PadControl.RightStickUp), ("ls_down", PadControl.RightStickDown), ("ls_left", PadControl.RightStickLeft), ("ls_right", PadControl.RightStickRight)), Xbox);
         Assert.Equal("20-4028", Value(text, "An.Up"));       // as PPSSPP wrote it when the 8BitDo's right stick was chosen
         Assert.Equal("20-4029", Value(text, "An.Down"));
         Assert.Equal("20-4023", Value(text, "An.Left"));
@@ -73,7 +73,7 @@ public sealed class PpssppControlsTests : IDisposable
     public void The_analogue_stick_moved_to_the_right_stick_is_written_for_a_PS4_pad_too_in_place_of_its_own_part()
     {
         File.WriteAllText(ControlsFile, Ds4);
-        var text = Launch(Choose(Ps4, ("ls_up", PadControl.RightStickUp), ("ls_down", PadControl.RightStickDown), ("ls_left", PadControl.RightStickLeft), ("ls_right", PadControl.RightStickRight)), Ps4);
+        string text = Launch(Choose(Ps4, ("ls_up", PadControl.RightStickUp), ("ls_down", PadControl.RightStickDown), ("ls_left", PadControl.RightStickLeft), ("ls_right", PadControl.RightStickRight)), Ps4);
         Assert.Equal("10-4025", Value(text, "An.Up"));        // as PPSSPP wrote it for a DualShock 4 (not the left stick's 10-4003)
         Assert.Equal("10-4024", Value(text, "An.Down"));
         Assert.Equal("10-4023", Value(text, "An.Left"));
@@ -86,11 +86,11 @@ public sealed class PpssppControlsTests : IDisposable
     [Fact]
     public void A_swap_of_Select_and_Start_is_written_and_unwritten_with_the_screen()
     {
-        var swapped = Launch(Choose(Xbox, ("select", PadControl.Start), ("start", PadControl.Back)), Xbox);
+        string swapped = Launch(Choose(Xbox, ("select", PadControl.Start), ("start", PadControl.Back)), Xbox);
         Assert.Equal("20-108", Value(swapped, "Select"));
         Assert.Equal("20-109", Value(swapped, "Start"));
 
-        var back = Launch(new AppSettings(), Xbox);          // the controls were reset on the screen
+        string back = Launch(new AppSettings(), Xbox);          // the controls were reset on the screen
         Assert.Equal("20-109", Value(back, "Select"));
         Assert.Equal("20-108", Value(back, "Start"));
     }
@@ -99,10 +99,10 @@ public sealed class PpssppControlsTests : IDisposable
     public void Both_pads_are_in_the_file_when_both_have_been_used_and_each_launch_follows_the_pad_in_use()
     {
         File.WriteAllText(ControlsFile, Ds4);
-        var xbox = Launch(new AppSettings(), Xbox);
+        string xbox = Launch(new AppSettings(), Xbox);
         Assert.Equal("20-96,10-189", Value(xbox, "Cross"));
         Assert.Equal("20-4002,10-4003", Value(xbox, "An.Up"));
-        var ps4 = Launch(new AppSettings(), Ps4);
+        string ps4 = Launch(new AppSettings(), Ps4);
         Assert.Equal("10-189,20-96", Value(ps4, "Cross"));    // both pads still have it
         Assert.Equal("1-61", Value(ps4, "Fast-forward"));
     }
@@ -110,7 +110,7 @@ public sealed class PpssppControlsTests : IDisposable
     [Fact]
     public void Triggers_and_stick_directions_can_drive_buttons_and_the_other_way_round()
     {
-        var text = Launch(Choose(Xbox, ("l1", PadControl.LeftTrigger), ("r1", PadControl.RightTrigger), ("cross", PadControl.LeftStickUp), ("ls_up", PadControl.DPadUp)), Xbox);
+        string text = Launch(Choose(Xbox, ("l1", PadControl.LeftTrigger), ("r1", PadControl.RightTrigger), ("cross", PadControl.LeftStickUp), ("ls_up", PadControl.DPadUp)), Xbox);
         Assert.Equal("20-4034", Value(text, "L"));
         Assert.Equal("20-4036", Value(text, "R"));
         Assert.Equal("20-4002", Value(text, "Cross"));
@@ -121,7 +121,7 @@ public sealed class PpssppControlsTests : IDisposable
     public void A_pad_PPSSPP_is_not_set_up_for_here_and_Linux_leave_the_file_as_it_is()
     {
         File.WriteAllText(ControlsFile, Ds4);
-        var other = new GamepadInfo("Some Pad", GamepadFamily.Other, 1, 2);
+        GamepadInfo other = new("Some Pad", GamepadFamily.Other, 1, 2);
         Assert.Equal(Ds4, Launch(Choose(other, ("cross", PadControl.East)), other));
         Assert.Equal(Ds4, Launch(Choose(Xbox, ("cross", PadControl.East)), Xbox, EmulatorHost.Linux));
     }
@@ -130,7 +130,7 @@ public sealed class PpssppControlsTests : IDisposable
     public void The_extra_files_an_earlier_version_left_beside_it_are_deleted()
     {
         File.WriteAllText(ControlsFile, Ds4);
-        foreach (var name in new[] { "controls.romm-base.ini", "controls.romm-written.ini" }) File.WriteAllText(Path.Combine(_root, name), "x");
+        foreach (string? name in new[] { "controls.romm-base.ini", "controls.romm-written.ini" }) File.WriteAllText(Path.Combine(_root, name), "x");
         Launch(new AppSettings(), Xbox);
         Assert.Empty(Directory.GetFiles(_root, "controls.romm-*"));
     }
@@ -141,7 +141,7 @@ public sealed class PpssppControlsTests : IDisposable
     public void Putting_the_bumpers_on_the_triggers_takes_the_triggers_off_Pause_and_Analog_speed()
     {
         File.WriteAllText(ControlsFile, Ds4);
-        var text = Launch(Choose(Ps4, ("l1", PadControl.LeftTrigger), ("r1", PadControl.RightTrigger)), Ps4);
+        string text = Launch(Choose(Ps4, ("l1", PadControl.LeftTrigger), ("r1", PadControl.RightTrigger)), Ps4);
         Assert.Equal("10-4034", Value(text, "L"));
         Assert.Equal("10-4036", Value(text, "R"));
         Assert.Equal("10-109,10-104,1-111", Value(text, "Pause"));     // the trigger's binding is gone, as PPSSPP leaves it when asked to remove it
@@ -152,7 +152,7 @@ public sealed class PpssppControlsTests : IDisposable
     [Fact]
     public void An_Xbox_style_pad_with_no_file_gets_lines_for_Pause_and_Fast_forward_without_the_triggers()
     {
-        var text = Launch(Choose(Xbox, ("l1", PadControl.LeftTrigger), ("r1", PadControl.RightTrigger)), Xbox);
+        string text = Launch(Choose(Xbox, ("l1", PadControl.LeftTrigger), ("r1", PadControl.RightTrigger)), Xbox);
         Assert.Equal("20-4034", Value(text, "L"));
         Assert.Equal("1-111", Value(text, "Pause"));                    // PPSSPP's default Pause (left trigger, Esc) without the trigger
         Assert.Equal("1-61", Value(text, "Fast-forward"));
@@ -161,11 +161,11 @@ public sealed class PpssppControlsTests : IDisposable
     [Fact]
     public void With_nothing_in_conflict_the_other_controls_are_not_touched_or_created()
     {
-        var text = Launch(new AppSettings(), Xbox);
+        string text = Launch(new AppSettings(), Xbox);
         Assert.Null(Value(text, "Pause"));
         Assert.Null(Value(text, "Fast-forward"));
         File.WriteAllText(ControlsFile, Ds4);
-        var ds4 = Launch(new AppSettings(), Ps4);
+        string ds4 = Launch(new AppSettings(), Ps4);
         Assert.Equal("10-109,10-104,10-4034,1-111", Value(ds4, "Pause"));
     }
 }

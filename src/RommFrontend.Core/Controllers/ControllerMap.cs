@@ -31,9 +31,9 @@ public static class ControllerMap
     /// <summary>A pad that is remembered but not connected, rebuilt from the key and name it was stored under.</summary>
     public static GamepadInfo PadFromKey(string key, string name)
     {
-        var parts = key.Split(':');
-        return parts.Length == 2 && int.TryParse(parts[0], System.Globalization.NumberStyles.HexNumber, null, out var vendor)
-            && int.TryParse(parts[1], System.Globalization.NumberStyles.HexNumber, null, out var product)
+        string[] parts = key.Split(':');
+        return parts.Length == 2 && int.TryParse(parts[0], System.Globalization.NumberStyles.HexNumber, null, out int vendor)
+            && int.TryParse(parts[1], System.Globalization.NumberStyles.HexNumber, null, out int product)
             ? new GamepadInfo(name, GamepadFamily.Other, vendor, product)
             : new GamepadInfo(string.IsNullOrEmpty(name) ? key : name, GamepadFamily.Other);
     }

@@ -13,9 +13,9 @@ public sealed class EmulatorListTests : IDisposable
     [Fact]
     public void Every_standalone_emulator_and_every_retroarch_core_is_listed()
     {
-        var labels = EmulatorList.All.Select(l => l.Label).ToList();
-        foreach (var e in EmulatorCatalog.Standalone) Assert.Contains(e.Name, labels);
-        foreach (var core in PlatformCatalog.RetroArchCoreOptions.Values.SelectMany(c => c).Distinct())
+        List<string> labels = EmulatorList.All.Select(l => l.Label).ToList();
+        foreach (EmulatorDefinition e in EmulatorCatalog.Standalone) Assert.Contains(e.Name, labels);
+        foreach (string? core in PlatformCatalog.RetroArchCoreOptions.Values.SelectMany(c => c).Distinct())
             Assert.Contains("RetroArch · " + PlatformCatalog.CoreLabel(core), labels);
         Assert.Equal(labels.Count, labels.Distinct().Count());
     }
@@ -30,9 +30,9 @@ public sealed class EmulatorListTests : IDisposable
 
     private string Configure(string core, string platform, params string[] files)
     {
-        var install = Path.Combine(_root, "ra-" + core);
-        var bios = files.Select(f => { var p = Path.Combine(_root, f); File.WriteAllText(p, "x"); return p; }).ToList();
-        var ctx = new LaunchContext
+        string install = Path.Combine(_root, "ra-" + core);
+        List<string> bios = files.Select(f => { string p = Path.Combine(_root, f); File.WriteAllText(p, "x"); return p; }).ToList();
+        LaunchContext ctx = new()
         {
             RomPath = Path.Combine(_root, "game.chd"), InstallDir = install, ExePath = Path.Combine(install, "retroarch.exe"),
             CorePath = Path.Combine(install, "cores", core + ".dll"),
@@ -50,7 +50,7 @@ public sealed class EmulatorListTests : IDisposable
     [InlineData("kronos_libretro", "saturn", "saturn_bios.bin", "kronos")]
     public void A_core_that_reads_a_firmware_folder_gets_its_firmware_only_there(string core, string platform, string file, string folder)
     {
-        var system = Configure(core, platform, file);
+        string system = Configure(core, platform, file);
         Assert.True(File.Exists(Path.Combine(system, folder, file)));
         Assert.False(File.Exists(Path.Combine(system, file)));
     }
@@ -58,14 +58,14 @@ public sealed class EmulatorListTests : IDisposable
     [Fact]
     public void A_core_with_no_firmware_folder_gets_its_firmware_in_system()
     {
-        var system = Configure("picodrive_libretro", "segacd", "bios_CD_U.bin");
+        string system = Configure("picodrive_libretro", "segacd", "bios_CD_U.bin");
         Assert.True(File.Exists(Path.Combine(system, "bios_CD_U.bin")));
     }
 
     [Fact]
     public void Kronos_cartridge_roms_stay_in_system_and_its_bios_goes_in_its_folder()
     {
-        var system = Configure("kronos_libretro", "saturn", "saturn_bios.bin", "mpr-18811-mx.ic1");
+        string system = Configure("kronos_libretro", "saturn", "saturn_bios.bin", "mpr-18811-mx.ic1");
         Assert.True(File.Exists(Path.Combine(system, "kronos", "saturn_bios.bin")));
         Assert.True(File.Exists(Path.Combine(system, "mpr-18811-mx.ic1")));
     }

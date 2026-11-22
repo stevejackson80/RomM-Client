@@ -17,7 +17,7 @@ public static class EmulatorList
 
     private static List<EmulatorListing> Build()
     {
-        var list = EmulatorCatalog.Standalone
+        List<EmulatorListing> list = EmulatorCatalog.Standalone
             .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
             .Select(e => new EmulatorListing(e.Name, e))
             .ToList();

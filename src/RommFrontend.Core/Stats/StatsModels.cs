@@ -110,11 +110,11 @@ public static class PlaytimeIndex
 {
     public static Dictionary<int, PlayTimeStat> Build(IEnumerable<PlaySessionRecord> sessions)
     {
-        var index = new Dictionary<int, PlayTimeStat>();
-        foreach (var s in sessions)
+        Dictionary<int, PlayTimeStat> index = new();
+        foreach (PlaySessionRecord s in sessions)
         {
             if (s.RomId is not { } id || s.DurationMs <= 0) continue; // sessions not tied to a game can't be attributed
-            if (!index.TryGetValue(id, out var stat)) index[id] = stat = new PlayTimeStat();
+            if (!index.TryGetValue(id, out PlayTimeStat? stat)) index[id] = stat = new PlayTimeStat();
             stat.TotalMs += s.DurationMs;
             stat.Sessions++;
             if (stat.LastEnd is null || s.EndTime > stat.LastEnd) stat.LastEnd = s.EndTime;

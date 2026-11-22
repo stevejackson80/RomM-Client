@@ -27,8 +27,8 @@ public static class DiscordFrames
 
     public static byte[] Encode(int opcode, string json)
     {
-        var body = Encoding.UTF8.GetBytes(json);
-        var bytes = new byte[8 + body.Length];
+        byte[] body = Encoding.UTF8.GetBytes(json);
+        byte[] bytes = new byte[8 + body.Length];
         BitConverter.TryWriteBytes(bytes.AsSpan(0, 4), opcode);
         BitConverter.TryWriteBytes(bytes.AsSpan(4, 4), body.Length);
         body.CopyTo(bytes, 8);
@@ -37,56 +37,60 @@ public static class DiscordFrames
 
     public static async Task<(int Opcode, string Json)> ReadAsync(Stream stream, CancellationToken ct)
     {
-        var header = new byte[8];
+        byte[] header = new byte[8];
         await stream.ReadExactlyAsync(header, ct);
-        var opcode = BitConverter.ToInt32(header, 0);
-        var length = BitConverter.ToInt32(header, 4);
+        int opcode = BitConverter.ToInt32(header, 0);
+        int length = BitConverter.ToInt32(header, 4);
         if (length is < 0 or > 1 << 20) throw new IOException("Discord sent a message that is too large.");
-        var body = new byte[length];
+        byte[] body = new byte[length];
         await stream.ReadExactlyAsync(body, ct);
         return (opcode, Encoding.UTF8.GetString(body));
     }
 
     public static string HandshakeJson(string applicationId)
     {
-        using var ms = new MemoryStream();
-        using (var w = new Utf8JsonWriter(ms))
+        using (MemoryStream ms = new())
         {
-            w.WriteStartObject();
-            w.WriteNumber("v", 1);
-            w.WriteString("client_id", applicationId);
-            w.WriteEndObject();
+            using (Utf8JsonWriter w = new(ms))
+            {
+                w.WriteStartObject();
+                w.WriteNumber("v", 1);
+                w.WriteString("client_id", applicationId);
+                w.WriteEndObject();
+            }
+            return Encoding.UTF8.GetString(ms.ToArray());
         }
-        return Encoding.UTF8.GetString(ms.ToArray());
     }
 
     /// <summary>The SET_ACTIVITY request; a null <paramref name="info"/> clears the activity.</summary>
     public static string ActivityJson(PresenceInfo? info, int processId, string nonce)
     {
-        using var ms = new MemoryStream();
-        using (var w = new Utf8JsonWriter(ms))
+        using (MemoryStream ms = new())
         {
-            w.WriteStartObject();
-            w.WriteString("cmd", "SET_ACTIVITY");
-            w.WriteStartObject("args");
-            w.WriteNumber("pid", processId);
-            if (info is null) w.WriteNull("activity");
-            else
+            using (Utf8JsonWriter w = new(ms))
             {
-                w.WriteStartObject("activity");
-                w.WriteNumber("type", 0);   // "Playing"
-                w.WriteString("details", Clip(info.Game));
-                w.WriteString("state", Clip(string.IsNullOrWhiteSpace(info.Platform) ? info.Emulator : $"{info.Platform} on {info.Emulator}"));
-                w.WriteStartObject("timestamps");
-                w.WriteNumber("start", info.StartedAt.ToUnixTimeSeconds());
+                w.WriteStartObject();
+                w.WriteString("cmd", "SET_ACTIVITY");
+                w.WriteStartObject("args");
+                w.WriteNumber("pid", processId);
+                if (info is null) w.WriteNull("activity");
+                else
+                {
+                    w.WriteStartObject("activity");
+                    w.WriteNumber("type", 0);   // "Playing"
+                    w.WriteString("details", Clip(info.Game));
+                    w.WriteString("state", Clip(string.IsNullOrWhiteSpace(info.Platform) ? info.Emulator : $"{info.Platform} on {info.Emulator}"));
+                    w.WriteStartObject("timestamps");
+                    w.WriteNumber("start", info.StartedAt.ToUnixTimeSeconds());
+                    w.WriteEndObject();
+                    w.WriteEndObject();
+                }
                 w.WriteEndObject();
+                w.WriteString("nonce", nonce);
                 w.WriteEndObject();
             }
-            w.WriteEndObject();
-            w.WriteString("nonce", nonce);
-            w.WriteEndObject();
+            return Encoding.UTF8.GetString(ms.ToArray());
         }
-        return Encoding.UTF8.GetString(ms.ToArray());
     }
 
     /// <summary>Discord accepts two to 128 characters in each line.</summary>
@@ -117,24 +121,24 @@ public static class DiscordLocator
 {
     public static async Task<IDiscordConnection?> ConnectAsync(CancellationToken ct)
     {
-        for (var i = 0; i < 10; i++)
+        for (int i = 0; i < 10; i++)
         {
             ct.ThrowIfCancellationRequested();
             try
             {
                 if (OperatingSystem.IsWindows())
                 {
-                    var pipe = new NamedPipeClientStream(".", $"discord-ipc-{i}", PipeDirection.InOut, PipeOptions.Asynchronous);
+                    NamedPipeClientStream pipe = new(".", $"discord-ipc-{i}", PipeDirection.InOut, PipeOptions.Asynchronous);
                     try { await pipe.ConnectAsync(250, ct); }
                     catch { await pipe.DisposeAsync(); continue; }
                     return new StreamConnection(pipe);
                 }
 
-                foreach (var folder in SocketFolders())
+                foreach (string folder in SocketFolders())
                 {
-                    var path = Path.Combine(folder, $"discord-ipc-{i}");
+                    string path = Path.Combine(folder, $"discord-ipc-{i}");
                     if (!File.Exists(path)) continue;
-                    var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+                    Socket socket = new(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
                     try { await socket.ConnectAsync(new UnixDomainSocketEndPoint(path), ct); }
                     catch { socket.Dispose(); continue; }
                     return new StreamConnection(new NetworkStream(socket, ownsSocket: true));
@@ -147,10 +151,10 @@ public static class DiscordLocator
 
     private static IEnumerable<string> SocketFolders()
     {
-        var bases = new[] { "XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP" }
+        List<string> bases = new[] { "XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP" }
             .Select(Environment.GetEnvironmentVariable).Where(v => !string.IsNullOrEmpty(v)).Select(v => v!).ToList();
         if (bases.Count == 0 || !bases.Contains("/tmp")) bases.Add("/tmp");
-        foreach (var b in bases)
+        foreach (string b in bases)
         {
             yield return b;
             yield return Path.Combine(b, "app", "com.discordapp.Discord");   // Flatpak
@@ -270,38 +274,40 @@ public sealed class DiscordPresence : IDisposable
 
     private async Task<bool> TryWriteAsync(PresenceInfo? info)
     {
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
-        for (var attempt = 0; attempt < 2; attempt++)
+        using (CancellationTokenSource cts = new(TimeSpan.FromSeconds(4)))
         {
-            try
+            for (int attempt = 0; attempt < 2; attempt++)
             {
-                if (_connection is null || _connectedAs != ApplicationId)
+                try
                 {
-                    await DisconnectAsync();
-                    if (info is null) return false;
-                    if (!await OpenAsync(cts.Token)) return false;
+                    if (_connection is null || _connectedAs != ApplicationId)
+                    {
+                        await DisconnectAsync();
+                        if (info is null) return false;
+                        if (!await OpenAsync(cts.Token)) return false;
+                    }
+                    await _connection!.WriteAsync(DiscordFrames.Frame, DiscordFrames.ActivityJson(info, Environment.ProcessId, Guid.NewGuid().ToString("N")), cts.Token);
+                    await _connection.ReadAsync(cts.Token);   // Discord answers each request; read it so the pipe never fills up
+                    return true;
                 }
-                await _connection!.WriteAsync(DiscordFrames.Frame, DiscordFrames.ActivityJson(info, Environment.ProcessId, Guid.NewGuid().ToString("N")), cts.Token);
-                await _connection.ReadAsync(cts.Token);   // Discord answers each request; read it so the pipe never fills up
-                return true;
+                catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException or InvalidOperationException or JsonException)
+                {
+                    await DisconnectAsync();   // it went away (Discord restarted): open it again once
+                }
             }
-            catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException or InvalidOperationException or JsonException)
-            {
-                await DisconnectAsync();   // it went away (Discord restarted): open it again once
-            }
+            return false;
         }
-        return false;
     }
 
     private async Task<bool> OpenAsync(CancellationToken ct)
     {
-        var connection = await _connector(ct);
+        IDiscordConnection? connection = await _connector(ct);
         if (connection is null) return false;
         try
         {
             await connection.WriteAsync(DiscordFrames.Handshake, DiscordFrames.HandshakeJson(ApplicationId), ct);
             // The first answer is READY (or an error, if the application id is not one Discord knows).
-            var (opcode, json) = await connection.ReadAsync(ct);
+            (int opcode, string? json) = await connection.ReadAsync(ct);
             if (opcode == DiscordFrames.Close || json.Contains("\"evt\":\"ERROR\"", StringComparison.Ordinal))
             {
                 await connection.DisposeAsync();
@@ -320,7 +326,7 @@ public sealed class DiscordPresence : IDisposable
 
     private async Task DisconnectAsync()
     {
-        var connection = _connection;
+        IDiscordConnection? connection = _connection;
         _connection = null;
         _connectedAs = null;
         if (connection is null) return;
@@ -333,7 +339,7 @@ public sealed class DiscordPresence : IDisposable
         {
             if (_retry is not null) return;
             _retry = new CancellationTokenSource();
-            var token = _retry.Token;
+            CancellationToken token = _retry.Token;
             _ = Task.Run(async () =>
             {
                 try
@@ -366,9 +372,11 @@ public sealed class DiscordPresence : IDisposable
         {
             if (_connection is not null)
             {
-                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
-                _connection.WriteAsync(DiscordFrames.Frame, DiscordFrames.ActivityJson(null, Environment.ProcessId, Guid.NewGuid().ToString("N")), cts.Token).Wait(cts.Token);
-                _connection.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(1));
+                using (CancellationTokenSource cts = new(TimeSpan.FromSeconds(1)))
+                {
+                    _connection.WriteAsync(DiscordFrames.Frame, DiscordFrames.ActivityJson(null, Environment.ProcessId, Guid.NewGuid().ToString("N")), cts.Token).Wait(cts.Token);
+                    _connection.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(1));
+                }
             }
         }
         catch (Exception) { }

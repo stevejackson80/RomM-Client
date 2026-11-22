@@ -60,9 +60,9 @@ internal sealed class SdlAudioOutput : IAudioOutput
     {
         try
         {
-            if (!Sdl.TryInitAudio(out var problem)) { error = problem; return false; }
+            if (!Sdl.TryInitAudio(out string? problem)) { error = problem; return false; }
             _audioStarted = true;
-            var spec = new SdlAudioNative.AudioSpec { Format = SdlAudioNative.FormatF32, Channels = channels, Freq = sampleRate };
+            SdlAudioNative.AudioSpec spec = new() { Format = SdlAudioNative.FormatF32, Channels = channels, Freq = sampleRate };
             _stream = SdlAudioNative.SDL_OpenAudioDeviceStream(SdlAudioNative.DefaultPlaybackDevice, in spec, 0, 0);
             if (_stream == 0) { error = "No sound device is available."; return false; }
             SdlAudioNative.SDL_ResumeAudioStreamDevice(_stream);

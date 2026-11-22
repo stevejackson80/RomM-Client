@@ -45,7 +45,7 @@ public sealed class GameDlcTests : IDisposable
     [Fact]
     public void Only_files_in_the_dlc_category_are_downloadable_content()
     {
-        var rom = new RommRom { Files = [File_("Game.iso", "game"), File_("Pack.zip", "dlc"), File_("Track.mp3", "soundtrack"), File_("Old.bin", null), File_("X", "DLC", id: 5)] };
+        RommRom rom = new() { Files = [File_("Game.iso", "game"), File_("Pack.zip", "dlc"), File_("Track.mp3", "soundtrack"), File_("Old.bin", null), File_("X", "DLC", id: 5)] };
         Assert.Equal(["Pack.zip", "X"], RomFiles.DlcFiles(rom).Select(f => f.FileName));
     }
 
@@ -81,7 +81,7 @@ public sealed class GameDlcTests : IDisposable
     {
         Write(Path.Combine(_dlc, "All the packs", "Pack A", "PARAM.SFO"));
 
-        var staging = Path.Combine(_root, "zipsrc", "Pack B");
+        string staging = Path.Combine(_root, "zipsrc", "Pack B");
         Write(Path.Combine(staging, "PARAM.SFO"));
         Write(Path.Combine(staging, "PI.WAD"));
         ZipFile.CreateFromDirectory(Path.Combine(_root, "zipsrc"), Path.Combine(_dlc, "Pack B.zip"));
@@ -99,7 +99,7 @@ public sealed class GameDlcTests : IDisposable
     {
         Write(Path.Combine(_dlc, "Pack", "PARAM.SFO"), "one");
         await PpssppDlc.InstallAsync(_ctx, _dlc, default);
-        var first = File.GetLastWriteTimeUtc(SaveData("Pack"));
+        DateTime first = File.GetLastWriteTimeUtc(SaveData("Pack"));
 
         File.SetLastWriteTimeUtc(SaveData("Pack"), first.AddHours(-1));   // would show if it were copied again
         await PpssppDlc.InstallAsync(_ctx, _dlc, default);
@@ -123,33 +123,37 @@ public sealed class GameDlcTests : IDisposable
     [Fact]
     public async Task The_cache_downloads_each_content_file_into_its_pack_folder_once()
     {
-        using var server = new FakeRommServer();
-        using var client = new RommApiClient(server.Url, "u", "p", false);
-        var paths = new AppPaths(_root);
-        paths.EnsureCreated();
-        var cache = new CacheService(paths, () => client);
-        var rom = new RommRom
+        using (FakeRommServer server = new())
         {
-            Id = 172, PlatformId = 5, PlatformSlug = "psp", FsName = "Wipeout Pure",
-            Files =
-            [
-                File_("Game.iso", "game", "roms/psp/Wipeout Pure", 1),
-                new RommRomFile { Id = 31, FileName = "PARAM.SFO", Category = "dlc", FilePath = "roms/psp/Wipeout Pure/dlc/Pack 1", FileSizeBytes = 5 },
-                new RommRomFile { Id = 32, FileName = "PI.WAD", Category = "dlc", FilePath = "roms/psp/Wipeout Pure/dlc/Pack 1", FileSizeBytes = 5 },
-            ],
-        };
+            using (RommApiClient client = new(server.Url, "u", "p", false))
+            {
+                AppPaths paths = new(_root);
+                paths.EnsureCreated();
+                CacheService cache = new(paths, () => client);
+                RommRom rom = new()
+                {
+                    Id = 172, PlatformId = 5, PlatformSlug = "psp", FsName = "Wipeout Pure",
+                    Files =
+                    [
+                        File_("Game.iso", "game", "roms/psp/Wipeout Pure", 1),
+                        new RommRomFile { Id = 31, FileName = "PARAM.SFO", Category = "dlc", FilePath = "roms/psp/Wipeout Pure/dlc/Pack 1", FileSizeBytes = 5 },
+                        new RommRomFile { Id = 32, FileName = "PI.WAD", Category = "dlc", FilePath = "roms/psp/Wipeout Pure/dlc/Pack 1", FileSizeBytes = 5 },
+                    ],
+                };
 
-        var dir = await cache.EnsureDlcAsync(rom, null, default);
+                string? dir = await cache.EnsureDlcAsync(rom, null, default);
 
-        Assert.Equal(cache.DlcDirectory(rom), dir);
-        Assert.Equal("DLC31", File.ReadAllText(Path.Combine(dir!, "Pack 1", "PARAM.SFO")));
-        Assert.Equal("DLC32", File.ReadAllText(Path.Combine(dir!, "Pack 1", "PI.WAD")));
-        Assert.Equal(2, server.ContentRequests);
+                Assert.Equal(cache.DlcDirectory(rom), dir);
+                Assert.Equal("DLC31", File.ReadAllText(Path.Combine(dir!, "Pack 1", "PARAM.SFO")));
+                Assert.Equal("DLC32", File.ReadAllText(Path.Combine(dir!, "Pack 1", "PI.WAD")));
+                Assert.Equal(2, server.ContentRequests);
 
-        await cache.EnsureDlcAsync(rom, null, default);   // all there already: nothing is fetched
-        Assert.Equal(2, server.ContentRequests);
+                await cache.EnsureDlcAsync(rom, null, default);   // all there already: nothing is fetched
+                Assert.Equal(2, server.ContentRequests);
 
-        Assert.Null(await cache.EnsureDlcAsync(new RommRom { Id = 172, Files = [File_("Game.iso", "game")] }, null, default));   // a game with none
+                Assert.Null(await cache.EnsureDlcAsync(new RommRom { Id = 172, Files = [File_("Game.iso", "game")] }, null, default));   // a game with none
+            }
+        }
     }
 
     [Fact]

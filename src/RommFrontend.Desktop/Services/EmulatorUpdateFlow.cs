@@ -1,5 +1,6 @@
 using RommFrontend.Core;
 using RommFrontend.Core.Emulators;
+using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Services;
 
@@ -50,7 +51,7 @@ internal sealed class EmulatorUpdateFlow(AppServices services, MainWindow ui)
     {
         if (_busy) return;
         if (await GameRunningAsync()) return;
-        var targets = services.Emulators.InstalledTargets();
+        IReadOnlyList<(EmulatorDefinition Emulator, string? Core)> targets = services.Emulators.InstalledTargets();
         if (targets.Count == 0)
         {
             await ui.ChoiceAsync("No emulators to update", "None is installed yet. An emulator is downloaded the first time a game for it is played.", "OK");
@@ -60,7 +61,7 @@ internal sealed class EmulatorUpdateFlow(AppServices services, MainWindow ui)
         try
         {
             UpdateCheckResult? result;
-            using (var progress = ui.BeginProgress("Checking for emulator updates"))
+            using (ProgressDialog progress = ui.BeginProgress("Checking for emulator updates"))
             {
                 progress.Report(($"Looking at {targets.Count} installed", double.NaN));
                 result = await RunCheckAsync(() => services.Emulators.CheckAsync(targets, progress.Token));
@@ -87,8 +88,8 @@ internal sealed class EmulatorUpdateFlow(AppServices services, MainWindow ui)
         try
         {
             UpdateCheckResult? result;
-            var what = onlyThis && req.Core is { } core ? PlatformCatalog.CoreLabel(core) : req.Emulator.Name;
-            using (var progress = ui.BeginProgress($"Checking for an update to {what}"))
+            string what = onlyThis && req.Core is { } core ? PlatformCatalog.CoreLabel(core) : req.Emulator.Name;
+            using (ProgressDialog progress = ui.BeginProgress($"Checking for an update to {what}"))
             {
                 progress.Report(("Asking where it is published", double.NaN));
                 result = await RunCheckAsync(() => onlyThis
@@ -102,9 +103,9 @@ internal sealed class EmulatorUpdateFlow(AppServices services, MainWindow ui)
                 return;
             }
 
-            var names = string.Join(" and ", result.Updates.Select(u => u.Name));
-            var detail = string.Join("\n", result.Updates.Where(u => u.Detail.Length > 0).Select(u => $"{u.Name}: {u.Detail}"));
-            var go = await ui.ChoiceAsync("Update available",
+            string names = string.Join(" and ", result.Updates.Select(u => u.Name));
+            string detail = string.Join("\n", result.Updates.Where(u => u.Detail.Length > 0).Select(u => $"{u.Name}: {u.Detail}"));
+            int go = await ui.ChoiceAsync("Update available",
                 $"A newer {names} is available for {title}." + (detail.Length > 0 ? "\n" + detail : "") +
                 "\n\nIt is downloaded from its official source and installed over the one you have. Your settings and saves are kept.",
                 0, ["Download and install", "Not now"]);
@@ -117,34 +118,38 @@ internal sealed class EmulatorUpdateFlow(AppServices services, MainWindow ui)
     /// <summary>The same download and install as the first time: one progress screen, a line for each part.</summary>
     private async Task InstallAsync(IReadOnlyList<EmulatorUpdate> updates, string title)
     {
-        var emulator = updates[0].Emulator;
-        using var install = ui.BeginProgress($"Updating {emulator.Name}");
-        try
+        EmulatorDefinition emulator = updates[0].Emulator;
+        using (ProgressDialog install = ui.BeginProgress($"Updating {emulator.Name}"))
         {
-            foreach (var update in updates) await services.Emulators.UpdateAsync(update, install, install.Token);
-        }
-        catch (OperationCanceledException) { return; }
-        catch (Exception ex)
-        {
+            try
+            {
+                foreach (EmulatorUpdate update in updates) await services.Emulators.UpdateAsync(update, install, install.Token);
+            }
+            catch (OperationCanceledException) { return; }
+            catch (Exception ex)
+            {
+                install.Dispose();
+                await ui.ShowProblemAsync("Couldn't update the emulator", ex.Message, new ProblemInfo(title, emulator.Name));
+                return;
+            }
             install.Dispose();
-            await ui.ShowProblemAsync("Couldn't update the emulator", ex.Message, new ProblemInfo(title, emulator.Name));
-            return;
+            await ui.ChoiceAsync("Emulator updated", $"{emulator.Name} is up to date.", "OK");
         }
-        install.Dispose();
-        await ui.ChoiceAsync("Emulator updated", $"{emulator.Name} is up to date.", "OK");
     }
 
     /// <summary>Shows the list of what is newer; what is ticked is downloaded side by side, and each line says how it went.</summary>
     public async Task OfferAsync(IReadOnlyList<EmulatorUpdate> updates)
     {
-        using var dialog = ui.BeginEmulatorUpdates(updates);
-        if (!await dialog.ChoiceTask) return;
-        dialog.BeginRunning();
-        var outcomes = await services.Emulators.UpdateAllAsync(dialog.Selected, dialog.Report, dialog.Token);
-        foreach (var o in outcomes)
-            services.Activity.Add(o.Error is null ? $"Updated {o.Update.Name}" : $"Couldn't update {o.Update.Name}: {o.Error.Message}");
-        dialog.Finish(outcomes, dialog.Token.IsCancellationRequested);
-        await dialog.Closed;
+        using (EmulatorUpdatesDialog dialog = ui.BeginEmulatorUpdates(updates))
+        {
+            if (!await dialog.ChoiceTask) return;
+            dialog.BeginRunning();
+            IReadOnlyList<UpdateOutcome> outcomes = await services.Emulators.UpdateAllAsync(dialog.Selected, dialog.Report, dialog.Token);
+            foreach (UpdateOutcome o in outcomes)
+                services.Activity.Add(o.Error is null ? $"Updated {o.Update.Name}" : $"Couldn't update {o.Update.Name}: {o.Error.Message}");
+            dialog.Finish(outcomes, dialog.Token.IsCancellationRequested);
+            await dialog.Closed;
+        }
     }
 
     /// <summary>Runs a check; null (after saying why, unless the player stopped it) when it could not be made.</summary>

@@ -23,18 +23,18 @@ public static class ReportAttachments
         ActivityLog activity, EmulatorLogs emulatorLogs, AppSettings settings, GamepadInfo? pad,
         EmulatorDefinition? emulator = null, string? installDir = null, string? error = null)
     {
-        var sections = new List<ReportSection>();
+        List<ReportSection> sections = new();
         if (!string.IsNullOrWhiteSpace(error)) sections.Add(new("What the app showed", error, ErrorChars));
         sections.Add(new("Controller", ControllerSummary.Text(pad, settings), ControllerChars));
         if (emulator is not null)
         {
-            var output = emulatorLogs.LastOutput(emulator.Id);
+            string output = emulatorLogs.LastOutput(emulator.Id);
             if (output.Length > 0) sections.Add(new($"{emulator.Name}: what it printed when it last closed", output, OutputChars));
             if (installDir is not null)
-                foreach (var file in EmulatorLogs.Find(installDir, tailBytes: LogChars))
+                foreach (EmulatorLogs.LogFile file in EmulatorLogs.Find(installDir, tailBytes: LogChars))
                     sections.Add(new($"{emulator.Name}: log file {file.Name}", file.Text, LogChars));
         }
-        var recent = string.Join('\n', activity.Recent());
+        string recent = string.Join('\n', activity.Recent());
         if (recent.Length > 0) sections.Add(new("What the app has been doing recently", recent, ActivityChars));
         return sections;
     }

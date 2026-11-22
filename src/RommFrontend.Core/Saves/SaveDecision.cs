@@ -28,8 +28,8 @@ public static class SaveDecision
         // Never synced before and the two differ: neither is known to be the newer one.
         if (last is null) return SaveAction.Conflict;
 
-        var localChanged = !string.Equals(last.LocalHash, local.Hash, StringComparison.OrdinalIgnoreCase);
-        var serverChanged = !SyncStamp.Same(last.ServerStamp, server.Stamp);
+        bool localChanged = !string.Equals(last.LocalHash, local.Hash, StringComparison.OrdinalIgnoreCase);
+        bool serverChanged = !SyncStamp.Same(last.ServerStamp, server.Stamp);
         return (localChanged, serverChanged) switch
         {
             (false, false) => SaveAction.None,

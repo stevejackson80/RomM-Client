@@ -26,15 +26,17 @@ internal static class Program
 
     private static int CheckAudio()
     {
-        using var output = new SdlAudioOutput();
-        if (!output.Open(44100, 2, out var problem))
+        using (SdlAudioOutput output = new())
         {
-            Console.WriteLine("Sound is not available: " + problem);
-            return 1;
+            if (!output.Open(44100, 2, out string? problem))
+            {
+                Console.WriteLine("Sound is not available: " + problem);
+                return 1;
+            }
+            output.Write(new float[44100 / 5 * 2]);
+            Console.WriteLine("Sound device opened.");
+            return 0;
         }
-        output.Write(new float[44100 / 5 * 2]);
-        Console.WriteLine("Sound device opened.");
-        return 0;
     }
 
     private static int ListControllers()
@@ -45,11 +47,11 @@ internal static class Program
             return 1;
         }
         Sdl.Update();
-        var ids = Sdl.Gamepads();
+        List<uint> ids = Sdl.Gamepads();
         Console.WriteLine($"SDL3 loaded. {ids.Count} controller(s) connected.");
-        foreach (var id in ids)
+        foreach (uint id in ids)
         {
-            var pad = Sdl.Open(id);
+            nint pad = Sdl.Open(id);
             if (pad == 0) continue;
             Console.WriteLine($"  {Sdl.Name(pad)} ({(Sdl.IsPlayStation(Sdl.Type(pad)) ? "PlayStation" : "Xbox-style")} buttons)");
             Sdl.Close(pad);

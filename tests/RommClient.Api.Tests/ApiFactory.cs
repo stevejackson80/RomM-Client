@@ -27,7 +27,7 @@ public sealed class FakeGitHub : IGitHubIssues
     {
         if (Failure is { } failure) throw failure;
         Created.Add((title, body));
-        var number = 100 + Created.Count;
+        int number = 100 + Created.Count;
         return Task.FromResult((number, $"https://github.com/example/repo/issues/{number}"));
     }
 }
@@ -72,8 +72,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     public async Task<T> WithDb<T>(Func<ReportsDb, Task<T>> action)
     {
-        using var scope = Services.CreateScope();
-        return await action(scope.ServiceProvider.GetRequiredService<ReportsDb>());
+        using (IServiceScope scope = Services.CreateScope())
+        {
+            return await action(scope.ServiceProvider.GetRequiredService<ReportsDb>());
+        }
     }
 
     protected override void Dispose(bool disposing)

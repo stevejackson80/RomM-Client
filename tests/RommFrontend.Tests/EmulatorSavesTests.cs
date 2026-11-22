@@ -14,7 +14,7 @@ public sealed class EmulatorSavesTests : IDisposable
 
     private LaunchContext Context(string name, string rom, int romId = 5, string? install = null)
     {
-        var dir = install ?? Path.Combine(_root, name);
+        string dir = install ?? Path.Combine(_root, name);
         Directory.CreateDirectory(dir);
         return new LaunchContext
         {
@@ -40,10 +40,10 @@ public sealed class EmulatorSavesTests : IDisposable
     [Fact]
     public void DuckStation_gets_one_memory_card_per_game_named_after_the_game_file()
     {
-        var ctx = Context("duckstation", Path.Combine(Path.GetTempPath(), "Crash Bandicoot.chd"));
-        var items = EmulatorCatalog.ById("duckstation")!.SaveItems!(ctx);
+        LaunchContext ctx = Context("duckstation", Path.Combine(Path.GetTempPath(), "Crash Bandicoot.chd"));
+        IReadOnlyList<SaveItem> items = EmulatorCatalog.ById("duckstation")!.SaveItems!(ctx);
 
-        var card = items.Single(i => i.Kind == SaveKind.Save);
+        SaveItem card = items.Single(i => i.Kind == SaveKind.Save);
         Assert.Equal(Path.Combine(ctx.InstallDir, "memcards", "Crash Bandicoot_1.mcd"), card.LocalPath);
         Assert.Equal("duckstation", card.Emulator);
         Assert.Equal(SaveKind.State, items.Single(i => i.Kind == SaveKind.State).Kind);
@@ -52,10 +52,10 @@ public sealed class EmulatorSavesTests : IDisposable
     [Fact]
     public void DuckStation_is_configured_for_per_game_cards_and_resume_states()
     {
-        var ctx = Context("duckstation", "C:\\cache\\Crash.chd");
+        LaunchContext ctx = Context("duckstation", "C:\\cache\\Crash.chd");
         EmulatorCatalog.ById("duckstation")!.Configure!(ctx);
 
-        var ini = File.ReadAllText(Path.Combine(ctx.InstallDir, "settings.ini"));
+        string ini = File.ReadAllText(Path.Combine(ctx.InstallDir, "settings.ini"));
         Assert.Contains("Card1Type = PerGameFileTitle", ini);
         Assert.Contains("SaveStateOnExit = true", ini);
     }
@@ -63,8 +63,8 @@ public sealed class EmulatorSavesTests : IDisposable
     [Fact]
     public void DuckStation_resumes_from_the_synced_state_only_when_there_is_one()
     {
-        var ds = EmulatorCatalog.ById("duckstation")!;
-        var ctx = Context("duckstation", "C:\\cache\\Crash.chd");
+        EmulatorDefinition ds = EmulatorCatalog.ById("duckstation")!;
+        LaunchContext ctx = Context("duckstation", "C:\\cache\\Crash.chd");
         Assert.Equal("-batch -fullscreen -- \"C:\\cache\\Crash.chd\"", ds.BuildArguments(ctx));
 
         Write(EmulatorSaves.DuckStationResume(ctx), "state");
@@ -74,13 +74,13 @@ public sealed class EmulatorSavesTests : IDisposable
     [Fact]
     public void DuckStation_keeps_only_the_resume_state_written_during_this_session()
     {
-        var ds = EmulatorCatalog.ById("duckstation")!;
-        var ctx = Context("duckstation", "C:\\cache\\Crash.chd");
-        var states = Path.Combine(ctx.InstallDir, "savestates");
+        EmulatorDefinition ds = EmulatorCatalog.ById("duckstation")!;
+        LaunchContext ctx = Context("duckstation", "C:\\cache\\Crash.chd");
+        string states = Path.Combine(ctx.InstallDir, "savestates");
         Write(Path.Combine(states, "SCUS-94900_resume.sav"), "old game's");
         File.SetLastWriteTime(Path.Combine(states, "SCUS-94900_resume.sav"), DateTime.Now.AddDays(-3));
 
-        var started = DateTime.Now.AddMinutes(-20);
+        DateTime started = DateTime.Now.AddMinutes(-20);
         Write(Path.Combine(states, "SCUS-94426_resume.sav"), "this session");
 
         ds.CaptureSaves!(ctx, started);
@@ -91,7 +91,7 @@ public sealed class EmulatorSavesTests : IDisposable
     [Fact]
     public void Nothing_is_captured_when_no_state_was_written()
     {
-        var ctx = Context("duckstation", "C:\\cache\\Crash.chd");
+        LaunchContext ctx = Context("duckstation", "C:\\cache\\Crash.chd");
         EmulatorCatalog.ById("duckstation")!.CaptureSaves!(ctx, DateTime.Now);
         Assert.False(File.Exists(EmulatorSaves.DuckStationResume(ctx)));
     }
@@ -101,21 +101,21 @@ public sealed class EmulatorSavesTests : IDisposable
     [Fact]
     public async Task Pcsx2_gets_a_memory_card_of_its_own_per_game()
     {
-        var ctx = Context("pcsx2", "C:\\cache\\GTA.iso", romId: 42);
+        LaunchContext ctx = Context("pcsx2", "C:\\cache\\GTA.iso", romId: 42);
         await EmulatorCatalog.ById("pcsx2")!.Prepare!(ctx, default);
 
-        var ini = File.ReadAllText(Path.Combine(ctx.InstallDir, "inis", "PCSX2.ini"));
+        string ini = File.ReadAllText(Path.Combine(ctx.InstallDir, "inis", "PCSX2.ini"));
         Assert.Contains("Slot1_Filename = romm-42.ps2", ini);
         Assert.Contains("SaveStateOnShutdown = true", ini);
         Assert.Contains("ConfirmShutdown = false", ini);
-        var card = EmulatorCatalog.ById("pcsx2")!.SaveItems!(ctx).Single(i => i.Kind == SaveKind.Save);
+        SaveItem card = EmulatorCatalog.ById("pcsx2")!.SaveItems!(ctx).Single(i => i.Kind == SaveKind.Save);
         Assert.Equal(Path.Combine(ctx.InstallDir, "memcards", "romm-42.ps2"), card.LocalPath);
     }
 
     [Fact]
     public void Pcsx2_captures_its_resume_state()
     {
-        var ctx = Context("pcsx2", "C:\\cache\\GTA.iso");
+        LaunchContext ctx = Context("pcsx2", "C:\\cache\\GTA.iso");
         Write(Path.Combine(ctx.InstallDir, "sstates", "SLUS-20062 (A1B2C3D4).resume.p2s"), "ps2 state");
         Write(Path.Combine(ctx.InstallDir, "sstates", "SLUS-20062 (A1B2C3D4).01.p2s"), "a manual slot");
 
@@ -129,18 +129,18 @@ public sealed class EmulatorSavesTests : IDisposable
     [Fact]
     public void Ppsspp_save_folders_written_this_session_are_collected_for_this_game_only()
     {
-        var ctx = Context("ppsspp", "C:\\cache\\Crisis Core.iso");
-        var saveData = Path.Combine(ctx.InstallDir, "memstick", "PSP", "SAVEDATA");
+        LaunchContext ctx = Context("ppsspp", "C:\\cache\\Crisis Core.iso");
+        string saveData = Path.Combine(ctx.InstallDir, "memstick", "PSP", "SAVEDATA");
         Write(Path.Combine(saveData, "ULUS10336_OTHERGAME", "DATA.BIN"), "someone else's save");
-        foreach (var f in Directory.GetFiles(saveData, "*", SearchOption.AllDirectories)) File.SetLastWriteTime(f, DateTime.Now.AddDays(-9));
-        var started = DateTime.Now.AddMinutes(-30);
+        foreach (string f in Directory.GetFiles(saveData, "*", SearchOption.AllDirectories)) File.SetLastWriteTime(f, DateTime.Now.AddDays(-9));
+        DateTime started = DateTime.Now.AddMinutes(-30);
         Write(Path.Combine(saveData, "ULUS10336_CRISIS", "DATA.BIN"), "crisis core save");
         Write(Path.Combine(saveData, "ULUS10336_CRISIS", "PARAM.SFO"), "params");
 
-        var ppsspp = EmulatorCatalog.ById("ppsspp")!;
+        EmulatorDefinition ppsspp = EmulatorCatalog.ById("ppsspp")!;
         ppsspp.CaptureSaves!(ctx, started);
 
-        var item = ppsspp.SaveItems!(ctx).Single();
+        SaveItem item = ppsspp.SaveItems!(ctx).Single();
         Assert.True(item.IsFolder);
         Assert.Equal(["ULUS10336_CRISIS"], Directory.GetDirectories(item.LocalPath).Select(Path.GetFileName));
         Assert.Equal("crisis core save", File.ReadAllText(Path.Combine(item.LocalPath, "ULUS10336_CRISIS", "DATA.BIN")));
@@ -149,10 +149,10 @@ public sealed class EmulatorSavesTests : IDisposable
     [Fact]
     public void Ppsspp_saves_from_the_server_are_put_back_where_the_emulator_looks()
     {
-        var ctx = Context("ppsspp", "C:\\cache\\Crisis Core.iso");
-        var store = EmulatorCatalog.ById("ppsspp")!.SaveItems!(ctx).Single().LocalPath;
+        LaunchContext ctx = Context("ppsspp", "C:\\cache\\Crisis Core.iso");
+        string store = EmulatorCatalog.ById("ppsspp")!.SaveItems!(ctx).Single().LocalPath;
         Write(Path.Combine(store, "ULUS10336_CRISIS", "DATA.BIN"), "from the server");
-        var target = Path.Combine(ctx.InstallDir, "memstick", "PSP", "SAVEDATA", "ULUS10336_CRISIS");
+        string target = Path.Combine(ctx.InstallDir, "memstick", "PSP", "SAVEDATA", "ULUS10336_CRISIS");
         Write(Path.Combine(target, "DATA.BIN"), "stale");
         Write(Path.Combine(target, "OLD.BIN"), "leftover");
 
@@ -167,7 +167,7 @@ public sealed class EmulatorSavesTests : IDisposable
     [Fact]
     public void MelonDs_battery_save_sits_beside_the_game_file()
     {
-        var ctx = Context("melonds", "C:\\cache\\nds\\12\\Pokemon Black.nds");
+        LaunchContext ctx = Context("melonds", "C:\\cache\\nds\\12\\Pokemon Black.nds");
         Assert.Equal("C:\\cache\\nds\\12\\Pokemon Black.sav", EmulatorCatalog.ById("melonds")!.SaveItems!(ctx).Single().LocalPath);
     }
 
@@ -176,8 +176,8 @@ public sealed class EmulatorSavesTests : IDisposable
     [Fact]
     public void Each_xbox_game_gets_its_own_disk_so_its_saves_are_a_single_file()
     {
-        var a = Context("xemu", "C:\\g\\Halo.iso", romId: 1);
-        var b = Context("xemu", "C:\\g\\Fable.iso", romId: 2, install: a.InstallDir);
+        LaunchContext a = Context("xemu", "C:\\g\\Halo.iso", romId: 1);
+        LaunchContext b = Context("xemu", "C:\\g\\Fable.iso", romId: 2, install: a.InstallDir);
         Assert.NotEqual(EmulatorSaves.XemuDisk(a), EmulatorSaves.XemuDisk(b));
         Assert.Equal(EmulatorSaves.XemuDisk(a), EmulatorCatalog.ById("xemu")!.SaveItems!(a).Single().LocalPath);
     }
@@ -196,13 +196,13 @@ public sealed class EmulatorSavesTests : IDisposable
     [Fact]
     public void Xenia_saves_are_collected_by_game_without_the_profile_id_and_without_dlc()
     {
-        var ctx = Context("xenia", "C:\\g\\PGR3.iso");
-        var content = Path.Combine(ctx.InstallDir, "content");
+        LaunchContext ctx = Context("xenia", "C:\\g\\PGR3.iso");
+        string content = Path.Combine(ctx.InstallDir, "content");
         XeniaProfileAndSave(content, "E030000054C71E9C", "4D5307D1", "career progress");
 
         EmulatorCatalog.ById("xenia")!.CaptureSaves!(ctx, DateTime.Now.AddMinutes(-10));
 
-        var store = EmulatorCatalog.ById("xenia")!.SaveItems!(ctx).Single().LocalPath;
+        string store = EmulatorCatalog.ById("xenia")!.SaveItems!(ctx).Single().LocalPath;
         Assert.Equal("career progress", File.ReadAllText(Path.Combine(store, "4D5307D1", "00000001", "profile.sav", "profile.save")));
         Assert.True(File.Exists(Path.Combine(store, "4D5307D1", "Headers", "00000001", "profile.sav.header")));
         Assert.False(Directory.Exists(Path.Combine(store, "4D5307D1", "000B0000")));     // DLC stays out of the sync
@@ -213,15 +213,15 @@ public sealed class EmulatorSavesTests : IDisposable
     [Fact]
     public void Xenia_saves_from_another_computer_land_under_this_computers_profile()
     {
-        var other = Context("xenia", "C:\\g\\PGR3.iso");
+        LaunchContext other = Context("xenia", "C:\\g\\PGR3.iso");
         XeniaProfileAndSave(Path.Combine(other.InstallDir, "content"), "E030000054C71E9C", "4D5307D1", "career progress");
-        var xenia = EmulatorCatalog.ById("xenia")!;
+        EmulatorDefinition xenia = EmulatorCatalog.ById("xenia")!;
         xenia.CaptureSaves!(other, DateTime.Now.AddMinutes(-10));
-        var store = xenia.SaveItems!(other).Single().LocalPath;
+        string store = xenia.SaveItems!(other).Single().LocalPath;
 
         // A second computer: its own install and its own (different) offline profile, but the same synced store.
-        var second = Context("xenia2", "C:\\g\\PGR3.iso");
-        var content = Path.Combine(second.InstallDir, "content");
+        LaunchContext second = Context("xenia2", "C:\\g\\PGR3.iso");
+        string content = Path.Combine(second.InstallDir, "content");
         Write(XeniaProfile.AccountPath(content, "E0300000AAAA0001"), "account");
 
         xenia.RestoreSaves!(second);
@@ -233,10 +233,10 @@ public sealed class EmulatorSavesTests : IDisposable
     [Fact]
     public void Xenia_only_collects_a_game_that_was_actually_played()
     {
-        var ctx = Context("xenia", "C:\\g\\PGR3.iso");
-        var content = Path.Combine(ctx.InstallDir, "content");
+        LaunchContext ctx = Context("xenia", "C:\\g\\PGR3.iso");
+        string content = Path.Combine(ctx.InstallDir, "content");
         XeniaProfileAndSave(content, "E030000054C71E9C", "4D5307D1", "old");
-        foreach (var f in Directory.GetFiles(content, "*", SearchOption.AllDirectories)) File.SetLastWriteTime(f, DateTime.Now.AddDays(-5));
+        foreach (string f in Directory.GetFiles(content, "*", SearchOption.AllDirectories)) File.SetLastWriteTime(f, DateTime.Now.AddDays(-5));
 
         EmulatorCatalog.ById("xenia")!.CaptureSaves!(ctx, DateTime.Now.AddMinutes(-10));
 
@@ -246,11 +246,11 @@ public sealed class EmulatorSavesTests : IDisposable
     [Fact]
     public void Start_fresh_clears_the_games_saves_from_the_emulators_own_folders()
     {
-        var ctx = Context("ppsspp", "C:\\cache\\Crisis Core.iso");
-        var item = EmulatorCatalog.ById("ppsspp")!.SaveItems!(ctx).Single();
+        LaunchContext ctx = Context("ppsspp", "C:\\cache\\Crisis Core.iso");
+        SaveItem item = EmulatorCatalog.ById("ppsspp")!.SaveItems!(ctx).Single();
         Write(Path.Combine(item.LocalPath, "ULUS10336_CRISIS", "DATA.BIN"), "synced");
-        var mine = Path.Combine(ctx.InstallDir, "memstick", "PSP", "SAVEDATA", "ULUS10336_CRISIS");
-        var other = Path.Combine(ctx.InstallDir, "memstick", "PSP", "SAVEDATA", "ULES00000_OTHER");
+        string mine = Path.Combine(ctx.InstallDir, "memstick", "PSP", "SAVEDATA", "ULUS10336_CRISIS");
+        string other = Path.Combine(ctx.InstallDir, "memstick", "PSP", "SAVEDATA", "ULES00000_OTHER");
         Write(Path.Combine(mine, "DATA.BIN"), "local");
         Write(Path.Combine(other, "DATA.BIN"), "another game");
 
@@ -263,8 +263,8 @@ public sealed class EmulatorSavesTests : IDisposable
     [Fact]
     public void Start_fresh_clears_xenia_saves_for_the_game_but_not_the_profile()
     {
-        var ctx = Context("xenia", "C:\\g\\PGR3.iso");
-        var content = Path.Combine(ctx.InstallDir, "content");
+        LaunchContext ctx = Context("xenia", "C:\\g\\PGR3.iso");
+        string content = Path.Combine(ctx.InstallDir, "content");
         XeniaProfileAndSave(content, "E030000054C71E9C", "4D5307D1", "career");
         EmulatorCatalog.ById("xenia")!.CaptureSaves!(ctx, DateTime.Now.AddMinutes(-10));
 

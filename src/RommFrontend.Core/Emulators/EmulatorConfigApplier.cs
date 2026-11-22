@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Core.Emulators;
@@ -15,13 +16,13 @@ public static class EmulatorConfigApplier
     {
         if (emulator.ConfigFile is null) return false;
 
-        var writes = new List<ConfigWrite>();
-        var recordChanged = false;
-        foreach (var r in EmulatorOptionPolicy.Resolve(settings, emulator, ctx.Host, ctx.PlatformSlug, ctx.RomId))
+        List<ConfigWrite> writes = new();
+        bool recordChanged = false;
+        foreach (ResolvedOption r in EmulatorOptionPolicy.Resolve(settings, emulator, ctx.Host, ctx.PlatformSlug, ctx.RomId))
         {
             if (!r.Option.IsConfigOption) continue;
-            var key = $"{emulator.Id}|{r.Option.Id}";
-            var recorded = settings.AppliedConfigOptions.TryGetValue(key, out var v) ? v : null;
+            string key = $"{emulator.Id}|{r.Option.Id}";
+            string? recorded = settings.AppliedConfigOptions.TryGetValue(key, out string? v) ? v : null;
 
             if (r.Effective is { } chosen)
             {
@@ -43,20 +44,20 @@ public static class EmulatorConfigApplier
     /// <summary>Sets elements in an XML settings file, creating any that are missing and leaving everything else (including its layout) as it was.</summary>
     private static void WriteXml(string path, IReadOnlyList<ConfigWrite> writes)
     {
-        var doc = File.Exists(path)
+        XDocument doc = File.Exists(path)
             ? System.Xml.Linq.XDocument.Load(path, System.Xml.Linq.LoadOptions.PreserveWhitespace)
             : new System.Xml.Linq.XDocument(new System.Xml.Linq.XDeclaration("1.0", "UTF-8", null), new System.Xml.Linq.XElement("content"));
-        var root = doc.Root ?? throw new InvalidDataException($"{path} has no root element.");
-        foreach (var w in writes)
+        XElement root = doc.Root ?? throw new InvalidDataException($"{path} has no root element.");
+        foreach (ConfigWrite w in writes)
         {
-            var parent = root;
-            foreach (var part in w.Section.Split('/', StringSplitOptions.RemoveEmptyEntries))
+            XElement parent = root;
+            foreach (string part in w.Section.Split('/', StringSplitOptions.RemoveEmptyEntries))
             {
-                var child = parent.Element(part);
+                XElement? child = parent.Element(part);
                 if (child is null) { child = new System.Xml.Linq.XElement(part); parent.Add(child); }
                 parent = child;
             }
-            var element = parent.Element(w.Key);
+            XElement? element = parent.Element(w.Key);
             if (element is null) { element = new System.Xml.Linq.XElement(w.Key); parent.Add(element); }
             element.Value = w.Value;
         }
@@ -70,15 +71,15 @@ public static class EmulatorConfigApplier
         {
             case ConfigFormat.Flat:
             {
-                var cfg = new FlatCfg(path);
-                foreach (var w in writes) cfg.Set(w.Key, w.Value);
+                    FlatCfg cfg = new(path);
+                foreach (ConfigWrite w in writes) cfg.Set(w.Key, w.Value);
                 cfg.Save();
                 break;
             }
             case ConfigFormat.Yaml:
             {
-                var yaml = new YamlSettings(path);
-                foreach (var w in writes) yaml.Set(w.Section, w.Key, w.Value);
+                    YamlSettings yaml = new(path);
+                foreach (ConfigWrite w in writes) yaml.Set(w.Section, w.Key, w.Value);
                 yaml.Save();
                 break;
             }
@@ -87,8 +88,8 @@ public static class EmulatorConfigApplier
                 break;
             default:
             {
-                var ini = new IniFile(path);
-                foreach (var w in writes)
+                    IniFile ini = new(path);
+                foreach (ConfigWrite w in writes)
                 {
                     // A Qt settings file stores whether each value is the default next to the value; a written one is not.
                     if (format == ConfigFormat.QtIni) ini.Set(w.Section, w.Key + "\\default", "false");

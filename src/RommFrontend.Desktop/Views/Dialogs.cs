@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using RommFrontend.Core.Input;
+using RommFrontend.Core.Updates;
 using RommFrontend.Desktop.Input;
 using RommFrontend.Desktop.Ui;
 
@@ -32,7 +33,7 @@ internal static class DialogUi
     {
         b.Background = background;
         b.Foreground = foreground;
-        foreach (var state in new[] { "PointerOver", "Pressed" })
+        foreach (string? state in new[] { "PointerOver", "Pressed" })
         {
             b.Resources["ButtonBackground" + state] = background;
             b.Resources["ButtonForeground" + state] = foreground;
@@ -42,7 +43,7 @@ internal static class DialogUi
 
     public static Button PlainButton(string text, Action click)
     {
-        var b = new Button
+        Button b = new()
         {
             Content = text, FontSize = 22, Padding = new Thickness(28, 10), Background = Palette.PanelHi, Foreground = Palette.Fg,
             Focusable = false, Margin = new Thickness(12, 0, 0, 0),
@@ -64,19 +65,19 @@ public sealed class ChoiceDialog : ContentControl, IInputHandler
     public ChoiceDialog(string title, string message, string[] options, InputSource device, int defaultIndex = 0)
     {
         _index = Math.Clamp(defaultIndex, 0, options.Length - 1);
-        var stack = new StackPanel();
+        StackPanel stack = new();
         stack.Children.Add(DialogUi.Text(title, 34));
         stack.Children.Add(DialogUi.Text(message, 20, muted: true));
-        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
+        StackPanel row = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
         _buttons = options.Select((o, i) =>
         {
-            var b = DialogUi.PlainButton(o, () => _tcs.TrySetResult(i));
+            Button b = DialogUi.PlainButton(o, () => _tcs.TrySetResult(i));
             b.PointerMoved += (_, _) => { if (_index != i) { _index = i; Highlight(); } };   // see MenuPanel: real movement only
             row.Children.Add(b);
             return b;
         }).ToArray();
         stack.Children.Add(row);
-        var legend = new HintBar { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
+        HintBar legend = new() { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
         legend.Render(options.Length == 1
             ? [new("Continue", Glyph.Confirm)]
             : [new("Choose", Glyph.Move), new("Select", Glyph.Confirm), new("Close", Glyph.Back)], device);
@@ -87,7 +88,7 @@ public sealed class ChoiceDialog : ContentControl, IInputHandler
 
     private void Highlight()
     {
-        for (var i = 0; i < _buttons.Length; i++)
+        for (int i = 0; i < _buttons.Length; i++)
             DialogUi.Paint(_buttons[i], i == _index ? Palette.Accent : Palette.PanelHi, i == _index ? Brushes.Black : Palette.Fg);
     }
 
@@ -119,13 +120,13 @@ public sealed class ProgressDialog : ContentControl, IInputHandler, IProgress<(s
         _onClose = onClose;
         _stage = DialogUi.Text("Starting…", 20, muted: true);
         _bar = new ProgressBar { Height = 14, Minimum = 0, Maximum = 1, IsIndeterminate = true, Margin = new Thickness(0, 0, 0, 16), Foreground = Palette.Accent };
-        var stack = new StackPanel { Width = 720 };
+        StackPanel stack = new() { Width = 720 };
         stack.Children.Add(DialogUi.Text(title, 30));
         stack.Children.Add(_stage);
         stack.Children.Add(_bar);
-        var cancel = DialogUi.PlainButton("Cancel", () => _cts.Cancel());
+        Button cancel = DialogUi.PlainButton("Cancel", () => _cts.Cancel());
         cancel.Margin = new Thickness(0);
-        var legend = new HintBar { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        HintBar legend = new() { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         legend.Render([new("Cancel", Glyph.Back)], device);
         stack.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0), Children = { cancel, legend } });
         Content = DialogUi.Card(stack);
@@ -176,7 +177,7 @@ public sealed class NotesChoiceDialog : ContentControl, IInputHandler
 
     public NotesChoiceDialog(string title, string header, IReadOnlyList<RommFrontend.Core.Updates.NoteBlock> notes, string[] options, InputSource device, double maxNotesHeight)
     {
-        var stack = new StackPanel { Width = 780 };
+        StackPanel stack = new() { Width = 780 };
         stack.Children.Add(DialogUi.Text(title, 34));
         stack.Children.Add(DialogUi.Text(header, 20, muted: true));
 
@@ -195,16 +196,16 @@ public sealed class NotesChoiceDialog : ContentControl, IInputHandler
             });
         }
 
-        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
+        StackPanel row = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
         _buttons = options.Select((o, i) =>
         {
-            var b = DialogUi.PlainButton(o, () => _tcs.TrySetResult(i));
+            Button b = DialogUi.PlainButton(o, () => _tcs.TrySetResult(i));
             b.PointerMoved += (_, _) => { if (_index != i) { _index = i; Highlight(); } };   // real movement only (see MenuPanel)
             row.Children.Add(b);
             return b;
         }).ToArray();
         stack.Children.Add(row);
-        var legend = new HintBar { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
+        HintBar legend = new() { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
         legend.Render([new("Scroll / choose", Glyph.Move), new("Select", Glyph.Confirm), new("Close", Glyph.Back)], device);
         stack.Children.Add(legend);
         Content = new Border
@@ -220,14 +221,14 @@ public sealed class NotesChoiceDialog : ContentControl, IInputHandler
     /// </summary>
     private static Control BuildNotes(IReadOnlyList<RommFrontend.Core.Updates.NoteBlock> notes)
     {
-        var panel = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
-        for (var i = 0; i < notes.Count; i++)
+        StackPanel panel = new() { Margin = new Thickness(0, 0, 8, 0) };
+        for (int i = 0; i < notes.Count; i++)
         {
-            var block = notes[i];
-            var previous = i > 0 ? notes[i - 1].Kind : (RommFrontend.Core.Updates.NoteKind?)null;
-            var isListItem = block.Kind is RommFrontend.Core.Updates.NoteKind.Bullet or RommFrontend.Core.Updates.NoteKind.SubBullet;
-            var previousIsListItem = previous is RommFrontend.Core.Updates.NoteKind.Bullet or RommFrontend.Core.Updates.NoteKind.SubBullet;
-            var top = i == 0 ? 0
+            NoteBlock block = notes[i];
+            NoteKind? previous = i > 0 ? notes[i - 1].Kind : (RommFrontend.Core.Updates.NoteKind?)null;
+            bool isListItem = block.Kind is RommFrontend.Core.Updates.NoteKind.Bullet or RommFrontend.Core.Updates.NoteKind.SubBullet;
+            bool previousIsListItem = previous is RommFrontend.Core.Updates.NoteKind.Bullet or RommFrontend.Core.Updates.NoteKind.SubBullet;
+            int top = i == 0 ? 0
                 : block.Kind == RommFrontend.Core.Updates.NoteKind.Heading ? 22
                 : block.Kind == RommFrontend.Core.Updates.NoteKind.Subheading ? 16
                 : isListItem ? (previousIsListItem ? 4 : 10)                       // space above the first bullet of a list
@@ -254,11 +255,11 @@ public sealed class NotesChoiceDialog : ContentControl, IInputHandler
 
     private static Control Bullet(string text, double indent)
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(indent, 0, 0, 0) };
-        var dot = Note("\u2022", 18, FontWeight.Normal, Palette.Muted);
+        Grid grid = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Margin = new Thickness(indent, 0, 0, 0) };
+        TextBlock dot = Note("\u2022", 18, FontWeight.Normal, Palette.Muted);
         dot.Margin = new Thickness(0, 0, 10, 0);
         grid.Children.Add(dot);
-        var body = Note(text, 18, FontWeight.Normal, Palette.Fg);
+        TextBlock body = Note(text, 18, FontWeight.Normal, Palette.Fg);
         Grid.SetColumn(body, 1);
         grid.Children.Add(body);
         return grid;
@@ -266,7 +267,7 @@ public sealed class NotesChoiceDialog : ContentControl, IInputHandler
 
     private void Highlight()
     {
-        for (var i = 0; i < _buttons.Length; i++)
+        for (int i = 0; i < _buttons.Length; i++)
         {
             DialogUi.Paint(_buttons[i], i == _index ? Palette.Accent : Palette.PanelHi, i == _index ? Brushes.Black : Palette.Fg);
         }
@@ -274,7 +275,7 @@ public sealed class NotesChoiceDialog : ContentControl, IInputHandler
 
     private void ScrollBy(double pixels)
     {
-        var max = Math.Max(0, _scroll.Extent.Height - _scroll.Viewport.Height);
+        double max = Math.Max(0, _scroll.Extent.Height - _scroll.Viewport.Height);
         _scroll.Offset = new Vector(0, Math.Clamp(_scroll.Offset.Y + pixels, 0, max));
     }
 
@@ -327,19 +328,19 @@ public sealed class MenuPanel : ContentControl, IInputHandler
     {
         _items = items;
 
-        var list = new StackPanel();
-        for (var i = 0; i < items.Count; i++)
+        StackPanel list = new();
+        for (int i = 0; i < items.Count; i++)
         {
             // A little air before the destructive item so it reads as a separate group.
-            var row = BuildRow(items[i], i, gap: items[i].Danger && i > 0);
+            Border row = BuildRow(items[i], i, gap: items[i].Danger && i > 0);
             _rows.Add(row);
             list.Children.Add(row);
         }
 
-        var hints = new HintBar { Margin = new Thickness(0, 14, 0, 0) };
+        HintBar hints = new() { Margin = new Thickness(0, 14, 0, 0) };
         hints.Render([new("Choose", Glyph.Move), new("Select", Glyph.Confirm), new("Close", Glyph.Back)], device);
 
-        var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
+        Grid layout = new() { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
         layout.Children.Add(new TextBlock { Text = title, FontSize = 40, FontWeight = FontWeight.SemiBold, Foreground = Palette.Fg });
         // On a short window the rows no longer fit above the hints at the bottom: the list scrolls (with the highlight kept in view)
         // instead of running underneath them.
@@ -352,7 +353,7 @@ public sealed class MenuPanel : ContentControl, IInputHandler
         Grid.SetRow(_scroll, 1);
         layout.Children.Add(_scroll);
 
-        var bottom = new StackPanel();
+        StackPanel bottom = new();
         if (footer != null) bottom.Children.Add(new TextBlock { Text = footer, FontSize = 15, Foreground = Palette.Muted, TextWrapping = TextWrapping.Wrap, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left });
         bottom.Children.Add(hints);
         Grid.SetRow(bottom, 2);
@@ -370,19 +371,19 @@ public sealed class MenuPanel : ContentControl, IInputHandler
 
     private Border BuildRow(MenuEntry entry, int index, bool gap)
     {
-        var color = entry.Danger ? Palette.Hex("#F85149") : Palette.Fg;
-        var label = new TextBlock { Text = entry.Label, FontSize = 24, Foreground = color, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        IBrush color = entry.Danger ? Palette.Hex("#F85149") : Palette.Fg;
+        TextBlock label = new() { Text = entry.Label, FontSize = 24, Foreground = color, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         _labels.Add(label);
         _details.Add(null);
 
-        var line = new DockPanel();
+        DockPanel line = new();
         Avalonia.Controls.Control icon = entry.Leading ?? Icons.Make(entry.Icon, 24, color);
         icon.Margin = new Thickness(0, 0, 16, 0);
         DockPanel.SetDock(icon, Dock.Left);
         line.Children.Add(icon);
         if (!string.IsNullOrEmpty(entry.Detail))
         {
-            var detail = new TextBlock
+            TextBlock detail = new()
             {
                 Text = entry.Detail, FontSize = 15, Foreground = Palette.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24, 0, 0, 0),
                 TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Right, MaxWidth = 460,
@@ -393,7 +394,7 @@ public sealed class MenuPanel : ContentControl, IInputHandler
         }
         line.Children.Add(label);
 
-        var row = new Border
+        Border row = new Border
         {
             CornerRadius = new CornerRadius(10), Padding = new Thickness(18, 14), Margin = new Thickness(0, gap ? 22 : 3, 0, 3),
             Background = Brushes.Transparent, Child = line,
@@ -407,9 +408,9 @@ public sealed class MenuPanel : ContentControl, IInputHandler
 
     private void Highlight()
     {
-        for (var i = 0; i < _rows.Count; i++)
+        for (int i = 0; i < _rows.Count; i++)
         {
-            var on = i == _index;
+            bool on = i == _index;
             _rows[i].Background = on ? Palette.Accent : Brushes.Transparent;
             // Dark text on the accent bar; the danger item keeps its colour so it still reads as destructive.
             _labels[i].Foreground = on ? Brushes.Black : _items[i].Danger ? Palette.Hex("#F85149") : Palette.Fg;

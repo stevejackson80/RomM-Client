@@ -16,7 +16,7 @@ public sealed class RomFilesTests
     [Fact]
     public void Folder_game_with_a_soundtrack_downloads_only_the_game_file_itself()
     {
-        var plan = RomFiles.PlanDownload(RoadRash());
+        DownloadPlan plan = RomFiles.PlanDownload(RoadRash());
         Assert.Equal([168], plan.FileIds);
         Assert.False(plan.IsArchive);                 // the .SMD, not a zip containing the mp3
         Assert.Equal("Road Rash.SMD", plan.LocalName); // keeps its extension so emulators recognise it
@@ -26,12 +26,12 @@ public sealed class RomFilesTests
     [Fact]
     public void Multi_file_game_with_extras_requests_just_its_game_files_as_an_archive()
     {
-        var rom = new RommRom
+        RommRom rom = new()
         {
             Id = 1, FsName = "Game", HasMultipleFiles = true,
             Files = [F(1, "g.cue", "game"), F(2, "g.bin", "game"), F(3, "manual.pdf", "manual"), F(4, "ost.flac", "soundtrack")],
         };
-        var plan = RomFiles.PlanDownload(rom);
+        DownloadPlan plan = RomFiles.PlanDownload(rom);
         Assert.Equal([1, 2], plan.FileIds);
         Assert.True(plan.IsArchive);
         Assert.Equal("_download.zip", plan.LocalName);
@@ -40,8 +40,8 @@ public sealed class RomFilesTests
     [Fact]
     public void Plain_single_file_uses_the_default_download()
     {
-        var rom = new RommRom { Id = 5, FsName = "Zelda.sfc", HasSimpleSingleFile = true, Files = [F(9, "Zelda.sfc", "game")] };
-        var plan = RomFiles.PlanDownload(rom);
+        RommRom rom = new() { Id = 5, FsName = "Zelda.sfc", HasSimpleSingleFile = true, Files = [F(9, "Zelda.sfc", "game")] };
+        DownloadPlan plan = RomFiles.PlanDownload(rom);
         Assert.Null(plan.FileIds);
         Assert.False(plan.IsArchive);
         Assert.Equal("Zelda.sfc", plan.LocalName);
@@ -50,7 +50,7 @@ public sealed class RomFilesTests
     [Fact]
     public void Unknown_file_list_falls_back_to_the_default_download()
     {
-        var plan = RomFiles.PlanDownload(new RommRom { Id = 7, FsName = "Mystery.bin" });
+        DownloadPlan plan = RomFiles.PlanDownload(new RommRom { Id = 7, FsName = "Mystery.bin" });
         Assert.Null(plan.FileIds);
         Assert.Equal("Mystery.bin", plan.ContentName);
     }
@@ -58,7 +58,7 @@ public sealed class RomFilesTests
     [Fact]
     public void Uncategorised_files_count_as_game_files()
     {
-        var rom = new RommRom { Id = 2, FsName = "Old", Files = [F(1, "a.bin", null), F(2, "b.bin", "")] };
+        RommRom rom = new() { Id = 2, FsName = "Old", Files = [F(1, "a.bin", null), F(2, "b.bin", "")] };
         Assert.Equal(2, RomFiles.GameFiles(rom).Count);
         Assert.Null(RomFiles.PlanDownload(rom).FileIds); // no extras: whole package
     }
@@ -66,7 +66,7 @@ public sealed class RomFilesTests
     [Fact]
     public void Soundtrack_tracks_come_back_in_name_order_and_only_soundtrack_files()
     {
-        var rom = new RommRom { Files = [F(1, "02 Menu.mp3", "soundtrack"), F(2, "01 Intro.mp3", "soundtrack"), F(3, "game.smd", "game")] };
+        RommRom rom = new() { Files = [F(1, "02 Menu.mp3", "soundtrack"), F(2, "01 Intro.mp3", "soundtrack"), F(3, "game.smd", "game")] };
         Assert.Equal(["01 Intro.mp3", "02 Menu.mp3"], RomFiles.Soundtrack(rom).Select(f => f.FileName));
     }
 
@@ -97,7 +97,7 @@ public sealed class FolderGameFallbackTests : IDisposable
     [Fact]
     public void Folder_game_with_unreadable_file_list_is_treated_as_the_zip_the_server_sends()
     {
-        var plan = RomFiles.PlanDownload(new RommRom { Id = 1, FsName = "Road Rash", HasNestedSingleFile = true });
+        DownloadPlan plan = RomFiles.PlanDownload(new RommRom { Id = 1, FsName = "Road Rash", HasNestedSingleFile = true });
         Assert.True(plan.IsArchive);
         Assert.Null(plan.FileIds);
     }
@@ -105,13 +105,13 @@ public sealed class FolderGameFallbackTests : IDisposable
     [Fact]
     public void Launch_guess_never_picks_the_soundtrack_over_a_smaller_cartridge_rom()
     {
-        var content = Path.Combine(_dir, "content");
+        string content = Path.Combine(_dir, "content");
         Directory.CreateDirectory(Path.Combine(content, "soundtrack"));
         File.WriteAllBytes(Path.Combine(content, "Road Rash.SMD"), new byte[512]);
         File.WriteAllBytes(Path.Combine(content, "soundtrack", "Road Rash.mp3"), new byte[50_000]); // much bigger
         File.WriteAllBytes(Path.Combine(content, "manual.pdf"), new byte[9_000]);
 
-        var launch = RommFrontend.Core.Storage.CacheService.ResolveLaunchFile(new RommRom { FsName = "Road Rash" }, _dir);
+        string launch = RommFrontend.Core.Storage.CacheService.ResolveLaunchFile(new RommRom { FsName = "Road Rash" }, _dir);
 
         Assert.EndsWith("Road Rash.SMD", launch);
     }
@@ -119,12 +119,12 @@ public sealed class FolderGameFallbackTests : IDisposable
     [Fact]
     public void A_playlist_of_one_disc_launches_that_disc_and_a_playlist_of_several_stays_a_playlist()
     {
-        var content = Path.Combine(_dir, "content");
+        string content = Path.Combine(_dir, "content");
         Directory.CreateDirectory(content);
         File.WriteAllText(Path.Combine(content, "Lords of Thunder.cue"), "FILE \"Lords of Thunder (Track 01).bin\" BINARY");
         File.WriteAllBytes(Path.Combine(content, "Lords of Thunder (Track 01).bin"), new byte[16]);
         File.WriteAllText(Path.Combine(content, "Lords of Thunder.m3u"), "Lords of Thunder.cue");   // the playlist RomM adds to the zip of a multi-file game (a .cue and its .bin files on the server), with no end of line
-        var rom = new RommRom { FsName = "Lords of Thunder" };
+        RommRom rom = new() { FsName = "Lords of Thunder" };
 
         Assert.EndsWith("Lords of Thunder.cue", RommFrontend.Core.Storage.CacheService.ResolveLaunchFile(rom, _dir));   // not the playlist, which Beetle PCE cannot open
 
@@ -143,9 +143,9 @@ public sealed class FolderGameFallbackTests : IDisposable
     [Fact]
     public void A_playlist_that_lists_the_files_of_one_disc_launches_the_cue_and_one_that_lists_several_discs_stays_a_playlist()
     {
-        var content = Path.Combine(_dir, "content");
+        string content = Path.Combine(_dir, "content");
         Directory.CreateDirectory(content);
-        var rom = new RommRom { FsName = "The Need for Speed" };
+        RommRom rom = new() { FsName = "The Need for Speed" };
         // The 3DO game from the issue: RomM's playlist names the .cue and the .iso it points to, which are one disc.
         File.WriteAllText(Path.Combine(content, "The Need for Speed.cue"), "CATALOG 0000000000000\nFILE \"The Need for Speed.iso\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\n");
         File.WriteAllBytes(Path.Combine(content, "The Need for Speed.iso"), new byte[16]);
@@ -171,7 +171,7 @@ public sealed class FolderGameFallbackTests : IDisposable
     {
         Directory.CreateDirectory(_dir);
         File.WriteAllText(Path.Combine(_dir, ".launch"), "Road Rash.SMD");
-        var launch = RommFrontend.Core.Storage.CacheService.ResolveLaunchFile(new RommRom { FsName = "Road Rash" }, _dir);
+        string launch = RommFrontend.Core.Storage.CacheService.ResolveLaunchFile(new RommRom { FsName = "Road Rash" }, _dir);
         Assert.Equal(Path.Combine(_dir, "Road Rash.SMD"), launch);
     }
 }
@@ -183,7 +183,7 @@ public sealed class GameSizeTests
     [Fact]
     public void Folder_game_reports_the_size_of_the_game_not_the_soundtrack_beside_it()
     {
-        var rom = new RommRom { FsSizeBytes = 12_214_673, Files = [F(1, "Road Rash.SMD", "game", 524_288), F(2, "Road Rash.mp3", "soundtrack", 11_690_385)] };
+        RommRom rom = new() { FsSizeBytes = 12_214_673, Files = [F(1, "Road Rash.SMD", "game", 524_288), F(2, "Road Rash.mp3", "soundtrack", 11_690_385)] };
         Assert.Equal(524_288, RomFiles.GameSizeBytes(rom));
     }
 
@@ -197,7 +197,7 @@ public sealed class GameSizeTests
     [Fact]
     public void Multi_file_game_sums_all_its_game_files()
     {
-        var rom = new RommRom { FsSizeBytes = 99, Files = [F(1, "a.cue", "game", 1), F(2, "a.bin", "game", 700), F(3, "m.pdf", "manual", 50)] };
+        RommRom rom = new() { FsSizeBytes = 99, Files = [F(1, "a.cue", "game", 1), F(2, "a.bin", "game", 700), F(3, "m.pdf", "manual", 50)] };
         Assert.Equal(701, RomFiles.GameSizeBytes(rom));
     }
 }

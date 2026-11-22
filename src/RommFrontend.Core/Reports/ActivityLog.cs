@@ -15,9 +15,9 @@ public sealed class ActivityLog(TimeProvider? clock = null, int capacity = 200)
     public void Add(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
-        var line = text.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries)[0].Trim();
+        string line = text.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries)[0].Trim();
         if (line.Length > 300) line = line[..300] + "…";
-        var stamped = $"{_clock.GetUtcNow():HH:mm:ss} {line}";
+        string stamped = $"{_clock.GetUtcNow():HH:mm:ss} {line}";
         lock (_lock)
         {
             _lines.Enqueue(stamped);

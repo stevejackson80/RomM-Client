@@ -13,10 +13,10 @@ public sealed class DuckStationControlsTests : IDisposable
 
     private static IEnumerable<string> Lines(string text, string section, string key)
     {
-        var inSection = false;
-        foreach (var raw in text.Split('\n'))
+        bool inSection = false;
+        foreach (string raw in text.Split('\n'))
         {
-            var line = raw.Trim();
+            string line = raw.Trim();
             if (line.StartsWith('[')) inSection = line.Equals($"[{section}]", StringComparison.OrdinalIgnoreCase);
             else if (inSection && line.StartsWith(key + " =", StringComparison.Ordinal)) yield return line[(key.Length + 2)..].Trim();
         }
@@ -24,9 +24,9 @@ public sealed class DuckStationControlsTests : IDisposable
 
     private string Apply(string? existing = null)
     {
-        var file = Path.Combine(_root, "settings.ini");
+        string file = Path.Combine(_root, "settings.ini");
         if (existing is not null) File.WriteAllText(file, existing);
-        var ini = new IniFile(file);
+        IniFile ini = new(file);
         DuckStationControls.Apply(ini);
         ini.Save();
         return File.ReadAllText(file);
@@ -35,7 +35,7 @@ public sealed class DuckStationControlsTests : IDisposable
     [Fact]
     public void A_fresh_install_gets_an_analog_pad_bound_to_the_first_two_gamepads()
     {
-        var text = Apply();
+        string text = Apply();
 
         Assert.Equal(["AnalogController"], Lines(text, "Pad1", "Type"));
         Assert.Equal(["SDL-0/A", "SDL-1/A", "Keyboard/X"], Lines(text, "Pad1", "Cross"));
@@ -48,7 +48,7 @@ public sealed class DuckStationControlsTests : IDisposable
     [Fact]
     public void Sticks_triggers_and_rumble_are_mapped_with_SDLs_own_names()
     {
-        var text = Apply();
+        string text = Apply();
 
         Assert.Equal("SDL-0/-LeftX", Lines(text, "Pad1", "LLeft").First());
         Assert.Equal("SDL-0/+LeftX", Lines(text, "Pad1", "LRight").First());
@@ -65,7 +65,7 @@ public sealed class DuckStationControlsTests : IDisposable
     public void The_same_names_serve_xbox_and_playstation_pads()
     {
         // DuckStation shows Cross/Circle for a DualShock but parses the Xbox-style names for every pad, so only these are written.
-        var text = Apply();
+        string text = Apply();
         Assert.DoesNotContain("SDL-0/Cross", text);
         Assert.DoesNotContain("SDL-0/Options", text);
     }
@@ -73,8 +73,8 @@ public sealed class DuckStationControlsTests : IDisposable
     [Fact]
     public void Launching_again_does_not_add_the_bindings_a_second_time()
     {
-        var first = Apply();
-        var second = Apply(first);
+        string first = Apply();
+        string second = Apply(first);
         Assert.Equal(first, second);
         Assert.Equal(3, Lines(second, "Pad1", "Cross").Count());
     }
@@ -82,7 +82,7 @@ public sealed class DuckStationControlsTests : IDisposable
     [Fact]
     public void Controls_the_player_set_up_in_duckstation_are_left_alone()
     {
-        var text = Apply("[Pad1]\nType = DigitalController\nCross = SDL-0/B\n");
+        string text = Apply("[Pad1]\nType = DigitalController\nCross = SDL-0/B\n");
 
         Assert.Equal(["SDL-0/B"], Lines(text, "Pad1", "Cross"));
         Assert.Equal(["DigitalController"], Lines(text, "Pad1", "Type"));
@@ -92,7 +92,7 @@ public sealed class DuckStationControlsTests : IDisposable
     [Fact]
     public void Other_settings_in_the_file_survive()
     {
-        var text = Apply("[Main]\nStartFullscreen = true\n\n[GPU]\nResolutionScale = 3\n");
+        string text = Apply("[Main]\nStartFullscreen = true\n\n[GPU]\nResolutionScale = 3\n");
         Assert.Contains("StartFullscreen = true", text);
         Assert.Contains("ResolutionScale = 3", text);
         Assert.Contains("[Pad1]", text);
@@ -101,9 +101,9 @@ public sealed class DuckStationControlsTests : IDisposable
     [Fact]
     public void Launching_duckstation_writes_the_controls_into_its_settings()
     {
-        var install = Path.Combine(_root, "install");
+        string install = Path.Combine(_root, "install");
         Directory.CreateDirectory(install);
-        var ctx = new LaunchContext
+        LaunchContext ctx = new()
         {
             RomPath = "C:\\g\\Crash.chd", InstallDir = install, ExePath = Path.Combine(install, "duckstation.exe"), PlatformSlug = "psx",
             BiosFiles = [], Paths = new AppPaths(Path.Combine(_root, "data")), RomId = 3,
@@ -111,7 +111,7 @@ public sealed class DuckStationControlsTests : IDisposable
 
         EmulatorCatalog.ById("duckstation")!.Configure!(ctx);
 
-        var text = File.ReadAllText(Path.Combine(install, "settings.ini"));
+        string text = File.ReadAllText(Path.Combine(install, "settings.ini"));
         Assert.Equal(["SDL-0/A", "SDL-1/A", "Keyboard/X"], Lines(text, "Pad1", "Cross"));
         Assert.Contains("Card1Type = PerGameFileTitle", text);   // the rest of the setup is still there
         Assert.Contains("ConfirmPowerOff = false", text);          // closing the game does not ask for confirmation

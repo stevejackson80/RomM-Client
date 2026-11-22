@@ -16,7 +16,7 @@ public sealed class UpdateFlowTests
 
     private static MainWindow Open()
     {
-        var window = new MainWindow(Fixture.Services, new SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
+        MainWindow window = new(Fixture.Services, new SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(0);
         Settle();
@@ -25,7 +25,7 @@ public sealed class UpdateFlowTests
 
     private static void Settle()
     {
-        for (var i = 0; i < 4; i++)
+        for (int i = 0; i < 4; i++)
         {
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -37,7 +37,7 @@ public sealed class UpdateFlowTests
 
     private static void Press(MainWindow w, params InputAction[] actions)
     {
-        foreach (var a in actions) { w.OnAction(a); Settle(); }
+        foreach (InputAction a in actions) { w.OnAction(a); Settle(); }
     }
 
     private static Core.Storage.AppSettings Settings => Fixture.Services.Settings;
@@ -47,10 +47,10 @@ public sealed class UpdateFlowTests
     [Fact]
     public void The_menu_has_a_check_for_updates_entry_showing_the_version() => Headless.Run(() =>
     {
-        var w = Open();
+        MainWindow w = Open();
         w.ShowTab(MainWindow.AboutTab);
         Settle();
-        var texts = Texts(w);
+        List<string> texts = Texts(w);
         Assert.Contains("Check for updates", texts);
         Assert.Contains("Version " + UpdateService.CurrentVersion, texts);
         Assert.Contains("Quit", texts);
@@ -60,14 +60,14 @@ public sealed class UpdateFlowTests
     public void A_new_version_is_shown_with_its_details_and_the_three_choices() => Headless.Run(() =>
     {
         Reset();
-        var w = Open();
-        var flow = new UpdateFlow(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(Newer));
+        MainWindow w = Open();
+        UpdateFlow flow = new(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(Newer));
         _ = flow.CheckAsync(askedByUser: false);
         Settle();
 
-        var texts = Texts(w);
+        List<string> texts = Texts(w);
         Assert.Contains("Update available", texts);
-        var message = string.Join("\n", texts);
+        string message = string.Join("\n", texts);
         Assert.Contains("Version 9.9.9 is available", message);
         Assert.Contains($"you have {UpdateService.CurrentVersion}", message);
         Assert.Contains("A shiny thing", message);
@@ -82,8 +82,8 @@ public sealed class UpdateFlowTests
     public void Ignoring_a_version_means_the_start_up_check_stays_quiet_about_it() => Headless.Run(() =>
     {
         Reset();
-        var w = Open();
-        var flow = new UpdateFlow(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(Newer));
+        MainWindow w = Open();
+        UpdateFlow flow = new(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(Newer));
         _ = flow.CheckAsync(askedByUser: false);
         Settle();
         Press(w, InputAction.Right, InputAction.Right, InputAction.Accept);   // "Ignore this version"
@@ -104,9 +104,9 @@ public sealed class UpdateFlowTests
     public void Remind_me_later_waits_at_least_six_hours() => Headless.Run(() =>
     {
         Reset();
-        var w = Open();
-        var flow = new UpdateFlow(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(Newer));
-        var before = DateTimeOffset.Now;
+        MainWindow w = Open();
+        UpdateFlow flow = new(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(Newer));
+        DateTimeOffset before = DateTimeOffset.Now;
         _ = flow.CheckAsync(askedByUser: false);
         Settle();
         Press(w, InputAction.Right, InputAction.Accept);                      // "Remind me later"
@@ -123,9 +123,9 @@ public sealed class UpdateFlowTests
     public void Download_and_install_starts_the_install() => Headless.Run(() =>
     {
         Reset();
-        var w = Open();
+        MainWindow w = Open();
         UpdateInfo? installed = null;
-        var flow = new UpdateFlow(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(Newer), u => { installed = u; return Task.CompletedTask; });
+        UpdateFlow flow = new(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(Newer), u => { installed = u; return Task.CompletedTask; });
         _ = flow.CheckAsync(askedByUser: false);
         Settle();
         Press(w, InputAction.Accept);
@@ -137,8 +137,8 @@ public sealed class UpdateFlowTests
     public void Asking_when_there_is_nothing_new_says_so_but_the_start_up_check_does_not() => Headless.Run(() =>
     {
         Reset();
-        var w = Open();
-        var flow = new UpdateFlow(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(null));
+        MainWindow w = Open();
+        UpdateFlow flow = new(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(null));
         _ = flow.CheckAsync(askedByUser: false);
         Settle();
         Assert.DoesNotContain("You're up to date", Texts(w));
@@ -152,8 +152,8 @@ public sealed class UpdateFlowTests
     public void A_failed_check_is_reported_only_when_the_player_asked() => Headless.Run(() =>
     {
         Reset();
-        var w = Open();
-        var flow = new UpdateFlow(Fixture.Services, w, _ => throw new HttpRequestException("offline"));
+        MainWindow w = Open();
+        UpdateFlow flow = new(Fixture.Services, w, _ => throw new HttpRequestException("offline"));
         _ = flow.CheckAsync(askedByUser: false);
         Settle();
         Assert.DoesNotContain("Couldn't check for updates", Texts(w));
@@ -167,16 +167,16 @@ public sealed class UpdateFlowTests
     public void A_rate_limited_check_says_so_and_when_to_try_again_only_when_the_player_asked() => Headless.Run(() =>
     {
         Reset();
-        var w = Open();
-        var at = DateTimeOffset.UtcNow.AddMinutes(7);
-        var flow = new UpdateFlow(Fixture.Services, w, _ => throw new UpdateRateLimitedException(at));
+        MainWindow w = Open();
+        DateTimeOffset at = DateTimeOffset.UtcNow.AddMinutes(7);
+        UpdateFlow flow = new(Fixture.Services, w, _ => throw new UpdateRateLimitedException(at));
         _ = flow.CheckAsync(askedByUser: false);
         Settle();
         Assert.DoesNotContain("Couldn't check for updates", Texts(w));
 
         _ = flow.CheckAsync(askedByUser: true);
         Settle();
-        var texts = Texts(w);
+        List<string> texts = Texts(w);
         Assert.Contains("Couldn't check for updates", texts);
         Assert.Contains(texts, t => t.Contains("GitHub is limiting how often update checks can be made from your network") && t.Contains($"after {at.ToLocalTime():HH:mm}"));
         Assert.DoesNotContain(texts, t => t.Contains("could not be reached"));   // it is not a connection problem
@@ -185,7 +185,7 @@ public sealed class UpdateFlowTests
     [Fact]
     public void The_rate_limit_message_without_a_reset_time_still_makes_sense()
     {
-        var text = UpdateFlow.RateLimitMessage(null);
+        string text = UpdateFlow.RateLimitMessage(null);
         Assert.Contains("GitHub is limiting", text);
         Assert.Contains("try again in a little while", text);
     }
@@ -202,7 +202,7 @@ public sealed class UpdateFlowTests
 
     private static NotesChoiceDialog OpenNotes(MainWindow w, out Task<int> result)
     {
-        var task = w.ShowNotesChoiceAsync("Update available", "Version 9.9.9 is available.", LongNotes(), ["Download and install", "Remind me later", "Ignore this version"]);
+        Task<int> task = w.ShowNotesChoiceAsync("Update available", "Version 9.9.9 is available.", LongNotes(), ["Download and install", "Remind me later", "Ignore this version"]);
         Settle();
         result = task;
         return w.GetVisualDescendants().OfType<NotesChoiceDialog>().Single();
@@ -211,9 +211,9 @@ public sealed class UpdateFlowTests
     [Fact]
     public void Long_notes_sit_in_a_scrollable_area_and_every_line_of_them_can_be_reached() => Headless.Run(() =>
     {
-        var w = Open();
-        var dialog = OpenNotes(w, out var result);
-        var scroller = dialog.Scroller;
+        MainWindow w = Open();
+        NotesChoiceDialog dialog = OpenNotes(w, out Task<int>? result);
+        ScrollViewer scroller = dialog.Scroller;
 
         Assert.True(scroller.Extent.Height > scroller.Viewport.Height, "the notes are longer than the area, so it scrolls");
         Assert.True(scroller.Viewport.Height <= w.Bounds.Height, "and the dialog fits on screen");
@@ -221,19 +221,19 @@ public sealed class UpdateFlowTests
         Assert.Contains("Point number 1, which", string.Join("\n", Texts(w)));
 
         w.OnAction(InputAction.Down); Settle();
-        var one = scroller.Offset.Y;
+        double one = scroller.Offset.Y;
         Assert.True(one > 0);                                                   // Down scrolls the notes
         w.OnAction(InputAction.PageRight); Settle();
         Assert.True(scroller.Offset.Y > one + scroller.Viewport.Height * 0.5);  // a page at a time
         w.OnAction(InputAction.Up); Settle();
         Assert.True(scroller.Offset.Y < one + scroller.Viewport.Height);
 
-        for (var i = 0; i < 100; i++) w.OnAction(InputAction.PageRight);
+        for (int i = 0; i < 100; i++) w.OnAction(InputAction.PageRight);
         Settle();
         Assert.Equal(scroller.Extent.Height - scroller.Viewport.Height, scroller.Offset.Y, 1);   // all the way to the end, and no further
         Assert.False(result.IsCompleted);                                       // scrolling never answers the question
 
-        for (var i = 0; i < 100; i++) w.OnAction(InputAction.PageLeft);
+        for (int i = 0; i < 100; i++) w.OnAction(InputAction.PageLeft);
         Settle();
         Assert.Equal(0, scroller.Offset.Y);
         w.OnAction(InputAction.Back); Settle();
@@ -242,16 +242,16 @@ public sealed class UpdateFlowTests
     [Fact]
     public void Left_and_right_choose_a_button_accept_answers_and_back_closes() => Headless.Run(() =>
     {
-        var w = Open();
-        OpenNotes(w, out var first);
+        MainWindow w = Open();
+        OpenNotes(w, out Task<int>? first);
         w.OnAction(InputAction.Accept); Settle();
         Assert.Equal(0, first.Result);                                          // starts on "Download and install"
 
-        OpenNotes(w, out var second);
+        OpenNotes(w, out Task<int>? second);
         w.OnAction(InputAction.Right); w.OnAction(InputAction.Right); w.OnAction(InputAction.Accept); Settle();
         Assert.Equal(2, second.Result);                                         // "Ignore this version"
 
-        OpenNotes(w, out var third);
+        OpenNotes(w, out Task<int>? third);
         w.OnAction(InputAction.Right); w.OnAction(InputAction.Left); w.OnAction(InputAction.Down); w.OnAction(InputAction.Back); Settle();
         Assert.Equal(-1, third.Result);
         Assert.False(w.HasDialogOpen);
@@ -260,19 +260,19 @@ public sealed class UpdateFlowTests
     [Fact]
     public void A_list_has_space_above_and_below_it_and_headings_have_air_above_them() => Headless.Run(() =>
     {
-        var w = Open();
-        var dialog = OpenNotes(w, out _);
-        var panel = (StackPanel)dialog.Scroller.Content!;
-        var children = panel.Children.ToList();
+        MainWindow w = Open();
+        NotesChoiceDialog dialog = OpenNotes(w, out _);
+        StackPanel panel = (StackPanel)dialog.Scroller.Content!;
+        List<Control> children = panel.Children.ToList();
         double Top(Control c) => c.Margin.Top;
 
         Assert.Equal(0, Top(children[0]));                                      // nothing above the first line
         Assert.True(Top(children[1]) >= 16);                                    // the subheading
-        var paragraph = Top(children[2]);
-        var firstBullet = Top(children[3]);
-        var nextBullet = Top(children[4]);
-        var afterList = Top(children[^2]);
-        var finalHeading = Top(children[^1]);
+        double paragraph = Top(children[2]);
+        double firstBullet = Top(children[3]);
+        double nextBullet = Top(children[4]);
+        double afterList = Top(children[^2]);
+        double finalHeading = Top(children[^1]);
         Assert.True(firstBullet > nextBullet, "more space above the first bullet than between bullets");
         Assert.True(firstBullet > paragraph, "a list is set off from the line before it");
         Assert.True(afterList > nextBullet, "and from the line after it");
@@ -284,13 +284,13 @@ public sealed class UpdateFlowTests
     public void The_update_question_shows_every_block_of_the_notes_not_a_summary() => Headless.Run(() =>
     {
         Reset();
-        var w = Open();
-        var notes = string.Join("\n", Enumerable.Range(1, 30).Select(i => "- Item " + i)) + "\n\n### Last heading";
-        var info = Newer with { Notes = notes };
-        var flow = new UpdateFlow(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(info));
+        MainWindow w = Open();
+        string notes = string.Join("\n", Enumerable.Range(1, 30).Select(i => "- Item " + i)) + "\n\n### Last heading";
+        UpdateInfo info = Newer with { Notes = notes };
+        UpdateFlow flow = new(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(info));
         _ = flow.CheckAsync(askedByUser: false);
         Settle();
-        var all = string.Join("\n", Texts(w));
+        string all = string.Join("\n", Texts(w));
         Assert.Contains("Item 30", all);                                       // beyond the old 12-line cut-off
         Assert.Contains("Last heading", all);
         Assert.DoesNotContain("\u2026", all);                                 // no "…" where text was dropped

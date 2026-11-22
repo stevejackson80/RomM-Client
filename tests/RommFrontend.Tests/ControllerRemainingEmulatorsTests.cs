@@ -34,7 +34,7 @@ public sealed class ControllerRemainingEmulatorsTests : IDisposable
     [Fact]
     public void SDL_mapping_gets_an_output_taken_from_another_input_of_the_same_pad()
     {
-        var line = SdlMappingRemap.Build(EightBitDoMapping, new Dictionary<string, string> { ["a"] = "b", ["b"] = "a" })!;
+        string line = SdlMappingRemap.Build(EightBitDoMapping, new Dictionary<string, string> { ["a"] = "b", ["b"] = "a" })!;
         Assert.StartsWith(Guid8 + ",*,", line);
         Assert.Contains(",a:b1,", line);          // A now comes from what B was
         Assert.Contains(",b:b0,", line);
@@ -47,7 +47,7 @@ public sealed class ControllerRemainingEmulatorsTests : IDisposable
     [Fact]
     public void A_stick_is_moved_whole_through_the_SDL_mapping()
     {
-        var line = SdlMappingRemap.Build(EightBitDoMapping, new Dictionary<string, string> { ["leftx"] = "rightx", ["lefty"] = "righty" })!;
+        string line = SdlMappingRemap.Build(EightBitDoMapping, new Dictionary<string, string> { ["leftx"] = "rightx", ["lefty"] = "righty" })!;
         Assert.Contains(",leftx:a3,", line);
         Assert.Contains(",lefty:a4,", line);
     }
@@ -57,18 +57,18 @@ public sealed class ControllerRemainingEmulatorsTests : IDisposable
     [Fact]
     public void Xenia_keeps_its_input_choice_until_a_control_is_changed_and_then_uses_SDL_with_the_pads_mapping_rewritten()
     {
-        var plain = With("xbox360", new AppSettings(), Pad);
+        LaunchContext plain = With("xbox360", new AppSettings(), Pad);
         Assert.Null(XeniaControls.Environment(plain));
         Assert.Equal("xinput", XeniaControls.HidFor(Pad, EmulatorHost.Windows));
 
-        var settings = new AppSettings();
+        AppSettings settings = new();
         Choose(settings, "xbox360", "xa", PadControl.East);   // Xbox A on the right button, B on the bottom one
         Choose(settings, "xbox360", "xb", PadControl.South);
-        var ctx = With("xbox360", settings, Pad);
-        var env = XeniaControls.Environment(ctx)!["SDL_GAMECONTROLLERCONFIG"];
+        LaunchContext ctx = With("xbox360", settings, Pad);
+        string env = XeniaControls.Environment(ctx)!["SDL_GAMECONTROLLERCONFIG"];
         Assert.Contains(",a:b1,", env);
         Assert.Contains(",b:b0,", env);
-        var toml = new IniFile(Path.Combine(_root, "xenia.toml"));
+        IniFile toml = new(Path.Combine(_root, "xenia.toml"));
         XeniaControls.Apply(ctx, toml);
         Assert.Equal("\"sdl\"", toml.Get("HID", "hid"));
     }
@@ -79,8 +79,8 @@ public sealed class ControllerRemainingEmulatorsTests : IDisposable
     [Fact]
     public void The_original_Xbox_controller_offers_no_axis_to_move_and_four_switches_to_invert_them()
     {
-        var xbox = PlatformControllers.For("xbox");
-        foreach (var id in new[] { "lt", "rt", "ls_up", "ls_left", "rs_up", "rs_right" }) Assert.Null(xbox.Find(id));
+        PlatformController xbox = PlatformControllers.For("xbox");
+        foreach (string? id in new[] { "lt", "rt", "ls_up", "ls_left", "rs_up", "rs_right" }) Assert.Null(xbox.Find(id));
         Assert.Equal(["invert_left_x", "invert_left_y", "invert_right_x", "invert_right_y"], xbox.Toggles.Select(t => t.Id));
         Assert.NotNull(PlatformControllers.For("xbox360").Find("lt"));   // the 360's (Xenia) still has them
         Assert.Empty(PlatformControllers.For("xbox360").Toggles);
@@ -89,7 +89,7 @@ public sealed class ControllerRemainingEmulatorsTests : IDisposable
     [Fact]
     public void A_switch_is_kept_per_pad_and_platform_counts_as_a_change_and_is_cleared_with_the_rest()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         Assert.Equal(0, ControllerMap.Changed(settings, Pad, "xbox"));
         settings.SetControllerToggle(Pad.Key, Pad.Name, "xbox", "invert_right_x", true);
         Assert.True(ControllerMap.ToggleOn(settings, Pad, "xbox", "invert_right_x"));

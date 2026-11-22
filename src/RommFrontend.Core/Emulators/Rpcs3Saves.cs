@@ -31,11 +31,11 @@ public static class Rpcs3Saves
     /// <summary>Puts this game's synced save folders where RPCS3 looks for them.</summary>
     public static void Restore(LaunchContext ctx)
     {
-        var store = Store(ctx);
+        string store = Store(ctx);
         if (!Directory.Exists(store)) return;
-        foreach (var dir in Directory.GetDirectories(store))
+        foreach (string dir in Directory.GetDirectories(store))
         {
-            var target = Path.Combine(SaveData(ctx), Path.GetFileName(dir));
+            string target = Path.Combine(SaveData(ctx), Path.GetFileName(dir));
             if (Directory.Exists(target)) Directory.Delete(target, true);
             EmulatorSaves.CopyDirectory(dir, target);
         }
@@ -45,9 +45,9 @@ public static class Rpcs3Saves
     public static void Capture(LaunchContext ctx, DateTime started)
     {
         if (TitleId(ctx) is not { } id) return;
-        foreach (var dir in GameFolders(SaveData(ctx), id).Where(d => ChangedSince(d, started)))
+        foreach (string? dir in GameFolders(SaveData(ctx), id).Where(d => ChangedSince(d, started)))
         {
-            var target = Path.Combine(Store(ctx), Path.GetFileName(dir));
+            string target = Path.Combine(Store(ctx), Path.GetFileName(dir));
             if (Directory.Exists(target)) Directory.Delete(target, true);
             EmulatorSaves.CopyDirectory(dir, target);
         }
@@ -57,7 +57,7 @@ public static class Rpcs3Saves
     public static void Clear(LaunchContext ctx)
     {
         if (TitleId(ctx) is not { } id) return;
-        foreach (var dir in GameFolders(SaveData(ctx), id).ToList()) Directory.Delete(dir, true);
+        foreach (string? dir in GameFolders(SaveData(ctx), id).ToList()) Directory.Delete(dir, true);
     }
 
     private static bool ChangedSince(string dir, DateTime since) =>

@@ -36,16 +36,16 @@ public static class RetroArchControls
     public static IReadOnlyList<(string Stem, string Kind, string Value)> Binds(string platformSlug = "", IReadOnlyDictionary<string, PadControl>? controls = null)
     {
         // The player's choices, by RetroArch's key stem (a platform's controller slot says which RetroPad control it is).
-        var chosen = new Dictionary<string, PadControl>();
+        Dictionary<string, PadControl> chosen = new();
         if (controls is not null)
-            foreach (var slot in PlatformControllers.For(platformSlug).Slots)
-                if (controls.TryGetValue(slot.Id, out var control) && PlatformControllers.RetroArchStem(PlatformControllers.RetroPadKey(slot.Id)) is { } stem)
+            foreach (ControllerSlot slot in PlatformControllers.For(platformSlug).Slots)
+                if (controls.TryGetValue(slot.Id, out PadControl control) && PlatformControllers.RetroArchStem(PlatformControllers.RetroPadKey(slot.Id)) is { } stem)
                     chosen[stem] = control;
 
-        var list = new List<(string, string, string)>();
-        foreach (var (stem, standard) in Layout)
+        List<(string, string, string)> list = new();
+        foreach ((string? stem, PadControl standard) in Layout)
         {
-            var (kind, value) = (chosen.TryGetValue(stem, out var c) ? c : standard).RetroArch();
+            (string? kind, string? value) = (chosen.TryGetValue(stem, out PadControl c) ? c : standard).RetroArch();
             list.Add((stem, kind, value));
         }
         return list;
@@ -54,14 +54,14 @@ public static class RetroArchControls
     /// <summary>The same layout as an autoconfig profile for the pad (name and ids as SDL3 reports them). Kept for reference and tests; the launch writes the binds into retroarch.cfg instead.</summary>
     public static string ProfileText(GamepadInfo pad, string platformSlug = "", IReadOnlyDictionary<string, PadControl>? controls = null)
     {
-        var text = new StringBuilder();
+        StringBuilder text = new();
         text.AppendLine("# Written by RomM Client for the controller in use.");
         text.AppendLine("input_driver = \"" + JoypadDriver + "\"");
         text.AppendLine("input_device = \"" + pad.Name.Replace("\"", "") + "\"");
         text.AppendLine("input_device_display_name = \"" + pad.Name.Replace("\"", "") + "\"");
         if (pad.VendorId != 0) text.AppendLine("input_vendor_id = \"" + pad.VendorId + "\"");
         if (pad.ProductId != 0) text.AppendLine("input_product_id = \"" + pad.ProductId + "\"");
-        foreach (var (stem, kind, value) in Binds(platformSlug, controls))
+        foreach ((string? stem, string? kind, string? value) in Binds(platformSlug, controls))
             text.AppendLine($"input_{stem}_{kind} = \"{value}\"");
         return text.ToString();
     }
@@ -88,7 +88,7 @@ public static class RetroArchControls
         // Player 1 reads the first joystick unless told otherwise, and virtual devices (vJoy) or another connected pad can be first.
         // The SDL2 driver numbers joysticks the way this app does.
         cfg.Set("input_player1_joypad_index", (ctx.Gamepad.JoystickIndex >= 0 ? ctx.Gamepad.JoystickIndex : 0).ToString());
-        foreach (var (stem, kind, value) in Binds(ctx.PlatformSlug, ctx.Controls))
+        foreach ((string? stem, string? kind, string? value) in Binds(ctx.PlatformSlug, ctx.Controls))
             cfg.Set(stem == "menu_toggle" ? $"input_{stem}_{kind}" : $"input_player1_{stem}_{kind}", value);
     }
 }

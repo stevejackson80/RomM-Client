@@ -23,28 +23,28 @@ public static class UpdateNotes
     /// </summary>
     public static IReadOnlyList<NoteBlock> Blocks(string? markdown)
     {
-        var blocks = new List<NoteBlock>();
+        List<NoteBlock> blocks = new();
         if (string.IsNullOrWhiteSpace(markdown)) return blocks;
-        foreach (var raw in markdown.Replace("\r\n", "\n").Split('\n'))
+        foreach (string raw in markdown.Replace("\r\n", "\n").Split('\n'))
         {
-            var line = raw.TrimEnd();
-            var trimmed = line.Trim();
+            string line = raw.TrimEnd();
+            string trimmed = line.Trim();
             if (trimmed.Length == 0 || trimmed.StartsWith("---") || trimmed.StartsWith("```")) continue;
 
             if (trimmed.StartsWith('|'))
             {
-                var cells = trimmed.Trim('|').Split('|').Select(c => Clean(c)).ToList();
+                List<string> cells = trimmed.Trim('|').Split('|').Select(c => Clean(c)).ToList();
                 if (cells.All(c => c.Length == 0 || c.All(ch => ch is '-' or ':' or ' '))) continue;   // the |---|---| line
                 blocks.Add(new(NoteKind.Row, string.Join("  \u2014  ", cells.Where(c => c.Length > 0))));
                 continue;
             }
-            var heading = Regex.Match(trimmed, @"^(#{1,6})\s*(.*)$");
+            Match heading = Regex.Match(trimmed, @"^(#{1,6})\s*(.*)$");
             if (heading.Success)
             {
                 blocks.Add(new(heading.Groups[1].Length <= 2 ? NoteKind.Heading : NoteKind.Subheading, Clean(heading.Groups[2].Value)));
                 continue;
             }
-            var bullet = Regex.Match(line, @"^(\s*)[-*]\s+(.*)$");
+            Match bullet = Regex.Match(line, @"^(\s*)[-*]\s+(.*)$");
             if (bullet.Success)
             {
                 blocks.Add(new(bullet.Groups[1].Length >= 2 ? NoteKind.SubBullet : NoteKind.Bullet, Clean(bullet.Groups[2].Value)));
@@ -58,10 +58,10 @@ public static class UpdateNotes
     public static string Summarize(string? markdown, int maxLines = 12, int maxChars = 900)
     {
         if (string.IsNullOrWhiteSpace(markdown)) return "";
-        var lines = new List<string>();
-        foreach (var raw in markdown.Replace("\r\n", "\n").Split('\n'))
+        List<string> lines = new();
+        foreach (string raw in markdown.Replace("\r\n", "\n").Split('\n'))
         {
-            var line = raw.Trim();
+            string line = raw.Trim();
             if (line.Length == 0) { if (lines.Count > 0 && lines[^1].Length > 0) lines.Add(""); continue; }
             if (line.StartsWith('|') || line.StartsWith("---") || line.StartsWith("```")) continue;   // tables, rules, code fences
             line = Regex.Replace(line, @"^#{1,6}\s*", "");                         // headings
@@ -72,9 +72,9 @@ public static class UpdateNotes
         }
         while (lines.Count > 0 && lines[^1].Length == 0) lines.RemoveAt(lines.Count - 1);
 
-        var text = new StringBuilder();
-        var shown = 0;
-        foreach (var l in lines)
+        StringBuilder text = new();
+        int shown = 0;
+        foreach (string l in lines)
         {
             if (shown >= maxLines || text.Length + l.Length > maxChars) { text.Append('\n').Append('…'); break; }
             if (text.Length > 0) text.Append('\n');

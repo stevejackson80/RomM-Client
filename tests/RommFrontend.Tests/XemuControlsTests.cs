@@ -32,9 +32,9 @@ public sealed class XemuControlsTests : IDisposable
 
     private string Run(AppSettings settings, string? existing, bool restore = false)
     {
-        var ctx = With(settings, restore);
+        LaunchContext ctx = With(settings, restore);
         Directory.CreateDirectory(ctx.InstallDir);
-        var file = Path.Combine(ctx.InstallDir, "xemu.toml");
+        string file = Path.Combine(ctx.InstallDir, "xemu.toml");
         if (existing is not null) File.WriteAllText(file, existing);
         XemuControls.Apply(ctx);
         return File.ReadAllText(file);
@@ -42,15 +42,15 @@ public sealed class XemuControlsTests : IDisposable
 
     private static AppSettings Choose(params (string Slot, PadControl Control)[] choices)
     {
-        var s = new AppSettings();
-        foreach (var (slot, control) in choices) s.SetControllerChoice(Pad.Key, Pad.Name, "xbox", slot, control);
+        AppSettings s = new();
+        foreach ((string? slot, PadControl control) in choices) s.SetControllerChoice(Pad.Key, Pad.Name, "xbox", slot, control);
         return s;
     }
 
     [Fact]
     public void Swapping_two_buttons_writes_only_the_values_that_differ_from_xemus_defaults()
     {
-        var text = Run(Choose(("back", PadControl.Start), ("start", PadControl.Back)), "[general]\nshow_welcome = false\n");
+        string text = Run(Choose(("back", PadControl.Start), ("start", PadControl.Back)), "[general]\nshow_welcome = false\n");
         Assert.Contains("[general]", text);
         Assert.Contains("[input]", text);
         Assert.Contains($"{{ gamepad_id = '{MyGuid}', controller_mapping = {{ back = 6, start = 4 }} }}", text);
@@ -61,16 +61,16 @@ public sealed class XemuControlsTests : IDisposable
     [Fact]
     public void A_stick_switch_is_written_as_an_inversion()
     {
-        var settings = Choose(("xa", PadControl.East));
+        AppSettings settings = Choose(("xa", PadControl.East));
         settings.SetControllerToggle(Pad.Key, Pad.Name, "xbox", "invert_left_y", true);
-        var text = Run(settings, null);
+        string text = Run(settings, null);
         Assert.Contains("controller_mapping = { a = 1, invert_axis_left_y = true }", text);
     }
 
     [Fact]
     public void Putting_the_buttons_back_removes_the_swap_from_the_file_xemu_wrote_and_leaves_other_pads_alone()
     {
-        var text = Run(new AppSettings(), Swapped, restore: true);
+        string text = Run(new AppSettings(), Swapped, restore: true);
         Assert.DoesNotContain("back = 6", text);
         Assert.DoesNotContain("start = 4", text);
         Assert.Contains($"{{ gamepad_id = '{MyGuid}' }}", text);                       // the pad is still known to xemu
@@ -84,7 +84,7 @@ public sealed class XemuControlsTests : IDisposable
     [Fact]
     public void Changing_the_buttons_again_replaces_the_pads_entry_in_place()
     {
-        var text = Run(Choose(("xa", PadControl.East)), Swapped);
+        string text = Run(Choose(("xa", PadControl.East)), Swapped);
         Assert.Contains($"{{ gamepad_id = '{MyGuid}', controller_mapping = {{ a = 1 }} }}", text);
         Assert.DoesNotContain("back = 6", text);
         Assert.Equal(1, text.Split(MyGuid).Length - 1 - 1);   // one entry (the other occurrence is the port binding)
@@ -94,9 +94,9 @@ public sealed class XemuControlsTests : IDisposable
     [Fact]
     public void An_entry_written_by_an_earlier_version_as_a_table_is_folded_into_the_inline_array()
     {
-        var legacy = "[input]\nauto_bind = true\n\n[[input.gamepad_mappings]]\ngamepad_id = \"0500b7e67e050000192000000000680c\"\nenable_rumble = false\n\n" +
+        string legacy = "[input]\nauto_bind = true\n\n[[input.gamepad_mappings]]\ngamepad_id = \"0500b7e67e050000192000000000680c\"\nenable_rumble = false\n\n" +
                      "[input.gamepad_mappings.controller_mapping]\na = 1\n\n[display]\ny = 2\n";
-        var text = Run(Choose(("xa", PadControl.East)), legacy);
+        string text = Run(Choose(("xa", PadControl.East)), legacy);
         Assert.DoesNotContain("[[input.gamepad_mappings]]", text);
         Assert.DoesNotContain("[input.gamepad_mappings.controller_mapping]", text);
         Assert.Contains("gamepad_mappings = [", text);
@@ -108,7 +108,7 @@ public sealed class XemuControlsTests : IDisposable
     [Fact]
     public void A_pads_rumble_setting_is_kept_when_its_mapping_changes()
     {
-        var text = Run(Choose(("start", PadControl.Back)), $"[input]\ngamepad_mappings = [\n    {{ gamepad_id = '{MyGuid}', enable_rumble = false }}\n    ]\n");
+        string text = Run(Choose(("start", PadControl.Back)), $"[input]\ngamepad_mappings = [\n    {{ gamepad_id = '{MyGuid}', enable_rumble = false }}\n    ]\n");
         Assert.Contains($"{{ gamepad_id = '{MyGuid}', enable_rumble = false, controller_mapping = {{ start = 4 }} }}", text);
     }
 
@@ -116,7 +116,7 @@ public sealed class XemuControlsTests : IDisposable
     public void A_stale_swap_is_cleared_at_launch_even_with_nothing_to_undo_because_the_screen_is_the_source_of_truth()
     {
         // the file still holds a swap although the app has no record of having written it (the controls were reset in an earlier session)
-        var text = Run(new AppSettings(), Swapped);
+        string text = Run(new AppSettings(), Swapped);
         Assert.DoesNotContain("controller_mapping", text);
         Assert.Contains($"{{ gamepad_id = '{MyGuid}' }}", text);
         Assert.Contains("{ gamepad_id = '03008fe54c050000c405000000016800'}", text);   // other pads untouched
@@ -125,15 +125,15 @@ public sealed class XemuControlsTests : IDisposable
     [Fact]
     public void A_pad_xemu_does_not_know_yet_gets_no_entry_when_the_layout_is_standard()
     {
-        var text = Run(new AppSettings(), "[general]\nx = 1\n");
+        string text = Run(new AppSettings(), "[general]\nx = 1\n");
         Assert.DoesNotContain("gamepad_mappings", text);
     }
 
     [Fact]
     public void Auto_bind_is_off_and_only_the_pad_in_use_is_bound()
     {
-        var text = Run(new AppSettings(), "[input]\nauto_bind = true\n\n[input.bindings]\nport1 = \"keyboard\"\nport2 = \"someotherpad\"\n");
-        var toml = new IniFile(Path.Combine(_root, "emu", "xemu.toml"));
+        string text = Run(new AppSettings(), "[input]\nauto_bind = true\n\n[input.bindings]\nport1 = \"keyboard\"\nport2 = \"someotherpad\"\n");
+        IniFile toml = new(Path.Combine(_root, "emu", "xemu.toml"));
         Assert.Equal("false", toml.Get("input", "auto_bind"));
         Assert.Equal($"\"{MyGuid}\"", toml.Get("input.bindings", "port1"));
         Assert.Equal("\"\"", toml.Get("input.bindings", "port2"));
@@ -144,14 +144,14 @@ public sealed class XemuControlsTests : IDisposable
     [Fact]
     public void Nothing_is_written_when_no_pad_is_connected()
     {
-        var ctx = With(new AppSettings());
-        var none = new LaunchContext
+        LaunchContext ctx = With(new AppSettings());
+        LaunchContext none = new()
         {
             RomPath = ctx.RomPath, InstallDir = ctx.InstallDir, ExePath = ctx.ExePath, PlatformSlug = "xbox", BiosFiles = [], Paths = ctx.Paths,
             Host = ctx.Host, Gamepad = new GamepadInfo("None", GamepadFamily.Other),
         };
         Directory.CreateDirectory(none.InstallDir);
-        var file = Path.Combine(none.InstallDir, "xemu.toml");
+        string file = Path.Combine(none.InstallDir, "xemu.toml");
         File.WriteAllText(file, "[input]\nauto_bind = true\n");
         XemuControls.Apply(none);
         Assert.Equal("[input]\nauto_bind = true\n", File.ReadAllText(file));

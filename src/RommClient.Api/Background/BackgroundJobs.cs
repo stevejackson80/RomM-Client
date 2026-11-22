@@ -29,25 +29,29 @@ public sealed class RetentionService(IServiceScopeFactory scopes, IOptions<Repor
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromHours(6));
-        do
+        using (PeriodicTimer timer = new(TimeSpan.FromHours(6)))
         {
-            try { await PurgeAsync(stoppingToken); }
-            catch (Exception ex) when (ex is not OperationCanceledException) { logger.LogWarning(ex, "Deleting old reports failed."); }
+            do
+            {
+                try { await PurgeAsync(stoppingToken); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { logger.LogWarning(ex, "Deleting old reports failed."); }
+            }
+            while (await WaitAsync(timer, stoppingToken));
         }
-        while (await WaitAsync(timer, stoppingToken));
     }
 
     internal async Task<int> PurgeAsync(CancellationToken ct)
     {
-        var days = options.Value.RetentionDays;
+        int days = options.Value.RetentionDays;
         if (days <= 0) return 0;   // keep everything
-        var cutoff = clock.GetUtcNow().AddDays(-days).UtcDateTime;
-        using var scope = scopes.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ReportsDb>();
-        var removed = await db.Reports.Where(r => r.CreatedAt < cutoff).ExecuteDeleteAsync(ct);
-        if (removed > 0) logger.LogInformation("Deleted {Count} reports older than {Days} days.", removed, days);
-        return removed;
+        DateTime cutoff = clock.GetUtcNow().AddDays(-days).UtcDateTime;
+        using (IServiceScope scope = scopes.CreateScope())
+        {
+            ReportsDb db = scope.ServiceProvider.GetRequiredService<ReportsDb>();
+            int removed = await db.Reports.Where(r => r.CreatedAt < cutoff).ExecuteDeleteAsync(ct);
+            if (removed > 0) logger.LogInformation("Deleted {Count} reports older than {Days} days.", removed, days);
+            return removed;
+        }
     }
 
     private static async Task<bool> WaitAsync(PeriodicTimer timer, CancellationToken ct)
@@ -62,30 +66,34 @@ public sealed class IssueForwardingService(IServiceScopeFactory scopes, IGitHubI
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
-        try
+        using (PeriodicTimer timer = new(TimeSpan.FromMinutes(1)))
         {
-            while (await timer.WaitForNextTickAsync(stoppingToken))
+            try
             {
-                try { await ForwardDueAsync(stoppingToken); }
-                catch (Exception ex) when (ex is not OperationCanceledException) { logger.LogWarning(ex, "Opening waiting issues failed."); }
+                while (await timer.WaitForNextTickAsync(stoppingToken))
+                {
+                    try { await ForwardDueAsync(stoppingToken); }
+                    catch (Exception ex) when (ex is not OperationCanceledException) { logger.LogWarning(ex, "Opening waiting issues failed."); }
+                }
             }
+            catch (OperationCanceledException) { }
         }
-        catch (OperationCanceledException) { }
     }
 
     internal async Task<int> ForwardDueAsync(CancellationToken ct)
     {
         if (!github.Enabled) return 0;
-        using var scope = scopes.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ReportsDb>();
-        var now = clock.GetUtcNow().UtcDateTime;
-        var due = await db.Reports
-            .Where(r => r.Forward == ForwardStatus.Pending && (r.NextForwardAt == null || r.NextForwardAt <= now))
-            .OrderBy(r => r.CreatedAt).Take(10).ToListAsync(ct);
+        using (IServiceScope scope = scopes.CreateScope())
+        {
+            ReportsDb db = scope.ServiceProvider.GetRequiredService<ReportsDb>();
+            DateTime now = clock.GetUtcNow().UtcDateTime;
+            List<Report> due = await db.Reports
+                .Where(r => r.Forward == ForwardStatus.Pending && (r.NextForwardAt == null || r.NextForwardAt <= now))
+                .OrderBy(r => r.CreatedAt).Take(10).ToListAsync(ct);
 
-        foreach (var report in due) await IssueForwarding.TryAsync(github, report, clock, logger, ct);
-        if (due.Count > 0) await db.SaveChangesAsync(ct);
-        return due.Count(r => r.Forward == ForwardStatus.Forwarded);
+            foreach (Report? report in due) await IssueForwarding.TryAsync(github, report, clock, logger, ct);
+            if (due.Count > 0) await db.SaveChangesAsync(ct);
+            return due.Count(r => r.Forward == ForwardStatus.Forwarded);
+        }
     }
 }

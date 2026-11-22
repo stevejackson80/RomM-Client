@@ -32,7 +32,7 @@ public static class ReportReference
     private static string Format(ReadOnlySpan<byte> bytes)
     {
         Span<char> text = stackalloc char[9];
-        for (var i = 0; i < 8; i++) text[i < 4 ? i : i + 1] = Alphabet[bytes[i] & 31];
+        for (int i = 0; i < 8; i++) text[i < 4 ? i : i + 1] = Alphabet[bytes[i] & 31];
         text[4] = '-';
         return new string(text);
     }
@@ -41,7 +41,7 @@ public static class ReportReference
     public static string? Parse(string? text)
     {
         if (text is null) return null;
-        var plain = new string([.. text.ToUpperInvariant().Where(c => c != '-' && !char.IsWhiteSpace(c))]);
+        string plain = new([.. text.ToUpperInvariant().Where(c => c != '-' && !char.IsWhiteSpace(c))]);
         return plain.Length == 8 && plain.All(Alphabet.Contains) ? plain[..4] + "-" + plain[4..] : null;
     }
 }

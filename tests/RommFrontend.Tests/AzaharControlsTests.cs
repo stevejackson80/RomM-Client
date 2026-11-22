@@ -13,9 +13,9 @@ public sealed class AzaharControlsTests : IDisposable
 
     private string Apply(string? existing = null)
     {
-        var file = Path.Combine(_root, "qt-config.ini");
+        string file = Path.Combine(_root, "qt-config.ini");
         if (existing is not null) File.WriteAllText(file, existing);
-        var ini = new IniFile(file);
+        IniFile ini = new(file);
         AzaharControls.Apply(ini);
         ini.Save();
         return File.ReadAllText(file);
@@ -28,7 +28,7 @@ public sealed class AzaharControlsTests : IDisposable
     [Fact]
     public void A_fresh_install_gets_a_complete_gamepad_profile()
     {
-        var text = Apply();
+        string text = Apply();
 
         Assert.Contains("profiles\\size = 1", text);
         Assert.Contains("profiles\\1\\input_maptype = 0", text);               // "all controllers": no particular device
@@ -38,7 +38,7 @@ public sealed class AzaharControlsTests : IDisposable
     [Fact]
     public void Buttons_sit_where_they_do_on_the_3ds_not_by_name()
     {
-        var text = Apply(Pristine);
+        string text = Apply(Pristine);
 
         // 3DS A is the east button (SDL "B" = 1), 3DS B the south button (SDL "A" = 0): Azahar's own xinput layout.
         Assert.Contains("button_a = \"api:controller,button:1,", text);
@@ -54,7 +54,7 @@ public sealed class AzaharControlsTests : IDisposable
     [Fact]
     public void The_triggers_and_sticks_use_axes()
     {
-        var text = Apply(Pristine);
+        string text = Apply(Pristine);
 
         Assert.Contains("button_zl = \"api:controller,axis:4,direction:+,engine:sdl,maptype:all,threshold:0.500000\"", text);
         Assert.Contains("button_zr = \"api:controller,axis:5,direction:+,engine:sdl,maptype:all,threshold:0.500000\"", text);
@@ -65,7 +65,7 @@ public sealed class AzaharControlsTests : IDisposable
     [Fact]
     public void The_exit_confirmation_is_turned_off()
     {
-        var text = Apply(Pristine);
+        string text = Apply(Pristine);
         Assert.Contains("confirmClose = false", text);
         Assert.Contains("confirmClose\\default = false", text);
     }
@@ -73,7 +73,7 @@ public sealed class AzaharControlsTests : IDisposable
     [Fact]
     public void No_save_state_shortcuts_are_set_up_for_the_app_to_press()
     {
-        var text = Apply(Pristine);
+        string text = Apply(Pristine);
         Assert.DoesNotContain("Quick%20Save", text);
         Assert.DoesNotContain("Quick%20Load", text);
         Assert.DoesNotContain("saveStateWarning", text);   // Azahar's own warning about states is left as it is
@@ -83,16 +83,16 @@ public sealed class AzaharControlsTests : IDisposable
     [Fact]
     public void Launching_again_changes_nothing()
     {
-        var first = Apply(Pristine);
+        string first = Apply(Pristine);
         Assert.Equal(first, Apply(first));
     }
 
     [Fact]
     public void Controls_the_player_set_up_themselves_are_kept_but_the_exit_confirmation_still_goes()
     {
-        var custom = Pristine.Replace("button_a=\"code:65,engine:keyboard\"", "button_a=\"code:90,engine:keyboard\"");
+        string custom = Pristine.Replace("button_a=\"code:65,engine:keyboard\"", "button_a=\"code:90,engine:keyboard\"");
 
-        var text = Apply(custom);
+        string text = Apply(custom);
 
         Assert.Contains("button_a=\"code:90,engine:keyboard\"", text);
         Assert.DoesNotContain("api:controller", text);
@@ -102,16 +102,16 @@ public sealed class AzaharControlsTests : IDisposable
     [Fact]
     public void Other_settings_survive()
     {
-        var text = Apply(Pristine + "\n[Renderer]\nresolution_factor=3\n");
+        string text = Apply(Pristine + "\n[Renderer]\nresolution_factor=3\n");
         Assert.Contains("resolution_factor=3", text);
     }
 
     [Fact]
     public void Launching_azahar_writes_the_controls_into_its_config()
     {
-        var install = Path.Combine(_root, "azahar");
+        string install = Path.Combine(_root, "azahar");
         Directory.CreateDirectory(install);
-        var ctx = new LaunchContext
+        LaunchContext ctx = new()
         {
             RomPath = "C:\\g\\Mario.3ds", InstallDir = install, ExePath = Path.Combine(install, "azahar.exe"), PlatformSlug = "3ds",
             BiosFiles = [], Paths = new AppPaths(Path.Combine(_root, "data")),
@@ -119,7 +119,7 @@ public sealed class AzaharControlsTests : IDisposable
 
         EmulatorCatalog.ById("azahar")!.Configure!(ctx);
 
-        var text = File.ReadAllText(Path.Combine(install, "user", "config", "qt-config.ini"));
+        string text = File.ReadAllText(Path.Combine(install, "user", "config", "qt-config.ini"));
         Assert.Contains("api:controller", text);
         Assert.Contains("confirmClose = false", text);
     }

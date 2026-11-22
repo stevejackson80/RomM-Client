@@ -1,5 +1,7 @@
 using System.Net;
+using System.Net.Sockets;
 using Avalonia.Threading;
+using RommFrontend.Core;
 using RommFrontend.Core.Api;
 using RommFrontend.Desktop.Services;
 
@@ -31,11 +33,11 @@ internal sealed class SlowFileServer : IDisposable
     public SlowFileServer(byte[] file, int delayMs = 40, int status = 200)
     {
         _file = file; _delayMs = delayMs; _status = status;
-        for (var attempt = 0; ; attempt++)
+        for (int attempt = 0; ; attempt++)
         {
-            var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+            TcpListener probe = new(IPAddress.Loopback, 0);
             probe.Start();
-            var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+            int port = ((IPEndPoint)probe.LocalEndpoint).Port;
             probe.Stop();
             Url = $"http://127.0.0.1:{port}";
             _listener = new HttpListener();
@@ -64,9 +66,9 @@ internal sealed class SlowFileServer : IDisposable
             if (_status != 200) { ctx.Response.StatusCode = _status; ctx.Response.Close(); return; }
             ctx.Response.ContentLength64 = _file.Length;
             ctx.Response.ContentType = "audio/mpeg";
-            for (var offset = 0; offset < _file.Length; offset += 1500)
+            for (int offset = 0; offset < _file.Length; offset += 1500)
             {
-                var n = Math.Min(1500, _file.Length - offset);
+                int n = Math.Min(1500, _file.Length - offset);
                 if (HoldLastChunk && offset + n >= _file.Length) await _lastChunk.Task.WaitAsync(_stop.Token);
                 await ctx.Response.OutputStream.WriteAsync(_file.AsMemory(offset, n), _stop.Token);
                 await ctx.Response.OutputStream.FlushAsync(_stop.Token);
@@ -85,7 +87,7 @@ public sealed class StreamingTests
 {
     private static bool WaitFor(Func<bool> condition, int milliseconds = 8000)
     {
-        var until = DateTime.UtcNow.AddMilliseconds(milliseconds);
+        DateTime until = DateTime.UtcNow.AddMilliseconds(milliseconds);
         while (DateTime.UtcNow < until)
         {
             Dispatcher.UIThread.RunJobs();
@@ -104,8 +106,8 @@ public sealed class StreamingTests
     /// <summary>Points the app at a test server for the duration of a test.</summary>
     private static IDisposable ConnectedTo(string url)
     {
-        var svc = Fixture.Services;
-        var before = svc.Settings.ServerUrl;
+        AppServices svc = Fixture.Services;
+        string before = svc.Settings.ServerUrl;
         svc.Settings.ServerUrl = url;
         svc.Connect();
         return new Restore(() => { svc.Settings.ServerUrl = before; svc.Connect(); });
@@ -116,84 +118,100 @@ public sealed class StreamingTests
     [Fact]
     public void An_mp3_starts_playing_while_it_is_still_downloading_and_is_saved_when_done() => Headless.Run(() =>
     {
-        using var server = new SlowFileServer(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tone.mp3"))) { HoldLastChunk = true };
-        using var connected = ConnectedTo(server.Url);
-        var rom = Track(7001);
-        var track = rom.Files[0];
-        var cached = Fixture.Services.Cache.AudioPath(rom, track);
-        if (File.Exists(cached)) File.Delete(cached);
+        using (SlowFileServer server = new(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tone.mp3"))) { HoldLastChunk = true })
+        {
+            using (IDisposable connected = ConnectedTo(server.Url))
+            {
+                RommRom rom = Track(7001);
+                RommRomFile track = rom.Files[0];
+                string cached = Fixture.Services.Cache.AudioPath(rom, track);
+                if (File.Exists(cached)) File.Delete(cached);
 
-        var output = new FakeAudioOutput();
-        var player = new SoundtrackPlayer(Fixture.Services, () => output) { StreamPrebufferBytes = 2000 };
-        player.Play(rom);
+                FakeAudioOutput output = new();
+                SoundtrackPlayer player = new(Fixture.Services, () => output) { StreamPrebufferBytes = 2000 };
+                player.Play(rom);
 
-        Assert.True(WaitFor(() => player.State == SoundtrackState.Playing));
-        Assert.False(server.Finished);                                  // sound started before the last byte arrived (the last chunk is held back, so this is not a race)
-        Assert.Equal("Streaming", player.Source);
-        Assert.InRange(player.Duration.TotalSeconds, 0.9, 1.1);         // length known from the file's header
-        server.ReleaseLastChunk();                                      // now let the download finish
+                Assert.True(WaitFor(() => player.State == SoundtrackState.Playing));
+                Assert.False(server.Finished);                                  // sound started before the last byte arrived (the last chunk is held back, so this is not a race)
+                Assert.Equal("Streaming", player.Source);
+                Assert.InRange(player.Duration.TotalSeconds, 0.9, 1.1);         // length known from the file's header
+                server.ReleaseLastChunk();                                      // now let the download finish
 
-        Assert.True(WaitFor(() => player.State == SoundtrackState.Stopped));
-        Assert.Null(player.Error);
-        Assert.InRange(output.Written, 80000, 96000);                   // about a second of stereo at 44.1 kHz (the decoder pads a little)
-        Assert.True(server.Finished);
-        Assert.True(Fixture.Services.Cache.IsAudioCached(rom, track));   // and now it is saved for next time (and offline)
-        Assert.False(File.Exists(cached + ".part"));
+                Assert.True(WaitFor(() => player.State == SoundtrackState.Stopped));
+                Assert.Null(player.Error);
+                Assert.InRange(output.Written, 80000, 96000);                   // about a second of stereo at 44.1 kHz (the decoder pads a little)
+                Assert.True(server.Finished);
+                Assert.True(Fixture.Services.Cache.IsAudioCached(rom, track));   // and now it is saved for next time (and offline)
+                Assert.False(File.Exists(cached + ".part"));
+            }
+        }
     });
 
     [Fact]
     public void Stopping_while_streaming_cancels_the_download_and_keeps_no_partial_file() => Headless.Run(() =>
     {
-        using var server = new SlowFileServer(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tone.mp3")), delayMs: 400);
-        using var connected = ConnectedTo(server.Url);
-        var rom = Track(7002);
-        var cached = Fixture.Services.Cache.AudioPath(rom, rom.Files[0]);
-        if (File.Exists(cached)) File.Delete(cached);
+        using (SlowFileServer server = new(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tone.mp3")), delayMs: 400))
+        {
+            using (IDisposable connected = ConnectedTo(server.Url))
+            {
+                RommRom rom = Track(7002);
+                string cached = Fixture.Services.Cache.AudioPath(rom, rom.Files[0]);
+                if (File.Exists(cached)) File.Delete(cached);
 
-        var player = new SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput()) { StreamPrebufferBytes = 2000 };
-        player.Play(rom);
-        Assert.True(WaitFor(() => player.State == SoundtrackState.Playing));
+                SoundtrackPlayer player = new(Fixture.Services, () => new FakeAudioOutput()) { StreamPrebufferBytes = 2000 };
+                player.Play(rom);
+                Assert.True(WaitFor(() => player.State == SoundtrackState.Playing));
 
-        player.Stop();
-        Assert.True(WaitFor(() => !File.Exists(cached + ".part"), 3000));
-        Assert.False(File.Exists(cached));                              // never mistaken for a finished download
-        Assert.False(server.Finished);
+                player.Stop();
+                Assert.True(WaitFor(() => !File.Exists(cached + ".part"), 3000));
+                Assert.False(File.Exists(cached));                              // never mistaken for a finished download
+                Assert.False(server.Finished);
+            }
+        }
     });
 
     [Fact]
     public void A_server_error_is_reported_and_nothing_is_saved() => Headless.Run(() =>
     {
-        using var server = new SlowFileServer([], status: 404);
-        using var connected = ConnectedTo(server.Url);
-        var rom = Track(7003);
-        var cached = Fixture.Services.Cache.AudioPath(rom, rom.Files[0]);
-        if (File.Exists(cached)) File.Delete(cached);
+        using (SlowFileServer server = new([], status: 404))
+        {
+            using (IDisposable connected = ConnectedTo(server.Url))
+            {
+                RommRom rom = Track(7003);
+                string cached = Fixture.Services.Cache.AudioPath(rom, rom.Files[0]);
+                if (File.Exists(cached)) File.Delete(cached);
 
-        var player = new SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput());
-        player.Play(rom);
+                SoundtrackPlayer player = new(Fixture.Services, () => new FakeAudioOutput());
+                player.Play(rom);
 
-        Assert.True(WaitFor(() => player.Error != null));
-        Assert.Contains("404", player.Error);
-        Assert.Equal(SoundtrackState.Stopped, player.State);
-        Assert.False(File.Exists(cached));
-        Assert.False(File.Exists(cached + ".part"));
+                Assert.True(WaitFor(() => player.Error != null));
+                Assert.Contains("404", player.Error);
+                Assert.Equal(SoundtrackState.Stopped, player.State);
+                Assert.False(File.Exists(cached));
+                Assert.False(File.Exists(cached + ".part"));
+            }
+        }
     });
 
     [Fact]
     public void A_track_that_is_already_saved_plays_from_disk_without_asking_the_server() => Headless.Run(() =>
     {
-        using var server = new SlowFileServer([]);
-        using var connected = ConnectedTo(server.Url);
-        var rom = Track(7004);
-        var cached = Fixture.Services.Cache.AudioPath(rom, rom.Files[0]);
-        Directory.CreateDirectory(Path.GetDirectoryName(cached)!);
-        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tone.mp3"), cached, overwrite: true);
+        using (SlowFileServer server = new([]))
+        {
+            using (IDisposable connected = ConnectedTo(server.Url))
+            {
+                RommRom rom = Track(7004);
+                string cached = Fixture.Services.Cache.AudioPath(rom, rom.Files[0]);
+                Directory.CreateDirectory(Path.GetDirectoryName(cached)!);
+                File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "tone.mp3"), cached, overwrite: true);
 
-        var player = new SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput());
-        player.Play(rom);
-        Assert.True(WaitFor(() => player.State == SoundtrackState.Playing));
-        Assert.Equal("From cache", player.Source);
-        Assert.Equal(0, server.Requests);
-        player.Stop();
+                SoundtrackPlayer player = new(Fixture.Services, () => new FakeAudioOutput());
+                player.Play(rom);
+                Assert.True(WaitFor(() => player.State == SoundtrackState.Playing));
+                Assert.Equal("From cache", player.Source);
+                Assert.Equal(0, server.Requests);
+                player.Stop();
+            }
+        }
     });
 }

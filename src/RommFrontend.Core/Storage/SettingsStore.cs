@@ -1,3 +1,6 @@
+using RommFrontend.Core.Controllers;
+using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Input;
 using RommFrontend.Core.Json;
 using System.Security.Cryptography;
 using System.Text;
@@ -52,12 +55,12 @@ public sealed class AppSettings
     /// <summary>Extra args per emulator id, e.g. "retroarch" -> "--verbose".</summary>
     public Dictionary<string, string> ExtraArgs { get; set; } = new();
     /// <summary>The extra command-line arguments the player added for an emulator (empty = none).</summary>
-    public string ExtraArgsFor(string emulatorId) => ExtraArgs.TryGetValue(emulatorId, out var v) ? v.Trim() : "";
+    public string ExtraArgsFor(string emulatorId) => ExtraArgs.TryGetValue(emulatorId, out string? v) ? v.Trim() : "";
 
     /// <summary>Sets an emulator's extra arguments; empty text removes them.</summary>
     public void SetExtraArgs(string emulatorId, string? text)
     {
-        var clean = TidyArguments(text);
+        string clean = TidyArguments(text);
         if (clean.Length == 0) ExtraArgs.Remove(emulatorId);
         else ExtraArgs[emulatorId] = clean;
     }
@@ -78,7 +81,7 @@ public sealed class AppSettings
 
     private static void StoreText(Dictionary<string, string> into, string key, string? text)
     {
-        var clean = TidyArguments(text);
+        string clean = TidyArguments(text);
         if (clean.Length == 0) into.Remove(key); else into[key] = clean;
     }
 
@@ -88,10 +91,10 @@ public sealed class AppSettings
     /// </summary>
     public static string TidyArguments(string? text)
     {
-        var tokens = new List<string>();
-        var current = new StringBuilder();
-        var quoted = false;
-        foreach (var c in text ?? "")
+        List<string> tokens = new();
+        StringBuilder current = new();
+        bool quoted = false;
+        foreach (char c in text ?? "")
         {
             if (c == '"') { quoted = !quoted; current.Append(c); }
             else if (char.IsWhiteSpace(c) && !quoted)
@@ -105,28 +108,28 @@ public sealed class AppSettings
     }
 
     public string? OptionForPlatform(string platformSlug, string emulatorId, string optionId) =>
-        OptionsByPlatform.TryGetValue(OptionKeyPlatform(platformSlug, emulatorId, optionId), out var v) ? v : null;
+        OptionsByPlatform.TryGetValue(OptionKeyPlatform(platformSlug, emulatorId, optionId), out string? v) ? v : null;
     public string? OptionForGame(int romId, string emulatorId, string optionId) =>
-        OptionsByGame.TryGetValue(OptionKeyGame(romId, emulatorId, optionId), out var v) ? v : null;
+        OptionsByGame.TryGetValue(OptionKeyGame(romId, emulatorId, optionId), out string? v) ? v : null;
 
     /// <summary>Stores a choice for a platform; null removes it (back to the emulator's own setting).</summary>
     public void SetOptionForPlatform(string platformSlug, string emulatorId, string optionId, string? value)
     {
-        var key = OptionKeyPlatform(platformSlug, emulatorId, optionId);
+        string key = OptionKeyPlatform(platformSlug, emulatorId, optionId);
         if (string.IsNullOrEmpty(value)) OptionsByPlatform.Remove(key); else OptionsByPlatform[key] = value;
     }
 
     /// <summary>Stores a choice for one game; null removes it (back to following the platform).</summary>
     public void SetOptionForGame(int romId, string emulatorId, string optionId, string? value)
     {
-        var key = OptionKeyGame(romId, emulatorId, optionId);
+        string key = OptionKeyGame(romId, emulatorId, optionId);
         if (string.IsNullOrEmpty(value)) OptionsByGame.Remove(key); else OptionsByGame[key] = value;
     }
 
     public string ExtraArgsForPlatform(string platformSlug, string emulatorId) =>
-        ExtraArgsByPlatform.TryGetValue($"{PlatformKey(platformSlug)}|{emulatorId}", out var v) ? v : "";
+        ExtraArgsByPlatform.TryGetValue($"{PlatformKey(platformSlug)}|{emulatorId}", out string? v) ? v : "";
     public string ExtraArgsForGame(int romId, string emulatorId) =>
-        ExtraArgsByGame.TryGetValue($"{romId}|{emulatorId}", out var v) ? v : "";
+        ExtraArgsByGame.TryGetValue($"{romId}|{emulatorId}", out string? v) ? v : "";
     public void SetExtraArgsForPlatform(string platformSlug, string emulatorId, string? text) => StoreText(ExtraArgsByPlatform, $"{PlatformKey(platformSlug)}|{emulatorId}", text);
     public void SetExtraArgsForGame(int romId, string emulatorId, string? text) => StoreText(ExtraArgsByGame, $"{romId}|{emulatorId}", text);
 
@@ -144,7 +147,7 @@ public sealed class AppSettings
 
     public void SetControllerToggle(string padKey, string padName, string platformSlug, string toggleId, bool on)
     {
-        var key = ControllerKey(padKey, platformSlug, toggleId);
+        string key = ControllerKey(padKey, platformSlug, toggleId);
         if (!on) { ControllerToggles.Remove(key); return; }
         ControllerToggles[key] = "On";
         KnownControllers[padKey] = padName;
@@ -162,9 +165,9 @@ public sealed class AppSettings
     /// </summary>
     public Controllers.ControllerMode ControllerModeFor(string platformSlug)
     {
-        var key = PlatformKey(platformSlug);
-        if (ControllerModes.TryGetValue(key, out var stored)) return stored == nameof(Controllers.ControllerMode.Custom) ? Controllers.ControllerMode.Custom : Controllers.ControllerMode.EmulatorOwn;
-        var marker = "|" + key + "|";
+        string key = PlatformKey(platformSlug);
+        if (ControllerModes.TryGetValue(key, out string? stored)) return stored == nameof(Controllers.ControllerMode.Custom) ? Controllers.ControllerMode.Custom : Controllers.ControllerMode.EmulatorOwn;
+        string marker = "|" + key + "|";
         return ControllerChoices.Keys.Concat(ControllerToggles.Keys).Any(k => k.Contains(marker, StringComparison.Ordinal))
             ? Controllers.ControllerMode.Custom : Controllers.ControllerMode.EmulatorOwn;
     }
@@ -185,17 +188,17 @@ public sealed class AppSettings
     /// <summary>The style the player chose, or null for Automatic.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public Input.InputSource? ButtonStyleChoice =>
-        Enum.TryParse<Input.InputSource>(ButtonStyle, out var style) && style is Input.InputSource.Xbox or Input.InputSource.PlayStation or Input.InputSource.Nintendo ? style : null;
+        Enum.TryParse<Input.InputSource>(ButtonStyle, out InputSource style) && style is Input.InputSource.Xbox or Input.InputSource.PlayStation or Input.InputSource.Nintendo ? style : null;
 
     private static string ControllerKey(string padKey, string platformSlug, string slotId) => $"{padKey}|{PlatformKey(platformSlug)}|{slotId}";
 
     public Controllers.PadControl? ControllerChoice(string padKey, string platformSlug, string slotId) =>
-        ControllerChoices.TryGetValue(ControllerKey(padKey, platformSlug, slotId), out var v) && Enum.TryParse<Controllers.PadControl>(v, out var c) ? c : null;
+        ControllerChoices.TryGetValue(ControllerKey(padKey, platformSlug, slotId), out string? v) && Enum.TryParse<Controllers.PadControl>(v, out PadControl c) ? c : null;
 
     /// <summary>Stores the control chosen for a slot; null removes the choice (back to the default).</summary>
     public void SetControllerChoice(string padKey, string padName, string platformSlug, string slotId, Controllers.PadControl? control)
     {
-        var key = ControllerKey(padKey, platformSlug, slotId);
+        string key = ControllerKey(padKey, platformSlug, slotId);
         if (control is null) { ControllerChoices.Remove(key); return; }
         ControllerChoices[key] = control.Value.ToString();
         KnownControllers[padKey] = padName;
@@ -204,9 +207,9 @@ public sealed class AppSettings
     /// <summary>Removes every choice for this pad on this platform.</summary>
     public void ClearControllerChoices(string padKey, string platformSlug)
     {
-        var prefix = $"{padKey}|{PlatformKey(platformSlug)}|";
-        foreach (var key in ControllerChoices.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList()) ControllerChoices.Remove(key);
-        foreach (var key in ControllerToggles.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList()) ControllerToggles.Remove(key);
+        string prefix = $"{padKey}|{PlatformKey(platformSlug)}|";
+        foreach (string? key in ControllerChoices.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList()) ControllerChoices.Remove(key);
+        foreach (string? key in ControllerToggles.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList()) ControllerToggles.Remove(key);
     }
 
     /// <summary>Platform slug -> the emulator chosen for every game there ("dolphin", or "retroarch/picodrive_libretro" for a RetroArch core).</summary>
@@ -214,8 +217,8 @@ public sealed class AppSettings
     /// <summary>RomM game id -> the emulator chosen for that game alone (same form), which beats its platform's.</summary>
     public Dictionary<string, string> EmulatorByGame { get; set; } = new();
 
-    public string? EmulatorForPlatform(string platformSlug) => EmulatorOverrides.TryGetValue(platformSlug, out var v) ? v : null;
-    public string? EmulatorForGame(int romId) => EmulatorByGame.TryGetValue(romId.ToString(), out var v) ? v : null;
+    public string? EmulatorForPlatform(string platformSlug) => EmulatorOverrides.TryGetValue(platformSlug, out string? v) ? v : null;
+    public string? EmulatorForGame(int romId) => EmulatorByGame.TryGetValue(romId.ToString(), out string? v) ? v : null;
 
     /// <summary>Stores the emulator for a platform; null removes it (back to the default).</summary>
     public void SetEmulatorForPlatform(string platformSlug, string? choice)
@@ -237,7 +240,7 @@ public sealed class AppSettings
     public Dictionary<string, string> ResumeByGame { get; set; } = new();
 
     private static Emulators.ResumeChoice ParseChoice(Dictionary<string, string> from, string key) =>
-        from.TryGetValue(key, out var value) && Enum.TryParse<Emulators.ResumeChoice>(value, true, out var choice) && Enum.IsDefined(choice)
+        from.TryGetValue(key, out string? value) && Enum.TryParse<Emulators.ResumeChoice>(value, true, out ResumeChoice choice) && Enum.IsDefined(choice)
             ? choice
             : Emulators.ResumeChoice.Default;
 
@@ -255,7 +258,7 @@ public sealed class AppSettings
     public void SetResumeForPlatform(string platformSlug, Emulators.ResumeChoice choice) => StoreChoice(ResumeByPlatform, PlatformKey(platformSlug), choice);
 
     public Emulators.WiiPointerMode WiiPointerFor(int romId) =>
-        WiiPointer.TryGetValue(romId.ToString(), out var value) && Enum.TryParse<Emulators.WiiPointerMode>(value, true, out var mode) && Enum.IsDefined(mode)
+        WiiPointer.TryGetValue(romId.ToString(), out string? value) && Enum.TryParse<Emulators.WiiPointerMode>(value, true, out WiiPointerMode mode) && Enum.IsDefined(mode)
             ? mode
             : Emulators.WiiPointerMode.RightStick;
 
@@ -313,7 +316,7 @@ public sealed class SettingsStore
 
     public AppSettings Load()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         try
         {
             if (File.Exists(_file)) settings = CoreJson.DeserializeIndented<AppSettings>(File.ReadAllText(_file)) ?? new();
@@ -366,7 +369,7 @@ public sealed class SettingsStore
     private static void Write(string file, string text)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        var tmp = file + ".tmp";
+        string tmp = file + ".tmp";
         File.WriteAllText(tmp, text);
         File.Move(tmp, file, overwrite: true);
     }

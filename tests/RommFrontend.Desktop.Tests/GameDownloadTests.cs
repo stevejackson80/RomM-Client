@@ -11,7 +11,7 @@ public sealed class GameDownloadTests
 {
     private static MainWindow OpenGenesisGames()
     {
-        var window = new MainWindow(Fixture.Services, new Services.SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
+        MainWindow window = new(Fixture.Services, new Services.SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(1);
         Press(window, InputAction.Right, InputAction.Right, InputAction.Accept);   // Sega Genesis (after Nintendo's two), then its games: Altered Beast first
@@ -20,7 +20,7 @@ public sealed class GameDownloadTests
 
     private static void Settle()
     {
-        for (var i = 0; i < 6; i++)
+        for (int i = 0; i < 6; i++)
         {
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -43,7 +43,7 @@ public sealed class GameDownloadTests
 
     private static void Press(MainWindow w, params InputAction[] actions)
     {
-        foreach (var a in actions) { w.OnAction(a); Settle(); }
+        foreach (InputAction a in actions) { w.OnAction(a); Settle(); }
     }
 
     private static MenuPanel OpenOptionsInWindowOfHeight(double height, out MainWindow window)
@@ -58,20 +58,20 @@ public sealed class GameDownloadTests
     [Fact]
     public void On_a_short_window_the_options_list_scrolls_instead_of_running_under_the_hints() => Headless.Run(() =>
     {
-        var menu = OpenOptionsInWindowOfHeight(560, out var w);
-        var scroll = menu.Scroller;
+        MenuPanel menu = OpenOptionsInWindowOfHeight(560, out MainWindow? w);
+        ScrollViewer scroll = menu.Scroller;
         Assert.True(scroll.Extent.Height > scroll.Viewport.Height, "the rows do not fit, so the list has to scroll");
 
-        for (var i = 0; i < 40; i++) Press(w, InputAction.Down);   // to the last row
+        for (int i = 0; i < 40; i++) Press(w, InputAction.Down);   // to the last row
         Settle();
-        var row = menu.HighlightedRow;
-        var top = row.TranslatePoint(new Avalonia.Point(0, 0), scroll)!.Value.Y;
+        Border row = menu.HighlightedRow;
+        double top = row.TranslatePoint(new Avalonia.Point(0, 0), scroll)!.Value.Y;
         Assert.True(top >= -1 && top + row.Bounds.Height <= scroll.Viewport.Height + 1,
             $"the highlighted row ({top:0}..{top + row.Bounds.Height:0}) is within the list's visible area (0..{scroll.Viewport.Height:0})");
         Assert.True(scroll.Offset.Y > 0);
         Shot(w, "options-short-window");
 
-        for (var i = 0; i < 40; i++) Press(w, InputAction.Up);     // and back to the first
+        for (int i = 0; i < 40; i++) Press(w, InputAction.Up);     // and back to the first
         Settle();
         Assert.Equal(0, scroll.Offset.Y);
     });
@@ -79,14 +79,14 @@ public sealed class GameDownloadTests
     [Fact]
     public void On_a_tall_window_the_options_list_needs_no_scrolling() => Headless.Run(() =>
     {
-        var menu = OpenOptionsInWindowOfHeight(1400, out _);
+        MenuPanel menu = OpenOptionsInWindowOfHeight(1400, out _);
         Assert.True(menu.Scroller.Extent.Height <= menu.Scroller.Viewport.Height + 1);
     });
 
     [Fact]
     public void Game_updates_are_only_offered_for_games_an_emulator_can_update() => Headless.Run(() =>
     {
-        var w = OpenGenesisGames();
+        MainWindow w = OpenGenesisGames();
         Press(w, InputAction.Options);
         Assert.DoesNotContain("Game updates", Texts(w));   // a Mega Drive game has none; only PlayStation 3 (RPCS3) does so far
     });
@@ -94,9 +94,9 @@ public sealed class GameDownloadTests
     [Fact]
     public void A_game_that_is_not_downloaded_offers_to_download_it_from_its_options() => Headless.Run(() =>
     {
-        var w = OpenGenesisGames();
+        MainWindow w = OpenGenesisGames();
         Press(w, InputAction.Options);
-        var menu = Texts(w);
+        List<string> menu = Texts(w);
         Assert.Contains("Download game", menu);
         Assert.DoesNotContain("Remove downloaded game", menu);
         Assert.DoesNotContain("Delete local save", menu);
@@ -106,13 +106,13 @@ public sealed class GameDownloadTests
     [Fact]
     public void A_download_that_fails_says_why_and_leaves_the_game_not_downloaded() => Headless.Run(() =>
     {
-        var w = OpenGenesisGames();
+        MainWindow w = OpenGenesisGames();
         Press(w, InputAction.Options);
-        for (var i = 0; i < 10; i++) Press(w, InputAction.Down);   // six progress rows, the emulator, resume point, options, arguments, then the download
+        for (int i = 0; i < 10; i++) Press(w, InputAction.Down);   // six progress rows, the emulator, resume point, options, arguments, then the download
         Press(w, InputAction.Accept);
 
         // The test server does not exist, so the download cannot start; the message appears once the attempt has failed.
-        var until = DateTime.UtcNow.AddSeconds(8);
+        DateTime until = DateTime.UtcNow.AddSeconds(8);
         while (DateTime.UtcNow < until && !Texts(w).Contains("Couldn't download the game")) { Settle(); Thread.Sleep(50); }
         Assert.Contains("Couldn't download the game", Texts(w));
 
@@ -124,8 +124,8 @@ public sealed class GameDownloadTests
     [Fact]
     public void A_game_that_is_not_downloaded_says_so_without_claiming_to_stream() => Headless.Run(() =>
     {
-        var w = OpenGenesisGames();
-        var texts = Texts(w);
+        MainWindow w = OpenGenesisGames();
+        List<string> texts = Texts(w);
         Assert.Contains("Not downloaded", texts);
         Assert.DoesNotContain("Streams on play", texts);
     });
@@ -133,7 +133,7 @@ public sealed class GameDownloadTests
     [Fact]
     public void A_long_description_can_be_read_in_full() => Headless.Run(() =>
     {
-        var w = OpenGenesisGames();
+        MainWindow w = OpenGenesisGames();
         Assert.False(IsShown(w, "Read the full description  \u203A"));       // Altered Beast has no description
 
         Press(w, InputAction.Down, InputAction.Down);               // Road Rash, which has a long one
@@ -143,7 +143,7 @@ public sealed class GameDownloadTests
         Press(w, InputAction.Right);                                // the controller's highlight moves onto the link
         Shot(w, "game-description-link-focused");
         Press(w, InputAction.Accept);                               // and Accept opens it (not Play)
-        var texts = Texts(w);
+        List<string> texts = Texts(w);
         Assert.Contains("About this game", texts);
         Assert.Contains(texts, t => t.Contains("A second paragraph with more to read."));
         Press(w, InputAction.Accept);                               // Close
@@ -158,7 +158,7 @@ public sealed class GameDownloadTests
     [Fact]
     public void The_link_is_left_by_moving_the_list_or_by_back_and_is_not_offered_for_a_short_description() => Headless.Run(() =>
     {
-        var w = OpenGenesisGames();
+        MainWindow w = OpenGenesisGames();
         Press(w, InputAction.Right);                                // Altered Beast has no description: nothing to move to
         Assert.False(IsShown(w, "Read the full description  \u203A"));
 

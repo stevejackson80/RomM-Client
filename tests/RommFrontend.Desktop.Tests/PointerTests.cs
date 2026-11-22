@@ -14,7 +14,7 @@ public sealed class PointerTests
 {
     private static MainWindow Open()
     {
-        var window = new MainWindow(Fixture.Services, new Services.SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
+        MainWindow window = new(Fixture.Services, new Services.SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(0);
         Settle();
@@ -23,7 +23,7 @@ public sealed class PointerTests
 
     private static void Settle()
     {
-        for (var i = 0; i < 4; i++)
+        for (int i = 0; i < 4; i++)
         {
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -35,10 +35,10 @@ public sealed class PointerTests
     [Fact]
     public void The_pointer_is_hidden_everywhere_while_a_controller_is_in_use_and_comes_back_with_the_mouse() => Headless.Run(() =>
     {
-        var w = Open();
+        MainWindow w = Open();
         w.ShowTab(MainWindow.SettingsTab);
         Settle();
-        var rows = w.GetVisualDescendants().OfType<ActionsPage>().Single().GetVisualDescendants().OfType<Border>().Where(b => b.Cursor is not null).ToList();
+        List<Border> rows = w.GetVisualDescendants().OfType<ActionsPage>().Single().GetVisualDescendants().OfType<Border>().Where(b => b.Cursor is not null).ToList();
         Assert.NotEmpty(rows);
 
         w.SetDevice(InputSource.Xbox);
@@ -57,11 +57,11 @@ public sealed class PointerTests
     [Fact]
     public void Dialogs_opened_while_a_controller_is_in_use_never_show_a_pointer_either() => Headless.Run(() =>
     {
-        var w = Open();
+        MainWindow w = Open();
         w.SetDevice(InputSource.PlayStation);
         w.ShowTab(MainWindow.SettingsTab);
         Settle();
-        var rows = w.GetVisualDescendants().OfType<ActionsPage>().Single().GetVisualDescendants().OfType<Border>().Where(b => b.Cursor is not null).ToList();
+        List<Border> rows = w.GetVisualDescendants().OfType<ActionsPage>().Single().GetVisualDescendants().OfType<Border>().Where(b => b.Cursor is not null).ToList();
         Assert.NotEmpty(rows);
         Assert.All(rows, r => Assert.Same(UiCursor.Hidden, r.Cursor));
         w.OnAction(InputAction.Back); Settle();
@@ -70,7 +70,7 @@ public sealed class PointerTests
     [Fact]
     public void Moving_the_mouse_switches_back_to_it_but_a_pixel_of_jitter_does_not() => Headless.Run(() =>
     {
-        var w = Open();
+        MainWindow w = Open();
         w.MouseMove(new Point(400, 400)); Settle();
         Assert.Equal(InputSource.KeyboardMouse, w.ActiveDevice);
 
@@ -89,17 +89,17 @@ public sealed class PointerTests
     [Fact]
     public void A_button_under_a_resting_pointer_still_shows_the_controllers_highlight() => Headless.Run(() =>
     {
-        var w = Open();
-        var task = w.ChoiceAsync("Title", "Message", ["One", "Two", "Three"]);
+        MainWindow w = Open();
+        Task<int> task = w.ChoiceAsync("Title", "Message", ["One", "Two", "Three"]);
         Settle();
-        var buttons = w.GetVisualDescendants().OfType<Button>().Where(b => b.Content is "One" or "Two" or "Three").ToList();
+        List<Button> buttons = w.GetVisualDescendants().OfType<Button>().Where(b => b.Content is "One" or "Two" or "Three").ToList();
         Assert.Equal(3, buttons.Count);
 
         void AssertHighlighted(int index)
         {
-            for (var i = 0; i < 3; i++)
+            for (int i = 0; i < 3; i++)
             {
-                var expected = i == index ? Palette.Accent : Palette.PanelHi;
+                IBrush expected = i == index ? Palette.Accent : Palette.PanelHi;
                 Assert.Same(expected, buttons[i].Background);
                 // the colours the theme would use for a hovered or pressed button are the same, so a pointer on it changes nothing
                 Assert.Same(expected, buttons[i].Resources["ButtonBackgroundPointerOver"]);
@@ -120,11 +120,11 @@ public sealed class PointerTests
     [Fact]
     public void The_highlight_follows_the_mouse_when_it_moves_over_a_button() => Headless.Run(() =>
     {
-        var w = Open();
-        var task = w.ChoiceAsync("Title", "Message", ["One", "Two", "Three"]);
+        MainWindow w = Open();
+        Task<int> task = w.ChoiceAsync("Title", "Message", ["One", "Two", "Three"]);
         Settle();
-        var three = w.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Three"));
-        var centre = three.TranslatePoint(new Point(three.Bounds.Width / 2, three.Bounds.Height / 2), w)!.Value;
+        Button three = w.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Three"));
+        Point centre = three.TranslatePoint(new Point(three.Bounds.Width / 2, three.Bounds.Height / 2), w)!.Value;
         w.MouseMove(centre.WithX(centre.X - 5)); w.MouseMove(centre); Settle();
         Assert.Same(Palette.Accent, three.Background);                        // real movement highlights it
         w.OnAction(InputAction.Left); Settle();
@@ -135,17 +135,17 @@ public sealed class PointerTests
     [Fact]
     public void The_update_notes_dialog_buttons_keep_the_controllers_highlight_under_a_resting_pointer() => Headless.Run(() =>
     {
-        var w = Open();
-        var task = w.ShowNotesChoiceAsync("Update available", "Version 9.9.9 is available.", [new(RommFrontend.Core.Updates.NoteKind.Paragraph, "Some notes.")], ["One", "Two", "Three"]);
+        MainWindow w = Open();
+        Task<int> task = w.ShowNotesChoiceAsync("Update available", "Version 9.9.9 is available.", [new(RommFrontend.Core.Updates.NoteKind.Paragraph, "Some notes.")], ["One", "Two", "Three"]);
         Settle();
-        var buttons = w.GetVisualDescendants().OfType<Button>().Where(b => b.Content is "One" or "Two" or "Three").ToList();
+        List<Button> buttons = w.GetVisualDescendants().OfType<Button>().Where(b => b.Content is "One" or "Two" or "Three").ToList();
         Assert.Equal(3, buttons.Count);
 
         void AssertHighlighted(int index)
         {
-            for (var i = 0; i < 3; i++)
+            for (int i = 0; i < 3; i++)
             {
-                var expected = i == index ? Palette.Accent : Palette.PanelHi;
+                IBrush expected = i == index ? Palette.Accent : Palette.PanelHi;
                 Assert.Same(expected, buttons[i].Background);
                 Assert.Same(expected, buttons[i].Resources["ButtonBackgroundPointerOver"]);   // a pointer on it changes nothing
             }

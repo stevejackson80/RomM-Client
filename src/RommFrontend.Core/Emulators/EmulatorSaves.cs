@@ -29,7 +29,7 @@ public static class EmulatorSaves
     internal static bool CopyNewestSince(string dir, string pattern, DateTime since, string dest)
     {
         if (!Directory.Exists(dir)) return false;
-        var newest = new DirectoryInfo(dir).GetFiles(pattern)
+        FileInfo? newest = new DirectoryInfo(dir).GetFiles(pattern)
             .Where(f => f.LastWriteTime >= since - ClockSlack)
             .OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
         if (newest is null) return false;
@@ -41,9 +41,9 @@ public static class EmulatorSaves
     internal static void CopyDirectory(string src, string dst)
     {
         Directory.CreateDirectory(dst);
-        foreach (var f in Directory.GetFiles(src, "*", SearchOption.AllDirectories))
+        foreach (string f in Directory.GetFiles(src, "*", SearchOption.AllDirectories))
         {
-            var target = Path.Combine(dst, Path.GetRelativePath(src, f));
+            string target = Path.Combine(dst, Path.GetRelativePath(src, f));
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Copy(f, target, overwrite: true);
         }
@@ -95,11 +95,11 @@ public static class EmulatorSaves
     /// <summary>Puts this game's save folders where PPSSPP looks for them.</summary>
     public static void PpssppRestore(LaunchContext ctx)
     {
-        var store = PpssppStore(ctx);
+        string store = PpssppStore(ctx);
         if (!Directory.Exists(store)) return;
-        foreach (var dir in Directory.GetDirectories(store))
+        foreach (string dir in Directory.GetDirectories(store))
         {
-            var target = Path.Combine(PpssppSaveData(ctx), Path.GetFileName(dir));
+            string target = Path.Combine(PpssppSaveData(ctx), Path.GetFileName(dir));
             if (Directory.Exists(target)) Directory.Delete(target, true);
             CopyDirectory(dir, target);
         }
@@ -108,11 +108,11 @@ public static class EmulatorSaves
     /// <summary>Whichever save folders the game wrote during the session are this game's: copy them to its own store.</summary>
     public static void PpssppCapture(LaunchContext ctx, DateTime started)
     {
-        var all = PpssppSaveData(ctx);
+        string all = PpssppSaveData(ctx);
         if (!Directory.Exists(all)) return;
-        foreach (var dir in Directory.GetDirectories(all).Where(d => ChangedSince(d, started)))
+        foreach (string? dir in Directory.GetDirectories(all).Where(d => ChangedSince(d, started)))
         {
-            var target = Path.Combine(PpssppStore(ctx), Path.GetFileName(dir));
+            string target = Path.Combine(PpssppStore(ctx), Path.GetFileName(dir));
             if (Directory.Exists(target)) Directory.Delete(target, true);
             CopyDirectory(dir, target);
         }
@@ -121,11 +121,11 @@ public static class EmulatorSaves
     /// <summary>Removes the folders this game's synced store holds from PPSSPP's shared SAVEDATA folder.</summary>
     public static void PpssppClear(LaunchContext ctx)
     {
-        var store = PpssppStore(ctx);
+        string store = PpssppStore(ctx);
         if (!Directory.Exists(store)) return;
-        foreach (var dir in Directory.GetDirectories(store))
+        foreach (string dir in Directory.GetDirectories(store))
         {
-            var target = Path.Combine(PpssppSaveData(ctx), Path.GetFileName(dir));
+            string target = Path.Combine(PpssppSaveData(ctx), Path.GetFileName(dir));
             if (Directory.Exists(target)) Directory.Delete(target, true);
         }
     }
@@ -166,7 +166,7 @@ public static class EmulatorSaves
 
     public static IReadOnlyList<SaveItem> Azahar(LaunchContext ctx)
     {
-        var items = new List<SaveItem>();
+        List<SaveItem> items = new();
         if (AzaharSaveFolder(ctx) is { } save) items.Add(new SaveItem("autosave", SaveKind.Save, save, "azahar", IsFolder: true));
         if (AzaharExtData(ctx) is { } ext) items.Add(new SaveItem("extdata", SaveKind.Save, ext, "azahar", IsFolder: true));
         return items;
@@ -189,18 +189,18 @@ public static class EmulatorSaves
     /// </summary>
     public static void XeniaRestore(LaunchContext ctx)
     {
-        var store = XeniaStore(ctx);
+        string store = XeniaStore(ctx);
         if (!Directory.Exists(store)) return;
-        var xuid = XeniaProfile.FindExisting(XeniaContent(ctx));
+        string? xuid = XeniaProfile.FindExisting(XeniaContent(ctx));
         if (xuid is null) return;
-        foreach (var title in Directory.GetDirectories(store))
+        foreach (string title in Directory.GetDirectories(store))
         {
-            var target = Path.Combine(XeniaContent(ctx), xuid, Path.GetFileName(title));
-            foreach (var part in XeniaSaveParts)
+            string target = Path.Combine(XeniaContent(ctx), xuid, Path.GetFileName(title));
+            foreach (string part in XeniaSaveParts)
             {
-                var from = Path.Combine(title, part);
+                string from = Path.Combine(title, part);
                 if (!Directory.Exists(from)) continue;
-                var to = Path.Combine(target, part);
+                string to = Path.Combine(target, part);
                 if (Directory.Exists(to)) Directory.Delete(to, true);
                 CopyDirectory(from, to);
             }
@@ -210,13 +210,13 @@ public static class EmulatorSaves
     /// <summary>Removes the parts this game's synced store holds from the profile's content folder.</summary>
     public static void XeniaClear(LaunchContext ctx)
     {
-        var store = XeniaStore(ctx);
-        var xuid = XeniaProfile.FindExisting(XeniaContent(ctx));
+        string store = XeniaStore(ctx);
+        string? xuid = XeniaProfile.FindExisting(XeniaContent(ctx));
         if (xuid is null || !Directory.Exists(store)) return;
-        foreach (var title in Directory.GetDirectories(store))
-            foreach (var part in XeniaSaveParts)
+        foreach (string title in Directory.GetDirectories(store))
+            foreach (string part in XeniaSaveParts)
             {
-                var target = Path.Combine(XeniaContent(ctx), xuid, Path.GetFileName(title), part);
+                string target = Path.Combine(XeniaContent(ctx), xuid, Path.GetFileName(title), part);
                 if (Directory.Exists(target)) Directory.Delete(target, true);
             }
     }
@@ -224,16 +224,16 @@ public static class EmulatorSaves
     /// <summary>Whichever title folder the game wrote during the session is this game's.</summary>
     public static void XeniaCapture(LaunchContext ctx, DateTime started)
     {
-        var xuid = XeniaProfile.FindExisting(XeniaContent(ctx));
+        string? xuid = XeniaProfile.FindExisting(XeniaContent(ctx));
         if (xuid is null) return;
-        var profile = Path.Combine(XeniaContent(ctx), xuid);
-        foreach (var title in Directory.GetDirectories(profile).Where(d => XeniaGameConfigs.IsTitleId(Path.GetFileName(d)) && Path.GetFileName(d) != "FFFE07D1"))
+        string profile = Path.Combine(XeniaContent(ctx), xuid);
+        foreach (string? title in Directory.GetDirectories(profile).Where(d => XeniaGameConfigs.IsTitleId(Path.GetFileName(d)) && Path.GetFileName(d) != "FFFE07D1"))
         {
-            foreach (var part in XeniaSaveParts)
+            foreach (string part in XeniaSaveParts)
             {
-                var from = Path.Combine(title, part);
+                string from = Path.Combine(title, part);
                 if (!Directory.Exists(from) || !ChangedSince(from, started)) continue;
-                var to = Path.Combine(XeniaStore(ctx), Path.GetFileName(title), part);
+                string to = Path.Combine(XeniaStore(ctx), Path.GetFileName(title), part);
                 if (Directory.Exists(to)) Directory.Delete(to, true);
                 CopyDirectory(from, to);
             }

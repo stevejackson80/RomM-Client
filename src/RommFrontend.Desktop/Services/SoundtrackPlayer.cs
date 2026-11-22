@@ -55,11 +55,11 @@ internal sealed class SoundtrackPlayer : IDisposable
     /// <summary>Starts the soundtrack from its first playable track (replacing anything already playing).</summary>
     public void Play(RommRom rom)
     {
-        var tracks = RomFiles.Soundtrack(rom);
+        IReadOnlyList<RommRomFile> tracks = RomFiles.Soundtrack(rom);
         if (tracks.Count == 0) return;
         Stop();
 
-        var playable = tracks.Where(t => PcmSources.IsSupported(t.FileName)).ToList();
+        List<RommRomFile> playable = tracks.Where(t => PcmSources.IsSupported(t.FileName)).ToList();
         Rom = rom;
         Error = null;
         if (playable.Count == 0)
@@ -100,7 +100,7 @@ internal sealed class SoundtrackPlayer : IDisposable
     private void Open(int index)
     {
         _generation++;
-        var generation = _generation;
+        int generation = _generation;
         _cts?.Cancel();
         _cts = new CancellationTokenSource();
         _paused = false;
@@ -112,12 +112,12 @@ internal sealed class SoundtrackPlayer : IDisposable
         State = SoundtrackState.Loading;
         Error = null;
 
-        var rom = Rom!;
-        var track = Track;
+        RommRom rom = Rom!;
+        RommRomFile track = Track;
         if (_svc.Cache.IsAudioCached(rom, track))
         {
             Source = "From cache";
-            var cached = _svc.Cache.AudioPath(rom, track);
+            string cached = _svc.Cache.AudioPath(rom, track);
             StartPlayback(() => PcmSources.Open(cached), generation, _cts.Token);
         }
         else if (_svc.Client is null)
@@ -150,22 +150,22 @@ internal sealed class SoundtrackPlayer : IDisposable
         ProgressiveDownload? download = null;
         try
         {
-            var client = _svc.Client ?? throw new InvalidOperationException("Not connected to the server.");
-            var path = _svc.Cache.AudioServerPath(rom, track);
+            RommApiClient client = _svc.Client ?? throw new InvalidOperationException("Not connected to the server.");
+            string path = _svc.Cache.AudioServerPath(rom, track);
             download = ProgressiveDownload.Start(async token =>
             {
-                var response = await client.OpenAsync(path, null, headOnly: false, token);
+                HttpResponseMessage response = await client.OpenAsync(path, null, headOnly: false, token);
                 if (!response.IsSuccessStatusCode)
                 {
-                    var status = $"{(int)response.StatusCode} {response.ReasonPhrase}";
+                    string status = $"{(int)response.StatusCode} {response.ReasonPhrase}";
                     response.Dispose();
                     throw new RommApiException($"The server couldn't send this track ({status}).");
                 }
                 return (await response.Content.ReadAsStreamAsync(token), response.Content.Headers.ContentLength);
             }, _svc.Cache.AudioPath(rom, track), ct);
 
-            var started = download;
-            var enough = await Task.Run(() => started.WaitForBytes(StreamPrebufferBytes, TimeSpan.FromSeconds(30)), ct);
+            ProgressiveDownload started = download;
+            bool enough = await Task.Run(() => started.WaitForBytes(StreamPrebufferBytes, TimeSpan.FromSeconds(30)), ct);
             if (generation != _generation) return;   // the player moved on while we were buffering
             if (!enough)
             {
@@ -174,7 +174,7 @@ internal sealed class SoundtrackPlayer : IDisposable
                 return;
             }
 
-            var duration = Mp3Info.EstimateDuration(started.PeekHead(64 * 1024), started.Total);
+            TimeSpan? duration = Mp3Info.EstimateDuration(started.PeekHead(64 * 1024), started.Total);
             StartPlayback(() => PcmSources.OpenMp3Stream(started.OpenReader(), duration), generation, ct);
             Raise();
         }
@@ -190,7 +190,7 @@ internal sealed class SoundtrackPlayer : IDisposable
     {
         try
         {
-            var path = await _svc.Cache.EnsureAudioAsync(rom, track, null, ct);
+            string path = await _svc.Cache.EnsureAudioAsync(rom, track, null, ct);
             if (generation != _generation) return;   // the player moved on while we were downloading
             Source = "From cache";
             StartPlayback(() => PcmSources.Open(path), generation, ct);
@@ -206,7 +206,7 @@ internal sealed class SoundtrackPlayer : IDisposable
     private void StartPlayback(Func<IPcmSource> open, int generation, CancellationToken ct)
     {
         _tick.Start();
-        var thread = new Thread(() => PlaybackLoop(open, generation, ct)) { IsBackground = true, Name = "Soundtrack" };
+        Thread thread = new(() => PlaybackLoop(open, generation, ct)) { IsBackground = true, Name = "Soundtrack" };
         thread.Start();
     }
 
@@ -221,21 +221,21 @@ internal sealed class SoundtrackPlayer : IDisposable
             catch (Exception ex) { Post(() => FailIf(generation, ex.Message)); return; }
 
             output = _makeOutput();
-            if (!output.Open(source.SampleRate, source.Channels, out var problem))
+            if (!output.Open(source.SampleRate, source.Channels, out string? problem))
             {
                 Post(() => FailIf(generation, problem ?? "No sound device is available."));
                 return;
             }
             output.Volume = Volume;
 
-            var perSecond = source.SampleRate * source.Channels;
+            int perSecond = source.SampleRate * source.Channels;
             Interlocked.Exchange(ref _durationTicks, source.Duration.Ticks);
             Post(() => Started(generation));
 
-            var buffer = new float[4096 * source.Channels];
-            var highWater = perSecond / 2;
-            var deviceIsPaused = false;
-            var finished = false;
+            float[] buffer = new float[4096 * source.Channels];
+            int highWater = perSecond / 2;
+            bool deviceIsPaused = false;
+            bool finished = false;
             while (!ct.IsCancellationRequested)
             {
                 if (_paused != deviceIsPaused)
@@ -245,10 +245,10 @@ internal sealed class SoundtrackPlayer : IDisposable
                 }
                 if (_paused) { Thread.Sleep(30); continue; }
 
-                var queued = output.QueuedSamples;
+                int queued = output.QueuedSamples;
                 if (!finished && queued < highWater)
                 {
-                    var n = source.Read(buffer, 0, buffer.Length);
+                    int n = source.Read(buffer, 0, buffer.Length);
                     if (n == 0) finished = true; else output.Write(buffer.AsSpan(0, n));
                 }
                 else if (finished && queued == 0)
@@ -259,7 +259,7 @@ internal sealed class SoundtrackPlayer : IDisposable
                 }
                 else Thread.Sleep(15);
 
-                var heard = source.Position - TimeSpan.FromSeconds((double)queued / perSecond);
+                TimeSpan heard = source.Position - TimeSpan.FromSeconds((double)queued / perSecond);
                 Interlocked.Exchange(ref _positionTicks, Math.Max(0, heard.Ticks));
             }
         }

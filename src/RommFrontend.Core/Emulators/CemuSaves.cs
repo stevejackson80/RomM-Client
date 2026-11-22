@@ -29,11 +29,11 @@ public static class CemuSaves
     /// <summary>Puts this game's synced save folders where Cemu looks for them.</summary>
     public static void Restore(LaunchContext ctx)
     {
-        var store = Store(ctx);
+        string store = Store(ctx);
         if (!Directory.Exists(store)) return;
-        foreach (var title in Directory.GetDirectories(store))
+        foreach (string title in Directory.GetDirectories(store))
         {
-            var target = Path.Combine(SaveRoot(ctx), Path.GetFileName(title));
+            string target = Path.Combine(SaveRoot(ctx), Path.GetFileName(title));
             if (Directory.Exists(target)) Directory.Delete(target, true);
             EmulatorSaves.CopyDirectory(title, target);
         }
@@ -42,11 +42,11 @@ public static class CemuSaves
     /// <summary>After the game closes: the save folders it wrote are this game's, so copy them into its own store.</summary>
     public static void Capture(LaunchContext ctx, DateTime started)
     {
-        var all = SaveRoot(ctx);
+        string all = SaveRoot(ctx);
         if (!Directory.Exists(all)) return;
-        foreach (var title in Directory.GetDirectories(all).Where(d => ChangedSince(d, started)))
+        foreach (string? title in Directory.GetDirectories(all).Where(d => ChangedSince(d, started)))
         {
-            var target = Path.Combine(Store(ctx), Path.GetFileName(title));
+            string target = Path.Combine(Store(ctx), Path.GetFileName(title));
             if (Directory.Exists(target)) Directory.Delete(target, true);
             EmulatorSaves.CopyDirectory(title, target);
         }
@@ -55,11 +55,11 @@ public static class CemuSaves
     /// <summary>For "start fresh": removes the save folders this game's store holds from Cemu's shared storage.</summary>
     public static void Clear(LaunchContext ctx)
     {
-        var store = Store(ctx);
+        string store = Store(ctx);
         if (!Directory.Exists(store)) return;
-        foreach (var title in Directory.GetDirectories(store))
+        foreach (string title in Directory.GetDirectories(store))
         {
-            var target = Path.Combine(SaveRoot(ctx), Path.GetFileName(title));
+            string target = Path.Combine(SaveRoot(ctx), Path.GetFileName(title));
             if (Directory.Exists(target)) Directory.Delete(target, true);
         }
     }

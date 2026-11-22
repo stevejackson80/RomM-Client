@@ -64,12 +64,12 @@ public static class EmulatorOptionPolicy
     /// </summary>
     public static IReadOnlyList<ResolvedOption> Resolve(AppSettings settings, EmulatorDefinition emulator, EmulatorHost host, string platformSlug, int romId)
     {
-        var result = new List<ResolvedOption>();
-        foreach (var option in emulator.Options)
+        List<ResolvedOption> result = new();
+        foreach (EmulatorOption option in emulator.Options)
         {
-            var platform = option.Find(settings.OptionForPlatform(platformSlug, emulator.Id, option.Id), host);
-            var game = romId > 0 ? option.Find(settings.OptionForGame(romId, emulator.Id, option.Id), host) : null;
-            var effective = game ?? platform;
+            OptionChoice? platform = option.Find(settings.OptionForPlatform(platformSlug, emulator.Id, option.Id), host);
+            OptionChoice? game = romId > 0 ? option.Find(settings.OptionForGame(romId, emulator.Id, option.Id), host) : null;
+            OptionChoice? effective = game ?? platform;
             result.Add(new(option, effective, game is not null ? OptionSource.Game : platform is not null ? OptionSource.Platform : OptionSource.Default, platform, game, option.DefaultChoice(host)));
         }
         return result;
@@ -81,8 +81,8 @@ public static class EmulatorOptionPolicy
     /// </summary>
     public static string BuildArguments(AppSettings settings, EmulatorDefinition emulator, EmulatorHost host, string platformSlug, int romId)
     {
-        var parts = new List<string>();
-        foreach (var r in Resolve(settings, emulator, host, platformSlug, romId))
+        List<string> parts = new();
+        foreach (ResolvedOption r in Resolve(settings, emulator, host, platformSlug, romId))
             if (r.Effective is { Arguments.Length: > 0 } c) parts.Add(c.Arguments);
         parts.Add(settings.ExtraArgsFor(emulator.Id));                                   // the settings file's emulator-wide text
         parts.Add(settings.ExtraArgsForPlatform(platformSlug, emulator.Id));

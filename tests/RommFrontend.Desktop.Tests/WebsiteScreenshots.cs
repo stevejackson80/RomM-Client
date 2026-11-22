@@ -14,6 +14,7 @@ using RommFrontend.Core.Reports;
 using RommFrontend.Core.Updates;
 using RommFrontend.Desktop.Services;
 using RommFrontend.Desktop.Views;
+using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Desktop.Tests;
 
@@ -62,7 +63,7 @@ public sealed class WebsiteScreenshots
     /// <summary>The game highlighted in the list, played and described on the other pictures: Neon Drift Fury in the made-up library, otherwise the first with a cover and a real description.</summary>
     private static RommRom FeaturedGame()
     {
-        var roms = RomsOf(GamesPlatform());
+        List<RommRom> roms = RomsOf(GamesPlatform());
         return roms.FirstOrDefault(r => r.Name == "Neon Drift Fury")
             ?? roms.FirstOrDefault(r => HasCover(r) && (r.Summary?.Length ?? 0) >= 80 && Snapshot.Playtime.GetValueOrDefault(r.Id)?.TotalMs > 0)
             ?? roms.FirstOrDefault(r => HasCover(r) && (r.Summary?.Length ?? 0) >= 80)
@@ -75,8 +76,8 @@ public sealed class WebsiteScreenshots
 
     private static MainWindow Open(bool askWhoIsPlaying = false, int height = 900)
     {
-        var svc = Demo.Value;
-        var window = new MainWindow(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1600, Height = height, AskWhoIsPlaying = askWhoIsPlaying };
+        AppServices svc = Demo.Value;
+        MainWindow window = new(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1600, Height = height, AskWhoIsPlaying = askWhoIsPlaying };
         window.Show();
         window.SetDevice(InputSource.Xbox);   // the pictures show an Xbox pad's buttons (A, B, X, Y...), not keyboard keys
         if (!askWhoIsPlaying) window.ShowMainPages(0);
@@ -86,7 +87,7 @@ public sealed class WebsiteScreenshots
 
     private static void Settle()
     {
-        for (var i = 0; i < 4; i++)
+        for (int i = 0; i < 4; i++)
         {
             Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -96,12 +97,12 @@ public sealed class WebsiteScreenshots
     /// <summary>Lets pictures finish loading (they are read in the background) before the screen is photographed.</summary>
     private static void Pause(int ms = 1200)
     {
-        for (var i = 0; i < ms / 25; i++) { Thread.Sleep(25); Settle(); }
+        for (int i = 0; i < ms / 25; i++) { Thread.Sleep(25); Settle(); }
     }
 
     private static void Press(MainWindow w, params InputAction[] actions)
     {
-        foreach (var a in actions) { w.OnAction(a); Settle(); }
+        foreach (InputAction a in actions) { w.OnAction(a); Settle(); }
     }
 
     private static void Repeat(MainWindow w, InputAction action, int times) => Press(w, Enumerable.Repeat(action, times).ToArray());
@@ -117,7 +118,7 @@ public sealed class WebsiteScreenshots
 
     private static void TypeAndDone(MainWindow w, string text)
     {
-        var keyboard = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
+        OnScreenKeyboard keyboard = (OnScreenKeyboard)w.FindControl<ContentControl>("DialogHost")!.Content!;
         keyboard.TypeText(text);
         Press(w, InputAction.Menu);
     }
@@ -125,7 +126,7 @@ public sealed class WebsiteScreenshots
     /// <summary>The Platforms page with the highlight moved on by <paramref name="tiles"/> tiles (see <see cref="TileOf"/>).</summary>
     private static MainWindow PlatformsPage(int tiles, int height = 900)
     {
-        var w = Open(height: height);
+        MainWindow w = Open(height: height);
         w.ShowMainPages(1);
         Pause();
         Repeat(w, InputAction.Right, tiles);
@@ -136,7 +137,7 @@ public sealed class WebsiteScreenshots
     private static MainWindow GamesOnFeatured(int height = 900)
     {
         // Opened as the Platforms page does when a tile is chosen (pressing Right to reach a tile that is below the window does not get there).
-        var w = Open(height: height);
+        MainWindow w = Open(height: height);
         w.ShowMainPages(1);
         Pause();
         w.Navigate(new GamesView(Demo.Value, w, GameListSource.ForPlatform(Snapshot, GamesPlatform(), FeaturedGame().Id)));
@@ -144,7 +145,7 @@ public sealed class WebsiteScreenshots
         return w;
     }
 
-    [Fact] public void Home() => Headless.Run(() => { if (OutDir is null) return; var w = Open(); Shot(w, "home"); });
+    [Fact] public void Home() => Headless.Run(() => { if (OutDir is null) return; MainWindow w = Open(); Shot(w, "home"); });
 
     [Fact] public void Platforms() => Headless.Run(() => { if (OutDir is null) return; Shot(PlatformsPage(TileOf(PlatformsShowcase())), "platforms"); });
 
@@ -154,22 +155,22 @@ public sealed class WebsiteScreenshots
     /// </summary>
     private static IDisposable FakeInstalls(params (string Id, string[] Cores)[] installs)
     {
-        var emulators = Demo.Value.Emulators;
-        var dirs = new List<string>();
-        foreach (var (id, cores) in installs)
+        EmulatorManager emulators = Demo.Value.Emulators;
+        List<string> dirs = new();
+        foreach ((string? id, string[]? cores) in installs)
         {
-            var e = RommFrontend.Core.Emulators.EmulatorCatalog.ById(id)!;
-            var dir = emulators.InstallDir(e);
+            EmulatorDefinition e = RommFrontend.Core.Emulators.EmulatorCatalog.ById(id)!;
+            string dir = emulators.InstallDir(e);
             Directory.CreateDirectory(dir);
             File.WriteAllText(Path.Combine(dir, e.ExeNameFor(emulators.Host)), "");
-            foreach (var core in cores)
+            foreach (string core in cores)
             {
                 Directory.CreateDirectory(Path.Combine(dir, "cores"));
                 File.WriteAllText(Path.Combine(dir, "cores", core + "." + emulators.Host.LibraryExtension), "");
             }
             dirs.Add(dir);
         }
-        return new Cleanup(() => { foreach (var d in dirs) { try { Directory.Delete(d, true); } catch (IOException) { } } });
+        return new Cleanup(() => { foreach (string d in dirs) { try { Directory.Delete(d, true); } catch (IOException) { } } });
     }
 
     private sealed class Cleanup(Action undo) : IDisposable { public void Dispose() => undo(); }
@@ -179,31 +180,35 @@ public sealed class WebsiteScreenshots
     {
         if (OutDir is null) return;
         // Mega Drive when the library has it: several RetroArch cores can play it, which shows what the page is for.
-        var platform = Snapshot.Platforms.FirstOrDefault(p => p.Slug == "genesis") ?? PlatformsShowcase();
-        using var _ = FakeInstalls(("retroarch", ["genesis_plus_gx_libretro", "picodrive_libretro"]));
-        var w = Open();
-        w.ShowMainPages(1);
-        Pause();
-        w.Navigate(RommFrontend.Desktop.Views.ManagerPages.ForPlatform(Demo.Value, w, platform.Slug, platform.Title));
-        Pause(400);
-        Shot(w, "platform-manager");
+        RommPlatform platform = Snapshot.Platforms.FirstOrDefault(p => p.Slug == "genesis") ?? PlatformsShowcase();
+        using (IDisposable _ = FakeInstalls(("retroarch", ["genesis_plus_gx_libretro", "picodrive_libretro"])))
+        {
+            MainWindow w = Open();
+            w.ShowMainPages(1);
+            Pause();
+            w.Navigate(RommFrontend.Desktop.Views.ManagerPages.ForPlatform(Demo.Value, w, platform.Slug, platform.Title));
+            Pause(400);
+            Shot(w, "platform-manager");
+        }
     });
 
     [Fact]
     public void EmulatorsPage() => Headless.Run(() =>
     {
         if (OutDir is null) return;
-        using var _ = FakeInstalls(("retroarch", ["genesis_plus_gx_libretro", "snes9x_libretro", "mednafen_saturn_libretro"]), ("duckstation", []), ("dolphin", []), ("cemu", []));
-        var w = Open();
-        w.ShowTab(MainWindow.EmulatorsTab);
-        Pause(400);
-        Shot(w, "emulators");
+        using (IDisposable _ = FakeInstalls(("retroarch", ["genesis_plus_gx_libretro", "snes9x_libretro", "mednafen_saturn_libretro"]), ("duckstation", []), ("dolphin", []), ("cemu", [])))
+        {
+            MainWindow w = Open();
+            w.ShowTab(MainWindow.EmulatorsTab);
+            Pause(400);
+            Shot(w, "emulators");
+        }
     });
     [Fact] public void Collections() => Headless.Run(() =>
     {
         if (OutDir is null) return;
         if (Snapshot.Collections.Count == 0) return;   // a real library with no collections would make an empty page: the picture is left as it was
-        var w = Open();
+        MainWindow w = Open();
         w.ShowMainPages(2);
         Pause();
         Shot(w, "collections");
@@ -215,7 +220,7 @@ public sealed class WebsiteScreenshots
     public void Options() => Headless.Run(() =>
     {
         if (OutDir is null) return;
-        var w = GamesOnFeatured(height: 1080);   // tall enough for the whole list
+        MainWindow w = GamesOnFeatured(height: 1080);   // tall enough for the whole list
         Press(w, InputAction.Options);
         Shot(w, "options");
 
@@ -234,14 +239,14 @@ public sealed class WebsiteScreenshots
     public void Playing() => Headless.Run(() =>
     {
         if (OutDir is null) return;
-        var w = Open();
-        var game = FeaturedGame();
-        var platform = GamesPlatform();
-        var emulator = Demo.Value.Emulators.GetRequirement(platform.Slug, game.Id)?.Emulator.Name ?? "RetroArch";
-        var stat = Snapshot.Playtime.GetValueOrDefault(game.Id);
-        var played = stat is { TotalMs: > 0 } ? StatsFormat.Duration(stat.TotalMs) : "25h 50m";
-        var last = stat is { TotalMs: > 0 } ? StatsFormat.Ago(stat.LastEnd, DateTimeOffset.Now) : "Yesterday";
-        var playing = w.BeginPlaying(new PlayingInfo(game.Name ?? "", emulator,
+        MainWindow w = Open();
+        RommRom game = FeaturedGame();
+        RommPlatform platform = GamesPlatform();
+        string emulator = Demo.Value.Emulators.GetRequirement(platform.Slug, game.Id)?.Emulator.Name ?? "RetroArch";
+        PlayTimeStat? stat = Snapshot.Playtime.GetValueOrDefault(game.Id);
+        string played = stat is { TotalMs: > 0 } ? StatsFormat.Duration(stat.TotalMs) : "25h 50m";
+        string last = stat is { TotalMs: > 0 } ? StatsFormat.Ago(stat.LastEnd, DateTimeOffset.Now) : "Yesterday";
+        PlayingDialog playing = w.BeginPlaying(new PlayingInfo(game.Name ?? "", emulator,
             [platform.DisplayName ?? platform.Name ?? "", emulator, "Resuming where you left off", "Saves sync to your server"], played, last), () => { });
         if (Demo.Value.Cache.GetCoverAsync(game, CancellationToken.None).GetAwaiter().GetResult() is { } cover && RommFrontend.Desktop.Ui.Images.Load(cover, 400) is { } bitmap) playing.SetCover(bitmap);
         playing.Set(PlayingStage.Playing);
@@ -254,8 +259,8 @@ public sealed class WebsiteScreenshots
     public void WhoIsPlayingSyncing() => Headless.Run(() =>
     {
         if (OutDir is null) return;
-        var w = Open(askWhoIsPlaying: true);
-        var picker = w.GetVisualDescendants().OfType<ProfilePickerView>().Single();
+        MainWindow w = Open(askWhoIsPlaying: true);
+        ProfilePickerView picker = w.GetVisualDescendants().OfType<ProfilePickerView>().Single();
         picker.ShowBusy(Demo.Value.Accounts.Accounts[0].Id, () => { });
         Pause(1200);
         Shot(w, "who-syncing");
@@ -267,7 +272,7 @@ public sealed class WebsiteScreenshots
     public void SettingsPage() => Headless.Run(() =>
     {
         if (OutDir is null) return;
-        var w = Open();
+        MainWindow w = Open();
         w.ShowTab(MainWindow.SettingsTab);
         Pause(400);
         Shot(w, "settings");
@@ -277,8 +282,8 @@ public sealed class WebsiteScreenshots
     public void Update() => Headless.Run(() =>
     {
         if (OutDir is null) return;
-        var w = Open();
-        var info = new UpdateInfo("1.1.0", "RomM Client v1.1.0",
+        MainWindow w = Open();
+        UpdateInfo info = new("1.1.0", "RomM Client v1.1.0",
             "## What's new\n- Send feedback or report a problem from the About page. You see exactly what is sent first.\n- Game updates for PlayStation 3, from Sony or from your RomM server.\n" +
             "- Downloadable content for PSP games kept with the game on your server.\n- Choose who is playing when the app starts, even with one account.\n\n## Fixes\n- The Discord status names the emulator without repeating the platform.\n- Long lists scroll on short windows.",
             DateTimeOffset.UtcNow.AddHours(-3), false, "RommClient-Setup-1.1.0.exe", "https://example.org/x.exe", 16 * 1024 * 1024, null);
@@ -306,12 +311,12 @@ public sealed class WebsiteScreenshots
     public void ControllerMapping() => Headless.Run(() =>
     {
         if (OutDir is null) return;
-        var svc = Demo.Value;
-        var pad = new RommFrontend.Core.Emulators.GamepadInfo("Xbox Wireless Controller", RommFrontend.Core.Emulators.GamepadFamily.Xbox, 0x045E, 0x0B12);
-        var dialog = new ControllerConfigDialog(svc, "snes", "Super Nintendo", new OnePad(pad), InputSource.Xbox, "RetroArch");
+        AppServices svc = Demo.Value;
+        GamepadInfo pad = new("Xbox Wireless Controller", RommFrontend.Core.Emulators.GamepadFamily.Xbox, 0x045E, 0x0B12);
+        ControllerConfigDialog dialog = new(svc, "snes", "Super Nintendo", new OnePad(pad), InputSource.Xbox, "RetroArch");
         dialog.Handle(InputAction.Down);
         dialog.Handle(InputAction.Down);
-        var window = new Window { Width = 1600, Height = 900, Content = new Grid { Background = Avalonia.Media.Brushes.Black, Children = { dialog } } };
+        Window window = new() { Width = 1600, Height = 900, Content = new Grid { Background = Avalonia.Media.Brushes.Black, Children = { dialog } } };
         window.Show();
         Pause(400);
         Directory.CreateDirectory(OutDir!);
@@ -326,17 +331,19 @@ public sealed class WebsiteScreenshots
     public void EmulatorUpdates() => Headless.Run(() =>
     {
         if (OutDir is null) return;
-        var w = Open();
+        MainWindow w = Open();
         static RommFrontend.Core.Emulators.EmulatorUpdate Newer(string id, string? core, string label, int daysAgo) =>
             new(core is null ? id : id + "/" + core, RommFrontend.Core.Emulators.EmulatorCatalog.ById(id)!, core,
                 new RommFrontend.Core.Emulators.LatestBuild("https://example.org/" + id, id + ".zip", DateTimeOffset.Now.AddDays(-daysAgo), label), DateTimeOffset.Now.AddDays(-60));
-        using var dialog = w.BeginEmulatorUpdates(
+        using (EmulatorUpdatesDialog dialog = w.BeginEmulatorUpdates(
         [
             Newer("duckstation", null, "v0.1-10100", 3), Newer("dolphin", null, "2603", 9),
             Newer("retroarch", "gambatte_libretro", "v1.22.2", 1), Newer("cemu", null, "v2.6", 12),
-        ]);
-        Pause(400);
-        Shot(w, "emulator-updates");
+        ]))
+        {
+            Pause(400);
+            Shot(w, "emulator-updates");
+        }
     });
 
     /// <summary>The turning sign beside the account while the emulators are looked at for updates.</summary>
@@ -344,7 +351,7 @@ public sealed class WebsiteScreenshots
     public void CheckingEmulators() => Headless.Run(() =>
     {
         if (OutDir is null) return;
-        var w = Open();
+        MainWindow w = Open();
         w.BeginEmulatorCheck();
         Pause(300);
         Shot(w, "checking");
@@ -356,12 +363,12 @@ public sealed class WebsiteScreenshots
     public void ReportAProblem() => Headless.Run(() =>
     {
         if (OutDir is null) return;
-        var svc = Demo.Value;
+        AppServices svc = Demo.Value;
         svc.Reports = new ReportService(svc.Settings, svc.Activity, null, new HttpClient(new Accepting()))
         {
             ClientOverride = () => new RommClient.Contracts.ClientInfo { AppVersion = "1.0.0", Os = "Windows 11", Architecture = "X64" },
         };
-        var w = Open();
+        MainWindow w = Open();
         _ = new ReportingFlow(svc, w).ProblemAsync();
         Pause(400);
         Shot(w, "report");
@@ -371,12 +378,12 @@ public sealed class WebsiteScreenshots
     public void FeedbackReview() => Headless.Run(() =>
     {
         if (OutDir is null) return;
-        var svc = Demo.Value;
+        AppServices svc = Demo.Value;
         svc.Reports = new ReportService(svc.Settings, svc.Activity, null, new HttpClient(new Accepting()))
         {
             ClientOverride = () => new RommClient.Contracts.ClientInfo { AppVersion = "1.0.0", Os = "Windows 11", Architecture = "X64" },   // not this computer's
         };
-        var w = Open();
+        MainWindow w = Open();
         _ = new ReportingFlow(svc, w).FeedbackAsync();
         Pause(300);
         Press(w, InputAction.Accept);   // 5 · Great

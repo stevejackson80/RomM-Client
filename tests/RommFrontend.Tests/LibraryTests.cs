@@ -23,7 +23,7 @@ public sealed class PlatformStyleTests
     [InlineData("")]
     public void Unknown_platform_gets_a_valid_stable_colour(string slug)
     {
-        var a = PlatformStyle.AccentHex(slug);
+        string a = PlatformStyle.AccentHex(slug);
         Assert.Matches("^#[0-9A-F]{6}$", a);
         Assert.Equal(a, PlatformStyle.AccentHex(slug));
     }
@@ -42,8 +42,8 @@ public sealed class PlayHistoryTests : IDisposable
     [Fact]
     public void Most_recent_comes_first_and_replaying_moves_a_game_to_the_front()
     {
-        var h = new PlayHistory(_file);
-        var t = DateTimeOffset.UtcNow;
+        PlayHistory h = new(_file);
+        DateTimeOffset t = DateTimeOffset.UtcNow;
         h.Record(1, t); h.Record(2, t.AddMinutes(1)); h.Record(3, t.AddMinutes(2));
         Assert.Equal([3, 2, 1], h.Recent(10).Select(e => e.RomId));
 
@@ -55,10 +55,10 @@ public sealed class PlayHistoryTests : IDisposable
     [Fact]
     public void History_survives_a_restart_and_is_capped()
     {
-        var h = new PlayHistory(_file);
-        var t = DateTimeOffset.UtcNow;
-        for (var i = 0; i < 100; i++) h.Record(i, t.AddSeconds(i));
-        var reloaded = new PlayHistory(_file);
+        PlayHistory h = new(_file);
+        DateTimeOffset t = DateTimeOffset.UtcNow;
+        for (int i = 0; i < 100; i++) h.Record(i, t.AddSeconds(i));
+        PlayHistory reloaded = new(_file);
         Assert.Equal(60, reloaded.Recent(500).Count);
         Assert.Equal(99, reloaded.Recent(1)[0].RomId);
     }
@@ -73,7 +73,7 @@ public sealed class PlayHistoryTests : IDisposable
     [Fact]
     public void Forget_removes_a_game()
     {
-        var h = new PlayHistory(_file);
+        PlayHistory h = new(_file);
         h.Record(5); h.Record(6);
         h.Forget(5);
         Assert.Equal([6], h.Recent(5).Select(e => e.RomId));

@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using RommFrontend.Core.Emulators;
 using RommFrontend.Core.Storage;
 
@@ -21,7 +22,7 @@ public sealed class EmulatorConfigTests : IDisposable
 
     private void Write(string relative, string text)
     {
-        var path = Path.Combine(_root, relative);
+        string path = Path.Combine(_root, relative);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, text);
     }
@@ -31,7 +32,7 @@ public sealed class EmulatorConfigTests : IDisposable
     public void The_melonDS_owner_settings_are_written_with_the_switch_that_makes_melonDS_use_them()
     {
         Write("melonDS.toml", "[Instance0.Firmware]\nUsername = \"ijacks\"\nLanguage = 1\nFavouriteColour = 0\nBirthdayMonth = 1\nBirthdayDay = 1\n");
-        var s = new AppSettings();
+        AppSettings s = new();
         s.SetOptionForPlatform("nds", "melonds", "language", "french");
         s.SetOptionForPlatform("nds", "melonds", "colour", "magenta");
         s.SetOptionForPlatform("nds", "melonds", "birthday-month", "11");
@@ -39,7 +40,7 @@ public sealed class EmulatorConfigTests : IDisposable
 
         EmulatorConfigApplier.Apply(s, Emu("melonds"), Context("nds", 4));
 
-        var ini = new IniFile(Path.Combine(_root, "melonDS.toml"));
+        IniFile ini = new(Path.Combine(_root, "melonDS.toml"));
         Assert.Equal("2", ini.Get("Instance0.Firmware", "Language"));
         Assert.Equal("15", ini.Get("Instance0.Firmware", "FavouriteColour"));
         Assert.Equal("11", ini.Get("Instance0.Firmware", "BirthdayMonth"));
@@ -48,7 +49,7 @@ public sealed class EmulatorConfigTests : IDisposable
         Assert.Equal("\"ijacks\"", ini.Get("Instance0.Firmware", "Username"));      // the name is left as it was
 
         // choosing nothing again puts melonDS's own defaults back
-        var back = new AppSettings { AppliedConfigOptions = s.AppliedConfigOptions };
+        AppSettings back = new() { AppliedConfigOptions = s.AppliedConfigOptions };
         EmulatorConfigApplier.Apply(back, Emu("melonds"), Context("nds", 4));
         ini = new IniFile(Path.Combine(_root, "melonDS.toml"));
         Assert.Equal("1", ini.Get("Instance0.Firmware", "Language"));
@@ -60,7 +61,7 @@ public sealed class EmulatorConfigTests : IDisposable
     [Fact]
     public void melonDS_offers_the_language_colour_and_birthday_with_the_right_number_of_choices()
     {
-        var options = Emu("melonds").Options.ToDictionary(o => o.Id);
+        Dictionary<string, EmulatorOption> options = Emu("melonds").Options.ToDictionary(o => o.Id);
         Assert.Equal(6, options["language"].ChoicesFor(EmulatorHost.Windows).Count);
         Assert.Equal(16, options["colour"].ChoicesFor(EmulatorHost.Windows).Count);
         Assert.Equal(12, options["birthday-month"].ChoicesFor(EmulatorHost.Windows).Count);
@@ -72,12 +73,12 @@ public sealed class EmulatorConfigTests : IDisposable
     public void A_choice_is_written_into_the_emulators_ini_file_and_everything_else_in_it_is_kept()
     {
         Write("settings.ini", "[Main]\nStartFullscreen = true\n[GPU]\nRenderer = Vulkan\nResolutionScale = 1\n");
-        var s = new AppSettings();
+        AppSettings s = new();
         s.SetOptionForPlatform("psx", "duckstation", "resolution", "3x");
 
-        var changed = EmulatorConfigApplier.Apply(s, Emu("duckstation"), Context("psx", 5));
+        bool changed = EmulatorConfigApplier.Apply(s, Emu("duckstation"), Context("psx", 5));
 
-        var ini = new IniFile(Path.Combine(_root, "settings.ini"));
+        IniFile ini = new(Path.Combine(_root, "settings.ini"));
         Assert.Equal("3", ini.Get("GPU", "ResolutionScale"));
         Assert.Equal("Vulkan", ini.Get("GPU", "Renderer"));            // untouched
         Assert.Equal("true", ini.Get("Main", "StartFullscreen"));
@@ -89,13 +90,13 @@ public sealed class EmulatorConfigTests : IDisposable
     public void A_qt_settings_file_gets_its_default_marker_cleared_along_with_the_value()
     {
         Write("user/config/qt-config.ini", "[Renderer]\nresolution_factor\\default=true\nresolution_factor=1\nuse_vsync\\default=true\nuse_vsync=true\n");
-        var s = new AppSettings();
+        AppSettings s = new();
         s.SetOptionForGame(7, "azahar", "resolution", "3x");
         s.SetOptionForGame(7, "azahar", "vsync", "off");
 
         EmulatorConfigApplier.Apply(s, Emu("azahar"), Context("3ds", 7));
 
-        var ini = new IniFile(Path.Combine(_root, "user", "config", "qt-config.ini"));
+        IniFile ini = new(Path.Combine(_root, "user", "config", "qt-config.ini"));
         Assert.Equal("false", ini.Get("Renderer", "resolution_factor\\default"));   // without this Azahar would ignore the value
         Assert.Equal("3", ini.Get("Renderer", "resolution_factor"));
         Assert.Equal("false", ini.Get("Renderer", "use_vsync"));
@@ -105,13 +106,13 @@ public sealed class EmulatorConfigTests : IDisposable
     public void A_flat_file_such_as_retroarchs_gets_quoted_values_and_no_sections()
     {
         Write("retroarch.cfg", "video_fullscreen = \"true\"\n");
-        var s = new AppSettings();
+        AppSettings s = new();
         s.SetOptionForPlatform("snes", "retroarch", "smooth", "on");
         s.SetOptionForPlatform("snes", "retroarch", "rewind", "on");
 
         EmulatorConfigApplier.Apply(s, Emu("retroarch"), Context("snes", 1));
 
-        var text = Read("retroarch.cfg");
+        string text = Read("retroarch.cfg");
         Assert.Contains("video_smooth = \"true\"", text);
         Assert.Contains("rewind_enable = \"true\"", text);
         Assert.Contains("video_fullscreen = \"true\"", text);          // kept
@@ -121,17 +122,17 @@ public sealed class EmulatorConfigTests : IDisposable
     [Fact]
     public void A_yaml_file_such_as_rpcs3s_changes_only_the_values_chosen()
     {
-        var ctx = Context("ps3", 9);
-        var file = Rpcs3Setup.ConfigFile(ctx);
+        LaunchContext ctx = Context("ps3", 9);
+        string file = Rpcs3Setup.ConfigFile(ctx);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, "Core:\n  PPU Decoder: Recompiler (LLVM)\nVideo:\n  Renderer: Vulkan\n  Resolution Scale: 100\n  Anisotropic Filter Override: 0\n");
-        var s = new AppSettings();
+        AppSettings s = new();
         s.SetOptionForGame(9, "rpcs3", "resolution", "200");
         s.SetOptionForGame(9, "rpcs3", "mtrsx", "on");
 
         EmulatorConfigApplier.Apply(s, Emu("rpcs3"), ctx);
 
-        var yaml = new YamlSettings(file);
+        YamlSettings yaml = new(file);
         Assert.Equal("200", yaml.Get("Video", "Resolution Scale"));
         Assert.Equal("true", yaml.Get("Video", "Multithreaded RSX"));
         Assert.Equal("Vulkan", yaml.Get("Video", "Renderer"));
@@ -143,7 +144,7 @@ public sealed class EmulatorConfigTests : IDisposable
     public void Azahars_graphics_api_and_sound_settings_use_the_values_its_source_defines()
     {
         Write("user/config/qt-config.ini", "[Renderer]\ngraphics_api\\default=true\ngraphics_api=1\n[Audio]\naudio_emulation\\default=true\naudio_emulation=0\noutput_type\\default=true\noutput_type=0\n");
-        var s = new AppSettings();
+        AppSettings s = new();
         s.SetOptionForGame(7, "azahar", "api", "vulkan");
         s.SetOptionForGame(7, "azahar", "audio-emulation", "lle-threaded");
         s.SetOptionForGame(7, "azahar", "audio-output", "sdl");
@@ -152,7 +153,7 @@ public sealed class EmulatorConfigTests : IDisposable
 
         EmulatorConfigApplier.Apply(s, Emu("azahar"), Context("3ds", 7));
 
-        var ini = new IniFile(Path.Combine(_root, "user", "config", "qt-config.ini"));
+        IniFile ini = new(Path.Combine(_root, "user", "config", "qt-config.ini"));
         Assert.Equal("2", ini.Get("Renderer", "graphics_api"));          // Software 0, OpenGL 1, Vulkan 2
         Assert.Equal("false", ini.Get("Renderer", "graphics_api\\default"));
         Assert.Equal("2", ini.Get("Audio", "audio_emulation"));          // HLE 0, LLE 1, LLE multithreaded 2
@@ -162,7 +163,7 @@ public sealed class EmulatorConfigTests : IDisposable
 
         // a later game that asks for nothing gets Azahar's own defaults back
         EmulatorConfigApplier.Apply(s, Emu("azahar"), Context("3ds", 8));
-        var back = new IniFile(Path.Combine(_root, "user", "config", "qt-config.ini"));
+        IniFile back = new(Path.Combine(_root, "user", "config", "qt-config.ini"));
         Assert.Equal("1", back.Get("Renderer", "graphics_api"));
         Assert.Equal("0", back.Get("Audio", "audio_emulation"));
         Assert.Equal("0", back.Get("Audio", "output_type"));
@@ -172,8 +173,8 @@ public sealed class EmulatorConfigTests : IDisposable
     [Fact]
     public void Azahar_offers_the_graphics_api_and_the_sound_options_with_their_defaults()
     {
-        var options = Emu("azahar").Options.ToDictionary(o => o.Id);
-        foreach (var id in new[] { "api", "audio-emulation", "audio-output", "stretching", "realtime-audio" })
+        Dictionary<string, EmulatorOption> options = Emu("azahar").Options.ToDictionary(o => o.Id);
+        foreach (string? id in new[] { "api", "audio-emulation", "audio-output", "stretching", "realtime-audio" })
             Assert.True(options.ContainsKey(id), id);
         Assert.Equal("opengl", options["api"].DefaultValue);
         Assert.Equal("hle", options["audio-emulation"].DefaultValue);
@@ -185,19 +186,19 @@ public sealed class EmulatorConfigTests : IDisposable
     [Fact]
     public void Cemus_xml_settings_file_gets_the_elements_it_needs_and_keeps_everything_else()
     {
-        var portable = Path.Combine(_root, "portable");
+        string portable = Path.Combine(_root, "portable");
         Directory.CreateDirectory(portable);
         File.WriteAllText(Path.Combine(portable, "settings.xml"),
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<content>\n\t<check_update>false</check_update>\n\t<Graphic>\n\t\t<api>1</api>\n\t\t<VSync>0</VSync>\n\t</Graphic>\n</content>\n");
-        var s = new AppSettings();
+        AppSettings s = new();
         s.SetOptionForGame(4, "cemu", "api", "opengl");
         s.SetOptionForGame(4, "cemu", "vsync", "on");
         s.SetOptionForGame(4, "cemu", "upscale", "nearest");     // not in the file yet: created
 
         EmulatorConfigApplier.Apply(s, Emu("cemu"), Context("wiiu", 4));
 
-        var xml = System.Xml.Linq.XDocument.Load(Path.Combine(portable, "settings.xml"));
-        var graphic = xml.Root!.Element("Graphic")!;
+        XDocument xml = System.Xml.Linq.XDocument.Load(Path.Combine(portable, "settings.xml"));
+        XElement graphic = xml.Root!.Element("Graphic")!;
         Assert.Equal("0", graphic.Element("api")!.Value);                 // OpenGL
         Assert.Equal("1", graphic.Element("VSync")!.Value);
         Assert.Equal("3", graphic.Element("UpscaleFilter")!.Value);       // nearest neighbour
@@ -206,7 +207,7 @@ public sealed class EmulatorConfigTests : IDisposable
 
         // a later game that asks for nothing gets Cemu's own defaults back
         EmulatorConfigApplier.Apply(s, Emu("cemu"), Context("wiiu", 5));
-        var back = System.Xml.Linq.XDocument.Load(Path.Combine(portable, "settings.xml")).Root!.Element("Graphic")!;
+        XElement back = System.Xml.Linq.XDocument.Load(Path.Combine(portable, "settings.xml")).Root!.Element("Graphic")!;
         Assert.Equal("1", back.Element("api")!.Value);                    // Vulkan
         Assert.Equal("0", back.Element("VSync")!.Value);
         Assert.Equal("2", back.Element("UpscaleFilter")!.Value);          // Hermite
@@ -215,9 +216,9 @@ public sealed class EmulatorConfigTests : IDisposable
     [Fact]
     public void Cemus_file_is_created_with_a_root_when_it_does_not_exist_yet()
     {
-        var path = Path.Combine(_root, "new", "settings.xml");
+        string path = Path.Combine(_root, "new", "settings.xml");
         EmulatorConfigApplier.Write(ConfigFormat.Xml, path, [new ConfigWrite("Graphic", "api", "0"), new ConfigWrite("Audio", "delay", "3")]);
-        var xml = System.Xml.Linq.XDocument.Load(path);
+        XDocument xml = System.Xml.Linq.XDocument.Load(path);
         Assert.Equal("0", xml.Root!.Element("Graphic")!.Element("api")!.Value);
         Assert.Equal("3", xml.Root.Element("Audio")!.Element("delay")!.Value);
     }
@@ -226,7 +227,7 @@ public sealed class EmulatorConfigTests : IDisposable
     public void Melonds_3d_renderer_choice_writes_the_renderer_and_whether_opengl_is_used_and_nested_sections_are_found()
     {
         Write("melonDS.toml", "[3D]\nRenderer = 0\n[3D.GL]\nScaleFactor = 1\n[Instance0.Window0]\nScreenLayout = 0\nScreenSizing = 0\n[JIT]\nEnable = false\n[Screen]\nUseGL = false\n");
-        var s = new AppSettings();
+        AppSettings s = new();
         s.SetOptionForPlatform("nds", "melonds", "renderer", "opengl-compute");
         s.SetOptionForPlatform("nds", "melonds", "scale", "3x");
         s.SetOptionForPlatform("nds", "melonds", "layout", "horizontal");
@@ -234,7 +235,7 @@ public sealed class EmulatorConfigTests : IDisposable
 
         EmulatorConfigApplier.Apply(s, Emu("melonds"), Context("nds", 1));
 
-        var ini = new IniFile(Path.Combine(_root, "melonDS.toml"));
+        IniFile ini = new(Path.Combine(_root, "melonDS.toml"));
         Assert.Equal("2", ini.Get("3D", "Renderer"));                    // software 0, OpenGL 1, OpenGL compute 2
         Assert.Equal("true", ini.Get("Screen", "UseGL"));
         Assert.Equal("3", ini.Get("3D.GL", "ScaleFactor"));
@@ -245,7 +246,7 @@ public sealed class EmulatorConfigTests : IDisposable
         EmulatorConfigApplier.Apply(s, Emu("melonds"), Context("nds", 2));   // clear nothing: platform choices still apply
         s.SetOptionForPlatform("nds", "melonds", "renderer", null);
         EmulatorConfigApplier.Apply(s, Emu("melonds"), Context("nds", 2));
-        var after = new IniFile(Path.Combine(_root, "melonDS.toml"));
+        IniFile after = new(Path.Combine(_root, "melonDS.toml"));
         Assert.Equal("0", after.Get("3D", "Renderer"));                  // back to software
         Assert.Equal("false", after.Get("Screen", "UseGL"));
     }
@@ -254,7 +255,7 @@ public sealed class EmulatorConfigTests : IDisposable
     public void Ppsspp_values_go_into_graphics_and_sound()
     {
         Write("memstick/PSP/SYSTEM/ppsspp.ini", "[General]\nFirstRun = False\n[Graphics]\nInternalResolution = 0\nFullScreen = True\n");
-        var s = new AppSettings();
+        AppSettings s = new();
         s.SetOptionForGame(6, "ppsspp", "resolution", "4x");
         s.SetOptionForGame(6, "ppsspp", "vsync", "off");
         s.SetOptionForGame(6, "ppsspp", "sound", "off");
@@ -262,7 +263,7 @@ public sealed class EmulatorConfigTests : IDisposable
 
         EmulatorConfigApplier.Apply(s, Emu("ppsspp"), Context("psp", 6));
 
-        var ini = new IniFile(Path.Combine(_root, "memstick", "PSP", "SYSTEM", "ppsspp.ini"));
+        IniFile ini = new(Path.Combine(_root, "memstick", "PSP", "SYSTEM", "ppsspp.ini"));
         Assert.Equal("4", ini.Get("Graphics", "InternalResolution"));
         Assert.Equal("False", ini.Get("Graphics", "VerticalSync"));
         Assert.Equal("2", ini.Get("Graphics", "FrameSkip"));
@@ -274,13 +275,13 @@ public sealed class EmulatorConfigTests : IDisposable
     public void Xemu_strings_are_written_as_toml_strings()
     {
         Write("xemu.toml", "[display.ui]\naspect_ratio = 'auto'\n[display.quality]\nsurface_scale = 1\n");
-        var s = new AppSettings();
+        AppSettings s = new();
         s.SetOptionForPlatform("xbox", "xemu", "aspect", "16-9");
         s.SetOptionForPlatform("xbox", "xemu", "scale", "2x");
 
         EmulatorConfigApplier.Apply(s, Emu("xemu"), Context("xbox", 3));
 
-        var ini = new IniFile(Path.Combine(_root, "xemu.toml"));
+        IniFile ini = new(Path.Combine(_root, "xemu.toml"));
         Assert.Equal("'16x9'", ini.Get("display.ui", "aspect_ratio"));  // quoted: xemu would reject a bare word
         Assert.Equal("2", ini.Get("display.quality", "surface_scale"));
     }
@@ -289,7 +290,7 @@ public sealed class EmulatorConfigTests : IDisposable
     public void Xemu_can_use_Vulkan_instead_of_OpenGL()
     {
         Write("xemu.toml", "[display]\nrenderer = 'OPENGL'\n");
-        var s = new AppSettings();
+        AppSettings s = new();
         s.SetOptionForPlatform("xbox", "xemu", "renderer", "vulkan");
 
         EmulatorConfigApplier.Apply(s, Emu("xemu"), Context("xbox", 3));
@@ -301,7 +302,7 @@ public sealed class EmulatorConfigTests : IDisposable
     [Fact]
     public void The_values_for_the_newer_emulators_use_the_numbers_their_sources_define()
     {
-        var melon = Emu("melonds").Options.ToDictionary(o => o.Id);
+        Dictionary<string, EmulatorOption> melon = Emu("melonds").Options.ToDictionary(o => o.Id);
         Assert.Equal(["0", "1", "2"], melon["renderer"].Choices.Select(c => c.Config!.Single(w => w.Key == "Renderer").Value));
         Assert.Equal(["0", "1", "2", "3"], melon["layout"].Choices.Select(c => c.Config!.Single().Value));
         Assert.Equal(["0", "1", "2", "4", "5"], melon["sizing"].Choices.Select(c => c.Config!.Single().Value));   // 3 is "auto", which the layout code ignores
@@ -316,14 +317,14 @@ public sealed class EmulatorConfigTests : IDisposable
     public void Pcsx2_values_go_into_its_own_sections()
     {
         Write("inis/PCSX2.ini", "[UI]\nSettingsVersion = 1\n[EmuCore/GS]\nupscale_multiplier = 1\nAspectRatio = Auto 4:3/3:2\n");
-        var s = new AppSettings();
+        AppSettings s = new();
         s.SetOptionForPlatform("ps2", "pcsx2", "resolution", "4x");
         s.SetOptionForPlatform("ps2", "pcsx2", "aspect", "16-9");
         s.SetOptionForPlatform("ps2", "pcsx2", "widescreen", "on");
 
         EmulatorConfigApplier.Apply(s, Emu("pcsx2"), Context("ps2", 3));
 
-        var ini = new IniFile(Path.Combine(_root, "inis", "PCSX2.ini"));
+        IniFile ini = new(Path.Combine(_root, "inis", "PCSX2.ini"));
         Assert.Equal("4", ini.Get("EmuCore/GS", "upscale_multiplier"));
         Assert.Equal("16:9", ini.Get("EmuCore/GS", "AspectRatio"));
         Assert.Equal("true", ini.Get("EmuCore", "EnableWideScreenPatches"));
@@ -336,15 +337,15 @@ public sealed class EmulatorConfigTests : IDisposable
     public void A_game_that_needs_nothing_gets_the_default_back_after_one_that_changed_it_and_then_the_file_is_left_alone()
     {
         Write("settings.ini", "[GPU]\nResolutionScale = 1\n");
-        var s = new AppSettings();
+        AppSettings s = new();
         s.SetOptionForGame(1, "duckstation", "resolution", "4x");
-        var duck = Emu("duckstation");
+        EmulatorDefinition duck = Emu("duckstation");
         string Scale() => new IniFile(Path.Combine(_root, "settings.ini")).Get("GPU", "ResolutionScale")!;
 
         EmulatorConfigApplier.Apply(s, duck, Context("psx", 1));       // game 1 wants 4x
         Assert.Equal("4", Scale());
 
-        var changed = EmulatorConfigApplier.Apply(s, duck, Context("psx", 2));   // game 2 asks for nothing: 4x must not leak into it
+        bool changed = EmulatorConfigApplier.Apply(s, duck, Context("psx", 2));   // game 2 asks for nothing: 4x must not leak into it
         Assert.Equal("1", Scale());                                     // the emulator's own default, put back
         Assert.True(changed);
         Assert.DoesNotContain("duckstation|resolution", s.AppliedConfigOptions.Keys);
@@ -359,7 +360,7 @@ public sealed class EmulatorConfigTests : IDisposable
     public void Settings_the_app_never_wrote_are_never_touched()
     {
         Write("settings.ini", "[GPU]\nResolutionScale = 5\nPGXPEnable = true\n");
-        var changed = EmulatorConfigApplier.Apply(new AppSettings(), Emu("duckstation"), Context("psx", 1));
+        bool changed = EmulatorConfigApplier.Apply(new AppSettings(), Emu("duckstation"), Context("psx", 1));
         Assert.False(changed);
         Assert.Equal("[GPU]\nResolutionScale = 5\nPGXPEnable = true\n", Read("settings.ini").Replace("\r\n", "\n"));
         Assert.False(File.Exists(Path.Combine(_root, "retroarch.cfg")));    // and no file is created when there is nothing to write
@@ -369,7 +370,7 @@ public sealed class EmulatorConfigTests : IDisposable
     public void The_games_own_choice_beats_its_platforms_and_another_game_follows_the_platform()
     {
         Write("settings.ini", "[GPU]\nResolutionScale = 1\n");
-        var s = new AppSettings();
+        AppSettings s = new();
         s.SetOptionForPlatform("psx", "duckstation", "resolution", "2x");
         s.SetOptionForGame(1, "duckstation", "resolution", "6x");
         string Scale() => new IniFile(Path.Combine(_root, "settings.ini")).Get("GPU", "ResolutionScale")!;
@@ -383,7 +384,7 @@ public sealed class EmulatorConfigTests : IDisposable
     [Fact]
     public void A_settings_file_option_adds_nothing_to_the_command_line()
     {
-        var s = new AppSettings();
+        AppSettings s = new();
         s.SetOptionForPlatform("psx", "duckstation", "resolution", "4x");
         s.SetOptionForPlatform("psx", "duckstation", "pgxp", "on");
         s.SetOptionForPlatform("psx", "duckstation", "fastboot", "on");      // this one is a command-line switch

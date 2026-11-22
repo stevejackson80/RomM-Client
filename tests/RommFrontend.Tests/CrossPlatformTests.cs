@@ -15,8 +15,8 @@ public sealed class CrossPlatformTests : IDisposable
     [Fact]
     public void A_key_file_secret_round_trips_and_is_not_stored_as_plain_text()
     {
-        var keyFile = Path.Combine(_dir, "config", "secret.key");
-        var stored = SecretProtector.EncryptWithKeyFile("hunter2", keyFile);
+        string keyFile = Path.Combine(_dir, "config", "secret.key");
+        string stored = SecretProtector.EncryptWithKeyFile("hunter2", keyFile);
 
         Assert.StartsWith("k1:", stored);
         Assert.DoesNotContain("hunter2", stored);
@@ -27,9 +27,9 @@ public sealed class CrossPlatformTests : IDisposable
     [Fact]
     public void The_same_secret_encrypts_differently_each_time_but_uses_one_key()
     {
-        var keyFile = Path.Combine(_dir, "secret.key");
-        var a = SecretProtector.EncryptWithKeyFile("token", keyFile);
-        var b = SecretProtector.EncryptWithKeyFile("token", keyFile);
+        string keyFile = Path.Combine(_dir, "secret.key");
+        string a = SecretProtector.EncryptWithKeyFile("token", keyFile);
+        string b = SecretProtector.EncryptWithKeyFile("token", keyFile);
 
         Assert.NotEqual(a, b);
         Assert.Equal("token", SecretProtector.DecryptWithKeyFile(b, keyFile));
@@ -38,8 +38,8 @@ public sealed class CrossPlatformTests : IDisposable
     [Fact]
     public void A_secret_cannot_be_read_with_a_different_key()
     {
-        var stored = SecretProtector.EncryptWithKeyFile("hunter2", Path.Combine(_dir, "one.key"));
-        var other = Path.Combine(_dir, "two.key");
+        string stored = SecretProtector.EncryptWithKeyFile("hunter2", Path.Combine(_dir, "one.key"));
+        string other = Path.Combine(_dir, "two.key");
         SecretProtector.EncryptWithKeyFile("x", other);   // creates a different key
 
         Assert.ThrowsAny<System.Security.Cryptography.CryptographicException>(() => SecretProtector.DecryptWithKeyFile(stored, other));
@@ -48,7 +48,7 @@ public sealed class CrossPlatformTests : IDisposable
     [Fact]
     public void A_lost_key_file_means_the_secret_reads_as_missing_rather_than_crashing()
     {
-        var stored = SecretProtector.EncryptWithKeyFile("hunter2", Path.Combine(_dir, "gone.key"));
+        string stored = SecretProtector.EncryptWithKeyFile("hunter2", Path.Combine(_dir, "gone.key"));
         File.Delete(Path.Combine(_dir, "gone.key"));
 
         Assert.Null(SecretProtector.DecryptWithKeyFile(stored, Path.Combine(_dir, "gone.key")));
@@ -57,12 +57,12 @@ public sealed class CrossPlatformTests : IDisposable
     [Fact]
     public void Json_is_read_and_written_through_generated_metadata_for_the_server_and_the_files_kept_on_disk()
     {
-        var settings = new AppSettings { ServerUrl = "http://x", Username = "u", ExtraArgs = { ["retroarch"] = "--verbose" } };
-        var json = CoreJson.SerializeIndented(settings);
+        AppSettings settings = new() { ServerUrl = "http://x", Username = "u", ExtraArgs = { ["retroarch"] = "--verbose" } };
+        string json = CoreJson.SerializeIndented(settings);
         Assert.Contains("\n", json);   // the settings file stays readable
         Assert.Equal("--verbose", CoreJson.DeserializeIndented<AppSettings>(json)!.ExtraArgs["retroarch"]);
 
-        var user = CoreJson.Deserialize<RommRomUser>("""{"id":3,"rating":7,"status":"finished"}""");
+        RommRomUser? user = CoreJson.Deserialize<RommRomUser>("""{"id":3,"rating":7,"status":"finished"}""");
         Assert.Equal(7, user!.Rating);
         Assert.Contains("\"rating\"", CoreJson.Serialize(new RomUserWrite { Rating = 7 }));
     }

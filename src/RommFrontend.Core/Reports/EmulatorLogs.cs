@@ -37,26 +37,26 @@ public sealed class EmulatorLogs
     public static IReadOnlyList<LogFile> Find(string installDir, int files = 2, int tailBytes = 5_000, DateTime? now = null, DateTime? since = null)
     {
         if (!Directory.Exists(installDir)) return [];
-        var cutoff = (now ?? DateTime.UtcNow) - Fresh;
-        var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
-        var found = new List<(string Path, DateTime Written)>();
-        foreach (var path in Directory.EnumerateFiles(installDir, "*", options))
+        DateTime cutoff = (now ?? DateTime.UtcNow) - Fresh;
+        EnumerationOptions options = new() { RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        List<(string Path, DateTime Written)> found = new();
+        foreach (string path in Directory.EnumerateFiles(installDir, "*", options))
         {
-            var name = Path.GetFileName(path);
+            string name = Path.GetFileName(path);
             if (!LooksLikeLog(name)) continue;
-            var info = new FileInfo(path);
+            FileInfo info = new(path);
             if (info.Length == 0 || info.LastWriteTimeUtc < cutoff || (since is { } s && info.LastWriteTimeUtc < s)) continue;
             found.Add((path, info.LastWriteTimeUtc));
         }
-        var result = new List<LogFile>();
-        foreach (var (path, _) in found.OrderByDescending(f => f.Written).Take(files))
+        List<LogFile> result = new();
+        foreach ((string? path, DateTime _) in found.OrderByDescending(f => f.Written).Take(files))
             if (ReadTail(path, tailBytes) is { Length: > 0 } text) result.Add(new LogFile(Path.GetRelativePath(installDir, path), text));
         return result;
     }
 
     internal static bool LooksLikeLog(string fileName)
     {
-        var name = fileName.ToLowerInvariant();
+        string name = fileName.ToLowerInvariant();
         return name.EndsWith(".log", StringComparison.Ordinal) || name.EndsWith("log.txt", StringComparison.Ordinal)
             || name.EndsWith("_log.txt", StringComparison.Ordinal) || name.StartsWith("emulog", StringComparison.Ordinal);
     }
@@ -65,14 +65,16 @@ public sealed class EmulatorLogs
     {
         try
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var start = Math.Max(0, stream.Length - bytes);
-            stream.Seek(start, SeekOrigin.Begin);
-            var buffer = new byte[stream.Length - start];
-            stream.ReadExactly(buffer);
-            var text = Encoding.UTF8.GetString(buffer).Replace("\r\n", "\n");
-            if (start > 0 && text.IndexOf('\n') is var cut and >= 0) text = text[(cut + 1)..];   // start on a whole line
-            return text.Trim();
+            using (FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                long start = Math.Max(0, stream.Length - bytes);
+                stream.Seek(start, SeekOrigin.Begin);
+                byte[] buffer = new byte[stream.Length - start];
+                stream.ReadExactly(buffer);
+                string text = Encoding.UTF8.GetString(buffer).Replace("\r\n", "\n");
+                if (start > 0 && text.IndexOf('\n') is int cut and >= 0) text = text[(cut + 1)..];   // start on a whole line
+                return text.Trim();
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ""; }
     }

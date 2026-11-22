@@ -69,7 +69,7 @@ public sealed class StfsPackage
         _header = header;
         Info = info;
         Length = stream.Length;
-        var flags = header[0x37B];
+        byte flags = header[0x37B];
         ReadOnly = (flags & 1) != 0;
         _tableBlocks = ReadOnly ? 1 : 2;
         _step0 = HashesPerTable + _tableBlocks;
@@ -97,9 +97,9 @@ public sealed class StfsPackage
     public static StfsHeaderInfo? ReadHeader(ReadOnlySpan<byte> start)
     {
         if (start.Length < StartLength) return null;
-        var magic = Encoding.ASCII.GetString(start[..4]);
+        string magic = Encoding.ASCII.GetString(start[..4]);
         if (magic is not ("CON " or "LIVE" or "PIRS")) return null;
-        var headerSize = ReadUInt32(start, 0x340);
+        uint headerSize = ReadUInt32(start, 0x340);
         if (headerSize < MinimumHeader || headerSize > 0x100000) return null;
         // The display name is 0x80 bytes of UTF-16 (big-endian), the first of the languages; the title name is 0x80 more at 0x1691.
         return new StfsHeaderInfo(magic, ReadUInt32(start, 0x344), ReadUInt32(start, 0x360), Text(start.Slice(0x411, 0x80)), Text(start.Slice(0x1691, 0x80)), headerSize);
@@ -107,8 +107,8 @@ public sealed class StfsPackage
 
     private static string Text(ReadOnlySpan<byte> utf16BigEndian)
     {
-        var text = Encoding.BigEndianUnicode.GetString(utf16BigEndian);
-        var end = text.IndexOf('\0');
+        string text = Encoding.BigEndianUnicode.GetString(utf16BigEndian);
+        int end = text.IndexOf('\0');
         return (end >= 0 ? text[..end] : text).Trim();
     }
 
@@ -118,12 +118,12 @@ public sealed class StfsPackage
         problem = null;
         if (!stream.CanSeek) { problem = "can't be read here"; return null; }
         stream.Seek(0, SeekOrigin.Begin);
-        var start = new byte[StartLength];
-        var read = ReadFully(stream, start);
+        byte[] start = new byte[StartLength];
+        int read = ReadFully(stream, start);
         if (read < start.Length || ReadHeader(start) is not { } info) { problem = "isn't an Xbox 360 package"; return null; }
-        var first = info.FirstBlockOffset;
+        long first = info.FirstBlockOffset;
         if (stream.Length < first + BlockSize) { problem = "is cut short: it ends before its first block"; return null; }
-        var header = new byte[first];
+        byte[] header = new byte[first];
         stream.Seek(0, SeekOrigin.Begin);
         if (ReadFully(stream, header) < header.Length) { problem = "is cut short in its header"; return null; }
         return new StfsPackage(stream, header, info);
@@ -131,10 +131,10 @@ public sealed class StfsPackage
 
     private static int ReadFully(Stream s, byte[] buffer)
     {
-        var total = 0;
+        int total = 0;
         while (total < buffer.Length)
         {
-            var n = s.Read(buffer, total, buffer.Length - total);
+            int n = s.Read(buffer, total, buffer.Length - total);
             if (n <= 0) break;
             total += n;
         }
@@ -147,7 +147,7 @@ public sealed class StfsPackage
     public long DataPhysical(long n)
     {
         long result = n;
-        for (var i = 0; i < Spans.Length; i++)
+        for (int i = 0; i < Spans.Length; i++)
         {
             result += ((n + Spans[i]) / Spans[i]) * _tableBlocks;
             if (n < Spans[i]) break;
@@ -162,7 +162,7 @@ public sealed class StfsPackage
         {
             case 0:
                 if (n < HashesPerTable) return 0;
-                var num = (n / HashesPerTable) * _step0 + ((n / Level1Span) + 1) * _tableBlocks;
+                long num = (n / HashesPerTable) * _step0 + ((n / Level1Span) + 1) * _tableBlocks;
                 return n >= Level1Span ? num + _tableBlocks : num;
             case 1:
                 return n < Level1Span ? _step0 : (n / Level1Span) * _step1 + _tableBlocks;
@@ -178,9 +178,9 @@ public sealed class StfsPackage
 
     private byte[] ReadBlock(long physicalBlock)
     {
-        var offset = OffsetOf(physicalBlock);
+        long offset = OffsetOf(physicalBlock);
         if (offset + BlockSize > Length) throw new InvalidDataException("A block is beyond the end of the file.");
-        var block = new byte[BlockSize];
+        byte[] block = new byte[BlockSize];
         _stream.Seek(offset, SeekOrigin.Begin);
         if (ReadFully(_stream, block) < BlockSize) throw new InvalidDataException("A block could not be read.");
         return block;
@@ -195,15 +195,15 @@ public sealed class StfsPackage
     /// </summary>
     public IReadOnlyList<string> Verify(CancellationToken ct = default)
     {
-        var problems = new List<string>();
+        List<string> problems = new();
         if (!ReadOnly) { problems.Add("is not a read-only package, which this program can't check or unpack"); return problems; }
         if (VolumeType != 0) { problems.Add("is not an STFS package"); return problems; }
         if (_header[0x379] != 0x24) { problems.Add("has a damaged header (the volume descriptor is the wrong size)"); return problems; }
 
-        var computedHeader = SHA1.HashData(_header.AsSpan(0x344, _header.Length - 0x344));
+        byte[] computedHeader = SHA1.HashData(_header.AsSpan(0x344, _header.Length - 0x344));
         if (!computedHeader.AsSpan().SequenceEqual(HeaderHash)) problems.Add("has a damaged header: its checksum does not match");
 
-        var expected = ExpectedLength;
+        long expected = ExpectedLength;
         if (Length < expected) { problems.Add($"is cut short: it is {Length:N0} bytes and should be {expected:N0}"); return problems; }
         if (Length > expected && FreeBlocks == 0) problems.Add($"is {Length - expected:N0} bytes longer than it should be");
 
@@ -217,51 +217,51 @@ public sealed class StfsPackage
 
     private void VerifyHashes(List<string> problems, CancellationToken ct)
     {
-        var total = TotalBlocks;
+        int total = TotalBlocks;
         if (total == 0) return;
-        var topLevel = total > Level1Span ? 2 : total > HashesPerTable ? 1 : 0;
-        var topPhysical = topLevel == 2 ? _step1 : topLevel == 1 ? _step0 : 0;
+        int topLevel = total > Level1Span ? 2 : total > HashesPerTable ? 1 : 0;
+        long topPhysical = topLevel == 2 ? _step1 : topLevel == 1 ? _step0 : 0;
 
-        var top = ReadBlock(topPhysical);
+        byte[] top = ReadBlock(topPhysical);
         if (!SHA1.HashData(top).AsSpan().SequenceEqual(TopHash))
             problems.Add("has a damaged hash table: the one at the top does not match the header");
 
         // Level 1 tables against the level 2 table.
         if (topLevel == 2)
         {
-            var groups1 = (total + Level1Span - 1) / Level1Span;
-            var bad = 0;
-            for (var m = 0; m < groups1; m++)
+            int groups1 = (total + Level1Span - 1) / Level1Span;
+            int bad = 0;
+            for (int m = 0; m < groups1; m++)
             {
                 ct.ThrowIfCancellationRequested();
-                var table = ReadBlock(HashTablePhysical(1, (long)m * Level1Span));
+                byte[] table = ReadBlock(HashTablePhysical(1, (long)m * Level1Span));
                 if (!Matches(table, top, m)) bad++;
             }
             if (bad > 0) problems.Add($"has {bad} damaged hash table{(bad == 1 ? "" : "s")} (level 1)");
         }
 
         // Level 0 tables against their level 1 table.
-        var groups0 = (total + HashesPerTable - 1) / HashesPerTable;
-        var level0 = new byte[groups0][];
-        var badTables = 0;
-        for (var k = 0; k < groups0; k++)
+        int groups0 = (total + HashesPerTable - 1) / HashesPerTable;
+        byte[][] level0 = new byte[groups0][];
+        int badTables = 0;
+        for (int k = 0; k < groups0; k++)
         {
             ct.ThrowIfCancellationRequested();
-            var n = (long)k * HashesPerTable;
+            long n = (long)k * HashesPerTable;
             level0[k] = ReadBlock(HashTablePhysical(0, n));
             if (topLevel == 0) continue;
-            var parent = ReadBlock(HashTablePhysical(1, n));
+            byte[] parent = ReadBlock(HashTablePhysical(1, n));
             if (!Matches(level0[k], parent, k % HashesPerTable)) badTables++;
         }
         if (badTables > 0) problems.Add($"has {badTables} damaged hash table{(badTables == 1 ? "" : "s")}");
 
         // Every data block against its entry in its level 0 table.
-        var badBlocks = 0;
+        int badBlocks = 0;
         long firstBad = -1;
-        for (var n = 0; n < total; n++)
+        for (int n = 0; n < total; n++)
         {
             if ((n & 0xFF) == 0) ct.ThrowIfCancellationRequested();
-            var block = ReadBlock(DataPhysical(n));
+            byte[] block = ReadBlock(DataPhysical(n));
             if (!Matches(block, level0[n / HashesPerTable], n % HashesPerTable))
             {
                 badBlocks++;
@@ -276,27 +276,27 @@ public sealed class StfsPackage
 
     private int NextBlock(int n)
     {
-        var table = ReadBlock(HashTablePhysical(0, n));
+        byte[] table = ReadBlock(HashTablePhysical(0, n));
         return ReadUInt24Be(table.AsSpan((n % HashesPerTable) * HashEntrySize + 0x15, 3), 0);
     }
 
     /// <summary>The files and folders in the package, in the order its file table lists them.</summary>
     public IReadOnlyList<StfsEntry> ReadEntries()
     {
-        var entries = new List<StfsEntry>();
-        var block = FileTableBlockNumber;
-        for (var i = 0; i < FileTableBlockCount; i++)
+        List<StfsEntry> entries = new();
+        int block = FileTableBlockNumber;
+        for (int i = 0; i < FileTableBlockCount; i++)
         {
             if (block < 0 || block >= TotalBlocks) throw new InvalidDataException("The file table is outside the package.");
-            var data = ReadBlock(DataPhysical(block));
-            for (var e = 0; e < BlockSize / 0x40; e++)
+            byte[] data = ReadBlock(DataPhysical(block));
+            for (int e = 0; e < BlockSize / 0x40; e++)
             {
-                var span = data.AsSpan(e * 0x40, 0x40);
-                var flags = span[0x28];
-                var nameLength = flags & 0x3F;
+                Span<byte> span = data.AsSpan(e * 0x40, 0x40);
+                byte flags = span[0x28];
+                int nameLength = flags & 0x3F;
                 if (nameLength == 0) break;
-                var name = Encoding.ASCII.GetString(span[..nameLength]);
-                var length = ((long)span[0x34] << 24) | ((long)span[0x35] << 16) | ((long)span[0x36] << 8) | span[0x37];
+                string name = Encoding.ASCII.GetString(span[..nameLength]);
+                long length = ((long)span[0x34] << 24) | ((long)span[0x35] << 16) | ((long)span[0x36] << 8) | span[0x37];
                 entries.Add(new StfsEntry(name, (flags & 0x80) != 0, (flags & 0x40) != 0, ReadUInt24Le(span, 0x2C), ReadUInt24Le(span, 0x2F),
                     (span[0x32] << 8) | span[0x33], length));
             }
@@ -315,50 +315,52 @@ public sealed class StfsPackage
     /// </summary>
     public void ExtractTo(string folder, CancellationToken ct = default)
     {
-        var entries = ReadEntries();
-        var root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
+        IReadOnlyList<StfsEntry> entries = ReadEntries();
+        string root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
         Directory.CreateDirectory(folder);
-        var paths = new string?[entries.Count];
+        string?[] paths = new string?[entries.Count];
 
         string PathOf(int index, int depth)
         {
             if (depth > 64) throw new InvalidDataException("The folders inside the package are nested too deep.");
-            var entry = entries[index];
-            var parent = entry.ParentIndex == 0xFFFF ? folder : entry.ParentIndex < entries.Count && entry.ParentIndex != index
+            StfsEntry entry = entries[index];
+            string parent = entry.ParentIndex == 0xFFFF ? folder : entry.ParentIndex < entries.Count && entry.ParentIndex != index
                 ? (paths[entry.ParentIndex] ??= PathOf(entry.ParentIndex, depth + 1))
                 : throw new InvalidDataException("A file in the package is in a folder that does not exist.");
             if (entry.Name is "." or ".." || entry.Name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
                 throw new InvalidDataException($"A file in the package has a name that can't be used ({entry.Name}).");
-            var full = Path.GetFullPath(Path.Combine(parent, entry.Name));
+            string full = Path.GetFullPath(Path.Combine(parent, entry.Name));
             if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("A file in the package would be outside its folder.");
             return full;
         }
 
-        for (var i = 0; i < entries.Count; i++)
+        for (int i = 0; i < entries.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
-            var entry = entries[i];
-            var path = paths[i] ??= PathOf(i, 0);
+            StfsEntry entry = entries[i];
+            string path = paths[i] ??= PathOf(i, 0);
             if (entry.IsDirectory) { Directory.CreateDirectory(path); continue; }
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            using var output = File.Create(path);
-            WriteFile(entry, output, ct);
+            using (FileStream output = File.Create(path))
+            {
+                WriteFile(entry, output, ct);
+            }
         }
     }
 
     private void WriteFile(StfsEntry entry, Stream output, CancellationToken ct)
     {
-        var remaining = entry.Length;
+        long remaining = entry.Length;
         if (remaining == 0) return;
-        var needed = (int)((remaining + BlockSize - 1) / BlockSize);
+        int needed = (int)((remaining + BlockSize - 1) / BlockSize);
         if (entry.AllocatedBlocks < needed) throw new InvalidDataException($"{entry.Name} has fewer blocks than its size needs.");
-        var block = entry.StartBlock;
-        for (var i = 0; i < needed; i++)
+        int block = entry.StartBlock;
+        for (int i = 0; i < needed; i++)
         {
             if ((i & 0xFF) == 0) ct.ThrowIfCancellationRequested();
             if (block < 0 || block >= TotalBlocks) throw new InvalidDataException($"{entry.Name} runs past the end of the package.");
-            var data = ReadBlock(DataPhysical(block));
-            var take = (int)Math.Min(BlockSize, remaining);
+            byte[] data = ReadBlock(DataPhysical(block));
+            int take = (int)Math.Min(BlockSize, remaining);
             output.Write(data, 0, take);
             remaining -= take;
             if (i + 1 < needed) block = entry.Contiguous ? block + 1 : NextBlock(block);

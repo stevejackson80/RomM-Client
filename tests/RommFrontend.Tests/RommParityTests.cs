@@ -72,9 +72,9 @@ public sealed class RommParityTests : IDisposable
     [InlineData("zxs")]
     public void The_systems_that_were_missing_are_now_played_by_RetroArch_on_both_systems(string slug)
     {
-        foreach (var host in new[] { EmulatorHost.Windows, EmulatorHost.Linux })
+        foreach (EmulatorHost? host in new[] { EmulatorHost.Windows, EmulatorHost.Linux })
         {
-            var choices = EmulatorCatalog.ChoicesFor(slug, host);
+            IReadOnlyList<EmulatorChoiceInfo> choices = EmulatorCatalog.ChoicesFor(slug, host);
             Assert.NotEmpty(choices);
             Assert.All(choices, c => Assert.Equal("retroarch", c.Emulator.Id));
             Assert.All(choices, c => Assert.NotEqual(c.Choice.Core, PlatformCatalog.CoreLabel(c.Choice.Core!)));   // each has a proper name
@@ -95,23 +95,23 @@ public sealed class RommParityTests : IDisposable
 
     private LaunchContext Context(EmulatorManager manager, string platform, string core)
     {
-        var req = new EmulatorRequirement(EmulatorCatalog.RetroArch, platform, core, false);
+        EmulatorRequirement req = new(EmulatorCatalog.RetroArch, platform, core, false);
         return manager.BuildContext(req, Path.Combine(_root, "emulators", "retroarch", "retroarch.exe"), Path.Combine(_root, "Game.nes"), [], 42);
     }
 
     [Fact]
     public void The_former_default_keeps_the_original_folders_and_server_name_and_the_new_default_has_its_own()
     {
-        var manager = Manager();
+        EmulatorManager manager = Manager();
         Assert.Equal("mesen_libretro", PlatformCatalog.LegacyCore("nes"));
         Assert.Equal("fceumm_libretro", PlatformCatalog.DefaultCore("nes"));
 
-        var mesen = EmulatorCatalog.RetroArchSaves(Context(manager, "nes", "mesen_libretro"));
+        IReadOnlyList<SaveItem> mesen = EmulatorCatalog.RetroArchSaves(Context(manager, "nes", "mesen_libretro"));
         Assert.EndsWith(Path.Combine("saves", "retroarch", "42", "Game.srm"), mesen[0].LocalPath);          // where it has always been
         Assert.Equal("retroarch", mesen[0].LegacyEmulator);
         Assert.Equal("mesen", mesen[0].Emulator);
 
-        var fceumm = EmulatorCatalog.RetroArchSaves(Context(manager, "nes", "fceumm_libretro"));
+        IReadOnlyList<SaveItem> fceumm = EmulatorCatalog.RetroArchSaves(Context(manager, "nes", "fceumm_libretro"));
         Assert.EndsWith(Path.Combine("saves", "retroarch", "fceumm_libretro", "42", "Game.srm"), fceumm[0].LocalPath);
         Assert.Null(fceumm[0].LegacyEmulator);
         Assert.Equal("fceumm", fceumm[0].Emulator);
@@ -121,7 +121,7 @@ public sealed class RommParityTests : IDisposable
     [Fact]
     public void A_platform_whose_default_did_not_change_is_untouched()
     {
-        var saves = EmulatorCatalog.RetroArchSaves(Context(Manager(), "genesis", "genesis_plus_gx_libretro"));
+        IReadOnlyList<SaveItem> saves = EmulatorCatalog.RetroArchSaves(Context(Manager(), "genesis", "genesis_plus_gx_libretro"));
         Assert.EndsWith(Path.Combine("saves", "retroarch", "42", "Game.srm"), saves[0].LocalPath);
         Assert.Equal("retroarch", saves[0].LegacyEmulator);
         Assert.Equal(PlatformCatalog.DefaultCore("genesis"), PlatformCatalog.LegacyCore("genesis"));
@@ -130,8 +130,8 @@ public sealed class RommParityTests : IDisposable
     [Fact]
     public void The_save_identity_follows_the_same_rule()
     {
-        var mesen = new EmulatorRequirement(EmulatorCatalog.RetroArch, "nes", "mesen_libretro", true);
-        var fceumm = new EmulatorRequirement(EmulatorCatalog.RetroArch, "nes", "fceumm_libretro", true);
+        EmulatorRequirement mesen = new(EmulatorCatalog.RetroArch, "nes", "mesen_libretro", true);
+        EmulatorRequirement fceumm = new(EmulatorCatalog.RetroArch, "nes", "fceumm_libretro", true);
         Assert.Equal("retroarch", EmulatorManager.LegacySaveIdentity(mesen));
         Assert.Null(EmulatorManager.LegacySaveIdentity(fceumm));
         Assert.Equal("fceumm", EmulatorManager.SaveIdentity(fceumm));
@@ -141,7 +141,7 @@ public sealed class RommParityTests : IDisposable
 
     private void InstallCore(string core)
     {
-        var dir = Path.Combine(_root, "emulators", "retroarch");
+        string dir = Path.Combine(_root, "emulators", "retroarch");
         Directory.CreateDirectory(Path.Combine(dir, "cores"));
         File.WriteAllText(Path.Combine(dir, "retroarch.exe"), "x");
         File.WriteAllText(Path.Combine(dir, "cores", core + ".dll"), "x");
@@ -151,9 +151,9 @@ public sealed class RommParityTests : IDisposable
     public void An_installed_former_default_is_kept_for_a_platform_with_no_choice_and_this_happens_once()
     {
         InstallCore("mesen_libretro");
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetEmulatorForPlatform("saturn", "retroarch/kronos_libretro");   // an explicit choice is never overwritten
-        var manager = Manager(settings);
+        EmulatorManager manager = Manager(settings);
 
         Assert.True(manager.KeepFormerDefaults(["nes", "famicom", "saturn", "genesis"]));
         Assert.Equal("retroarch/mesen_libretro", settings.EmulatorForPlatform("nes"));
@@ -171,7 +171,7 @@ public sealed class RommParityTests : IDisposable
     public void A_former_default_that_was_never_installed_is_not_kept_so_the_new_default_applies()
     {
         InstallCore("genesis_plus_gx_libretro");
-        var settings = new AppSettings();
+        AppSettings settings = new();
         Assert.False(Manager(settings).KeepFormerDefaults(["nes", "saturn", "tg16"]));
         Assert.Null(settings.EmulatorForPlatform("nes"));
         Assert.Equal("fceumm_libretro", EmulatorCatalog.Resolve("nes", null, settings.EmulatorForPlatform("nes"), EmulatorHost.Windows)!.Choice.Core);
@@ -184,7 +184,7 @@ public sealed class RommParityTests : IDisposable
     public void Each_consoles_own_controller_is_made_of_controls_RetroArch_can_bind(string platform)
     {
         Assert.True(PlatformControllers.HasOwn(platform));
-        var controller = PlatformControllers.For(platform);
+        PlatformController controller = PlatformControllers.For(platform);
         Assert.NotEmpty(controller.Slots);
         Assert.Equal(controller.Slots.Count, controller.Slots.Select(s => s.Id).Distinct().Count());   // no control twice
         Assert.All(controller.Slots, s => Assert.NotNull(PlatformControllers.RetroArchStem(PlatformControllers.RetroPadKey(s.Id))));
@@ -193,17 +193,17 @@ public sealed class RommParityTests : IDisposable
     [Fact]
     public void RetroArchs_state_is_filed_after_the_game_as_RomM_names_it_and_falls_back_to_this_computers_name()
     {
-        var manager = Manager();
-        var req = new EmulatorRequirement(EmulatorCatalog.RetroArch, "genesis", "genesis_plus_gx_libretro", false);
-        var exe = Path.Combine(_root, "emulators", "retroarch", "retroarch.exe");
+        EmulatorManager manager = Manager();
+        EmulatorRequirement req = new(EmulatorCatalog.RetroArch, "genesis", "genesis_plus_gx_libretro", false);
+        string exe = Path.Combine(_root, "emulators", "retroarch", "retroarch.exe");
 
-        var named = EmulatorCatalog.RetroArchSaves(manager.BuildContext(req, exe, Path.Combine(_root, "cache", "Game.md"), [], 42, null, "Sonic The Hedgehog"));
-        var state = named.Single(i => i.Kind == SaveKind.State);
+        IReadOnlyList<SaveItem> named = EmulatorCatalog.RetroArchSaves(manager.BuildContext(req, exe, Path.Combine(_root, "cache", "Game.md"), [], 42, null, "Sonic The Hedgehog"));
+        SaveItem state = named.Single(i => i.Kind == SaveKind.State);
         Assert.Equal("Sonic The Hedgehog", state.ServerBaseName);
         Assert.Matches(@"^Sonic The Hedgehog \[\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2}-\d{3}\]\.state$", state.ServerFileName);
         Assert.EndsWith("Game.state.auto", state.LocalPath);                               // RetroArch still writes its own file name here
 
-        var unnamed = EmulatorCatalog.RetroArchSaves(manager.BuildContext(req, exe, Path.Combine(_root, "cache", "Game.md"), [], 42)).Single(i => i.Kind == SaveKind.State);
+        SaveItem unnamed = EmulatorCatalog.RetroArchSaves(manager.BuildContext(req, exe, Path.Combine(_root, "cache", "Game.md"), [], 42)).Single(i => i.Kind == SaveKind.State);
         Assert.Equal("Game", unnamed.ServerBaseName);                                      // no RomM name known: the file's own
 
         Assert.Equal("Game.srm", named.Single(i => i.Kind == SaveKind.Save).ServerFileName);   // saves already carry the game's name

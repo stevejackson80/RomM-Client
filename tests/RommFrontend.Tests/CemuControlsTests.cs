@@ -19,14 +19,14 @@ public sealed class CemuControlsTests : IDisposable
     [Fact]
     public void The_standard_profile_matches_the_one_Cemu_wrote_for_a_PS4_pad()
     {
-        var xml = CemuControls.Profile(Ps4, new Dictionary<string, PadControl>(), EmulatorHost.Windows);
-        var doc = XDocument.Parse(xml);
+        string xml = CemuControls.Profile(Ps4, new Dictionary<string, PadControl>(), EmulatorHost.Windows);
+        XDocument doc = XDocument.Parse(xml);
 
         Assert.Equal("Wii U Pro Controller", doc.Root!.Element("type")!.Value);
         Assert.Equal("SDLController", doc.Descendants("api").Single().Value);
         Assert.Equal("0_03008fe54c050000c405000000016800", doc.Descendants("uuid").Single().Value);
         // The numbers Cemu itself wrote when a PS4 pad was mapped by hand (Home, which that profile left out, is the Guide button).
-        var expected = new Dictionary<string, int>
+        Dictionary<string, int> expected = new()
         {
             ["1"] = 1, ["2"] = 0, ["3"] = 3, ["4"] = 2, ["5"] = 9, ["6"] = 10, ["7"] = 42, ["8"] = 43, ["9"] = 6, ["10"] = 4, ["11"] = 5,
             ["12"] = 11, ["13"] = 12, ["14"] = 13, ["15"] = 14, ["16"] = 7, ["17"] = 8,
@@ -38,8 +38,8 @@ public sealed class CemuControlsTests : IDisposable
     [Fact]
     public void A_changed_control_moves_only_that_slot()
     {
-        var xml = CemuControls.Profile(Ps4, new Dictionary<string, PadControl> { ["a"] = PadControl.South, ["zr"] = PadControl.RightShoulder }, EmulatorHost.Windows);
-        var map = Mappings(xml);
+        string xml = CemuControls.Profile(Ps4, new Dictionary<string, PadControl> { ["a"] = PadControl.South, ["zr"] = PadControl.RightShoulder }, EmulatorHost.Windows);
+        Dictionary<string, int> map = Mappings(xml);
         Assert.Equal(0, map["1"]);      // A on the bottom button
         Assert.Equal(10, map["8"]);     // ZR on the right shoulder
         Assert.Equal(0, map["2"]);      // B is untouched
@@ -48,7 +48,7 @@ public sealed class CemuControlsTests : IDisposable
     [Fact]
     public void A_pad_that_is_not_Xbox_style_is_named_by_its_own_guid()
     {
-        var other = new GamepadInfo("Other", GamepadFamily.Other, 1, 2, "03000000010000000200000000000000");
+        GamepadInfo other = new("Other", GamepadFamily.Other, 1, 2, "03000000010000000200000000000000");
         Assert.Contains("<uuid>0_03000000010000000200000000000000</uuid>", CemuControls.Profile(other, new Dictionary<string, PadControl>(), EmulatorHost.Windows));
     }
 
@@ -56,12 +56,12 @@ public sealed class CemuControlsTests : IDisposable
     public void An_Xbox_style_pad_on_Windows_uses_Cemus_XInput_input_which_needs_no_guid()
     {
         // Cemu's own SDL named the 8BitDo 0300f53e...7200; this app's SDL says 0300fa67...7801: only XInput avoids the mismatch.
-        var pad = new GamepadInfo("XInput Controller #2", GamepadFamily.Xbox, 0x2dc8, 0x3106, "0300fa67c82d00000631000014017801");
-        var xml = CemuControls.Profile(pad, new Dictionary<string, PadControl>(), EmulatorHost.Windows);
-        var doc = XDocument.Parse(xml);
+        GamepadInfo pad = new("XInput Controller #2", GamepadFamily.Xbox, 0x2dc8, 0x3106, "0300fa67c82d00000631000014017801");
+        string xml = CemuControls.Profile(pad, new Dictionary<string, PadControl>(), EmulatorHost.Windows);
+        XDocument doc = XDocument.Parse(xml);
         Assert.Equal(["XInput", "SDLController"], doc.Descendants("api").Select(a => a.Value));   // XInput first, then SDL by GUID
         Assert.Equal("1", doc.Descendants("uuid").First().Value);   // the second XInput slot
-        var map = Mappings(xml);
+        Dictionary<string, int> map = Mappings(xml);
         Assert.Equal(13, map["1"]);   // A: XInput's B (the right button)
         Assert.Equal(12, map["2"]);   // B: XInput's A (the bottom button)
         Assert.Equal(9, map["6"]);    // R: right shoulder
@@ -79,13 +79,13 @@ public sealed class CemuControlsTests : IDisposable
     [Fact]
     public void The_profile_is_written_for_the_pad_in_use_and_left_alone_without_one()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetControllerMode("wiiu", RommFrontend.Core.Controllers.ControllerMode.Custom);   // the emulator's own controls would write no profile at all
-        var manager = new EmulatorManager(new AppPaths(_root), settings, EmulatorHost.Windows);
-        var req = manager.GetRequirement("wiiu")!;
-        var exe = Path.Combine(_root, "emulators", "cemu", "Cemu.exe");
-        var portable = Path.Combine(_root, "emulators", "cemu", "portable");
-        var cemu = EmulatorCatalog.ById("cemu")!;
+        EmulatorManager manager = new(new AppPaths(_root), settings, EmulatorHost.Windows);
+        EmulatorRequirement req = manager.GetRequirement("wiiu")!;
+        string exe = Path.Combine(_root, "emulators", "cemu", "Cemu.exe");
+        string portable = Path.Combine(_root, "emulators", "cemu", "portable");
+        EmulatorDefinition cemu = EmulatorCatalog.ById("cemu")!;
 
         cemu.Configure!(manager.BuildContext(req, exe, Path.Combine(_root, "g.wua"), [], 1));
         Assert.False(File.Exists(CemuControls.ProfilePath(portable)));
@@ -93,7 +93,7 @@ public sealed class CemuControlsTests : IDisposable
         cemu.Configure!(manager.BuildContext(req, exe, Path.Combine(_root, "g.wua"), [], 1, Ps4));
         Assert.Contains("0_03008fe54c050000c405000000016800", File.ReadAllText(CemuControls.ProfilePath(portable)));
 
-        var other = new GamepadInfo("Other", GamepadFamily.Other, 1, 2, "03000000010000000200000000000000");
+        GamepadInfo other = new("Other", GamepadFamily.Other, 1, 2, "03000000010000000200000000000000");
         cemu.Configure!(manager.BuildContext(req, exe, Path.Combine(_root, "g.wua"), [], 1, other));
         Assert.Contains("0_03000000010000000200000000000000", File.ReadAllText(CemuControls.ProfilePath(portable)));   // follows the pad each time
     }
@@ -110,9 +110,9 @@ public sealed class CemuControlsTests : IDisposable
     [Fact]
     public void A_fresh_Cemu_starts_with_sound_on_the_default_device_at_full_volume()
     {
-        var portable = Path.Combine(_root, "p");
+        string portable = Path.Combine(_root, "p");
         CemuSetup.EnsureSettings(portable);
-        var audio = XDocument.Load(CemuSetup.SettingsFile(portable)).Root!.Element("Audio")!;
+        XElement audio = XDocument.Load(CemuSetup.SettingsFile(portable)).Root!.Element("Audio")!;
         Assert.Equal("default", audio.Element("TVDevice")!.Value);
         Assert.Equal("100", audio.Element("TVVolume")!.Value);
     }
@@ -120,12 +120,12 @@ public sealed class CemuControlsTests : IDisposable
     [Fact]
     public void An_existing_file_with_no_sound_device_is_fixed_once_and_a_chosen_device_is_left_alone()
     {
-        var portable = Path.Combine(_root, "p");
+        string portable = Path.Combine(_root, "p");
         Directory.CreateDirectory(portable);
-        var file = CemuSetup.SettingsFile(portable);
+        string file = CemuSetup.SettingsFile(portable);
         File.WriteAllText(file, "<content><Audio><TVDevice></TVDevice><TVVolume>20</TVVolume></Audio></content>");
         CemuSetup.EnsureSettings(portable);
-        var audio = XDocument.Load(file).Root!.Element("Audio")!;
+        XElement audio = XDocument.Load(file).Root!.Element("Audio")!;
         Assert.Equal("default", audio.Element("TVDevice")!.Value);
         Assert.Equal("100", audio.Element("TVVolume")!.Value);
 
@@ -141,7 +141,7 @@ public sealed class CemuControlsTests : IDisposable
     [Fact]
     public void The_options_write_into_Cemus_settings()
     {
-        var volume = EmulatorOptionCatalog.Cemu.First(o => o.Id == "volume");
+        EmulatorOption volume = EmulatorOptionCatalog.Cemu.First(o => o.Id == "volume");
         Assert.Equal("100", volume.DefaultValue);
         Assert.Contains(EmulatorOptionCatalog.Cemu, o => o.Id == "language");
         Assert.Contains(EmulatorOptionCatalog.Cemu, o => o.Id == "fps");
@@ -156,7 +156,7 @@ public sealed class CemuGuidTests
     public void The_guids_Cemu_may_see_are_the_pads_own_and_the_ones_read_through_the_HID_driver()
     {
         // What the probe printed for this pad with XInput off (the raw HID driver, no driver tag), and for the PS4 and vJoy beside it.
-        var seen = new[] { (0x054c, 0x05c4, "03008fe54c050000c405000000016800"), (0x2dc8, 0x3106, "0300f53ec82d00000631000000000000"), (0x1234, 0xbead, "030088bd34120000adbe000000000000") };
+        (int, int, string)[] seen = new[] { (0x054c, 0x05c4, "03008fe54c050000c405000000016800"), (0x2dc8, 0x3106, "0300f53ec82d00000631000000000000"), (0x1234, 0xbead, "030088bd34120000adbe000000000000") };
         Assert.Equal(["0300fa67c82d00000631000014017801", "0300f53ec82d00000631000000000000", "0300f53ec82d00000631000000007200"],
             CemuControls.CemuGuids(Ultimate, seen));
     }
@@ -164,7 +164,7 @@ public sealed class CemuGuidTests
     [Fact]
     public void A_pad_that_reads_the_same_either_way_is_listed_once()
     {
-        var ps4 = new GamepadInfo("PS4 Controller", GamepadFamily.PlayStation, 0x054c, 0x05c4, "03008fe54c050000c405000000016800");
+        GamepadInfo ps4 = new("PS4 Controller", GamepadFamily.PlayStation, 0x054c, 0x05c4, "03008fe54c050000c405000000016800");
         Assert.Equal(["03008fe54c050000c405000000016800"], CemuControls.CemuGuids(ps4, [(0x054c, 0x05c4, "03008fe54c050000c405000000016800")]));
         Assert.Equal(["03008fe54c050000c405000000016800"], CemuControls.CemuGuids(ps4, []));
     }
@@ -172,8 +172,8 @@ public sealed class CemuGuidTests
     [Fact]
     public void Every_guid_gets_its_own_controller_in_the_profile_and_each_carries_the_same_mapping()
     {
-        var guids = CemuControls.CemuGuids(Ultimate, [(0x2dc8, 0x3106, "0300f53ec82d00000631000000000000")]);
-        var doc = XDocument.Parse(CemuControls.Profile(Ultimate, new Dictionary<string, PadControl>(), EmulatorHost.Windows, guids));
+        IReadOnlyList<string> guids = CemuControls.CemuGuids(Ultimate, [(0x2dc8, 0x3106, "0300f53ec82d00000631000000000000")]);
+        XDocument doc = XDocument.Parse(CemuControls.Profile(Ultimate, new Dictionary<string, PadControl>(), EmulatorHost.Windows, guids));
         Assert.Equal(3, doc.Descendants("controller").Count());     // the three SDL names; XInput is only the fallback when Cemu's GUID is not found
         Assert.DoesNotContain("XInput", doc.Descendants("api").Select(a => a.Value));
         Assert.Contains("0_0300f53ec82d00000631000000007200", doc.Descendants("uuid").Select(u => u.Value));

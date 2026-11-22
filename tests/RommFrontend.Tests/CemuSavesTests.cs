@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using RommFrontend.Core.Emulators;
 using RommFrontend.Core.Saves;
 using RommFrontend.Core.Storage;
@@ -13,7 +14,7 @@ public sealed class CemuSavesTests : IDisposable
 
     private LaunchContext Context(int romId = 12, EmulatorHost? host = null)
     {
-        var install = Path.Combine(_root, "emulators", "cemu");
+        string install = Path.Combine(_root, "emulators", "cemu");
         Directory.CreateDirectory(install);
         return new LaunchContext
         {
@@ -27,7 +28,7 @@ public sealed class CemuSavesTests : IDisposable
 
     private static void WriteSave(LaunchContext ctx, string kind, string title, string relative, string text, DateTime? when = null)
     {
-        var path = Path.Combine(Mlc(ctx), kind, title, relative);
+        string path = Path.Combine(Mlc(ctx), kind, title, relative);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, text);
         if (when is { } w) File.SetLastWriteTime(path, w);
@@ -38,13 +39,13 @@ public sealed class CemuSavesTests : IDisposable
     [Fact]
     public void Cemu_has_its_wii_u_saves_synced_as_one_folder_per_game()
     {
-        var ctx = Context();
-        var cemu = EmulatorCatalog.ById("cemu")!;
+        LaunchContext ctx = Context();
+        EmulatorDefinition cemu = EmulatorCatalog.ById("cemu")!;
         Assert.NotNull(cemu.RestoreSaves);
         Assert.NotNull(cemu.CaptureSaves);
         Assert.NotNull(cemu.ClearSaves);
 
-        var item = Assert.Single(cemu.SaveItems!(ctx));
+        SaveItem item = Assert.Single(cemu.SaveItems!(ctx));
         Assert.True(item.IsFolder);
         Assert.Equal(SaveKind.Save, item.Kind);
         Assert.Equal("cemu", item.Emulator);
@@ -62,8 +63,8 @@ public sealed class CemuSavesTests : IDisposable
     [Fact]
     public void After_a_game_closes_only_the_game_saves_it_wrote_are_kept_and_the_system_folders_are_left_out()
     {
-        var ctx = Context();
-        var started = DateTime.Now;
+        LaunchContext ctx = Context();
+        DateTime started = DateTime.Now;
         WriteSave(ctx, "00050000", "101c9400", Path.Combine("user", "80000001", "game_data.sav"), "progress");   // this game, changed
         WriteSave(ctx, "00050000", "101c9400", Path.Combine("meta", "saveinfo.xml"), "<info/>");
         WriteSave(ctx, "00050000", "10176900", Path.Combine("user", "80000001", "old.sav"), "old", when: started.AddHours(-5));   // another title, untouched
@@ -71,7 +72,7 @@ public sealed class CemuSavesTests : IDisposable
 
         CemuSaves.Capture(ctx, started);
 
-        var store = Store(ctx);
+        string store = Store(ctx);
         Assert.Equal("progress", File.ReadAllText(Path.Combine(store, "101c9400", "user", "80000001", "game_data.sav")));
         Assert.True(File.Exists(Path.Combine(store, "101c9400", "meta", "saveinfo.xml")));
         Assert.False(Directory.Exists(Path.Combine(store, "10176900")));            // untouched this session: not this game's
@@ -82,8 +83,8 @@ public sealed class CemuSavesTests : IDisposable
     [Fact]
     public void Synced_saves_are_put_back_where_cemu_looks_and_other_titles_are_left_alone()
     {
-        var ctx = Context();
-        var store = Path.Combine(Store(ctx), "101c9400", "user", "80000001");
+        LaunchContext ctx = Context();
+        string store = Path.Combine(Store(ctx), "101c9400", "user", "80000001");
         Directory.CreateDirectory(store);
         File.WriteAllText(Path.Combine(store, "game_data.sav"), "from the server");
         WriteSave(ctx, "00050000", "101c9400", Path.Combine("user", "80000001", "game_data.sav"), "stale local copy");
@@ -98,8 +99,8 @@ public sealed class CemuSavesTests : IDisposable
     [Fact]
     public void Restoring_into_a_fresh_install_creates_the_folders_it_needs()
     {
-        var ctx = Context();
-        var store = Path.Combine(Store(ctx), "101c9400", "user", "80000001");
+        LaunchContext ctx = Context();
+        string store = Path.Combine(Store(ctx), "101c9400", "user", "80000001");
         Directory.CreateDirectory(store);
         File.WriteAllText(Path.Combine(store, "game_data.sav"), "x");
         Assert.False(Directory.Exists(Mlc(ctx)));            // Cemu has not run yet
@@ -112,7 +113,7 @@ public sealed class CemuSavesTests : IDisposable
     [Fact]
     public void Starting_fresh_removes_only_the_folders_this_games_store_holds()
     {
-        var ctx = Context();
+        LaunchContext ctx = Context();
         Directory.CreateDirectory(Path.Combine(Store(ctx), "101c9400", "user"));
         File.WriteAllText(Path.Combine(Store(ctx), "101c9400", "user", "a.sav"), "x");
         WriteSave(ctx, "00050000", "101c9400", Path.Combine("user", "a.sav"), "x");
@@ -127,7 +128,7 @@ public sealed class CemuSavesTests : IDisposable
     [Fact]
     public void With_nothing_written_there_is_nothing_to_capture_or_restore()
     {
-        var ctx = Context();
+        LaunchContext ctx = Context();
         CemuSaves.Capture(ctx, DateTime.Now);       // Cemu has not created its storage
         CemuSaves.Restore(ctx);
         CemuSaves.Clear(ctx);
@@ -137,9 +138,9 @@ public sealed class CemuSavesTests : IDisposable
     [Fact]
     public void Each_game_keeps_its_own_store_so_two_games_cannot_mix_their_saves()
     {
-        var a = Context(romId: 1);
-        var b = Context(romId: 2);
-        var started = DateTime.Now;
+        LaunchContext a = Context(romId: 1);
+        LaunchContext b = Context(romId: 2);
+        DateTime started = DateTime.Now;
         WriteSave(a, "00050000", "aaaa0001", "user/s.sav", "game A");
         CemuSaves.Capture(a, started);
 
@@ -155,7 +156,7 @@ public sealed class CemuSavesTests : IDisposable
     [Fact]
     public void The_same_paths_apply_on_linux_where_the_app_points_cemus_folders_at_portable()
     {
-        var linux = Context(host: EmulatorHost.Linux);
+        LaunchContext linux = Context(host: EmulatorHost.Linux);
         Assert.Equal(Path.Combine(linux.InstallDir, "portable", "mlc01", "usr", "save", "00050000"), CemuSaves.SaveRoot(linux));
         // and the Linux build really does keep its data in "portable"
         Assert.Contains(EmulatorCatalog.ById("cemu")!.Linux!.DataLinks!, l => l.Target == "portable");
@@ -166,14 +167,14 @@ public sealed class CemuSavesTests : IDisposable
     [Fact]
     public void Cemu_gets_a_settings_file_before_its_first_start_so_it_never_shows_its_getting_started_window()
     {
-        var ctx = Context();
-        var settings = CemuSetup.SettingsFile(Path.Combine(ctx.InstallDir, "portable"));
+        LaunchContext ctx = Context();
+        string settings = CemuSetup.SettingsFile(Path.Combine(ctx.InstallDir, "portable"));
         Assert.False(File.Exists(settings));
 
         EmulatorCatalog.ById("cemu")!.Configure!(ctx);
 
         Assert.True(File.Exists(settings));
-        var xml = System.Xml.Linq.XDocument.Load(settings);                         // valid XML in the shape Cemu writes itself
+        XDocument xml = System.Xml.Linq.XDocument.Load(settings);                         // valid XML in the shape Cemu writes itself
         Assert.Equal("content", xml.Root!.Name.LocalName);
         Assert.Equal("false", xml.Root.Element("check_update")!.Value);
     }
@@ -181,15 +182,15 @@ public sealed class CemuSavesTests : IDisposable
     [Fact]
     public void An_existing_settings_file_keeps_everything_but_a_missing_sound_device()
     {
-        var ctx = Context();
-        var portable = Path.Combine(ctx.InstallDir, "portable");
+        LaunchContext ctx = Context();
+        string portable = Path.Combine(ctx.InstallDir, "portable");
         Directory.CreateDirectory(portable);
         File.WriteAllText(CemuSetup.SettingsFile(portable), "<content><check_update>true</check_update><language>1</language></content>");
 
         EmulatorCatalog.ById("cemu")!.Configure!(ctx);
         EmulatorCatalog.ById("cemu")!.Configure!(ctx);
 
-        var root = System.Xml.Linq.XDocument.Load(CemuSetup.SettingsFile(portable)).Root!;
+        XElement root = System.Xml.Linq.XDocument.Load(CemuSetup.SettingsFile(portable)).Root!;
         Assert.Equal("true", root.Element("check_update")!.Value);   // the player's own settings stay
         Assert.Equal("1", root.Element("language")!.Value);
         Assert.Equal("default", root.Element("Audio")!.Element("TVDevice")!.Value);

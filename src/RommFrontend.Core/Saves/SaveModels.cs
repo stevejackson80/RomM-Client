@@ -86,11 +86,11 @@ public static class SyncStamp
 
     private static (long seconds, long size)? Parse(string stamp)
     {
-        var bar = stamp.LastIndexOf('|');
-        if (bar <= 0 || !long.TryParse(stamp[(bar + 1)..], out var size)) return null;
-        var time = stamp[..bar];
-        if (long.TryParse(time, out var unix)) return (unix, size);
-        return DateTimeOffset.TryParse(time, null, System.Globalization.DateTimeStyles.RoundtripKind, out var t) ? (t.ToUnixTimeSeconds(), size) : null;
+        int bar = stamp.LastIndexOf('|');
+        if (bar <= 0 || !long.TryParse(stamp[(bar + 1)..], out long size)) return null;
+        string time = stamp[..bar];
+        if (long.TryParse(time, out long unix)) return (unix, size);
+        return DateTimeOffset.TryParse(time, null, System.Globalization.DateTimeStyles.RoundtripKind, out DateTimeOffset t) ? (t.ToUnixTimeSeconds(), size) : null;
     }
 }
 

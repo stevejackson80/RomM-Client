@@ -102,9 +102,9 @@ internal static partial class Sdl
         string[] candidates = OperatingSystem.IsWindows() ? ["SDL3.dll"]
             : OperatingSystem.IsMacOS() ? ["libSDL3.dylib", "libSDL3.0.dylib"]
             : ["libSDL3.so", "libSDL3.so.0"];
-        foreach (var candidate in candidates)
+        foreach (string candidate in candidates)
         {
-            if (NativeLibrary.TryLoad(Path.Combine(AppContext.BaseDirectory, candidate), out var handle)) return handle;
+            if (NativeLibrary.TryLoad(Path.Combine(AppContext.BaseDirectory, candidate), out nint handle)) return handle;
             if (NativeLibrary.TryLoad(candidate, assembly, path, out handle)) return handle;
         }
         return 0;
@@ -138,12 +138,12 @@ internal static partial class Sdl
     /// <summary>The ids of the connected controllers.</summary>
     public static List<uint> Gamepads()
     {
-        var ids = new List<uint>();
-        var list = SDL_GetGamepads(out var count);
+        List<uint> ids = new();
+        nint list = SDL_GetGamepads(out int count);
         if (list == 0) return ids;
         try
         {
-            for (var i = 0; i < count; i++) ids.Add((uint)Marshal.ReadInt32(list, i * sizeof(uint)));
+            for (int i = 0; i < count; i++) ids.Add((uint)Marshal.ReadInt32(list, i * sizeof(uint)));
         }
         finally { SDL_free(list); }
         return ids;
@@ -166,10 +166,10 @@ internal static partial class Sdl
     /// <summary>The ids of every joystick connected (flight sticks and virtual joysticks too, and devices SDL does not know as gamepads), in SDL's order.</summary>
     public static List<uint> Joysticks()
     {
-        var ids = new List<uint>();
-        var list = SDL_GetJoysticks(out var count);
+        List<uint> ids = new();
+        nint list = SDL_GetJoysticks(out int count);
         if (list == 0) return ids;
-        try { for (var i = 0; i < count; i++) ids.Add((uint)Marshal.ReadInt32(list, i * sizeof(uint))); }
+        try { for (int i = 0; i < count; i++) ids.Add((uint)Marshal.ReadInt32(list, i * sizeof(uint))); }
         finally { SDL_free(list); }
         return ids;
     }
@@ -186,7 +186,7 @@ internal static partial class Sdl
 
     public static string MappingFor(uint id)
     {
-        var text = SDL_GetGamepadMappingForID(id);
+        nint text = SDL_GetGamepadMappingForID(id);
         if (text == 0) return "";
         try { return Marshal.PtrToStringUTF8(text) ?? ""; } finally { SDL_free(text); }
     }
@@ -204,7 +204,7 @@ internal static partial class Sdl
     /// <summary>The version of SDL in use, such as "SDL 3.4.0".</summary>
     public static string Version()
     {
-        var v = SDL_GetVersion();
+        int v = SDL_GetVersion();
         return $"SDL {v / 1_000_000}.{v / 1000 % 1000}.{v % 1000}";
     }
 
@@ -221,7 +221,7 @@ internal static partial class Sdl
     public static int Product(nint gamepad) => SDL_GetGamepadProduct(gamepad);
 
     /// <summary>The pad's GUID as emulators write it (32 hex digits), or "" if SDL has none.</summary>
-    public static string Guid(nint gamepad) => SDL_GetGamepadJoystick(gamepad) is var joystick and not 0 ? SDL_GetJoystickGUID(joystick).Text() : "";
+    public static string Guid(nint gamepad) => SDL_GetGamepadJoystick(gamepad) is nint joystick and not 0 ? SDL_GetJoystickGUID(joystick).Text() : "";
 
     /// <summary>
     /// The pad's place in the list of every joystick (flight sticks and virtual joysticks too), which is how an emulator that reads
@@ -229,12 +229,12 @@ internal static partial class Sdl
     /// </summary>
     public static int JoystickIndex(nint gamepad)
     {
-        var id = SDL_GetGamepadID(gamepad);
-        var list = SDL_GetJoysticks(out var count);
+        uint id = SDL_GetGamepadID(gamepad);
+        nint list = SDL_GetJoysticks(out int count);
         if (list == 0) return -1;
         try
         {
-            for (var i = 0; i < count; i++) if ((uint)Marshal.ReadInt32(list, i * sizeof(uint)) == id) return i;
+            for (int i = 0; i < count; i++) if ((uint)Marshal.ReadInt32(list, i * sizeof(uint)) == id) return i;
             return -1;
         }
         finally { SDL_free(list); }
@@ -243,7 +243,7 @@ internal static partial class Sdl
     /// <summary>The mapping SDL uses to turn this pad's raw buttons into gamepad ones, as one line ("guid,name,a:b0,...").</summary>
     public static string Mapping(nint gamepad)
     {
-        var text = SDL_GetGamepadMapping(gamepad);
+        nint text = SDL_GetGamepadMapping(gamepad);
         if (text == 0) return "";
         try { return Marshal.PtrToStringUTF8(text) ?? ""; } finally { SDL_free(text); }
     }
@@ -260,9 +260,9 @@ internal unsafe struct SdlGuid
     /// <summary>The 32 lower-case hex digits SDL writes a GUID as (and emulators store it as).</summary>
     public readonly string Text()
     {
-        var chars = new char[32];
+        char[] chars = new char[32];
         fixed (byte* d = Data)
-            for (var i = 0; i < 16; i++) { chars[i * 2] = "0123456789abcdef"[d[i] >> 4]; chars[i * 2 + 1] = "0123456789abcdef"[d[i] & 15]; }
+            for (int i = 0; i < 16; i++) { chars[i * 2] = "0123456789abcdef"[d[i] >> 4]; chars[i * 2 + 1] = "0123456789abcdef"[d[i] & 15]; }
         return new string(chars);
     }
 }

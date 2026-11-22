@@ -16,7 +16,7 @@ public sealed class SoundtrackTests
     /// <summary>Lets the UI thread run (the player reports back through it) until the condition holds.</summary>
     private static bool WaitFor(Func<bool> condition, int milliseconds = 5000)
     {
-        var until = DateTime.UtcNow.AddMilliseconds(milliseconds);
+        DateTime until = DateTime.UtcNow.AddMilliseconds(milliseconds);
         while (DateTime.UtcNow < until)
         {
             Dispatcher.UIThread.RunJobs();
@@ -28,15 +28,15 @@ public sealed class SoundtrackTests
 
     private static (SoundtrackPlayer player, FakeAudioOutput output) NewPlayer()
     {
-        var output = new FakeAudioOutput();
+        FakeAudioOutput output = new();
         return (new SoundtrackPlayer(Fixture.Services, () => output), output);
     }
 
     [Fact]
     public void A_saved_soundtrack_plays_to_the_end_and_reports_its_progress() => Headless.Run(() =>
     {
-        var (player, output) = NewPlayer();
-        var changes = 0;
+        (SoundtrackPlayer? player, FakeAudioOutput? output) = NewPlayer();
+        int changes = 0;
         player.Changed += () => changes++;
 
         player.Play(Rom101);
@@ -55,14 +55,14 @@ public sealed class SoundtrackTests
     [Fact]
     public void Pausing_stops_the_sound_and_resuming_carries_on() => Headless.Run(() =>
     {
-        var (player, output) = NewPlayer();
+        (SoundtrackPlayer? player, FakeAudioOutput? output) = NewPlayer();
         player.Play(Rom101);
         Assert.True(WaitFor(() => player.State == SoundtrackState.Playing));
 
         player.TogglePause();
         Assert.Equal(SoundtrackState.Paused, player.State);
         WaitFor(() => false, 150);                                                     // let the player thread notice
-        var atPause = output.Written;
+        long atPause = output.Written;
         WaitFor(() => false, 400);
         Assert.Equal(atPause, output.Written);                                         // nothing more was sent while paused
 
@@ -75,7 +75,7 @@ public sealed class SoundtrackTests
     [Fact]
     public void Stopping_ends_playback_at_once() => Headless.Run(() =>
     {
-        var (player, _) = NewPlayer();
+        (SoundtrackPlayer? player, FakeAudioOutput _) = NewPlayer();
         player.Play(Rom101);
         Assert.True(WaitFor(() => player.State == SoundtrackState.Playing));
         player.Stop();
@@ -87,8 +87,8 @@ public sealed class SoundtrackTests
     [Fact]
     public void A_format_that_cannot_be_decoded_yet_says_what_is_supported() => Headless.Run(() =>
     {
-        var (player, _) = NewPlayer();
-        var rom = new RommRom
+        (SoundtrackPlayer? player, FakeAudioOutput _) = NewPlayer();
+        RommRom rom = new()
         {
             Id = 999, Name = "Flac only",
             Files = [new RommRomFile { Id = 1, FileName = "01 Theme.flac", Category = "soundtrack" }],
@@ -102,7 +102,7 @@ public sealed class SoundtrackTests
     [Fact]
     public void Without_a_sound_device_the_player_reports_it_instead_of_failing_silently() => Headless.Run(() =>
     {
-        var player = new SoundtrackPlayer(Fixture.Services, () => new NoDevice());
+        SoundtrackPlayer player = new(Fixture.Services, () => new NoDevice());
         player.Play(Rom101);
         Assert.True(WaitFor(() => player.Error != null));
         Assert.Contains("sound device", player.Error);
@@ -125,8 +125,8 @@ public sealed class SoundtrackTests
 
     private static MainWindow OpenGames(out FakeAudioOutput output)
     {
-        var fake = output = new FakeAudioOutput();
-        var window = new MainWindow(Fixture.Services, new SoundtrackPlayer(Fixture.Services, () => fake)) { Width = 1440, Height = 900 };
+        FakeAudioOutput fake = output = new FakeAudioOutput();
+        MainWindow window = new(Fixture.Services, new SoundtrackPlayer(Fixture.Services, () => fake)) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(1);
         window.OnAction(InputAction.Right);    // Sega Genesis comes after Nintendo's two platforms
@@ -142,7 +142,7 @@ public sealed class SoundtrackTests
     [Fact]
     public void A_game_with_a_soundtrack_shows_its_card_and_the_soundtrack_button_plays_it() => Headless.Run(() =>
     {
-        var w = OpenGames(out _);
+        MainWindow w = OpenGames(out _);
         Assert.Contains("tone", Texts(w));                       // the card is titled after the single track
         Assert.Contains(Texts(w), t => t.StartsWith("43 KB"));
 
@@ -160,7 +160,7 @@ public sealed class SoundtrackTests
     public void Autoplay_starts_the_music_once_the_game_stays_selected_and_stops_it_when_you_move_on() => Headless.Run(() =>
     {
         Fixture.Services.Settings.AutoplaySoundtrack = true;
-        var w = OpenGames(out var output);
+        MainWindow w = OpenGames(out FakeAudioOutput? output);
 
         Assert.True(WaitFor(() => w.Soundtrack.State is SoundtrackState.Playing or SoundtrackState.Loading, 4000));
         Assert.True(output.Opened || WaitFor(() => output.Opened));
@@ -175,7 +175,7 @@ public sealed class SoundtrackTests
         Fixture.Services.Settings.AutoplaySoundtrack = false;
         try
         {
-            var w = OpenGames(out _);
+            MainWindow w = OpenGames(out _);
             WaitFor(() => false, 1200);                          // longer than the settling time
             Assert.False(w.Soundtrack.IsActive);
         }
@@ -187,8 +187,8 @@ public sealed class SoundtrackTests
     /// <summary>The Home page with the highlight on Altered Beast (the one with a soundtrack): the last of the "Recently added" row.</summary>
     private static MainWindow OpenHome(out FakeAudioOutput output)
     {
-        var fake = output = new FakeAudioOutput();
-        var window = new MainWindow(Fixture.Services, new SoundtrackPlayer(Fixture.Services, () => fake)) { Width = 1440, Height = 900 };
+        FakeAudioOutput fake = output = new FakeAudioOutput();
+        MainWindow window = new(Fixture.Services, new SoundtrackPlayer(Fixture.Services, () => fake)) { Width = 1440, Height = 900 };
         window.Show();
         window.ShowMainPages(0);
         Dispatcher.UIThread.RunJobs();
@@ -199,14 +199,14 @@ public sealed class SoundtrackTests
     {
         w.OnAction(InputAction.Down);
         w.OnAction(InputAction.Down);                            // the "Recently added" row
-        for (var i = 0; i < 12; i++) w.OnAction(InputAction.Right);   // along to its last game
+        for (int i = 0; i < 12; i++) w.OnAction(InputAction.Right);   // along to its last game
     }
 
     [Fact]
     public void On_the_home_page_the_music_follows_the_selected_game() => Headless.Run(() =>
     {
         Fixture.Services.Settings.AutoplaySoundtrack = true;
-        var w = OpenHome(out var output);
+        MainWindow w = OpenHome(out FakeAudioOutput? output);
         Assert.False(w.Soundtrack.IsActive);                     // the first card has no soundtrack
 
         MoveToAlteredBeastOnHome(w);
@@ -224,7 +224,7 @@ public sealed class SoundtrackTests
         Fixture.Services.Settings.AutoplaySoundtrack = false;
         try
         {
-            var w = OpenHome(out _);
+            MainWindow w = OpenHome(out _);
             MoveToAlteredBeastOnHome(w);
             WaitFor(() => false, 1200);                          // longer than the settling time
             Assert.False(w.Soundtrack.IsActive);
@@ -236,7 +236,7 @@ public sealed class SoundtrackTests
     public void Leaving_the_home_page_stops_the_music_it_started() => Headless.Run(() =>
     {
         Fixture.Services.Settings.AutoplaySoundtrack = true;
-        var w = OpenHome(out _);
+        MainWindow w = OpenHome(out _);
         MoveToAlteredBeastOnHome(w);
         Assert.True(WaitFor(() => w.Soundtrack.IsFor(Rom101), 4000));
 
@@ -250,7 +250,7 @@ public sealed class SoundtrackTests
         Fixture.Services.Settings.AutoplaySoundtrack = false;
         try
         {
-            var w = OpenGames(out _);
+            MainWindow w = OpenGames(out _);
             w.OnAction(InputAction.Soundtrack);
             Assert.True(WaitFor(() => w.Soundtrack.IsActive));
             w.OnAction(InputAction.Back);                        // back to the platforms

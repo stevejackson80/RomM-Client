@@ -27,7 +27,7 @@ internal static class UiCursor
         public void Set(bool padInUse)
         {
             _current = padInUse ? Hidden : _whenMouse;
-            foreach (var o in _observers.ToList()) o.OnNext(_current);
+            foreach (IObserver<Cursor?>? o in _observers.ToList()) o.OnNext(_current);
         }
 
         public IDisposable Subscribe(IObserver<Cursor?> observer)

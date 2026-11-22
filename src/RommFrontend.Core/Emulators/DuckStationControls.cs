@@ -51,13 +51,13 @@ public static class DuckStationControls
     public static void ApplyChoices(IniFile ini, LaunchContext ctx, string platform = "psx")
     {
         if (!ctx.ControlsCustomised && !ctx.ControlsRestore) return;
-        var controller = Controllers.PlatformControllers.For(platform);
-        foreach (var (slot, control) in SlotMap)
+        PlatformController controller = Controllers.PlatformControllers.For(platform);
+        foreach ((string? slot, string? control) in SlotMap)
         {
-            if (!ctx.Controls.TryGetValue(slot, out var chosen) || controller.Find(slot) is not { } standard) continue;
+            if (!ctx.Controls.TryGetValue(slot, out PadControl chosen) || controller.Find(slot) is not { } standard) continue;
             if (!ctx.ControlsRestore && standard.Default == chosen) continue;
             ini.RemoveValues(Section, control, "SDL-");
-            for (var pad = 0; pad < PadsBound; pad++) ini.Append(Section, control, $"SDL-{pad}/{chosen.DuckStation()}");
+            for (int pad = 0; pad < PadsBound; pad++) ini.Append(Section, control, $"SDL-{pad}/{chosen.DuckStation()}");
         }
     }
 
@@ -73,14 +73,14 @@ public static class DuckStationControls
         if (ini.Get(Section, "Cross") is not null) return; // already configured (by the player, or by an earlier launch)
 
         ini.Set(Section, "Type", "AnalogController");
-        foreach (var (control, sdl) in PadMap)
+        foreach ((string? control, string? sdl) in PadMap)
         {
-            var bindings = new List<string>();
-            for (var pad = 0; pad < PadsBound; pad++) bindings.Add($"SDL-{pad}/{sdl}");
+            List<string> bindings = new();
+            for (int pad = 0; pad < PadsBound; pad++) bindings.Add($"SDL-{pad}/{sdl}");
             bindings.AddRange(KeyboardMap.Where(k => k.Control == control).Select(k => $"Keyboard/{k.Key}"));
 
             ini.Set(Section, control, bindings[0]);
-            foreach (var extra in bindings.Skip(1)) ini.Append(Section, control, extra); // several bindings for one control are repeated lines
+            foreach (string? extra in bindings.Skip(1)) ini.Append(Section, control, extra); // several bindings for one control are repeated lines
         }
     }
 }

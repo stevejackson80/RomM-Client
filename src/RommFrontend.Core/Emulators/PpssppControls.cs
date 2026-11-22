@@ -78,14 +78,14 @@ public static class PpssppControls
     /// <summary>Writes the pad in use's part of every PSP control into <c>controls.ini</c>. Nothing is done on Linux or for a pad PPSSPP isn't set up for here.</summary>
     public static void Apply(LaunchContext ctx, string file)
     {
-        if (ctx.Host.IsLinux || Target(ctx.Gamepad) is not var (device, code)) return;
+        if (ctx.Host.IsLinux || Target(ctx.Gamepad) is not (int device, Func<PadControl, int?> code)) return;
 
         // Files an earlier version of the app kept beside it are no longer used.
-        var dir = Path.GetDirectoryName(file)!;
-        foreach (var old in new[] { "controls.romm-base.ini", "controls.romm-written.ini", "controls.romm-work.ini" })
+        string dir = Path.GetDirectoryName(file)!;
+        foreach (string? old in new[] { "controls.romm-base.ini", "controls.romm-written.ini", "controls.romm-work.ini" })
             if (File.Exists(Path.Combine(dir, old))) File.Delete(Path.Combine(dir, old));
 
-        var ini = new IniFile(file);
+        IniFile ini = new(file);
         ApplyToIni(ctx, ini, device, code);
         ini.Save();
     }
@@ -105,12 +105,12 @@ public static class PpssppControls
 
     internal static void ApplyToIni(LaunchContext ctx, IniFile ini, int device, Func<PadControl, int?> code)
     {
-        var controller = PlatformControllers.For("psp");
-        var used = new HashSet<string>();
-        foreach (var (slot, name) in Slots)
+        PlatformController controller = PlatformControllers.For("psp");
+        HashSet<string> used = new();
+        foreach ((string? slot, string? name) in Slots)
         {
             if (controller.Find(slot) is not { } standard) continue;
-            var chosen = ctx.Controls.TryGetValue(slot, out var c) ? c : standard.Default;
+            PadControl chosen = ctx.Controls.TryGetValue(slot, out PadControl c) ? c : standard.Default;
             if (code(chosen) is not { } value) continue;                     // a control this kind of pad can't give: the line stays as it is
             ini.Set(Section, name, Merge(ini.Get(Section, name), device, value));
             used.Add($"{device}-{value}");
@@ -118,11 +118,11 @@ public static class PpssppControls
 
         // Take the bindings now given to a PSP control off PPSSPP's own controls. A control that has no line has its default, so it
         // gets one (the default without the conflicting binding) when it has one to take off.
-        foreach (var (name, generic, xinput) in Others)
+        foreach ((string? name, string? generic, string? xinput) in Others)
         {
-            var existing = ini.Get(Section, name);
-            var parts = (existing ?? (device == 20 ? xinput : generic)).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
-            var kept = parts.Where(p => !used.Contains(p)).ToList();
+            string? existing = ini.Get(Section, name);
+            List<string> parts = (existing ?? (device == 20 ? xinput : generic)).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+            List<string> kept = parts.Where(p => !used.Contains(p)).ToList();
             if (kept.Count == parts.Count) continue;                         // nothing in conflict
             ini.Set(Section, name, string.Join(',', kept));
         }

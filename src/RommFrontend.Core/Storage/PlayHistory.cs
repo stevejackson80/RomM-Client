@@ -25,7 +25,7 @@ public sealed class PlayHistory
     {
         lock (_gate)
         {
-            var existing = _entries.FirstOrDefault(e => e.RomId == romId);
+            Entry? existing = _entries.FirstOrDefault(e => e.RomId == romId);
             _entries.RemoveAll(e => e.RomId == romId);
             _entries.Insert(0, new Entry(romId, at ?? DateTimeOffset.UtcNow, (existing?.Count ?? 0) + 1));
             if (_entries.Count > MaxEntries) _entries.RemoveRange(MaxEntries, _entries.Count - MaxEntries);
@@ -59,7 +59,7 @@ public sealed class PlayHistory
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
-            var tmp = _file + ".tmp";
+            string tmp = _file + ".tmp";
             File.WriteAllText(tmp, CoreJson.Serialize(_entries));
             File.Move(tmp, _file, overwrite: true);
         }

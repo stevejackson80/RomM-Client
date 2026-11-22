@@ -1,4 +1,5 @@
 using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Saves;
 using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
@@ -39,7 +40,7 @@ public sealed class EmulatorChoiceTests : IDisposable
     [Fact]
     public void Every_core_offered_is_labelled_and_the_first_is_the_one_used_by_default()
     {
-        foreach (var (platform, cores) in PlatformCatalog.RetroArchCoreOptions)
+        foreach ((string? platform, string[]? cores) in PlatformCatalog.RetroArchCoreOptions)
         {
             Assert.Equal(cores.Length, cores.Distinct().Count());
             Assert.All(cores, c =>
@@ -90,10 +91,10 @@ public sealed class EmulatorChoiceTests : IDisposable
     [Fact]
     public void The_requirement_for_a_game_uses_its_own_core_and_other_games_are_not_affected()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetEmulatorForPlatform("genesis", "retroarch/picodrive_libretro");
         settings.SetEmulatorForGame(7, "retroarch/blastem_libretro");
-        var manager = new EmulatorManager(new AppPaths(_root), settings, EmulatorHost.Windows);
+        EmulatorManager manager = new(new AppPaths(_root), settings, EmulatorHost.Windows);
 
         Assert.Equal("blastem_libretro", manager.GetRequirement("genesis", 7)!.Core);       // its own
         Assert.Equal("picodrive_libretro", manager.GetRequirement("genesis", 8)!.Core);     // the platform's
@@ -105,11 +106,11 @@ public sealed class EmulatorChoiceTests : IDisposable
     [Fact]
     public void The_chosen_core_is_the_one_that_is_launched()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetEmulatorForGame(7, "retroarch/picodrive_libretro");
-        var manager = new EmulatorManager(new AppPaths(_root), settings, EmulatorHost.Windows);
-        var req = manager.GetRequirement("genesis", 7)!;
-        var ctx = manager.BuildContext(req, Path.Combine(_root, "emulators", "retroarch", "retroarch.exe"), Path.Combine(_root, "Game.md"), [], 7);
+        EmulatorManager manager = new(new AppPaths(_root), settings, EmulatorHost.Windows);
+        EmulatorRequirement req = manager.GetRequirement("genesis", 7)!;
+        LaunchContext ctx = manager.BuildContext(req, Path.Combine(_root, "emulators", "retroarch", "retroarch.exe"), Path.Combine(_root, "Game.md"), [], 7);
 
         Assert.EndsWith("picodrive_libretro.dll", ctx.CorePath);
         Assert.Contains("picodrive_libretro", EmulatorCatalog.RetroArch.BuildArguments(ctx));
@@ -127,7 +128,7 @@ public sealed class EmulatorChoiceTests : IDisposable
     [Fact]
     public void The_usual_core_keeps_the_folders_and_the_server_name_it_always_had()
     {
-        var items = EmulatorCatalog.RetroArchSaves(Context("genesis_plus_gx_libretro"));
+        IReadOnlyList<SaveItem> items = EmulatorCatalog.RetroArchSaves(Context("genesis_plus_gx_libretro"));
         Assert.All(items, i => Assert.Equal("genesis_plus_gx", i.Emulator));       // named like every other core
         Assert.All(items, i => Assert.Equal("retroarch", i.LegacyEmulator));                // what older versions filed it under
         Assert.Equal(Path.Combine(_root, "saves", "retroarch", "7", "Sonic.srm"), items[0].LocalPath);
@@ -137,8 +138,8 @@ public sealed class EmulatorChoiceTests : IDisposable
     [Fact]
     public void Another_core_gets_folders_and_a_server_name_of_its_own_so_two_cores_never_share_a_save()
     {
-        var usual = EmulatorCatalog.RetroArchSaves(Context("genesis_plus_gx_libretro"));
-        var pico = EmulatorCatalog.RetroArchSaves(Context("picodrive_libretro"));
+        IReadOnlyList<SaveItem> usual = EmulatorCatalog.RetroArchSaves(Context("genesis_plus_gx_libretro"));
+        IReadOnlyList<SaveItem> pico = EmulatorCatalog.RetroArchSaves(Context("picodrive_libretro"));
 
         Assert.All(pico, i => Assert.Equal("picodrive", i.Emulator));
         Assert.Equal(Path.Combine(_root, "saves", "retroarch", "picodrive_libretro", "7", "Sonic.srm"), pico[0].LocalPath);
@@ -151,9 +152,9 @@ public sealed class EmulatorChoiceTests : IDisposable
     [Fact]
     public void The_identity_used_to_find_a_games_progress_matches_what_its_saves_are_filed_under()
     {
-        var settings = new AppSettings();
+        AppSettings settings = new();
         settings.SetEmulatorForGame(8, "retroarch/picodrive_libretro");
-        var manager = new EmulatorManager(new AppPaths(_root), settings, EmulatorHost.Windows);
+        EmulatorManager manager = new(new AppPaths(_root), settings, EmulatorHost.Windows);
 
         Assert.Equal("genesis_plus_gx", EmulatorManager.SaveIdentity(manager.GetRequirement("genesis", 7)!));
         Assert.Equal("picodrive", EmulatorManager.SaveIdentity(manager.GetRequirement("genesis", 8)!));
@@ -166,13 +167,13 @@ public sealed class EmulatorChoiceTests : IDisposable
     [Fact]
     public void The_choices_are_stored_and_removed_and_survive_a_restart()
     {
-        var file = Path.Combine(_root, "settings.json");
-        var s = new AppSettings();
+        string file = Path.Combine(_root, "settings.json");
+        AppSettings s = new();
         s.SetEmulatorForPlatform("genesis", "retroarch/picodrive_libretro");
         s.SetEmulatorForGame(7, "retroarch/blastem_libretro");
         new SettingsStore(file).Save(s);
 
-        var back = new SettingsStore(file).Load();
+        AppSettings back = new SettingsStore(file).Load();
         Assert.Equal("retroarch/picodrive_libretro", back.EmulatorForPlatform("genesis"));
         Assert.Equal("retroarch/blastem_libretro", back.EmulatorForGame(7));
         Assert.Null(back.EmulatorForGame(8));
@@ -186,15 +187,15 @@ public sealed class EmulatorChoiceTests : IDisposable
     [Fact]
     public void Only_the_core_is_a_download_when_retroarch_is_already_installed()
     {
-        var manager = new EmulatorManager(new AppPaths(_root), new AppSettings(), EmulatorHost.Windows);
+        EmulatorManager manager = new(new AppPaths(_root), new AppSettings(), EmulatorHost.Windows);
 
-        var fresh = manager.GetRequirement("genesis", 7)!;
+        EmulatorRequirement fresh = manager.GetRequirement("genesis", 7)!;
         Assert.False(fresh.Installed);
         Assert.Equal("~200 MB and ~230 MB of cores, kept for the next one", manager.DownloadSize(fresh));   // RetroArch, and the one archive its cores come in
 
         Directory.CreateDirectory(Path.Combine(_root, "emulators", "retroarch"));
         File.WriteAllText(Path.Combine(_root, "emulators", "retroarch", "retroarch.exe"), "x");
-        var coreMissing = manager.GetRequirement("genesis", 7)!;
+        EmulatorRequirement coreMissing = manager.GetRequirement("genesis", 7)!;
         Assert.False(coreMissing.Installed);                                       // the core is not there yet
         Assert.Equal("~230 MB, all of RetroArch's cores, kept for the next one", manager.DownloadSize(coreMissing));   // the stable cores come in one archive
 

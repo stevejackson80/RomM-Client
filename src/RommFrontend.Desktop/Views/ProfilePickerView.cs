@@ -41,18 +41,18 @@ public sealed class ProfilePickerView : UserControl, IView
         _accounts = services.Accounts.Accounts;
         _picked = picked;
         _addAccount = addAccount;
-        var activeId = services.ActiveAccount?.Id;
+        string? activeId = services.ActiveAccount?.Id;
         _index = Math.Max(0, _accounts.ToList().FindIndex(a => a.Id == activeId));   // whoever played last
         _spinTimer.Tick += (_, _) => _spin.Angle = Ui.Spinner.Angle(_spinClock);
 
-        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-        for (var i = 0; i < _accounts.Count; i++)
+        StackPanel row = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        for (int i = 0; i < _accounts.Count; i++)
         {
-            var account = _accounts[i];
-            var picture = new AvatarView(account.Label, account.HasAvatar ? AccountsMenu.PictureFor(services, account) : null, Picture);
+            AccountEntry account = _accounts[i];
+            AvatarView picture = new(account.Label, account.HasAvatar ? AccountsMenu.PictureFor(services, account) : null, Picture);
             row.Children.Add(Tile(i, picture, account.Label, account.Host));
         }
-        var plus = new Border
+        Border plus = new()
         {
             Width = Picture, Height = Picture, CornerRadius = new CornerRadius(Picture / 2), Background = Palette.PanelHi,
             Child = Icons.Make("plus", 56, Palette.Muted, 2.2),
@@ -77,25 +77,25 @@ public sealed class ProfilePickerView : UserControl, IView
     {
         // The picture sits inside a ring that lights up on the highlighted tile.
         // While the chosen person's library is syncing, a turning sign covers their picture.
-        var cover = new Border
+        Border cover = new()
         {
             IsVisible = false, IsHitTestVisible = false, CornerRadius = new CornerRadius(Picture / 2), Background = new SolidColorBrush(Color.FromArgb(205, 0, 0, 0)),
             Child = new Border { RenderTransform = _spin, Child = Icons.Make("sync", 64, Palette.Fg, 2.4), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         };
-        var ring = new Border
+        Border ring = new()
         {
             Padding = new Thickness(6), CornerRadius = new CornerRadius((Picture + 12) / 2), BorderThickness = new Thickness(5),
             BorderBrush = Brushes.Transparent, Child = new Grid { Children = { picture, cover } }, HorizontalAlignment = HorizontalAlignment.Center,
         };
-        var label = new TextBlock { Text = name, FontSize = 26, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 210, Margin = new Thickness(0, 14, 0, 0) };
+        TextBlock label = new() { Text = name, FontSize = 26, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 210, Margin = new Thickness(0, 14, 0, 0) };
         _tiles.Add((ring, label));
 
-        var column = new StackPanel { Width = 230, Margin = new Thickness(10, 0), Children = { ring, label } };
+        StackPanel column = new() { Width = 230, Margin = new Thickness(10, 0), Children = { ring, label } };
         FadeOnChange(column);
         if (detail.Length > 0)
             column.Children.Add(new TextBlock { Text = detail, FontSize = 15, Foreground = Palette.Muted, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 210, Margin = new Thickness(0, 2, 0, 0) });
 
-        var tile = new Border { Background = Brushes.Transparent, Padding = new Thickness(0, 8), Child = column }.Hand();
+        Border tile = new Border { Background = Brushes.Transparent, Padding = new Thickness(0, 8), Child = column }.Hand();
         _covers.Add((column, cover));
         // The highlight follows the mouse only when it really moves (a resting pointer must not override the controller).
         tile.PointerMoved += (_, _) => { if (!_busy && _index != index) { _index = index; Highlight(); } };
@@ -105,9 +105,9 @@ public sealed class ProfilePickerView : UserControl, IView
 
     private void Highlight()
     {
-        for (var i = 0; i < _tiles.Count; i++)
+        for (int i = 0; i < _tiles.Count; i++)
         {
-            var on = i == _index;
+            bool on = i == _index;
             _tiles[i].Ring.BorderBrush = on ? Palette.Accent : Brushes.Transparent;
             _tiles[i].Ring.RenderTransform = on ? new ScaleTransform(1.06, 1.06) : null;
             _tiles[i].Name.Foreground = on ? Palette.Fg : Palette.Muted;
@@ -123,14 +123,14 @@ public sealed class ProfilePickerView : UserControl, IView
     /// </summary>
     internal void ShowBusy(string accountId, Action stopWaiting)
     {
-        var chosen = _accounts.ToList().FindIndex(a => a.Id == accountId);
+        int chosen = _accounts.ToList().FindIndex(a => a.Id == accountId);
         if (chosen < 0) return;
         _busy = true;
         _stopWaiting = stopWaiting;
         _index = chosen;
         Highlight();
         _title.Opacity = 0.1;
-        for (var i = 0; i < _covers.Count; i++)
+        for (int i = 0; i < _covers.Count; i++)
         {
             _covers[i].Tile.Opacity = i == chosen ? 1 : 0.1;
             _covers[i].Cover.IsVisible = i == chosen;

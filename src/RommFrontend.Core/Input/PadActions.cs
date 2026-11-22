@@ -55,12 +55,12 @@ public sealed class ActionRepeater
     /// <summary>The actions to raise now, given everything currently held.</summary>
     public IReadOnlyList<InputAction> Update(IReadOnlySet<InputAction> held, DateTime now)
     {
-        foreach (var gone in _next.Keys.Where(k => !held.Contains(k)).ToList()) _next.Remove(gone);
+        foreach (InputAction gone in _next.Keys.Where(k => !held.Contains(k)).ToList()) _next.Remove(gone);
 
-        var fire = new List<InputAction>();
-        foreach (var action in held)
+        List<InputAction> fire = new();
+        foreach (InputAction action in held)
         {
-            if (!_next.TryGetValue(action, out var next))
+            if (!_next.TryGetValue(action, out DateTime next))
             {
                 _next[action] = now + RepeatDelay;
                 fire.Add(action);

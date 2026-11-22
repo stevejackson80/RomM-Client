@@ -1,3 +1,5 @@
+using RommFrontend.Core.Controllers;
+
 namespace RommFrontend.Core.Emulators;
 
 /// <summary>
@@ -16,7 +18,7 @@ public static class MelonDsControls
     /// <summary>The number (or hat direction) melonDS uses for each control of this kind of pad. Triggers, sticks, the guide button and stick clicks have none: melonDS binds only buttons.</summary>
     internal static IReadOnlyDictionary<Controllers.PadControl, int> RawNumbers(GamepadInfo pad, EmulatorHost host)
     {
-        var (south, east, west, north, l, r, select, start, up, right, down, left) = Tuple(pad, host);
+        (int south, int east, int west, int north, int l, int r, int select, int start, int up, int right, int down, int left) = Tuple(pad, host);
         return new Dictionary<Controllers.PadControl, int>
         {
             [Controllers.PadControl.South] = south, [Controllers.PadControl.East] = east, [Controllers.PadControl.West] = west, [Controllers.PadControl.North] = north,
@@ -48,13 +50,13 @@ public static class MelonDsControls
     /// </summary>
     internal static IReadOnlyDictionary<string, int> Buttons(GamepadInfo pad, EmulatorHost host, IReadOnlyDictionary<string, Controllers.PadControl>? controls = null)
     {
-        var raw = RawNumbers(pad, host);
-        var standard = Controllers.PlatformControllers.For("nds");
-        var buttons = new Dictionary<string, int>();
-        foreach (var (slot, button) in SlotMap)
+        IReadOnlyDictionary<PadControl, int> raw = RawNumbers(pad, host);
+        PlatformController standard = Controllers.PlatformControllers.For("nds");
+        Dictionary<string, int> buttons = new();
+        foreach ((string? slot, string? button) in SlotMap)
         {
-            var control = controls is not null && controls.TryGetValue(slot, out var chosen) ? chosen : standard.Find(slot)!.Default;
-            buttons[button] = raw.TryGetValue(control, out var number) ? number : raw[standard.Find(slot)!.Default];
+            PadControl control = controls is not null && controls.TryGetValue(slot, out PadControl chosen) ? chosen : standard.Find(slot)!.Default;
+            buttons[button] = raw.TryGetValue(control, out int number) ? number : raw[standard.Find(slot)!.Default];
         }
         return buttons;
     }
@@ -62,16 +64,16 @@ public static class MelonDsControls
     /// <summary>The DS profile name must fit 10 characters and be plain letters, digits and spaces.</summary>
     internal static string UserName(string? player)
     {
-        var clean = new string((player ?? "").Where(c => c < 128 && (char.IsLetterOrDigit(c) || c == ' ')).ToArray()).Trim();
+        string clean = new string((player ?? "").Where(c => c < 128 && (char.IsLetterOrDigit(c) || c == ' ')).ToArray()).Trim();
         return clean.Length > 10 ? clean[..10].Trim() : clean;
     }
 
     /// <summary>Gives the DS profile the player's name and makes melonDS use it, unless the name has been changed from melonDS's default (then it is left alone).</summary>
     public static void ApplyUserName(LaunchContext ctx, IniFile ini)
     {
-        var name = UserName(ctx.PlayerName);
+        string name = UserName(ctx.PlayerName);
         if (name.Length == 0) return;
-        var current = ini.Get("Instance0.Firmware", "Username")?.Trim('"');
+        string? current = ini.Get("Instance0.Firmware", "Username")?.Trim('"');
         if (current is null or "" or "melonDS") ini.Set("Instance0.Firmware", "Username", "\"" + name + "\"");
         // melonDS (with no firmware file of its own) only uses the name in its settings when told to: otherwise the built-in firmware calls the
         // player "melonDS" whatever the setting says.
@@ -83,6 +85,6 @@ public static class MelonDsControls
         if (ctx.Gamepad is not { } pad) return;
         // melonDS names its pad by its place in the list of every joystick, so the pad in use is not always the first.
         ini.Set("Instance0", "JoystickID", Math.Max(pad.JoystickIndex, 0).ToString());
-        foreach (var (button, value) in Buttons(pad, ctx.Host, ctx.Controls)) ini.Set(Section, button, value.ToString());
+        foreach ((string? button, int value) in Buttons(pad, ctx.Host, ctx.Controls)) ini.Set(Section, button, value.ToString());
     }
 }

@@ -40,24 +40,24 @@ public static class AzaharControls
     /// </summary>
     internal static IReadOnlyList<(string Key, string Value)> Choices(LaunchContext ctx)
     {
-        var changes = new List<(string, string)>();
+        List<(string, string)> changes = new();
         if (!ctx.ControlsCustomised) return changes;
-        var controller = Controllers.PlatformControllers.For("3ds");
+        PlatformController controller = Controllers.PlatformControllers.For("3ds");
         Controllers.PadControl? Chosen(string slot) =>
-            ctx.Controls.TryGetValue(slot, out var c) && controller.Find(slot) is { } s && s.Default != c ? c : null;
+            ctx.Controls.TryGetValue(slot, out PadControl c) && controller.Find(slot) is { } s && s.Default != c ? c : null;
 
-        foreach (var (slot, key) in ButtonSlots)
+        foreach ((string? slot, string? key) in ButtonSlots)
         {
             if (Chosen(slot) is not { } control) continue;
             changes.Add((key, control.SdlAxis() is { } axis ? AxisButton(axis.Axis, axis.Sign) : Pad((int)control)));
         }
-        foreach (var (prefix, key, defaultX, defaultY) in new[] { ("ls", "circle_pad", AxisLeftX, AxisLeftY), ("rs", "c_stick", AxisRightX, AxisRightY) })
+        foreach ((string? prefix, string? key, int defaultX, int defaultY) in new[] { ("ls", "circle_pad", AxisLeftX, AxisLeftY), ("rs", "c_stick", AxisRightX, AxisRightY) })
         {
             // The axis the player moved a horizontal and a vertical direction onto, or the standard one.
             int Axis(string a, string b, int standard) =>
                 (Chosen(prefix + "_" + a) ?? Chosen(prefix + "_" + b))?.SdlAxis() is { Axis: <= 3 } found ? found.Axis : standard;
-            var x = Axis("left", "right", defaultX);
-            var y = Axis("up", "down", defaultY);
+            int x = Axis("left", "right", defaultX);
+            int y = Axis("up", "down", defaultY);
             if (x != defaultX || y != defaultY) changes.Add((key, Stick(x, y)));
         }
         return changes;
@@ -82,7 +82,7 @@ public static class AzaharControls
         ini.Set("UI", @"confirmClose\default", "false");
         ini.Set("UI", "confirmClose", "false");
 
-        var a = ini.Get(Section, @"profiles\1\button_a")?.Trim('"');
+        string? a = ini.Get(Section, @"profiles\1\button_a")?.Trim('"');
         if (a is not null && a != PristineA && !a.Contains("api:controller", StringComparison.Ordinal)) return;   // the player's own setup
 
         if (ini.Get(Section, @"profiles\size") is null)
@@ -94,12 +94,12 @@ public static class AzaharControls
         // "All controllers": the bindings follow whichever gamepad is plugged in, rather than one particular device.
         ini.Set(Section, @"profiles\1\input_maptype\default", "false");
         ini.Set(Section, @"profiles\1\input_maptype", "0");
-        var all = Bindings;
-        var chosen = ctx is null ? [] : Choices(ctx).ToDictionary(c => c.Key, c => c.Value);
-        foreach (var (key, value) in all)
+        IReadOnlyList<(string Key, string Value)> all = Bindings;
+        Dictionary<string, string> chosen = ctx is null ? [] : Choices(ctx).ToDictionary(c => c.Key, c => c.Value);
+        foreach ((string? key, string? value) in all)
         {
             ini.Set(Section, $@"profiles\1\{key}\default", "false");
-            ini.Set(Section, $@"profiles\1\{key}", $"\"{(chosen.TryGetValue(key, out var own) ? own : value)}\"");
+            ini.Set(Section, $@"profiles\1\{key}", $"\"{(chosen.TryGetValue(key, out string? own) ? own : value)}\"");
         }
     }
 }

@@ -28,7 +28,7 @@ public sealed class XeniaProfileTests : IDisposable
     [Fact]
     public void The_account_file_is_the_size_and_shape_Xenia_reads_and_round_trips()
     {
-        var file = XeniaProfile.BuildAccountFile("Steve");
+        byte[] file = XeniaProfile.BuildAccountFile("Steve");
 
         Assert.Equal(404, file.Length);                                 // 16 hash + 8 confounder + 380 account data
         Assert.Equal("Steve", XeniaProfile.ReadGamertag(file));         // decrypts and the hash verifies
@@ -39,8 +39,8 @@ public sealed class XeniaProfileTests : IDisposable
     [Fact]
     public void Two_account_files_differ_because_of_the_random_confounder_but_read_the_same()
     {
-        var a = XeniaProfile.BuildAccountFile("Steve");
-        var b = XeniaProfile.BuildAccountFile("Steve");
+        byte[] a = XeniaProfile.BuildAccountFile("Steve");
+        byte[] b = XeniaProfile.BuildAccountFile("Steve");
         Assert.NotEqual(a, b);
         Assert.Equal(XeniaProfile.ReadGamertag(a), XeniaProfile.ReadGamertag(b));
     }
@@ -48,10 +48,10 @@ public sealed class XeniaProfileTests : IDisposable
     [Fact]
     public void A_profile_is_created_in_the_layout_Xenia_Manager_uses_with_an_offline_xuid()
     {
-        var xuid = XeniaProfile.EnsureProfile(_root, "Steve");
+        string xuid = XeniaProfile.EnsureProfile(_root, "Steve");
 
         Assert.Matches("^E03[0-9A-F]{13}$", xuid);                      // offline XUIDs start 0xE03...
-        var account = Path.Combine(_root, xuid, "FFFE07D1", "00010000", xuid, "Account");
+        string account = Path.Combine(_root, xuid, "FFFE07D1", "00010000", xuid, "Account");
         Assert.True(File.Exists(account));
         Assert.Equal("Steve", XeniaProfile.ReadGamertag(File.ReadAllBytes(account)));
     }
@@ -59,8 +59,8 @@ public sealed class XeniaProfileTests : IDisposable
     [Fact]
     public void An_existing_profile_is_reused_never_duplicated()
     {
-        var first = XeniaProfile.EnsureProfile(_root, "Steve");
-        var second = XeniaProfile.EnsureProfile(_root, "Steve");
+        string first = XeniaProfile.EnsureProfile(_root, "Steve");
+        string second = XeniaProfile.EnsureProfile(_root, "Steve");
 
         Assert.Equal(first, second);
         Assert.Single(Directory.GetDirectories(_root));
@@ -70,7 +70,7 @@ public sealed class XeniaProfileTests : IDisposable
     [Fact]
     public void A_profile_made_by_the_player_in_xenia_is_found()
     {
-        var made = Path.Combine(_root, "B13EBABEBABEBABE", "FFFE07D1", "00010000", "B13EBABEBABEBABE");
+        string made = Path.Combine(_root, "B13EBABEBABEBABE", "FFFE07D1", "00010000", "B13EBABEBABEBABE");
         Directory.CreateDirectory(made);
         File.WriteAllBytes(Path.Combine(made, "Account"), XeniaProfile.BuildAccountFile("Me"));
         Directory.CreateDirectory(Path.Combine(_root, "0000000000000000"));    // a folder without a profile is ignored
@@ -87,14 +87,14 @@ public sealed class XeniaProfileTests : IDisposable
     [Fact]
     public void Launching_xenia_signs_a_profile_in_so_games_can_save()
     {
-        var install = Path.Combine(_root, "xenia");
+        string install = Path.Combine(_root, "xenia");
         Directory.CreateDirectory(install);
 
         EmulatorCatalog.ById("xenia")!.Configure!(Context(install, "ijacks"));
 
-        var content = Path.Combine(install, "content");
-        var xuid = XeniaProfile.FindExisting(content)!;
-        var toml = File.ReadAllText(Path.Combine(install, "xenia-canary.config.toml"));
+        string content = Path.Combine(install, "content");
+        string xuid = XeniaProfile.FindExisting(content)!;
+        string toml = File.ReadAllText(Path.Combine(install, "xenia-canary.config.toml"));
         Assert.Contains("[Profiles]", toml);
         Assert.Contains($"logged_profile_slot_0_xuid = \"{xuid}\"", toml);
         Assert.Equal("ijacks", XeniaProfile.ReadGamertag(File.ReadAllBytes(XeniaProfile.AccountPath(content, xuid))));
@@ -103,7 +103,7 @@ public sealed class XeniaProfileTests : IDisposable
     [Fact]
     public void An_empty_login_slot_as_xenia_writes_it_back_is_filled_in()
     {
-        var install = Path.Combine(_root, "xenia");
+        string install = Path.Combine(_root, "xenia");
         Directory.CreateDirectory(install);
         // What a real xenia-canary.config.toml looks like after Xenia has run once: a tab and a comment after the empty value.
         File.WriteAllText(Path.Combine(install, "xenia-canary.config.toml"),
@@ -111,17 +111,17 @@ public sealed class XeniaProfileTests : IDisposable
 
         EmulatorCatalog.ById("xenia")!.Configure!(Context(install, "ijacks"));
 
-        var xuid = XeniaProfile.FindExisting(Path.Combine(install, "content"))!;
+        string xuid = XeniaProfile.FindExisting(Path.Combine(install, "content"))!;
         Assert.Contains($"logged_profile_slot_0_xuid = \"{xuid}\"", File.ReadAllText(Path.Combine(install, "xenia-canary.config.toml")));
     }
 
     [Fact]
     public void A_login_the_player_chose_is_kept_and_no_second_profile_appears_on_later_launches()
     {
-        var install = Path.Combine(_root, "xenia");
+        string install = Path.Combine(_root, "xenia");
         Directory.CreateDirectory(install);
         File.WriteAllText(Path.Combine(install, "xenia-canary.config.toml"), "[Profiles]\nlogged_profile_slot_0_xuid = \"B13EBABEBABEBABE\"\n");
-        var xenia = EmulatorCatalog.ById("xenia")!;
+        EmulatorDefinition xenia = EmulatorCatalog.ById("xenia")!;
 
         xenia.Configure!(Context(install, "ijacks"));
         xenia.Configure!(Context(install, "ijacks"));
@@ -133,7 +133,7 @@ public sealed class XeniaProfileTests : IDisposable
     [Fact]
     public void Controller_hotkeys_stay_off_because_they_would_toggle_fullscreen_mid_game()
     {
-        var install = Path.Combine(_root, "xenia");
+        string install = Path.Combine(_root, "xenia");
         Directory.CreateDirectory(install);
         EmulatorCatalog.ById("xenia")!.Configure!(Context(install, null));
         Assert.Contains("controller_hotkeys = false", File.ReadAllText(Path.Combine(install, "xenia-canary.config.toml")));
@@ -142,9 +142,9 @@ public sealed class XeniaProfileTests : IDisposable
     [Fact]
     public void Ini_values_can_be_read_back_ignoring_comments()
     {
-        var file = Path.Combine(_root, "a.toml");
+        string file = Path.Combine(_root, "a.toml");
         File.WriteAllText(file, "[A]\nx = 5 # note\ny = \"v\"\n[B]\nx = 9\n");
-        var ini = new IniFile(file);
+        IniFile ini = new(file);
         Assert.Equal("5", ini.Get("A", "x"));
         Assert.Equal("\"v\"", ini.Get("A", "y"));
         Assert.Equal("9", ini.Get("B", "x"));
@@ -178,7 +178,7 @@ public sealed class QuitComboTests
     [Fact]
     public void Quits_only_after_the_buttons_are_held_long_enough_and_only_once()
     {
-        var c = new QuitCombo(TimeSpan.FromSeconds(2));
+        QuitCombo c = new(TimeSpan.FromSeconds(2));
         Assert.False(c.Update(true, T));
         Assert.False(c.Update(true, T.AddSeconds(1.9)));
         Assert.True(c.Update(true, T.AddSeconds(2.0)));
@@ -191,7 +191,7 @@ public sealed class QuitComboTests
     [Fact]
     public void A_brief_press_during_play_never_quits()
     {
-        var c = new QuitCombo();
+        QuitCombo c = new();
         Assert.False(c.Update(true, T));
         Assert.False(c.Update(true, T.AddMilliseconds(500)));
         Assert.False(c.Update(false, T.AddMilliseconds(600)));

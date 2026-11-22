@@ -1,5 +1,6 @@
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Input;
 using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
@@ -19,91 +20,103 @@ public sealed class CoreTests : IDisposable
     [Fact]
     public async Task Login_failure_surfaces_a_clear_error()
     {
-        using var c = Client(pass: "wrong");
-        // Token endpoint rejects -> falls back to Basic -> server rejects -> API error
-        await Assert.ThrowsAsync<RommApiException>(() => c.GetPlatformsAsync());
+        using (RommApiClient c = Client(pass: "wrong"))
+        {
+            // Token endpoint rejects -> falls back to Basic -> server rejects -> API error
+            await Assert.ThrowsAsync<RommApiException>(() => c.GetPlatformsAsync());
+        }
     }
 
     [Fact]
     public async Task Sync_stores_platforms_and_roms_and_survives_reload()
     {
-        using var c = Client();
-        var lib = new LibraryService(_paths);
-        var snap = await lib.SyncAsync(c, null, default);
+        using (RommApiClient c = Client())
+        {
+            LibraryService lib = new(_paths);
+            LibrarySnapshot snap = await lib.SyncAsync(c, null, default);
 
-        Assert.Equal(5, snap.Roms.Count); // 6 on the server; the Chakan save state is hidden
-        Assert.DoesNotContain(snap.Platforms, p => p.Slug == "empty"); // platforms without games are hidden
-        Assert.Equal("Super Nintendo", snap.Platforms.First(p => p.Slug == "snes").Title);
+            Assert.Equal(5, snap.Roms.Count); // 6 on the server; the Chakan save state is hidden
+            Assert.DoesNotContain(snap.Platforms, p => p.Slug == "empty"); // platforms without games are hidden
+            Assert.Equal("Super Nintendo", snap.Platforms.First(p => p.Slug == "snes").Title);
 
-        var reloaded = new LibraryService(_paths).LoadCached();
-        Assert.Equal(5, reloaded!.Roms.Count);
+            LibrarySnapshot? reloaded = new LibraryService(_paths).LoadCached();
+            Assert.Equal(5, reloaded!.Roms.Count);
+        }
     }
 
     [Fact]
     public async Task Single_file_rom_is_downloaded_once_then_served_from_cache_offline()
     {
-        using var c = Client();
-        var cache = new CacheService(_paths, () => c);
-        var rom = new RommRom { Id = 11, PlatformId = 1, PlatformSlug = "psx", FsName = "single.chd" };
+        using (RommApiClient c = Client())
+        {
+            CacheService cache = new(_paths, () => c);
+            RommRom rom = new() { Id = 11, PlatformId = 1, PlatformSlug = "psx", FsName = "single.chd" };
 
-        var p1 = await cache.EnsureRomAsync(rom, null, default);
-        Assert.Equal("CHDDATA", await File.ReadAllTextAsync(p1));
-        Assert.True(cache.IsRomCached(rom));
+            string p1 = await cache.EnsureRomAsync(rom, null, default);
+            Assert.Equal("CHDDATA", await File.ReadAllTextAsync(p1));
+            Assert.True(cache.IsRomCached(rom));
 
-        // No client at all: must be a pure cache hit.
-        var offline = new CacheService(_paths, () => null);
-        var p2 = await offline.EnsureRomAsync(rom, null, default);
-        Assert.Equal(p1, p2);
-        Assert.Equal(1, _server.ContentRequests);
+            // No client at all: must be a pure cache hit.
+            CacheService offline = new(_paths, () => null);
+            string p2 = await offline.EnsureRomAsync(rom, null, default);
+            Assert.Equal(p1, p2);
+            Assert.Equal(1, _server.ContentRequests);
+        }
     }
 
     [Fact]
     public async Task Multi_file_rom_is_extracted_and_launches_the_cue()
     {
-        using var c = Client();
-        var cache = new CacheService(_paths, () => c);
-        var rom = new RommRom { Id = 10, PlatformId = 1, PlatformSlug = "psx", FsName = "Multi Disc", HasMultipleFiles = true };
+        using (RommApiClient c = Client())
+        {
+            CacheService cache = new(_paths, () => c);
+            RommRom rom = new() { Id = 10, PlatformId = 1, PlatformSlug = "psx", FsName = "Multi Disc", HasMultipleFiles = true };
 
-        var path = await cache.EnsureRomAsync(rom, null, default);
-        Assert.EndsWith("game.cue", path);
-        Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(path)!, "game.bin")));
-        Assert.False(File.Exists(Path.Combine(cache.RomDirectory(rom), "_download.zip")));
+            string path = await cache.EnsureRomAsync(rom, null, default);
+            Assert.EndsWith("game.cue", path);
+            Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(path)!, "game.bin")));
+            Assert.False(File.Exists(Path.Combine(cache.RomDirectory(rom), "_download.zip")));
+        }
     }
 
     [Fact]
     public async Task Archive_entries_cannot_escape_the_cache_directory()
     {
-        using var c = Client();
-        var cache = new CacheService(_paths, () => c);
-        var rom = new RommRom { Id = 13, PlatformId = 1, PlatformSlug = "psx", FsName = "Evil", HasMultipleFiles = true };
+        using (RommApiClient c = Client())
+        {
+            CacheService cache = new(_paths, () => c);
+            RommRom rom = new() { Id = 13, PlatformId = 1, PlatformSlug = "psx", FsName = "Evil", HasMultipleFiles = true };
 
-        await Assert.ThrowsAsync<InvalidDataException>(() => cache.EnsureRomAsync(rom, null, default));
-        Assert.False(cache.IsRomCached(rom));
-        Assert.False(File.Exists(Path.Combine(_root, "cache", "roms", "psx", "escape.txt")));
+            await Assert.ThrowsAsync<InvalidDataException>(() => cache.EnsureRomAsync(rom, null, default));
+            Assert.False(cache.IsRomCached(rom));
+            Assert.False(File.Exists(Path.Combine(_root, "cache", "roms", "psx", "escape.txt")));
+        }
     }
 
     [Fact]
     public async Task Firmware_is_fetched_once_and_reused()
     {
-        using var c = Client();
-        var cache = new CacheService(_paths, () => c);
-        var platform = (await c.GetPlatformsAsync()).First(p => p.Slug == "psx");
+        using (RommApiClient c = Client())
+        {
+            CacheService cache = new(_paths, () => c);
+            RommPlatform platform = (await c.GetPlatformsAsync()).First(p => p.Slug == "psx");
 
-        var first = await cache.EnsureFirmwareAsync(platform, null, default);
-        var second = await cache.EnsureFirmwareAsync(platform, null, default);
+            IReadOnlyList<string> first = await cache.EnsureFirmwareAsync(platform, null, default);
+            IReadOnlyList<string> second = await cache.EnsureFirmwareAsync(platform, null, default);
 
-        Assert.Single(first);
-        Assert.Equal(first, second);
-        Assert.Equal(1, _server.FirmwareRequests);
+            Assert.Single(first);
+            Assert.Equal(first, second);
+            Assert.Equal(1, _server.FirmwareRequests);
+        }
     }
 
     [Fact]
     public void Settings_secret_is_not_stored_in_plain_text()
     {
-        var s = new AppSettings();
+        AppSettings s = new();
         s.SetSecret("hunter2");
-        var file = Path.Combine(_root, "s.json");
-        var store = new SettingsStore(file);
+        string file = Path.Combine(_root, "s.json");
+        SettingsStore store = new(file);
         store.Save(s);
         Assert.DoesNotContain("hunter2", File.ReadAllText(file));
         Assert.Equal("hunter2", store.Load().GetSecret());
@@ -132,30 +145,30 @@ public sealed class CoreTests : IDisposable
     [Fact]
     public void A_valid_override_beats_the_default_emulator_and_an_invalid_one_is_ignored()
     {
-        var picodrive = new Dictionary<string, string> { ["genesis"] = "retroarch/picodrive_libretro" };
+        Dictionary<string, string> picodrive = new() { ["genesis"] = "retroarch/picodrive_libretro" };
         Assert.Equal("retroarch", EmulatorCatalog.ForPlatform("genesis", picodrive, EmulatorHost.Windows)!.Id);
         Assert.Equal("picodrive_libretro", EmulatorCatalog.Resolve("genesis", null, "retroarch/picodrive_libretro", EmulatorHost.Windows)!.Choice.Core);
 
         // RetroArch has no Wii core, so that override is not valid and Dolphin stays
-        var invalid = new Dictionary<string, string> { ["wii"] = "retroarch" };
+        Dictionary<string, string> invalid = new() { ["wii"] = "retroarch" };
         Assert.Equal("dolphin", EmulatorCatalog.ForPlatform("wii", invalid, EmulatorHost.Windows)!.Id);
     }
 
     [Fact]
     public void Config_patchers_update_in_place_and_preserve_other_lines()
     {
-        var cfg = Path.Combine(_root, "retroarch.cfg");
+        string cfg = Path.Combine(_root, "retroarch.cfg");
         File.WriteAllText(cfg, "video_fullscreen = \"false\"\nkeep_me = \"1\"\n");
-        var f = new FlatCfg(cfg); f.Set("video_fullscreen", "true"); f.Set("new_key", "x"); f.Save();
-        var text = File.ReadAllText(cfg);
+        FlatCfg f = new(cfg); f.Set("video_fullscreen", "true"); f.Set("new_key", "x"); f.Save();
+        string text = File.ReadAllText(cfg);
         Assert.Contains("video_fullscreen = \"true\"", text);
         Assert.Contains("keep_me = \"1\"", text);
         Assert.Contains("new_key = \"x\"", text);
 
-        var ini = Path.Combine(_root, "s.ini");
+        string ini = Path.Combine(_root, "s.ini");
         File.WriteAllText(ini, "[Main]\nFoo = 1\n[BIOS]\nX = 2\n");
-        var i = new IniFile(ini); i.Set("Main", "Bar", "3"); i.Set("Main", "Foo", "9"); i.Set("New", "K", "v"); i.Save();
-        var t = File.ReadAllText(ini);
+        IniFile i = new(ini); i.Set("Main", "Bar", "3"); i.Set("Main", "Foo", "9"); i.Set("New", "K", "v"); i.Save();
+        string t = File.ReadAllText(ini);
         Assert.Contains("Foo = 9", t); Assert.Contains("Bar = 3", t); Assert.Contains("[New]", t); Assert.Contains("X = 2", t);
         Assert.True(t.IndexOf("Bar = 3") < t.IndexOf("[BIOS]")); // inserted inside its own section
     }
@@ -169,8 +182,10 @@ public sealed class AssetUrlTests
     [InlineData("https://cdn/x.png", "https://cdn/x.png")]
     public void ResolveAsset_handles_full_relative_and_absolute(string input, string expected)
     {
-        using var c = new RommFrontend.Core.Api.RommApiClient("http://h", null, "t", true);
-        Assert.Equal(expected, c.ResolveAsset(input));
+        using (RommApiClient c = new("http://h", null, "t", true))
+        {
+            Assert.Equal(expected, c.ResolveAsset(input));
+        }
     }
 }
 
@@ -186,11 +201,11 @@ public sealed class RetroArchConfigTests
     [Fact]
     public void Configure_selects_a_working_audio_driver_and_keeps_sync_on()
     {
-        var root = Path.Combine(Path.GetTempPath(), "romm-ra-" + Guid.NewGuid().ToString("N"));
+        string root = Path.Combine(Path.GetTempPath(), "romm-ra-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var paths = new AppPaths(root);
-            var install = Path.Combine(root, "emulators", "retroarch");
+            AppPaths paths = new(root);
+            string install = Path.Combine(root, "emulators", "retroarch");
             Directory.CreateDirectory(install);
             // Simulate a stale config left by an earlier version that used the failing default.
             File.WriteAllText(Path.Combine(install, "retroarch.cfg"), "audio_driver = \"wasapi\"\naudio_sync = \"false\"\n");
@@ -199,7 +214,7 @@ public sealed class RetroArchConfigTests
                 RomPath = "x.sfc", InstallDir = install, ExePath = Path.Combine(install, "retroarch.exe"),
                 PlatformSlug = "snes", CorePath = "c.dll", BiosFiles = [], Paths = paths, Host = EmulatorHost.Windows,
             });
-            var cfg = File.ReadAllText(Path.Combine(install, "retroarch.cfg"));
+            string cfg = File.ReadAllText(Path.Combine(install, "retroarch.cfg"));
             Assert.Contains("audio_driver = \"xaudio\"", cfg);
             Assert.DoesNotContain("wasapi", cfg);
             Assert.Contains("audio_sync = \"true\"", cfg);
@@ -214,7 +229,7 @@ public sealed class SonyPadMapperTests
 {
     private static HashSet<RommFrontend.Core.Input.InputAction> Map(uint buttons = 0, uint pov = 0xFFFF, uint x = 32767, uint y = 32767)
     {
-        var set = new HashSet<RommFrontend.Core.Input.InputAction>();
+        HashSet<InputAction> set = new();
         RommFrontend.Core.Input.SonyPadMapper.Map(buttons, pov, x, y, set);
         return set;
     }
@@ -232,7 +247,7 @@ public sealed class SonyPadMapperTests
     [Fact]
     public void Dpad_diagonal_presses_both_directions()
     {
-        var a = Map(pov: 4500);
+        HashSet<InputAction> a = Map(pov: 4500);
         Assert.Contains(RommFrontend.Core.Input.InputAction.Up, a);
         Assert.Contains(RommFrontend.Core.Input.InputAction.Right, a);
     }
@@ -283,7 +298,7 @@ public sealed class ButtonLabelTests
     public void Playstation_names_match_the_sony_pad_bindings()
     {
         // SonyPadMapper: Cross(1)=Accept, Circle(2)=Back, Square(0)=Search, Triangle(3)=Options.
-        var set = new HashSet<RommFrontend.Core.Input.InputAction>();
+        HashSet<InputAction> set = new();
         RommFrontend.Core.Input.SonyPadMapper.Map(1u << 1, 0xFFFF, 32767, 32767, set);
         Assert.Equal([RommFrontend.Core.Input.InputAction.Accept], set);
         Assert.Equal("Cross", T(RommFrontend.Core.Input.InputSource.PlayStation, RommFrontend.Core.Input.Glyph.Confirm));
@@ -338,7 +353,7 @@ public sealed class SoundtrackInputTests
     [Fact]
     public void R2_on_a_playstation_pad_toggles_the_soundtrack()
     {
-        var set = new HashSet<RommFrontend.Core.Input.InputAction>();
+        HashSet<InputAction> set = new();
         RommFrontend.Core.Input.SonyPadMapper.Map(1u << 7, 0xFFFF, 32767, 32767, set);
         Assert.Equal([RommFrontend.Core.Input.InputAction.Soundtrack], set);
     }
@@ -358,7 +373,7 @@ public sealed class AutoplaySettingTests
     {
         Assert.True(new RommFrontend.Core.Storage.AppSettings().AutoplaySoundtrack);
 
-        var file = Path.Combine(Path.GetTempPath(), "romm-set-" + Guid.NewGuid().ToString("N") + ".json");
+        string file = Path.Combine(Path.GetTempPath(), "romm-set-" + Guid.NewGuid().ToString("N") + ".json");
         try
         {
             File.WriteAllText(file, "{\"ServerUrl\":\"http://x\",\"Fullscreen\":true}"); // an older file: no AutoplaySoundtrack key
@@ -370,10 +385,10 @@ public sealed class AutoplaySettingTests
     [Fact]
     public void Turning_autoplay_off_is_remembered()
     {
-        var file = Path.Combine(Path.GetTempPath(), "romm-set-" + Guid.NewGuid().ToString("N") + ".json");
+        string file = Path.Combine(Path.GetTempPath(), "romm-set-" + Guid.NewGuid().ToString("N") + ".json");
         try
         {
-            var store = new RommFrontend.Core.Storage.SettingsStore(file);
+            SettingsStore store = new(file);
             store.Save(new RommFrontend.Core.Storage.AppSettings { AutoplaySoundtrack = false });
             Assert.False(store.Load().AutoplaySoundtrack);
         }

@@ -10,9 +10,9 @@ public static class UpdateInstaller
     /// <summary>The checksum listed for a file in a release's SHA256SUMS.txt ("hash  name" per line), or null.</summary>
     public static string? ChecksumFor(string sums, string fileName)
     {
-        foreach (var line in sums.Split('\n'))
+        foreach (string line in sums.Split('\n'))
         {
-            var parts = line.Trim().Split([' ', '\t'], 2, StringSplitOptions.RemoveEmptyEntries);
+            string[] parts = line.Trim().Split([' ', '\t'], 2, StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length == 2 && parts[1].TrimStart('*').Trim().Equals(fileName, StringComparison.OrdinalIgnoreCase))
                 return parts[0].ToLowerInvariant();
         }
@@ -21,8 +21,10 @@ public static class UpdateInstaller
 
     public static string Sha256Of(string path)
     {
-        using var f = File.OpenRead(path);
-        return Convert.ToHexString(SHA256.HashData(f)).ToLowerInvariant();
+        using (FileStream f = File.OpenRead(path))
+        {
+            return Convert.ToHexString(SHA256.HashData(f)).ToLowerInvariant();
+        }
     }
 
     /// <summary>
@@ -32,8 +34,8 @@ public static class UpdateInstaller
     public static async Task<string> DownloadAsync(HttpClient http, UpdateInfo update, string folder, IProgress<(long done, long? total)>? progress, CancellationToken ct)
     {
         Directory.CreateDirectory(folder);
-        var path = Path.Combine(folder, Path.GetFileName(update.AssetName));
-        using (var resp = await http.GetAsync(update.AssetUrl, HttpCompletionOption.ResponseHeadersRead, ct))
+        string path = Path.Combine(folder, Path.GetFileName(update.AssetName));
+        using (HttpResponseMessage resp = await http.GetAsync(update.AssetUrl, HttpCompletionOption.ResponseHeadersRead, ct))
         {
             resp.EnsureSuccessStatusCode();
             await HttpDownload.CopyToFileAsync(resp, path, progress, ct);
@@ -41,8 +43,8 @@ public static class UpdateInstaller
 
         if (update.ChecksumsUrl is { } sumsUrl)
         {
-            var sums = await http.GetStringAsync(sumsUrl, ct);
-            var expected = ChecksumFor(sums, update.AssetName);
+            string sums = await http.GetStringAsync(sumsUrl, ct);
+            string? expected = ChecksumFor(sums, update.AssetName);
             if (expected is not null && !Sha256Of(path).Equals(expected, StringComparison.OrdinalIgnoreCase))
             {
                 try { File.Delete(path); } catch { }
@@ -62,7 +64,7 @@ public static class UpdateInstaller
     /// <summary>Replaces the running AppImage with the new one (the running copy keeps working until it exits) and marks it executable.</summary>
     public static void ReplaceAppImage(string downloaded, string currentAppImage)
     {
-        var staged = currentAppImage + ".update";
+        string staged = currentAppImage + ".update";
         File.Copy(downloaded, staged, overwrite: true);
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(staged, File.GetUnixFileMode(staged) | UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
@@ -82,7 +84,7 @@ public static class UpdateInstaller
     {
         if (!linux)
         {
-            var installed = File.Exists(Path.Combine(appFolder, "installed.marker"));
+            bool installed = File.Exists(Path.Combine(appFolder, "installed.marker"));
             Process.Start(new ProcessStartInfo(downloaded, WindowsArguments(appFolder, installed)) { UseShellExecute = true });
             return Outcome.WindowsInstallerStarted;
         }

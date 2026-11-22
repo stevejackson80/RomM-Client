@@ -23,7 +23,7 @@ public sealed class Ps3UpdatesTests : IDisposable
     [Fact]
     public void Sonys_list_is_read_oldest_first()
     {
-        var patches = Ps3Updates.ParsePatches(Wipeout);
+        List<Ps3Patch> patches = Ps3Updates.ParsePatches(Wipeout);
         Assert.Equal(["02.10", "02.50", "02.51"], patches.Select(p => p.Version));
         Assert.Equal(11391856, patches[0].Size);
         Assert.Equal("http://b0.example/a.pkg", patches[0].Url);
@@ -40,17 +40,17 @@ public sealed class Ps3UpdatesTests : IDisposable
     [Fact]
     public void Every_update_newer_than_the_installed_version_is_needed_in_order()
     {
-        var patches = Ps3Updates.ParsePatches(Wipeout);
+        List<Ps3Patch> patches = Ps3Updates.ParsePatches(Wipeout);
 
-        var fromDisc = new Ps3UpdateStatus("BCES00664", "02.00", patches);
+        Ps3UpdateStatus fromDisc = new("BCES00664", "02.00", patches);
         Assert.Equal(["02.10", "02.50", "02.51"], fromDisc.Pending.Select(p => p.Version));
         Assert.True(fromDisc.UpdateAvailable);
         Assert.Equal(11391856 + 8692912 + 7710704, fromDisc.PendingBytes);
 
-        var partway = new Ps3UpdateStatus("BCES00664", "02.50", patches);
+        Ps3UpdateStatus partway = new("BCES00664", "02.50", patches);
         Assert.Equal(["02.51"], partway.Pending.Select(p => p.Version));
 
-        var current = new Ps3UpdateStatus("BCES00664", "02.51", patches);
+        Ps3UpdateStatus current = new("BCES00664", "02.51", patches);
         Assert.False(current.UpdateAvailable);
         Assert.Equal("02.51", current.Latest!.Version);
     }
@@ -70,9 +70,9 @@ public sealed class Ps3UpdatesTests : IDisposable
 
     private static void WriteSfo(string path, string version)
     {
-        var keys = Encoding.ASCII.GetBytes("APP_VER\0");
-        var value = Encoding.ASCII.GetBytes(version + "\0");
-        var data = new byte[36 + keys.Length + value.Length];
+        byte[] keys = Encoding.ASCII.GetBytes("APP_VER\0");
+        byte[] value = Encoding.ASCII.GetBytes(version + "\0");
+        byte[] data = new byte[36 + keys.Length + value.Length];
         Encoding.ASCII.GetBytes("\0PSF").CopyTo(data, 0);
         BitConverter.GetBytes(36u).CopyTo(data, 8);
         BitConverter.GetBytes((uint)(36 + keys.Length)).CopyTo(data, 12);
@@ -98,12 +98,12 @@ public sealed class Ps3UpdatesTests : IDisposable
 
     private string MakePkg(out string sha1)
     {
-        var body = new byte[5000];
+        byte[] body = new byte[5000];
         new Random(7).NextBytes(body);
-        var trailer = new byte[0x20];
+        byte[] trailer = new byte[0x20];
         new Random(9).NextBytes(trailer);
         sha1 = Convert.ToHexString(SHA1.HashData(body)).ToLowerInvariant();
-        var file = Path.Combine(_dir, "u.pkg");
+        string file = Path.Combine(_dir, "u.pkg");
         File.WriteAllBytes(file, [.. body, .. trailer]);
         return file;
     }
@@ -111,7 +111,7 @@ public sealed class Ps3UpdatesTests : IDisposable
     [Fact]
     public void A_complete_download_matches_sonys_checksum_which_ignores_the_trailer()
     {
-        var file = MakePkg(out var sha1);
+        string file = MakePkg(out string? sha1);
         Assert.True(Ps3Updates.IsIntact(file, sha1));
         Assert.True(Ps3Updates.IsIntact(file, sha1.ToUpperInvariant()));
     }
@@ -119,8 +119,8 @@ public sealed class Ps3UpdatesTests : IDisposable
     [Fact]
     public void A_damaged_or_short_download_does_not_match()
     {
-        var file = MakePkg(out var sha1);
-        var bytes = File.ReadAllBytes(file);
+        string file = MakePkg(out string? sha1);
+        byte[] bytes = File.ReadAllBytes(file);
         bytes[100] ^= 0xFF;
         File.WriteAllBytes(file, bytes);
         Assert.False(Ps3Updates.IsIntact(file, sha1));

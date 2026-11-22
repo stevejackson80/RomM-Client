@@ -24,15 +24,17 @@ public sealed class ReportsClient(HttpClient http) : IReportsClient
     {
         try
         {
-            using var response = await http.PostAsJsonAsync("api/reports/feedback", report, ReportJson.Default.FeedbackReport, ct);
-            if (response.StatusCode == HttpStatusCode.Created)
+            using (HttpResponseMessage response = await http.PostAsJsonAsync("api/reports/feedback", report, ReportJson.Default.FeedbackReport, ct))
             {
-                var receipt = await response.Content.ReadFromJsonAsync(ReportJson.Default.ReportReceipt, ct);
-                return receipt is null ? SendResult.Failed("The server's answer could not be read.") : SendResult.Sent(receipt.ReferenceText);
+                if (response.StatusCode == HttpStatusCode.Created)
+                {
+                    ReportReceipt? receipt = await response.Content.ReadFromJsonAsync(ReportJson.Default.ReportReceipt, ct);
+                    return receipt is null ? SendResult.Failed("The server's answer could not be read.") : SendResult.Sent(receipt.ReferenceText);
+                }
+                if (response.StatusCode == HttpStatusCode.TooManyRequests) return SendResult.Failed("Too many messages were sent just now. Please try again in a few minutes.");
+                if (response.StatusCode == HttpStatusCode.BadRequest) return SendResult.Failed("The message could not be accepted. Check it and try again.");
+                return SendResult.Failed("Something went wrong on our side. Please try again later.");
             }
-            if (response.StatusCode == HttpStatusCode.TooManyRequests) return SendResult.Failed("Too many messages were sent just now. Please try again in a few minutes.");
-            if (response.StatusCode == HttpStatusCode.BadRequest) return SendResult.Failed("The message could not be accepted. Check it and try again.");
-            return SendResult.Failed("Something went wrong on our side. Please try again later.");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
@@ -55,9 +57,9 @@ public sealed class SubmitThrottle(TimeProvider clock)
     {
         lock (_lock)
         {
-            var now = clock.GetUtcNow();
+            DateTimeOffset now = clock.GetUtcNow();
             if (_sent.Count > 5_000) _sent.Clear();   // never grows without bound
-            if (!_sent.TryGetValue(visitor, out var times)) _sent[visitor] = times = [];
+            if (!_sent.TryGetValue(visitor, out List<DateTimeOffset>? times)) _sent[visitor] = times = [];
             times.RemoveAll(t => now - t > Window);
             if (times.Count >= Allowed) return false;
             times.Add(now);

@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using RommFrontend.Core.Storage;
@@ -17,7 +18,7 @@ public sealed record AppVersion(int Major, int Minor, int Patch, string Suffix) 
     public static AppVersion? Parse(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
-        var m = Pattern.Match(text.Trim());
+        Match m = Pattern.Match(text.Trim());
         if (!m.Success) return null;
         return new(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value),
             m.Groups[3].Success ? int.Parse(m.Groups[3].Value) : 0, m.Groups[4].Value);
@@ -26,7 +27,7 @@ public sealed record AppVersion(int Major, int Minor, int Patch, string Suffix) 
     public int CompareTo(AppVersion? other)
     {
         if (other is null) return 1;
-        var c = Major.CompareTo(other.Major);
+        int c = Major.CompareTo(other.Major);
         if (c != 0) return c;
         c = Minor.CompareTo(other.Minor);
         if (c != 0) return c;
@@ -40,11 +41,11 @@ public sealed record AppVersion(int Major, int Minor, int Patch, string Suffix) 
 
     private static int ComparePrerelease(string a, string b)
     {
-        var x = a.Split('.'); var y = b.Split('.');
-        for (var i = 0; i < Math.Min(x.Length, y.Length); i++)
+        string[] x = a.Split('.'); string[] y = b.Split('.');
+        for (int i = 0; i < Math.Min(x.Length, y.Length); i++)
         {
-            var xn = int.TryParse(x[i], out var xi); var yn = int.TryParse(y[i], out var yi);
-            var c = xn && yn ? xi.CompareTo(yi) : xn ? -1 : yn ? 1 : string.CompareOrdinal(x[i], y[i]);
+            bool xn = int.TryParse(x[i], out int xi); bool yn = int.TryParse(y[i], out int yi);
+            int c = xn && yn ? xi.CompareTo(yi) : xn ? -1 : yn ? 1 : string.CompareOrdinal(x[i], y[i]);
             if (c != 0) return c;
         }
         return x.Length.CompareTo(y.Length);
@@ -71,8 +72,8 @@ public static class UpdateService
     {
         get
         {
-            var asm = typeof(UpdateService).Assembly;
-            var info = (System.Reflection.AssemblyInformationalVersionAttribute?)Attribute.GetCustomAttribute(asm, typeof(System.Reflection.AssemblyInformationalVersionAttribute));
+            Assembly asm = typeof(UpdateService).Assembly;
+            AssemblyInformationalVersionAttribute? info = (System.Reflection.AssemblyInformationalVersionAttribute?)Attribute.GetCustomAttribute(asm, typeof(System.Reflection.AssemblyInformationalVersionAttribute));
             return AppVersion.Parse(info?.InformationalVersion)?.ToString() ?? asm.GetName().Version?.ToString(3) ?? "0.0.0";
         }
     }
@@ -85,41 +86,43 @@ public static class UpdateService
     /// <summary>Picks the newest published release that is newer than <paramref name="current"/> and has a package for this system.</summary>
     public static UpdateInfo? Newest(string json, string current, bool linux)
     {
-        var now = AppVersion.Parse(current);
+        AppVersion? now = AppVersion.Parse(current);
         if (now is null) return null;
-        using var doc = JsonDocument.Parse(json);
-        if (doc.RootElement.ValueKind != JsonValueKind.Array) return null;
-
-        UpdateInfo? best = null; AppVersion? bestVersion = null;
-        foreach (var r in doc.RootElement.EnumerateArray())
+        using (JsonDocument doc = JsonDocument.Parse(json))
         {
-            if (Bool(r, "draft")) continue;
-            var tag = Str(r, "tag_name");
-            var version = AppVersion.Parse(tag);
-            if (version is null || version <= now || (bestVersion is not null && version <= bestVersion)) continue;
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) return null;
 
-            string? assetName = null, assetUrl = null, sums = null; long size = 0;
-            if (r.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
-                foreach (var a in assets.EnumerateArray())
-                {
-                    var name = Str(a, "name");
-                    var url = Str(a, "browser_download_url");
-                    if (name is null || url is null) continue;
-                    if (IsPackageFor(linux, name)) { assetName = name; assetUrl = url; size = a.TryGetProperty("size", out var s) && s.TryGetInt64(out var n) ? n : 0; }
-                    else if (name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase)) sums = url;
-                }
-            if (assetName is null || assetUrl is null) continue;
+            UpdateInfo? best = null; AppVersion? bestVersion = null;
+            foreach (JsonElement r in doc.RootElement.EnumerateArray())
+            {
+                if (Bool(r, "draft")) continue;
+                string? tag = Str(r, "tag_name");
+                AppVersion? version = AppVersion.Parse(tag);
+                if (version is null || version <= now || (bestVersion is not null && version <= bestVersion)) continue;
 
-            bestVersion = version;
-            best = new(version.ToString(), Str(r, "name") is { Length: > 0 } title ? title : "RomM Client " + tag, Str(r, "body") ?? "",
-                r.TryGetProperty("published_at", out var p) && p.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(p.GetString(), out var when) ? when : default,
-                Bool(r, "prerelease"), assetName, assetUrl, size, sums);
+                string? assetName = null, assetUrl = null, sums = null; long size = 0;
+                if (r.TryGetProperty("assets", out JsonElement assets) && assets.ValueKind == JsonValueKind.Array)
+                    foreach (JsonElement a in assets.EnumerateArray())
+                    {
+                        string? name = Str(a, "name");
+                        string? url = Str(a, "browser_download_url");
+                        if (name is null || url is null) continue;
+                        if (IsPackageFor(linux, name)) { assetName = name; assetUrl = url; size = a.TryGetProperty("size", out JsonElement s) && s.TryGetInt64(out long n) ? n : 0; }
+                        else if (name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase)) sums = url;
+                    }
+                if (assetName is null || assetUrl is null) continue;
+
+                bestVersion = version;
+                best = new(version.ToString(), Str(r, "name") is { Length: > 0 } title ? title : "RomM Client " + tag, Str(r, "body") ?? "",
+                    r.TryGetProperty("published_at", out JsonElement p) && p.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(p.GetString(), out DateTimeOffset when) ? when : default,
+                    Bool(r, "prerelease"), assetName, assetUrl, size, sums);
+            }
+            return best;
         }
-        return best;
     }
 
-    private static string? Str(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-    private static bool Bool(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+    private static string? Str(JsonElement e, string name) => e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+    private static bool Bool(JsonElement e, string name) => e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.True;
 
     /// <summary>
     /// Where the release workflow keeps the list of recent releases (in the same shape GitHub's API gives them): a plain file in
@@ -140,24 +143,28 @@ public static class UpdateService
         // The list the workflow keeps comes first. If it isn't there (or is unreadable) GitHub's API is asked instead.
         try
         {
-            using var file = await http.SendAsync(Request(ListUrl, current), ct);
-            if (file.IsSuccessStatusCode)
+            using (HttpResponseMessage file = await http.SendAsync(Request(ListUrl, current), ct))
             {
-                var body = await file.Content.ReadAsStringAsync(ct);
-                if (body.TrimStart().StartsWith('[')) return Newest(body, current, linux);
+                if (file.IsSuccessStatusCode)
+                {
+                    string body = await file.Content.ReadAsStringAsync(ct);
+                    if (body.TrimStart().StartsWith('[')) return Newest(body, current, linux);
+                }
             }
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException) { /* try the API below */ }
 
-        using var resp = await http.SendAsync(Request(ApiUrl, current), ct);
-        if (RateLimitReset(resp) is { } limited) throw new UpdateRateLimitedException(limited.ResetsAt);
-        resp.EnsureSuccessStatusCode();
-        return Newest(await resp.Content.ReadAsStringAsync(ct), current, linux);
+        using (HttpResponseMessage resp = await http.SendAsync(Request(ApiUrl, current), ct))
+        {
+            if (RateLimitReset(resp) is { } limited) throw new UpdateRateLimitedException(limited.ResetsAt);
+            resp.EnsureSuccessStatusCode();
+            return Newest(await resp.Content.ReadAsStringAsync(ct), current, linux);
+        }
     }
 
     private static HttpRequestMessage Request(string url, string current)
     {
-        var req = new HttpRequestMessage(HttpMethod.Get, url);
+        HttpRequestMessage req = new(HttpMethod.Get, url);
         req.Headers.UserAgent.Add(new ProductInfoHeaderValue("RomM-Client", current));
         req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         return req;
@@ -166,13 +173,13 @@ public static class UpdateService
     /// <summary>When GitHub answered "too many requests" (HTTP 429, or 403 with none left), when it will answer again if it says.</summary>
     internal static (DateTimeOffset? ResetsAt, bool Limited)? RateLimitReset(HttpResponseMessage resp)
     {
-        var tooMany = resp.StatusCode == System.Net.HttpStatusCode.TooManyRequests;
-        var noneLeft = resp.StatusCode == System.Net.HttpStatusCode.Forbidden &&
-                       resp.Headers.TryGetValues("X-RateLimit-Remaining", out var left) && left.FirstOrDefault() == "0";
+        bool tooMany = resp.StatusCode == System.Net.HttpStatusCode.TooManyRequests;
+        bool noneLeft = resp.StatusCode == System.Net.HttpStatusCode.Forbidden &&
+                       resp.Headers.TryGetValues("X-RateLimit-Remaining", out IEnumerable<string>? left) && left.FirstOrDefault() == "0";
         if (!tooMany && !noneLeft) return null;
 
         DateTimeOffset? resets = null;
-        if (resp.Headers.TryGetValues("X-RateLimit-Reset", out var reset) && long.TryParse(reset.FirstOrDefault(), out var epoch))
+        if (resp.Headers.TryGetValues("X-RateLimit-Reset", out IEnumerable<string>? reset) && long.TryParse(reset.FirstOrDefault(), out long epoch))
             resets = DateTimeOffset.FromUnixTimeSeconds(epoch);
         else if (resp.Headers.RetryAfter?.Delta is { } wait)
             resets = DateTimeOffset.UtcNow + wait;

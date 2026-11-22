@@ -8,7 +8,7 @@ using RommClient.Api.GitHub;
 using RommClient.Api.Reports;
 using RommClient.Contracts;
 
-var builder = WebApplication.CreateBuilder(args);
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 
 builder.Services.Configure<ReportOptions>(builder.Configuration.GetSection(ReportOptions.Section));
@@ -21,7 +21,7 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResol
 
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = ReportLimits.RequestBytes);
 
-var connection = builder.Configuration.GetConnectionString("reports");
+string? connection = builder.Configuration.GetConnectionString("reports");
 builder.Services.AddDbContext<ReportsDb>(o => o.UseNpgsql(connection));
 builder.Services.AddHealthChecks().AddDbContextCheck<ReportsDb>("database");
 
@@ -44,7 +44,7 @@ builder.Services.AddRateLimiter(limiter =>
     limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     limiter.AddPolicy(ReportEndpoints.RateLimitPolicy, context =>
     {
-        var o = context.RequestServices.GetRequiredService<IOptions<ReportOptions>>().Value;
+        ReportOptions o = context.RequestServices.GetRequiredService<IOptions<ReportOptions>>().Value;
         return RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = Math.Max(1, o.RateLimitPerWindow),
@@ -54,7 +54,7 @@ builder.Services.AddRateLimiter(limiter =>
     });
     limiter.OnRejected = (context, _) =>
     {
-        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait))
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan wait))
             context.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString();
         return ValueTask.CompletedTask;
     };
@@ -70,15 +70,15 @@ if (builder.Configuration.GetValue<bool>($"{ReportOptions.Section}:{nameof(Repor
     });
 }
 
-var app = builder.Build();
+WebApplication app = builder.Build();
 
 if (builder.Configuration.GetValue<bool>($"{ReportOptions.Section}:{nameof(ReportOptions.TrustForwardedHeaders)}"))
     app.UseForwardedHeaders();
 
 // Make sure the database is there and up to date before anything is accepted.
-using (var scope = app.Services.CreateScope())
+using (IServiceScope scope = app.Services.CreateScope())
 {
-    var db = scope.ServiceProvider.GetRequiredService<ReportsDb>();
+    ReportsDb db = scope.ServiceProvider.GetRequiredService<ReportsDb>();
     if (db.Database.IsNpgsql()) await db.Database.MigrateAsync();
     else await db.Database.EnsureCreatedAsync();   // tests use an in-memory database with no migrations
 }

@@ -16,7 +16,7 @@ public sealed class ControllerCaptureTests
     [Fact]
     public void A_control_counts_when_it_is_pressed_and_again_only_after_it_has_been_let_go()
     {
-        var capture = new ControllerCapture(Details());
+        ControllerCapture capture = new(Details());
         capture.Update(Look(), At(0));
         capture.Update(Look([PadControl.South]), At(0.5));
         capture.Update(Look([PadControl.South]), At(0.6));       // still held: not a second press
@@ -31,7 +31,7 @@ public sealed class ControllerCaptureTests
     [Fact]
     public void Raw_buttons_axes_and_hats_are_tracked_separately_from_the_gamepad_controls()
     {
-        var capture = new ControllerCapture(Details());
+        ControllerCapture capture = new(Details());
         capture.Update(Look(), At(0));
         capture.Update(Look(buttons: [false, true, false, false], axes: [0, 30000, 0], hats: [2]), At(1));
         capture.Update(Look(buttons: [false, false, false, false], axes: [0, -30000, 0], hats: [0]), At(2));
@@ -52,7 +52,7 @@ public sealed class ControllerCaptureTests
     [Fact]
     public void The_log_lists_what_happened_in_the_order_it_happened_with_the_time()
     {
-        var capture = new ControllerCapture(Details());
+        ControllerCapture capture = new(Details());
         capture.Update(Look(), At(0));
         capture.Update(Look([PadControl.East], buttons: [false, true, false, false]), At(1.25));
         capture.Update(Look(axes: [0, 0, 25000]), At(2));
@@ -65,18 +65,18 @@ public sealed class ControllerCaptureTests
     [Fact]
     public void An_axis_is_logged_once_each_way_not_every_time_it_is_read()
     {
-        var capture = new ControllerCapture(Details());
+        ControllerCapture capture = new(Details());
         capture.Update(Look(), At(0));
-        for (var i = 1; i <= 20; i++) capture.Update(Look(axes: [20000, 0, 0]), At(i * 0.01));
+        for (int i = 1; i <= 20; i++) capture.Update(Look(axes: [20000, 0, 0]), At(i * 0.01));
         Assert.Single(capture.Log, l => l.Contains("raw axis 0 went up"));
     }
 
     [Fact]
     public void The_log_is_cut_at_a_limit_so_a_report_stays_small()
     {
-        var capture = new ControllerCapture(Details());
+        ControllerCapture capture = new(Details());
         capture.Update(Look(), At(0));
-        for (var i = 0; i < 800; i++) capture.Update(Look(buttons: [i % 2 == 0, false, false, false]), At(i * 0.01));
+        for (int i = 0; i < 800; i++) capture.Update(Look(buttons: [i % 2 == 0, false, false, false]), At(i * 0.01));
         Assert.Equal(ControllerCapture.MaxLog + 1, capture.Log.Count);
         Assert.EndsWith("not listed)", capture.Log[^1]);
     }
@@ -84,10 +84,10 @@ public sealed class ControllerCaptureTests
     [Fact]
     public void The_report_names_the_device_by_its_UID_and_name_and_says_what_was_not_seen()
     {
-        var capture = new ControllerCapture(Details());
+        ControllerCapture capture = new(Details());
         capture.Update(Look(), At(0));
         capture.Update(Look([PadControl.South, PadControl.DPadUp], buttons: [true, false, false, false], hats: [1], axes: [0, 0, 0], gamepadAxes: [0, 0, 0, 0, 30000, 0]), At(1));
-        var text = capture.ReportText();
+        string text = capture.ReportText();
 
         Assert.Contains("Name: XInput Controller", text);
         Assert.Contains("UID (SDL GUID): 0300fa67c82d00000631000014017801", text);
@@ -109,9 +109,9 @@ public sealed class ControllerCaptureTests
     [Fact]
     public void A_device_SDL_does_not_know_as_a_gamepad_is_reported_as_such()
     {
-        var capture = new ControllerCapture(Details(gamepad: false));
+        ControllerCapture capture = new(Details(gamepad: false));
         capture.Update(Look(), At(0));
-        var text = capture.ReportText();
+        string text = capture.ReportText();
         Assert.Contains("NOT recognised as a gamepad", text);
         Assert.DoesNotContain("SDL mapping", text);
     }
@@ -119,7 +119,7 @@ public sealed class ControllerCaptureTests
     [Fact]
     public void Before_anything_has_been_read_the_report_still_names_the_device()
     {
-        var text = new ControllerCapture(Details()).ReportText();
+        string text = new ControllerCapture(Details()).ReportText();
         Assert.Contains("UID (SDL GUID)", text);
     }
 }

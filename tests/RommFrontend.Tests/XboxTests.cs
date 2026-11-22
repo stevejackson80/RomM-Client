@@ -13,7 +13,7 @@ public sealed class XboxTests : IDisposable
 
     private string File_(string name, int size, byte fill = 1)
     {
-        var path = Path.Combine(_root, "bios", name);
+        string path = Path.Combine(_root, "bios", name);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, Enumerable.Repeat(fill, size).ToArray());
         return path;
@@ -40,16 +40,16 @@ public sealed class XboxTests : IDisposable
     [Fact]
     public void Xenia_launches_the_game_fullscreen_and_keeps_its_config_beside_the_exe()
     {
-        var install = Path.Combine(_root, "xenia");
+        string install = Path.Combine(_root, "xenia");
         Directory.CreateDirectory(install);
         File.WriteAllText(Path.Combine(install, "xenia-canary.config.toml"), "[Display]\nvsync = true\n");
-        var xenia = EmulatorCatalog.ById("xenia")!;
-        var ctx = Context(install, []);
+        EmulatorDefinition xenia = EmulatorCatalog.ById("xenia")!;
+        LaunchContext ctx = Context(install, []);
 
         xenia.Configure!(ctx);
 
         Assert.True(File.Exists(Path.Combine(install, "portable.txt")));
-        var toml = File.ReadAllText(Path.Combine(install, "xenia-canary.config.toml"));
+        string toml = File.ReadAllText(Path.Combine(install, "xenia-canary.config.toml"));
         Assert.Contains("fullscreen = true", toml);
         Assert.Contains("discord = false", toml);
         Assert.Contains("vsync = true", toml);   // xenia's own settings survive
@@ -60,7 +60,7 @@ public sealed class XboxTests : IDisposable
     [Fact]
     public void The_three_files_are_told_apart_wherever_the_server_puts_them()
     {
-        var x = XboxFiles.Classify(Everything().Reverse());
+        XboxFiles x = XboxFiles.Classify(Everything().Reverse());
         Assert.EndsWith("mcpx_1.0.bin", x.Mcpx);
         Assert.EndsWith("Complex_4627.bin", x.Bios);
         Assert.EndsWith("xbox_hdd.qcow2", x.Hdd);
@@ -70,7 +70,7 @@ public sealed class XboxTests : IDisposable
     [Fact]
     public void A_boot_rom_is_recognised_by_size_even_if_the_name_is_odd()
     {
-        var x = XboxFiles.Classify([File_("boot.bin", 512), File_("bios.bin", 512 * 1024), File_("disk.qcow2", 2048)]);
+        XboxFiles x = XboxFiles.Classify([File_("boot.bin", 512), File_("bios.bin", 512 * 1024), File_("disk.qcow2", 2048)]);
         Assert.EndsWith("boot.bin", x.Mcpx);
         Assert.EndsWith("bios.bin", x.Bios);
     }
@@ -78,7 +78,7 @@ public sealed class XboxTests : IDisposable
     [Fact]
     public void Missing_files_are_named_in_the_message()
     {
-        var problem = XboxFiles.Classify([File_("mcpx_1.0.bin", 512)]).Problem()!;
+        string problem = XboxFiles.Classify([File_("mcpx_1.0.bin", 512)]).Problem()!;
         Assert.Contains("BIOS", problem);
         Assert.Contains("hard disk", problem);
         Assert.DoesNotContain("MCPX", problem);
@@ -90,14 +90,14 @@ public sealed class XboxTests : IDisposable
     [Fact]
     public void The_firmware_is_checked_before_the_game_is_downloaded()
     {
-        var xemu = EmulatorCatalog.ById("xemu")!;
+        EmulatorDefinition xemu = EmulatorCatalog.ById("xemu")!;
         Assert.NotNull(xemu.CheckFirmware!([], "install"));
         Assert.Null(xemu.CheckFirmware!(Everything(), "install"));
     }
 
     private LaunchContext Context(string install, IReadOnlyList<string> bios, string rom = "C:\\games\\Halo.iso")
     {
-        var paths = new AppPaths(Path.Combine(_root, "data"));
+        AppPaths paths = new(Path.Combine(_root, "data"));
         paths.EnsureCreated();
         return new LaunchContext
         {
@@ -109,14 +109,14 @@ public sealed class XboxTests : IDisposable
     [Fact]
     public void Launch_configures_portable_xemu_with_the_server_files()
     {
-        var install = Path.Combine(_root, "xemu");
+        string install = Path.Combine(_root, "xemu");
         Directory.CreateDirectory(install);
-        var xemu = EmulatorCatalog.ById("xemu")!;
-        var ctx = Context(install, Everything());
+        EmulatorDefinition xemu = EmulatorCatalog.ById("xemu")!;
+        LaunchContext ctx = Context(install, Everything());
 
         xemu.Configure!(ctx);
 
-        var toml = File.ReadAllText(Path.Combine(install, "xemu.toml"));   // its presence beside the exe is what makes xemu portable
+        string toml = File.ReadAllText(Path.Combine(install, "xemu.toml"));   // its presence beside the exe is what makes xemu portable
         Assert.Contains("[sys.files]", toml);
         Assert.Contains($"bootrom_path = '{Path.Combine(install, "xbox", "mcpx_1.0.bin")}'", toml);
         Assert.Contains($"flashrom_path = '{Path.Combine(install, "xbox", "Complex_4627.bin")}'", toml);
@@ -131,13 +131,13 @@ public sealed class XboxTests : IDisposable
     [Fact]
     public void The_hard_disk_is_copied_once_and_never_overwritten_because_it_holds_the_saves()
     {
-        var install = Path.Combine(_root, "xemu");
+        string install = Path.Combine(_root, "xemu");
         Directory.CreateDirectory(install);
-        var xemu = EmulatorCatalog.ById("xemu")!;
-        var files = Everything();
+        EmulatorDefinition xemu = EmulatorCatalog.ById("xemu")!;
+        string[] files = Everything();
         xemu.Configure!(Context(install, files));
 
-        var hdd = Path.Combine(install, "xbox", "hdd-7.qcow2");
+        string hdd = Path.Combine(install, "xbox", "hdd-7.qcow2");
         File.WriteAllText(hdd, "game saves written by xemu");          // the emulator modifies its disk
         xemu.Configure!(Context(install, files));                       // next launch
 
@@ -148,14 +148,14 @@ public sealed class XboxTests : IDisposable
     [Fact]
     public void Launch_settings_are_updated_without_losing_what_xemu_wrote()
     {
-        var install = Path.Combine(_root, "xemu");
+        string install = Path.Combine(_root, "xemu");
         Directory.CreateDirectory(install);
         File.WriteAllText(Path.Combine(install, "xemu.toml"), "[general]\nshow_welcome = true\n\n[audio]\nvolume = 0.5\n");
-        var xemu = EmulatorCatalog.ById("xemu")!;
+        EmulatorDefinition xemu = EmulatorCatalog.ById("xemu")!;
 
         xemu.Configure!(Context(install, Everything()));
 
-        var toml = File.ReadAllText(Path.Combine(install, "xemu.toml"));
+        string toml = File.ReadAllText(Path.Combine(install, "xemu.toml"));
         Assert.Contains("show_welcome = false", toml);
         Assert.Contains("volume = 0.5", toml);
     }
@@ -163,9 +163,9 @@ public sealed class XboxTests : IDisposable
     [Fact]
     public void Launching_without_the_console_files_explains_what_is_missing()
     {
-        var install = Path.Combine(_root, "xemu");
+        string install = Path.Combine(_root, "xemu");
         Directory.CreateDirectory(install);
-        var ex = Assert.Throws<InvalidOperationException>(() => EmulatorCatalog.ById("xemu")!.Configure!(Context(install, [])));
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => EmulatorCatalog.ById("xemu")!.Configure!(Context(install, [])));
         Assert.Contains("firmware", ex.Message);
     }
 }

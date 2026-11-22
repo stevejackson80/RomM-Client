@@ -14,14 +14,14 @@ internal sealed class ControllerTestFlow(AppServices services, MainWindow ui, IJ
 {
     public async Task RunAsync()
     {
-        var joysticks = source.Joysticks();
+        IReadOnlyList<JoystickEntry> joysticks = source.Joysticks();
         if (joysticks.Count == 0)
         {
             await ui.ChoiceAsync("No controller found", "Connect a controller and try again. If it is connected and not listed, it may not be recognised by this computer at all.", "OK");
             return;
         }
 
-        var entry = await ChooseAsync(joysticks);
+        JoystickEntry? entry = await ChooseAsync(joysticks);
         if (entry is null) return;
 
         string description = "";
@@ -31,8 +31,8 @@ internal sealed class ControllerTestFlow(AppServices services, MainWindow ui, IJ
             capture ??= await ui.ShowControllerTestAsync(source, entry);
             if (capture is null) return;
 
-            var reporting = services.Reports.IsAvailable;
-            var items = new List<MenuEntry>
+            bool reporting = services.Reports.IsAvailable;
+            List<MenuEntry> items = new()
             {
                 new("flag", "Describe the problem", description.Length == 0 ? "Not written yet" : Summary(description)),
                 new("status", "Send a report", reporting ? "You see what is sent first" : "Reporting isn't set up in this copy"),
@@ -40,7 +40,7 @@ internal sealed class ControllerTestFlow(AppServices services, MainWindow ui, IJ
             };
             if (joysticks.Count > 1) items.Add(new("platforms", "Choose another controller", ControllerDb.DisplayName(entry.Name, entry.Guid)));
             items.Add(new("back", "Close", null));
-            var pick = await ui.ShowMenuAsync("Controller test", items,
+            int pick = await ui.ShowMenuAsync("Controller test", items,
                 $"{capture.Details.DisplayName} · UID {capture.Details.Guid}");
             if (pick is < 0 || pick == items.Count - 1) return;
 
@@ -76,16 +76,16 @@ internal sealed class ControllerTestFlow(AppServices services, MainWindow ui, IJ
     /// <summary>Which device to test: the one in use first. With only one there is nothing to choose.</summary>
     private async Task<JoystickEntry?> ChooseAsync(IReadOnlyList<JoystickEntry> joysticks)
     {
-        var ordered = joysticks.OrderByDescending(j => j.Guid == source.ActiveGuid).ThenBy(j => !j.IsGamepad).ThenBy(j => j.Index).ToList();
+        List<JoystickEntry> ordered = joysticks.OrderByDescending(j => j.Guid == source.ActiveGuid).ThenBy(j => !j.IsGamepad).ThenBy(j => j.Index).ToList();
         if (ordered.Count == 1) return ordered[0];
-        var items = ordered.Select(j => new MenuEntry("platforms", ControllerDb.DisplayName(j.Name, j.Guid), $"{j.VendorId:x4}:{j.ProductId:x4}" + (j.IsGamepad ? "" : " · not a gamepad to SDL"))).ToList();
-        var pick = await ui.ShowMenuAsync("Which controller?", items, "The one you are using is first.");
+        List<MenuEntry> items = ordered.Select(j => new MenuEntry("platforms", ControllerDb.DisplayName(j.Name, j.Guid), $"{j.VendorId:x4}:{j.ProductId:x4}" + (j.IsGamepad ? "" : " · not a gamepad to SDL"))).ToList();
+        int pick = await ui.ShowMenuAsync("Which controller?", items, "The one you are using is first.");
         return pick < 0 ? null : ordered[pick];
     }
 
     private async Task<string> DescribeAsync(string current)
     {
-        var result = await ui.ShowKeyboardAsync(new KeyboardOptions { Title = "What is wrong with this controller?", Initial = current });
+        KeyboardResult result = await ui.ShowKeyboardAsync(new KeyboardOptions { Title = "What is wrong with this controller?", Initial = current });
         return string.IsNullOrWhiteSpace(result.Text) ? current : result.Text.Trim();
     }
 

@@ -16,7 +16,7 @@ public sealed class OutputTail
     /// <summary>Starts reading the process's output and error streams (they must be redirected) into a small ring.</summary>
     public static void Attach(Process process)
     {
-        var tail = new OutputTail();
+        OutputTail tail = new();
         Tails.Add(process, tail);
         process.OutputDataReceived += (_, e) => tail.Add(e.Data);
         process.ErrorDataReceived += (_, e) => tail.Add(e.Data);
@@ -24,7 +24,7 @@ public sealed class OutputTail
         process.BeginErrorReadLine();
     }
 
-    public static string Of(Process process) => Tails.TryGetValue(process, out var tail) ? tail.Text() : "";
+    public static string Of(Process process) => Tails.TryGetValue(process, out OutputTail? tail) ? tail.Text() : "";
 
     internal void Add(string? line)
     {
@@ -56,10 +56,10 @@ public static class EmulatorExit
     public static string? Describe(string emulator, int exitCode, TimeSpan ran, bool stoppedByPlayer, string output, string? reason = null)
     {
         if (stoppedByPlayer) return null;
-        var quick = ran < QuickExit;
+        bool quick = ran < QuickExit;
         if (exitCode == 0 && !quick) return null;
 
-        var sb = new StringBuilder();
+        StringBuilder sb = new();
         if (exitCode != 0)
         {
             sb.Append(quick ? $"{emulator} stopped with an error straight after starting" : $"{emulator} stopped with an error after {Duration(ran)}");
@@ -73,10 +73,10 @@ public static class EmulatorExit
 
         if (reason is not null) sb.Append("\n\n").Append(reason);
 
-        var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries).TakeLast(6).ToList();
+        List<string> lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries).TakeLast(6).ToList();
         if (lines.Count > 0)
         {
-            var text = string.Join("\n", lines);
+            string text = string.Join("\n", lines);
             if (text.Length > 900) text = text[^900..];
             sb.Append("\n\nIt said:\n").Append(text);
         }

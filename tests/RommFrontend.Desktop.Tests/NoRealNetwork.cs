@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using RommFrontend.Core;
 using RommFrontend.Core.Updates;
 using RommFrontend.Desktop.Services;
 
@@ -19,7 +20,7 @@ public sealed class CollectionsProblemTextTests
     [Fact]
     public void An_empty_Collections_page_says_why_when_the_server_refused_instead_of_asking_for_a_sync()
     {
-        var text = RommFrontend.Desktop.Ui.EmptyLibraryText.Collections(RommFrontend.Core.Input.InputSource.Xbox, syncing: false, problem: "RomM refused (403).");
+        string text = RommFrontend.Desktop.Ui.EmptyLibraryText.Collections(RommFrontend.Core.Input.InputSource.Xbox, syncing: false, problem: "RomM refused (403).");
         Assert.Contains("could not be loaded", text);
         Assert.Contains("RomM refused (403).", text);
         Assert.DoesNotContain("No collections yet", text);
@@ -42,11 +43,11 @@ public sealed class NoRealNetworkTests
     {
         Headless.Run(() =>
         {
-            var svc = Fixture.Services;
-            var window = new RommFrontend.Desktop.MainWindow(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1200, Height = 800 };
+            AppServices svc = Fixture.Services;
+            MainWindow window = new(svc, new SoundtrackPlayer(svc, () => new FakeAudioOutput())) { Width = 1200, Height = 800 };
             window.Show();
             _ = window.Updates.CheckAsync(askedByUser: true);   // from the menu: says so when there is nothing new
-            for (var i = 0; i < 6; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
+            for (int i = 0; i < 6; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
             Assert.True(window.HasDialogOpen);                  // "You're up to date", not an offer to install a release
             window.OnAction(RommFrontend.Core.Input.InputAction.Back);
             window.Close();

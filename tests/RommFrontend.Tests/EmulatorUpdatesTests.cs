@@ -26,9 +26,9 @@ public sealed class EmulatorUpdatesTests : IDisposable
         {
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
             {
-                var key = request.Method + " " + request.RequestUri;
+                string key = request.Method + " " + request.RequestUri;
                 lock (web.Asked) web.Asked.Add(key);
-                var route = web.Routes.GetValueOrDefault(key);
+                Func<HttpRequestMessage, HttpResponseMessage>? route = web.Routes.GetValueOrDefault(key);
                 return Task.FromResult(route is null ? new HttpResponseMessage(HttpStatusCode.NotFound) : route(request));
             }
         }
@@ -46,7 +46,7 @@ public sealed class EmulatorUpdatesTests : IDisposable
 
     private void Install(string id, string exe, DateTime installedUtc)
     {
-        var dir = Path.Combine(_root, "emulators", id);
+        string dir = Path.Combine(_root, "emulators", id);
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, exe), "old");
         Manager().RecordInstalled(id, new DateTimeOffset(installedUtc));   // (a folder's creation date cannot be set on Linux, so it is recorded)
@@ -61,8 +61,8 @@ public sealed class EmulatorUpdatesTests : IDisposable
         Install("duckstation", DuckExe, Nov1);
         GitHub("stenzek/duckstation", Release("v0.2", "2026-11-10T12:00:00Z", "duckstation-windows-x64-release.zip", "https://dl/duck.zip"));
 
-        var result = await Manager().CheckAllAsync(default);
-        var update = Assert.Single(result.Updates);
+        UpdateCheckResult result = await Manager().CheckAllAsync(default);
+        EmulatorUpdate update = Assert.Single(result.Updates);
         Assert.Equal("duckstation", update.Key);
         Assert.Equal("v0.2", update.Build.Label);
         Assert.Contains("DuckStation", update.Name);
@@ -76,7 +76,7 @@ public sealed class EmulatorUpdatesTests : IDisposable
     public async Task An_emulator_with_no_record_is_dated_by_when_its_folder_was_made()
     {
         if (!OperatingSystem.IsWindows()) return;   // a folder's creation date can only be set on Windows (it is the real one elsewhere)
-        var dir = Path.Combine(_root, "emulators", "duckstation");
+        string dir = Path.Combine(_root, "emulators", "duckstation");
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, DuckExe), "old");
         Directory.SetCreationTimeUtc(dir, Nov1);
@@ -92,7 +92,7 @@ public sealed class EmulatorUpdatesTests : IDisposable
     {
         Install("duckstation", DuckExe, Nov1);
         GitHub("stenzek/duckstation", Release("v0.2", "2026-11-10T12:00:00Z", "duckstation-windows-x64-release.zip", "https://dl/duck.zip"));
-        var manager = Manager();
+        EmulatorManager manager = Manager();
         manager.RecordInstalled("duckstation", new DateTimeOffset(2026, 11, 11, 0, 0, 0, TimeSpan.Zero));
         Assert.Empty((await manager.CheckAllAsync(default)).Updates);
     }
@@ -101,7 +101,7 @@ public sealed class EmulatorUpdatesTests : IDisposable
     public async Task Only_what_is_installed_is_checked_and_a_failure_is_counted_not_thrown()
     {
         Install("duckstation", DuckExe, Nov1);   // no route: the server answers 404
-        var result = await Manager().CheckAllAsync(default);
+        UpdateCheckResult result = await Manager().CheckAllAsync(default);
         Assert.Empty(result.Updates);
         Assert.Equal((1, 1), (result.Checked, result.Failed));
         Assert.DoesNotContain(_web.Asked, a => a.Contains("dolphin"));   // nothing else is installed, so nothing else is asked
@@ -109,7 +109,7 @@ public sealed class EmulatorUpdatesTests : IDisposable
 
     private static HttpResponseMessage Dated(string when)
     {
-        var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([]) };
+        HttpResponseMessage response = new(HttpStatusCode.OK) { Content = new ByteArrayContent([]) };
         response.Content.Headers.LastModified = DateTimeOffset.Parse(when);
         return response;
     }
@@ -126,7 +126,7 @@ public sealed class EmulatorUpdatesTests : IDisposable
     private void InstallRetroArchWithGambatte(DateTime coreInstalled, DateTime? stableSince)
     {
         Install("retroarch", "retroarch.exe", Nov1);
-        var cores = Path.Combine(_root, "emulators", "retroarch", "cores");
+        string cores = Path.Combine(_root, "emulators", "retroarch", "cores");
         Directory.CreateDirectory(cores);
         File.WriteAllText(Path.Combine(cores, "gambatte_libretro.dll"), "old");
         Manager().RecordInstalled("retroarch/gambatte_libretro", new DateTimeOffset(coreInstalled));
@@ -136,11 +136,11 @@ public sealed class EmulatorUpdatesTests : IDisposable
     [Fact]
     public void An_installed_emulator_and_core_are_known_and_say_when_they_arrived()
     {
-        var retro = EmulatorCatalog.RetroArch;
+        EmulatorDefinition retro = EmulatorCatalog.RetroArch;
         Assert.False(Manager().IsInstalled(retro));
         Assert.Null(Manager().InstalledSince(retro));
 
-        var at = new DateTime(2026, 11, 19, 0, 0, 0, DateTimeKind.Utc);
+        DateTime at = new(2026, 11, 19, 0, 0, 0, DateTimeKind.Utc);
         InstallRetroArchWithGambatte(at, stableSince: null);
         Assert.True(Manager().IsInstalled(retro));
         Assert.True(Manager().IsInstalled(retro, "gambatte_libretro"));
@@ -151,7 +151,7 @@ public sealed class EmulatorUpdatesTests : IDisposable
     [Fact]
     public void Removing_a_core_leaves_the_emulator_and_removing_the_emulator_takes_its_folder_and_records()
     {
-        var retro = EmulatorCatalog.RetroArch;
+        EmulatorDefinition retro = EmulatorCatalog.RetroArch;
         InstallRetroArchWithGambatte(new DateTime(2026, 11, 19, 0, 0, 0, DateTimeKind.Utc), stableSince: new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc));
         Manager().RecordInstalled("retroarch", new DateTimeOffset(Nov1));
 
@@ -162,7 +162,7 @@ public sealed class EmulatorUpdatesTests : IDisposable
         Manager().Uninstall(retro);
         Assert.False(Manager().IsInstalled(retro));
         Assert.False(Directory.Exists(Path.Combine(_root, "emulators", "retroarch")));
-        var records = File.Exists(Path.Combine(_root, "emulators", "installed.txt")) ? File.ReadAllText(Path.Combine(_root, "emulators", "installed.txt")) : "";
+        string records = File.Exists(Path.Combine(_root, "emulators", "installed.txt")) ? File.ReadAllText(Path.Combine(_root, "emulators", "installed.txt")) : "";
         Assert.DoesNotContain("retroarch", records);
     }
 
@@ -172,8 +172,8 @@ public sealed class EmulatorUpdatesTests : IDisposable
         InstallRetroArchWithGambatte(new DateTime(2026, 11, 2, 0, 0, 0, DateTimeKind.Utc), stableSince: new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc));
         Stable(frontend: "2026-10-30T00:00:00Z", cores: "2026-11-15T00:00:00Z");   // the frontend: older than the install
 
-        var result = await Manager().CheckAllAsync(default);
-        var update = Assert.Single(result.Updates);
+        UpdateCheckResult result = await Manager().CheckAllAsync(default);
+        EmulatorUpdate update = Assert.Single(result.Updates);
         Assert.Equal("gambatte_libretro", update.Core);
         Assert.Equal("retroarch/gambatte_libretro", update.Key);
         Assert.Equal("RetroArch core: gambatte", update.Name);
@@ -200,7 +200,7 @@ public sealed class EmulatorUpdatesTests : IDisposable
         Manager().RecordInstalled("retroarch", new DateTimeOffset(2026, 11, 19, 0, 0, 0, TimeSpan.Zero));
         Stable(frontend: "2025-11-20T02:52:36Z", cores: "2025-11-20T02:52:43Z");
 
-        var result = await Manager().CheckAllAsync(default);
+        UpdateCheckResult result = await Manager().CheckAllAsync(default);
         Assert.Equal(["retroarch", "retroarch/gambatte_libretro"], result.Updates.Select(u => u.Key).Order().ToArray());
     }
 
@@ -210,18 +210,25 @@ public sealed class EmulatorUpdatesTests : IDisposable
     {
         Install("retroarch", "retroarch.exe", Nov1);
         Stable(frontend: "2025-11-20T00:00:00Z", cores: "2025-11-20T00:00:00Z");
-        var gets = 0;
+        int gets = 0;
         _web.Routes["GET https://buildbot.libretro.com/stable/1.22.2/windows/x86_64/RetroArch_cores.7z"] = _ =>
         {
             gets++;
-            using var memory = new MemoryStream();
-            using (var zip = new System.IO.Compression.ZipArchive(memory, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
-                foreach (var name in new[] { "gambatte_libretro.dll", "mgba_libretro.dll", "snes9x_libretro.dll" })
-                    using (var w = new StreamWriter(zip.CreateEntry("RetroArch-Win64/cores/" + name).Open())) w.Write("new " + name);   // (the reader goes by content, so a zip stands in for the 7z)
-            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(memory.ToArray()) };
+            using (MemoryStream memory = new())
+            {
+                using (ZipArchive zip = new(memory, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+                {
+                        foreach (string? name in new[] { "gambatte_libretro.dll", "mgba_libretro.dll", "snes9x_libretro.dll" })
+                            using (StreamWriter w = new(zip.CreateEntry("RetroArch-Win64/cores/" + name).Open()))
+                            {
+                                w.Write("new " + name);   // (the reader goes by content, so a zip stands in for the 7z)
+                            }
+                }
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(memory.ToArray()) };
+            }
         };
-        var manager = Manager();
-        var cores = Path.Combine(_root, "emulators", "retroarch", "cores");
+        EmulatorManager manager = Manager();
+        string cores = Path.Combine(_root, "emulators", "retroarch", "cores");
 
         await manager.InstallAsync(new EmulatorRequirement(EmulatorCatalog.RetroArch, "gb", "gambatte_libretro", false), null, default);
         Assert.Equal("new gambatte_libretro.dll", File.ReadAllText(Path.Combine(cores, "gambatte_libretro.dll")));
@@ -232,11 +239,11 @@ public sealed class EmulatorUpdatesTests : IDisposable
         Assert.Equal(1, gets);   // the second core came from its own zip: nothing was downloaded again
 
         // the pass that saved the rest carries on after the first core is ready: wait for it, then the big archive is gone and every core is a zip
-        var kept = Path.Combine(_root, "emulators", ".cores");
-        for (var i = 0; i < 200 && Directory.GetFiles(kept, "*.7z").Length > 0; i++) await Task.Delay(25);
+        string kept = Path.Combine(_root, "emulators", ".cores");
+        for (int i = 0; i < 200 && Directory.GetFiles(kept, "*.7z").Length > 0; i++) await Task.Delay(25);
         Assert.Empty(Directory.GetFiles(kept, "*.7z"));
         Assert.Empty(Directory.GetFiles(kept, "*.part", SearchOption.AllDirectories));
-        var zips = Directory.GetFiles(Path.Combine(kept, "v1.22.2-windows"), "*.zip").Select(Path.GetFileName).Order().ToList();
+        List<string?> zips = Directory.GetFiles(Path.Combine(kept, "v1.22.2-windows"), "*.zip").Select(Path.GetFileName).Order().ToList();
         Assert.Equal(["gambatte_libretro.dll.zip", "mgba_libretro.dll.zip", "snes9x_libretro.dll.zip"], zips);
 
         await manager.InstallAsync(new EmulatorRequirement(EmulatorCatalog.RetroArch, "snes", "snes9x_libretro", false), null, default);
@@ -252,8 +259,8 @@ public sealed class EmulatorUpdatesTests : IDisposable
         _web.Routes["GET https://buildbot.libretro.com/assets/frontend/info.zip"] = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Zip(("a.info", "x"))) };
         _web.Routes["GET https://buildbot.libretro.com/stable/1.22.2/windows/x86_64/RetroArch_cores.7z"] = _ =>
             new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Zip(("RetroArch-Win64/cores/gambatte_libretro.dll", "g"))) };
-        var manager = Manager();
-        var retro = EmulatorCatalog.RetroArch;
+        EmulatorManager manager = Manager();
+        EmulatorDefinition retro = EmulatorCatalog.RetroArch;
         Assert.Null(manager.InstalledVersion(retro));
 
         await manager.InstallAsync(new EmulatorRequirement(retro, "gb", "gambatte_libretro", false), null, default);
@@ -264,7 +271,7 @@ public sealed class EmulatorUpdatesTests : IDisposable
         Assert.Null(manager.InstalledVersion(retro, "gambatte_libretro"));   // taking it off forgets it
         Assert.Equal("v1.22.2", manager.InstalledVersion(retro));
 
-        var update = new EmulatorUpdate("retroarch", retro, null, new LatestBuild("https://x/y.7z", "y.7z", DateTimeOffset.UtcNow, "v1.23.0"), DateTimeOffset.UtcNow.AddDays(-30), "v1.22.2");
+        EmulatorUpdate update = new("retroarch", retro, null, new LatestBuild("https://x/y.7z", "y.7z", DateTimeOffset.UtcNow, "v1.23.0"), DateTimeOffset.UtcNow.AddDays(-30), "v1.22.2");
         Assert.StartsWith("v1.22.2 \u2192 v1.23.0", update.Detail);
         Assert.StartsWith("v1.23.0", (update with { InstalledVersion = null }).Detail);   // an install of unknown version just names the new one
     }
@@ -276,10 +283,10 @@ public sealed class EmulatorUpdatesTests : IDisposable
         Manager().RecordInstalled("retroarch#stable", new DateTimeOffset(Nov1));
         Manager().RecordInstalled("retroarch", new DateTimeOffset(Nov1.AddDays(30)));   // installed after the stable release came out
         Stable(frontend: "2025-11-20T00:00:00Z", cores: "2025-11-20T00:00:00Z");
-        var manager = Manager();
+        EmulatorManager manager = Manager();
         Assert.Null(manager.InstalledVersion(EmulatorCatalog.RetroArch));
 
-        var result = await manager.CheckAllAsync(default);
+        UpdateCheckResult result = await manager.CheckAllAsync(default);
 
         Assert.DoesNotContain(result.Updates, u => u.Core is null);
         Assert.Equal("v1.22.2", manager.InstalledVersion(EmulatorCatalog.RetroArch));
@@ -293,24 +300,31 @@ public sealed class EmulatorUpdatesTests : IDisposable
         Manager().RecordInstalled("retroarch/mgba_libretro", new DateTimeOffset(2026, 11, 19, 0, 0, 0, TimeSpan.Zero));
         Manager().RecordInstalled("retroarch", new DateTimeOffset(2026, 11, 19, 0, 0, 0, TimeSpan.Zero));
         Stable(frontend: "2025-11-20T00:00:00Z", cores: "2025-11-20T00:00:00Z");
-        var gets = 0;
+        int gets = 0;
         _web.Routes["GET https://buildbot.libretro.com/stable/1.22.2/windows/x86_64/RetroArch_cores.7z"] = _ =>
         {
             gets++;
-            using var memory = new MemoryStream();
-            using (var zip = new System.IO.Compression.ZipArchive(memory, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
-                foreach (var name in new[] { "gambatte_libretro.dll", "mgba_libretro.dll" })
-                    using (var w = new StreamWriter(zip.CreateEntry("RetroArch-Win64/cores/" + name).Open())) w.Write("stable " + name);
-            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(memory.ToArray()) };
+            using (MemoryStream memory = new())
+            {
+                using (ZipArchive zip = new(memory, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+                {
+                        foreach (string? name in new[] { "gambatte_libretro.dll", "mgba_libretro.dll" })
+                            using (StreamWriter w = new(zip.CreateEntry("RetroArch-Win64/cores/" + name).Open()))
+                            {
+                                w.Write("stable " + name);
+                            }
+                }
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(memory.ToArray()) };
+            }
         };
-        var manager = Manager();
-        var found = (await manager.CheckAllAsync(default)).Updates.Where(u => u.Core is not null).ToList();
+        EmulatorManager manager = Manager();
+        List<EmulatorUpdate> found = (await manager.CheckAllAsync(default)).Updates.Where(u => u.Core is not null).ToList();
         Assert.Equal(2, found.Count);
 
-        var outcomes = await manager.UpdateAllAsync(found, null, default);
+        IReadOnlyList<UpdateOutcome> outcomes = await manager.UpdateAllAsync(found, null, default);
 
         Assert.All(outcomes, o => Assert.Null(o.Error));
-        var cores = Path.Combine(_root, "emulators", "retroarch", "cores");
+        string cores = Path.Combine(_root, "emulators", "retroarch", "cores");
         Assert.Equal("stable gambatte_libretro.dll", File.ReadAllText(Path.Combine(cores, "gambatte_libretro.dll")));
         Assert.Equal("stable mgba_libretro.dll", File.ReadAllText(Path.Combine(cores, "mgba_libretro.dll")));
         Assert.Equal(1, gets);
@@ -323,35 +337,42 @@ public sealed class EmulatorUpdatesTests : IDisposable
         Install("duckstation", DuckExe, Nov1);
         Install("cemu", "Cemu.exe", Nov1);
         GitHub("stenzek/duckstation", Release("v0.2", "2026-11-10T12:00:00Z", "duckstation-windows-x64-release.zip", "https://dl/duck.zip"));
-        var manager = Manager();
-        var result = await manager.CheckAsync(manager.GetRequirement("psx")!, default);
+        EmulatorManager manager = Manager();
+        UpdateCheckResult result = await manager.CheckAsync(manager.GetRequirement("psx")!, default);
         Assert.Single(result.Updates);
         Assert.DoesNotContain(_web.Asked, a => a.Contains("Cemu"));
     }
 
     private static byte[] Zip(params (string Name, string Text)[] files)
     {
-        using var memory = new MemoryStream();
-        using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
-            foreach (var (name, text) in files)
-                using (var w = new StreamWriter(zip.CreateEntry(name).Open())) w.Write(text);
-        return memory.ToArray();
+        using (MemoryStream memory = new())
+        {
+            using (ZipArchive zip = new(memory, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                    foreach ((string? name, string? text) in files)
+                        using (StreamWriter w = new(zip.CreateEntry(name).Open()))
+                        {
+                            w.Write(text);
+                        }
+            }
+            return memory.ToArray();
+        }
     }
 
     [Fact]
     public async Task Updating_puts_the_new_files_in_place_keeps_settings_and_saves_and_records_the_install()
     {
         Install("duckstation", DuckExe, Nov1);
-        var dir = Path.Combine(_root, "emulators", "duckstation");
+        string dir = Path.Combine(_root, "emulators", "duckstation");
         File.WriteAllText(Path.Combine(dir, "settings.ini"), "mine");
         Directory.CreateDirectory(Path.Combine(dir, "memcards"));
         File.WriteAllText(Path.Combine(dir, "memcards", "card.mcd"), "save");
         GitHub("stenzek/duckstation", Release("v0.2", "2026-11-10T12:00:00Z", "duckstation-windows-x64-release.zip", "https://dl/duck.zip"));
-        var package = Zip((DuckExe, "new"), ("settings.ini", "default"), ("resources/new.dat", "x"));
+        byte[] package = Zip((DuckExe, "new"), ("settings.ini", "default"), ("resources/new.dat", "x"));
         _web.Routes["GET https://dl/duck.zip"] = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(package) };
 
-        var manager = Manager();
-        var update = Assert.Single((await manager.CheckAllAsync(default)).Updates);
+        EmulatorManager manager = Manager();
+        EmulatorUpdate update = Assert.Single((await manager.CheckAllAsync(default)).Updates);
         await manager.UpdateAsync(update, null, default);
 
         Assert.Equal("new", File.ReadAllText(Path.Combine(dir, DuckExe)));
@@ -371,10 +392,10 @@ public sealed class EmulatorUpdatesTests : IDisposable
         _web.Routes["GET https://dl/duck.zip"] = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Zip((DuckExe, "new"))) };
         // the Cemu download is missing: 404
 
-        var manager = Manager();
-        var updates = (await manager.CheckAllAsync(default)).Updates;
+        EmulatorManager manager = Manager();
+        IReadOnlyList<EmulatorUpdate> updates = (await manager.CheckAllAsync(default)).Updates;
         Assert.Equal(2, updates.Count);
-        var outcomes = await manager.UpdateAllAsync(updates, null, default);
+        IReadOnlyList<UpdateOutcome> outcomes = await manager.UpdateAllAsync(updates, null, default);
 
         Assert.Null(outcomes.Single(o => o.Update.Key == "duckstation").Error);
         Assert.NotNull(outcomes.Single(o => o.Update.Key == "cemu").Error);
@@ -387,7 +408,7 @@ public sealed class EmulatorUpdatesTests : IDisposable
     {
         GitHub("stenzek/duckstation", Release("v0.1", "2026-11-10T12:00:00Z", "duckstation-windows-x64-release.zip", "https://dl/duck.zip"));
         _web.Routes["GET https://dl/duck.zip"] = _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Zip((DuckExe, "first"))) };
-        var manager = Manager();
+        EmulatorManager manager = Manager();
 
         await manager.InstallAsync(manager.GetRequirement("psx")!, null, default);
 
@@ -398,9 +419,9 @@ public sealed class EmulatorUpdatesTests : IDisposable
     [Fact]
     public void An_update_never_replaces_a_settings_file_but_does_replace_programs()
     {
-        foreach (var settings in new[] { "settings.ini", "xemu.toml", "config.yml", "settings.xml", "retroarch.cfg", "keys.txt", "x.json" })
+        foreach (string? settings in new[] { "settings.ini", "xemu.toml", "config.yml", "settings.xml", "retroarch.cfg", "keys.txt", "x.json" })
             Assert.True(EmulatorManager.IsSettingsFile(settings));
-        foreach (var program in new[] { "Dolphin.exe", "SDL2.dll", "gambatte_libretro.dll", "resources.bin" })
+        foreach (string? program in new[] { "Dolphin.exe", "SDL2.dll", "gambatte_libretro.dll", "resources.bin" })
             Assert.False(EmulatorManager.IsSettingsFile(program));
     }
 }

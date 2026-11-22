@@ -52,10 +52,14 @@ public sealed class ControllerDb
 
     private static readonly Lazy<ControllerDb> _default = new(() =>
     {
-        using var stream = typeof(ControllerDb).Assembly.GetManifestResourceStream("gamecontrollerdb.txt");
-        if (stream is null) return new ControllerDb();
-        using var reader = new StreamReader(stream);
-        return Parse(reader.ReadToEnd());
+        using (Stream? stream = typeof(ControllerDb).Assembly.GetManifestResourceStream("gamecontrollerdb.txt"))
+        {
+            if (stream is null) return new ControllerDb();
+            using (StreamReader reader = new(stream))
+            {
+                return Parse(reader.ReadToEnd());
+            }
+        }
     });
 
     /// <summary>The platform name the database uses for the system this is running on.</summary>
@@ -63,22 +67,22 @@ public sealed class ControllerDb
 
     public static ControllerDb Parse(string text)
     {
-        var db = new ControllerDb();
-        foreach (var raw in text.Split('\n'))
+        ControllerDb db = new();
+        foreach (string raw in text.Split('\n'))
         {
-            var line = raw.Trim();
+            string line = raw.Trim();
             if (line.Length == 0 || line[0] == '#') continue;
-            var first = line.IndexOf(',');
+            int first = line.IndexOf(',');
             if (first != 32) continue;
-            var second = line.IndexOf(',', first + 1);
+            int second = line.IndexOf(',', first + 1);
             if (second < 0) continue;
-            var guid = line[..first].ToLowerInvariant();
+            string guid = line[..first].ToLowerInvariant();
             if (!guid.All(Uri.IsHexDigit)) continue;
-            var mapping = line[(second + 1)..];
-            var platform = "";
-            foreach (var part in mapping.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            string mapping = line[(second + 1)..];
+            string platform = "";
+            foreach (string part in mapping.Split(',', StringSplitOptions.RemoveEmptyEntries))
                 if (part.StartsWith("platform:", StringComparison.Ordinal)) platform = part["platform:".Length..].Trim();
-            var entry = new KnownController(guid, line[(first + 1)..second], platform, mapping, true);
+            KnownController entry = new(guid, line[(first + 1)..second], platform, mapping, true);
             Add(db._exact, guid, entry);
             Add(db._noCrc, Zero(guid, 4, 8), entry);
             Add(db._noDriver, Zero(Zero(guid, 4, 8), 28, 32), entry);
@@ -91,7 +95,7 @@ public sealed class ControllerDb
 
     private static void Add(Dictionary<string, List<KnownController>> map, string key, KnownController entry)
     {
-        if (!map.TryGetValue(key, out var list)) map[key] = list = [];
+        if (!map.TryGetValue(key, out List<KnownController>? list)) map[key] = list = [];
         list.Add(entry);
     }
 
@@ -106,10 +110,10 @@ public sealed class ControllerDb
         guid = guid.Trim().ToLowerInvariant();
         if (guid.Length != 32 || !guid.All(Uri.IsHexDigit)) return null;
         platform ??= CurrentPlatform;
-        var noCrc = Zero(guid, 4, 8);
-        foreach (var (map, key) in new[] { (_exact, guid), (_noCrc, noCrc), (_noDriver, Zero(noCrc, 28, 32)), (_noVersion, Zero(noCrc, 24, 32)) })
-            if (map.TryGetValue(key, out var list)) return Prefer(list, platform);
-        if (_usb.TryGetValue(guid[8..12] + guid[16..20], out var same) && Prefer(same, platform) is { } near)
+        string noCrc = Zero(guid, 4, 8);
+        foreach ((Dictionary<string, List<KnownController>>? map, string? key) in new[] { (_exact, guid), (_noCrc, noCrc), (_noDriver, Zero(noCrc, 28, 32)), (_noVersion, Zero(noCrc, 24, 32)) })
+            if (map.TryGetValue(key, out List<KnownController>? list)) return Prefer(list, platform);
+        if (_usb.TryGetValue(guid[8..12] + guid[16..20], out List<KnownController>? same) && Prefer(same, platform) is { } near)
             return near with { Exact = false };
         return null;
     }

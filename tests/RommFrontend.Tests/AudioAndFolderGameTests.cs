@@ -24,30 +24,30 @@ public sealed class AudioAndFolderGameTests : IDisposable
 
     private async Task<RommRom> RoadRashFromSyncAsync()
     {
-        var snap = await new LibraryService(_paths).SyncAsync(_client, null, default);
+        LibrarySnapshot snap = await new LibraryService(_paths).SyncAsync(_client, null, default);
         return snap.Roms.Single(r => r.Id == 170);
     }
 
     [Fact]
     public async Task Sync_reads_the_file_list_of_folder_games_so_the_soundtrack_is_known()
     {
-        var rom = await RoadRashFromSyncAsync();
+        RommRom rom = await RoadRashFromSyncAsync();
         Assert.True(rom.HasSoundtrack);
         Assert.Equal(2, rom.Files.Count);
         Assert.Equal(["Road Rash.mp3"], RomFiles.Soundtrack(rom).Select(f => f.FileName));
 
         // ...and it survives a restart, so the soundtrack is listed offline too.
-        var reloaded = new LibraryService(_paths).LoadCached()!.Roms.Single(r => r.Id == 170);
+        RommRom reloaded = new LibraryService(_paths).LoadCached()!.Roms.Single(r => r.Id == 170);
         Assert.Equal(2, reloaded.Files.Count);
     }
 
     [Fact]
     public async Task Folder_game_downloads_just_the_game_file_and_never_the_soundtrack()
     {
-        var rom = await RoadRashFromSyncAsync();
-        var cache = new CacheService(_paths, () => _client);
+        RommRom rom = await RoadRashFromSyncAsync();
+        CacheService cache = new(_paths, () => _client);
 
-        var path = await cache.EnsureRomAsync(rom, null, default);
+        string path = await cache.EnsureRomAsync(rom, null, default);
 
         Assert.EndsWith("Road Rash.SMD", path);                       // real extension, ready for an emulator
         Assert.Equal("SMDDATA", await File.ReadAllTextAsync(path));   // the game file itself, not a zip
@@ -56,7 +56,7 @@ public sealed class AudioAndFolderGameTests : IDisposable
         Assert.Empty(Directory.GetFiles(_paths.Audio, "*", SearchOption.AllDirectories));
 
         // Played again with no server at all: pure cache hit, same launch file.
-        var offline = new CacheService(_paths, () => null);
+        CacheService offline = new(_paths, () => null);
         Assert.Equal(path, await offline.EnsureRomAsync(rom, null, default));
     }
 
@@ -64,11 +64,11 @@ public sealed class AudioAndFolderGameTests : IDisposable
     public async Task Folder_game_whose_file_list_is_unknown_fetches_it_before_downloading()
     {
         // Simulates an old snapshot: the list data says "nested folder" but no files were stored.
-        var rom = await RoadRashFromSyncAsync();
+        RommRom rom = await RoadRashFromSyncAsync();
         rom.Files = new();
-        var cache = new CacheService(_paths, () => _client);
+        CacheService cache = new(_paths, () => _client);
 
-        var path = await cache.EnsureRomAsync(rom, null, default);
+        string path = await cache.EnsureRomAsync(rom, null, default);
 
         Assert.EndsWith("Road Rash.SMD", path);
         Assert.Equal(0, _server.WholeFolderRequests);
@@ -77,12 +77,12 @@ public sealed class AudioAndFolderGameTests : IDisposable
     [Fact]
     public async Task Soundtrack_can_be_cached_on_demand_and_reused()
     {
-        var rom = await RoadRashFromSyncAsync();
-        var track = RomFiles.Soundtrack(rom)[0];
-        var cache = new CacheService(_paths, () => _client);
+        RommRom rom = await RoadRashFromSyncAsync();
+        RommRomFile track = RomFiles.Soundtrack(rom)[0];
+        CacheService cache = new(_paths, () => _client);
 
         Assert.False(cache.IsAudioCached(rom, track));
-        var path = await cache.EnsureAudioAsync(rom, track, null, default);
+        string path = await cache.EnsureAudioAsync(rom, track, null, default);
 
         Assert.True(cache.IsAudioCached(rom, track));
         Assert.Equal(FakeRommServer.SoundtrackBytes, await File.ReadAllBytesAsync(path));

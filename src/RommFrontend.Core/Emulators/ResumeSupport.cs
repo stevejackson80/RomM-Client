@@ -39,13 +39,13 @@ public static class ResumePolicy
     {
         if (emulator is null) return new(false, false, ResumeSource.Unavailable, "There is no emulator for this system yet.");
 
-        var support = emulator.ResumeOn(host);
+        ResumeSupport support = emulator.ResumeOn(host);
         if (!support.Available) return new(false, false, ResumeSource.Unavailable, support.Note);
 
-        var game = settings.ResumeForGame(romId);
+        ResumeChoice game = settings.ResumeForGame(romId);
         if (game != ResumeChoice.Default) return new(true, game == ResumeChoice.On, ResumeSource.Game, support.Note);
 
-        var platform = settings.ResumeForPlatform(platformSlug);
+        ResumeChoice platform = settings.ResumeForPlatform(platformSlug);
         if (platform != ResumeChoice.Default) return new(true, platform == ResumeChoice.On, ResumeSource.Platform, support.Note);
 
         return new(true, true, ResumeSource.Default, support.Note);

@@ -9,8 +9,10 @@ internal static class Images
     {
         try
         {
-            using var stream = File.OpenRead(path);
-            return Bitmap.DecodeToWidth(stream, decodeWidth);
+            using (FileStream stream = File.OpenRead(path))
+            {
+                return Bitmap.DecodeToWidth(stream, decodeWidth);
+            }
         }
         catch (Exception) { return null; }   // a missing or damaged picture just leaves the placeholder
     }
@@ -20,8 +22,10 @@ internal static class Images
     {
         try
         {
-            using var stream = File.OpenRead(path);
-            return new Bitmap(stream);
+            using (FileStream stream = File.OpenRead(path))
+            {
+                return new Bitmap(stream);
+            }
         }
         catch (Exception) { return null; }
     }

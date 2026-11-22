@@ -26,7 +26,7 @@ public sealed class ReportTextTests
     public void The_tail_keeps_the_end_of_a_long_text()
     {
         Assert.Equal("short", ReportText.Tail("short", 100));
-        var tail = ReportText.Tail("0123456789", 4)!;
+        string tail = ReportText.Tail("0123456789", 4)!;
         Assert.EndsWith("6789", tail);
         Assert.DoesNotContain("012345", tail);
     }
@@ -54,7 +54,7 @@ public sealed class IssueBodyTests
     [Fact]
     public void The_issue_says_where_it_came_from_and_never_includes_the_contact_address()
     {
-        var body = IssueBody.Build(Sample());
+        string body = IssueBody.Build(Sample());
         Assert.Contains("version **0.8.3**", body);
         Assert.Contains("11111111-2222-3333-4444-555555555555", body);
         Assert.DoesNotContain("private@example.com", body);
@@ -63,7 +63,7 @@ public sealed class IssueBodyTests
     [Fact]
     public void Mentions_issue_links_and_html_are_defused()
     {
-        var body = IssueBody.Build(Sample("ping @steve and @org/team, fixes #5, <img src=x onerror=alert(1)>"));
+        string body = IssueBody.Build(Sample("ping @steve and @org/team, fixes #5, <img src=x onerror=alert(1)>"));
         Assert.DoesNotContain("@steve", body, StringComparison.Ordinal);
         Assert.DoesNotContain("@org", body, StringComparison.Ordinal);
         Assert.Contains("@​steve", body, StringComparison.Ordinal);
@@ -75,7 +75,7 @@ public sealed class IssueBodyTests
     [Fact]
     public void A_log_is_in_a_code_block_it_cannot_break_out_of()
     {
-        var body = IssueBody.Build(Sample(details: "before\n```\n## not a heading\n```\nafter"));
+        string body = IssueBody.Build(Sample(details: "before\n```\n## not a heading\n```\nafter"));
         Assert.Contains("````text\n", body);                       // the fence is longer than the longest run inside the log
         Assert.EndsWith("````\n\n</details>\n", body.ReplaceLineEndings("\n"));
     }
@@ -83,7 +83,7 @@ public sealed class IssueBodyTests
     [Fact]
     public void Steps_and_log_appear_only_when_given()
     {
-        var plain = IssueBody.Build(Sample());
+        string plain = IssueBody.Build(Sample());
         Assert.DoesNotContain("Steps to reproduce", plain);
         Assert.DoesNotContain("<details>", plain);
         Assert.Contains("## Steps to reproduce", IssueBody.Build(Sample(steps: "1. x")));
@@ -93,7 +93,7 @@ public sealed class IssueBodyTests
     public void The_title_is_one_line_and_not_too_long()
     {
         Assert.Equal("[Client] one two", IssueBody.Title(Sample(title: "one\ntwo")));
-        var long_ = IssueBody.Title(Sample(title: new string('x', 500)));
+        string long_ = IssueBody.Title(Sample(title: new string('x', 500)));
         Assert.True(long_.Length <= "[Client] ".Length + IssueBody.MaxTitle);
         Assert.EndsWith("…", long_);
     }
@@ -115,7 +115,7 @@ public sealed class BackgroundJobTests : IDisposable
     [Fact]
     public async Task A_waiting_issue_is_opened_when_GitHub_comes_back_and_not_before_its_time()
     {
-        var now = _api.Clock.GetUtcNow().UtcDateTime;
+        DateTime now = _api.Clock.GetUtcNow().UtcDateTime;
         await _api.WithDb(async db =>
         {
             db.Reports.Add(IssueReport(now.AddHours(-1), next: now.AddMinutes(10)));
@@ -129,7 +129,7 @@ public sealed class BackgroundJobTests : IDisposable
         _api.Clock.Advance(TimeSpan.FromMinutes(11));
         Assert.Equal(1, await Forwarder().ForwardDueAsync(default));
         Assert.Single(_api.GitHub.Created);
-        var stored = await _api.WithDb(db => db.Reports.AsNoTracking().SingleAsync());
+        Report stored = await _api.WithDb(db => db.Reports.AsNoTracking().SingleAsync());
         Assert.Equal((ForwardStatus.Forwarded, 101), (stored.Forward, stored.IssueNumber));
     }
 
@@ -139,11 +139,11 @@ public sealed class BackgroundJobTests : IDisposable
         _api.GitHub.Failure = new GitHubException("down", retryable: true);
         await _api.WithDb(async db => { db.Reports.Add(IssueReport(_api.Clock.GetUtcNow().UtcDateTime)); await db.SaveChangesAsync(); return 0; });
 
-        var waits = new List<TimeSpan>();
-        for (var i = 0; i < IssueForwarding.MaxAttempts; i++)
+        List<TimeSpan> waits = new();
+        for (int i = 0; i < IssueForwarding.MaxAttempts; i++)
         {
             await Forwarder().ForwardDueAsync(default);
-            var r = await _api.WithDb(db => db.Reports.AsNoTracking().SingleAsync());
+            Report r = await _api.WithDb(db => db.Reports.AsNoTracking().SingleAsync());
             if (r.Forward == ForwardStatus.Failed) break;
             waits.Add(r.NextForwardAt!.Value - _api.Clock.GetUtcNow().UtcDateTime);
             _api.Clock.Advance(waits[^1] + TimeSpan.FromSeconds(1));
@@ -151,7 +151,7 @@ public sealed class BackgroundJobTests : IDisposable
 
         Assert.Equal([2, 4, 8, 16], waits.Take(4).Select(w => (int)w.TotalMinutes));
         Assert.True(waits.Max() <= TimeSpan.FromHours(6));
-        var last = await _api.WithDb(db => db.Reports.AsNoTracking().SingleAsync());
+        Report last = await _api.WithDb(db => db.Reports.AsNoTracking().SingleAsync());
         Assert.Equal((ForwardStatus.Failed, IssueForwarding.MaxAttempts), (last.Forward, last.ForwardAttempts));
     }
 
@@ -167,7 +167,7 @@ public sealed class BackgroundJobTests : IDisposable
     [Fact]
     public async Task Reports_older_than_the_retention_period_are_deleted_and_newer_ones_kept()
     {
-        var now = _api.Clock.GetUtcNow().UtcDateTime;
+        DateTime now = _api.Clock.GetUtcNow().UtcDateTime;
         await _api.WithDb(async db =>
         {
             db.Reports.Add(IssueReport(now.AddDays(-91), ForwardStatus.Forwarded));
@@ -176,11 +176,11 @@ public sealed class BackgroundJobTests : IDisposable
             return 0;
         });
 
-        var retention = new RetentionService(_api.Services.GetRequiredService<IServiceScopeFactory>(), Options.Create(new ReportOptions { RetentionDays = 90 }), _api.Clock, NullLogger<RetentionService>.Instance);
+        RetentionService retention = new(_api.Services.GetRequiredService<IServiceScopeFactory>(), Options.Create(new ReportOptions { RetentionDays = 90 }), _api.Clock, NullLogger<RetentionService>.Instance);
         Assert.Equal(1, await retention.PurgeAsync(default));
         Assert.Equal(1, await _api.WithDb(db => db.Reports.CountAsync()));
 
-        var keepAll = new RetentionService(_api.Services.GetRequiredService<IServiceScopeFactory>(), Options.Create(new ReportOptions { RetentionDays = 0 }), _api.Clock, NullLogger<RetentionService>.Instance);
+        RetentionService keepAll = new(_api.Services.GetRequiredService<IServiceScopeFactory>(), Options.Create(new ReportOptions { RetentionDays = 0 }), _api.Clock, NullLogger<RetentionService>.Instance);
         _api.Clock.Advance(TimeSpan.FromDays(1000));
         Assert.Equal(0, await keepAll.PurgeAsync(default));   // 0 means keep everything
     }

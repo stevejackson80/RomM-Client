@@ -1,6 +1,7 @@
 using RommFrontend.Core.Controllers;
 using RommFrontend.Core.Emulators;
 using RommFrontend.Core.Input;
+using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
@@ -40,7 +41,7 @@ public sealed class PadStyleTests
     [Fact]
     public void An_exact_product_beats_the_name_and_the_vendor_and_rules_are_read_in_order()
     {
-        var styles = PadStyles.Parse("""
+        PadStyles styles = PadStyles.Parse("""
             # a comment
             product playstation 2dc8:3106
             name xbox * xbox*
@@ -56,7 +57,7 @@ public sealed class PadStyleTests
     [Fact]
     public void Joy_Con_is_one_word_and_a_scoped_rule_only_applies_to_its_vendor()
     {
-        var styles = PadStyles.Parse("name nintendo * joycon\nname playstation 0f0d 4");
+        PadStyles styles = PadStyles.Parse("name nintendo * joycon\nname playstation 0f0d 4");
         Assert.Equal(InputSource.Nintendo, styles.Find(1, 1, "Nintendo Switch Joy-Con (L)"));
         Assert.Equal(InputSource.PlayStation, styles.Find(0x0F0D, 1, "Hori Pad 4"));
         Assert.Null(styles.Find(0x1234, 1, "Some Pad 4"));
@@ -65,22 +66,22 @@ public sealed class PadStyleTests
     [Fact]
     public void Every_database_name_that_says_which_console_it_is_for_gets_that_console_style()
     {
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "RommFrontend.Core", "Controllers", "Data", "gamecontrollerdb.txt"));
-        var wrong = new List<string>();
-        foreach (var raw in text.Split('\n'))
+        string text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "RommFrontend.Core", "Controllers", "Data", "gamecontrollerdb.txt"));
+        List<string> wrong = new();
+        foreach (string raw in text.Split('\n'))
         {
-            var line = raw.Trim();
+            string line = raw.Trim();
             if (line.Length == 0 || line[0] == '#' || line.IndexOf(',') != 32) continue;
-            var guid = line[..32].ToLowerInvariant();
-            var name = line.Split(',')[1];
-            var vendor = Convert.ToInt32(guid[10..12] + guid[8..10], 16);
-            var product = Convert.ToInt32(guid[18..20] + guid[16..18], 16);
-            var words = PadStyles.Words(name).ToHashSet();
-            var ps = words.Overlaps(["ps3", "ps4", "ps5", "playstation", "dualshock", "dualsense"]);
-            var nin = words.Overlaps(["switch", "joycon", "nintendo", "gamecube"]);
-            var xbox = words.Any(w => w.StartsWith("xbox")) || words.Contains("360");
+            string guid = line[..32].ToLowerInvariant();
+            string name = line.Split(',')[1];
+            int vendor = Convert.ToInt32(guid[10..12] + guid[8..10], 16);
+            int product = Convert.ToInt32(guid[18..20] + guid[16..18], 16);
+            HashSet<string> words = PadStyles.Words(name).ToHashSet();
+            bool ps = words.Overlaps(["ps3", "ps4", "ps5", "playstation", "dualshock", "dualsense"]);
+            bool nin = words.Overlaps(["switch", "joycon", "nintendo", "gamecube"]);
+            bool xbox = words.Any(w => w.StartsWith("xbox")) || words.Contains("360");
             if ((ps ? 1 : 0) + (nin ? 1 : 0) + (xbox ? 1 : 0) != 1) continue;   // names that name two consoles prove nothing
-            var expected = ps ? InputSource.PlayStation : nin ? InputSource.Nintendo : InputSource.Xbox;
+            InputSource expected = ps ? InputSource.PlayStation : nin ? InputSource.Nintendo : InputSource.Xbox;
             if (Style(vendor, product, name) != expected) wrong.Add($"{name} ({vendor:x4}:{product:x4}) is {Style(vendor, product, name)}, not {expected}");
         }
         Assert.True(wrong.Count == 0, string.Join("\n", wrong.Take(20)));
@@ -99,9 +100,9 @@ public sealed class PadStyleTests
     [Fact]
     public void The_accounts_button_style_is_one_of_three_or_Automatic()
     {
-        var settings = new RommFrontend.Core.Storage.AppSettings();
+        AppSettings settings = new();
         Assert.Null(settings.ButtonStyleChoice);                                   // Automatic until chosen
-        foreach (var style in new[] { InputSource.Xbox, InputSource.PlayStation, InputSource.Nintendo })
+        foreach (InputSource style in new[] { InputSource.Xbox, InputSource.PlayStation, InputSource.Nintendo })
         {
             settings.ButtonStyle = style.ToString();
             Assert.Equal(style, settings.ButtonStyleChoice);
@@ -115,15 +116,15 @@ public sealed class PadStyleTests
     [Fact]
     public void The_button_style_is_kept_with_the_account_across_a_restart()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "romm-style-" + Guid.NewGuid().ToString("N"));
+        string dir = Path.Combine(Path.GetTempPath(), "romm-style-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var store = new RommFrontend.Core.Storage.SettingsStore(Path.Combine(dir, "settings.json"), Path.Combine(dir, "global.json"));
-            var settings = store.Load();
+            SettingsStore store = new(Path.Combine(dir, "settings.json"), Path.Combine(dir, "global.json"));
+            AppSettings settings = store.Load();
             settings.ButtonStyle = "Nintendo";
             store.Save(settings);
 
-            var again = new RommFrontend.Core.Storage.SettingsStore(Path.Combine(dir, "settings.json"), Path.Combine(dir, "global.json")).Load();
+            AppSettings again = new RommFrontend.Core.Storage.SettingsStore(Path.Combine(dir, "settings.json"), Path.Combine(dir, "global.json")).Load();
             Assert.Equal(InputSource.Nintendo, again.ButtonStyleChoice);
         }
         finally { try { Directory.Delete(dir, true); } catch { } }

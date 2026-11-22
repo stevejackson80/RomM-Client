@@ -61,7 +61,7 @@ public sealed class SaveSyncTests : IDisposable
     [Fact]
     public async Task A_new_local_save_is_uploaded_once_and_then_left_alone()
     {
-        var svc = Service();
+        SaveSyncService svc = Service();
         WriteLocal(Srm, "battery save v1");
         IReadOnlyList<SaveItem> items = [SaveItem_];
 
@@ -80,7 +80,7 @@ public sealed class SaveSyncTests : IDisposable
     [Fact]
     public async Task A_changed_save_replaces_the_servers_copy_in_place()
     {
-        var svc = Service();
+        SaveSyncService svc = Service();
         WriteLocal(Srm, "v1");
         await svc.PushChangesAsync(Rom, [SaveItem_], default);
 
@@ -95,13 +95,13 @@ public sealed class SaveSyncTests : IDisposable
     [Fact]
     public async Task A_save_on_the_server_but_not_here_is_offered_and_downloaded_on_request()
     {
-        var other = Service();
+        SaveSyncService other = Service();
         WriteLocal(Srm, "from the laptop");
         await other.PushChangesAsync(Rom, [SaveItem_], default);
         File.Delete(Srm);
 
-        var svc = new SaveSyncService(new AppPaths(Path.Combine(_root, "second")), () => _active, () => "dev-2");
-        var check = await svc.InspectAsync(Rom, [SaveItem_], default);
+        SaveSyncService svc = new(new AppPaths(Path.Combine(_root, "second")), () => _active, () => "dev-2");
+        SaveCheck check = await svc.InspectAsync(Rom, [SaveItem_], default);
 
         Assert.True(check.Online);
         Assert.Equal(SaveAction.Download, Only(check, SaveKind.Save).Action);
@@ -119,9 +119,9 @@ public sealed class SaveSyncTests : IDisposable
         WriteLocal(Srm, "server version");
         await Service().PushChangesAsync(Rom, [SaveItem_], default);
 
-        var second = new SaveSyncService(new AppPaths(Path.Combine(_root, "second")), () => _active, () => "dev-2");
+        SaveSyncService second = new(new AppPaths(Path.Combine(_root, "second")), () => _active, () => "dev-2");
         WriteLocal(Srm, "my own different version");
-        var check = await second.InspectAsync(Rom, [SaveItem_], default);
+        SaveCheck check = await second.InspectAsync(Rom, [SaveItem_], default);
 
         Assert.Equal(SaveAction.Conflict, Only(check, SaveKind.Save).Action);
         Assert.Single(check.NeedingChoice);
@@ -133,13 +133,13 @@ public sealed class SaveSyncTests : IDisposable
         WriteLocal(Srm, "server version");
         await Service().PushChangesAsync(Rom, [SaveItem_], default);
 
-        var second = new SaveSyncService(new AppPaths(Path.Combine(_root, "second")), () => _active, () => "dev-2");
+        SaveSyncService second = new(new AppPaths(Path.Combine(_root, "second")), () => _active, () => "dev-2");
         WriteLocal(Srm, "precious local progress");
-        var check = await second.InspectAsync(Rom, [SaveItem_], default);
+        SaveCheck check = await second.InspectAsync(Rom, [SaveItem_], default);
         await second.DownloadAsync(Rom, Only(check, SaveKind.Save), default);
 
         Assert.Equal("server version", File.ReadAllText(Srm));
-        var backups = Directory.GetFiles(second.BackupRoot, "*", SearchOption.AllDirectories);
+        string[] backups = Directory.GetFiles(second.BackupRoot, "*", SearchOption.AllDirectories);
         Assert.Single(backups);
         Assert.Equal("precious local progress", File.ReadAllText(backups[0]));
     }
@@ -147,11 +147,11 @@ public sealed class SaveSyncTests : IDisposable
     [Fact]
     public async Task Start_fresh_removes_the_local_save_keeps_a_backup_and_the_next_save_replaces_the_servers()
     {
-        var svc = Service();
+        SaveSyncService svc = Service();
         WriteLocal(Srm, "old progress");
         await svc.PushChangesAsync(Rom, [SaveItem_], default);
 
-        var check = await svc.InspectAsync(Rom, [SaveItem_], default);
+        SaveCheck check = await svc.InspectAsync(Rom, [SaveItem_], default);
         svc.StartFresh(Rom, Only(check, SaveKind.Save));
 
         Assert.False(File.Exists(Srm));                                                       // a new game starts with nothing
@@ -168,7 +168,7 @@ public sealed class SaveSyncTests : IDisposable
     [Fact]
     public async Task Start_fresh_without_playing_never_wipes_the_server()
     {
-        var svc = Service();
+        SaveSyncService svc = Service();
         WriteLocal(Srm, "old progress");
         await svc.PushChangesAsync(Rom, [SaveItem_], default);
         svc.StartFresh(Rom, Only(await svc.InspectAsync(Rom, [SaveItem_], default), SaveKind.Save));
@@ -183,7 +183,7 @@ public sealed class SaveSyncTests : IDisposable
         WriteLocal(Srm, "server version");
         await Service().PushChangesAsync(Rom, [SaveItem_], default);
 
-        var second = new SaveSyncService(new AppPaths(Path.Combine(_root, "second")), () => _active, () => "dev-2");
+        SaveSyncService second = new(new AppPaths(Path.Combine(_root, "second")), () => _active, () => "dev-2");
         WriteLocal(Srm, "my version");
         second.KeepLocal(Rom, Only(await second.InspectAsync(Rom, [SaveItem_], default), SaveKind.Save));
 
@@ -194,7 +194,7 @@ public sealed class SaveSyncTests : IDisposable
     [Fact]
     public async Task Offline_play_is_remembered_and_sent_when_the_server_is_back()
     {
-        var svc = Service();
+        SaveSyncService svc = Service();
         WriteLocal(Srm, "played offline");
         _active = null;                                                    // no connection
 
@@ -203,7 +203,7 @@ public sealed class SaveSyncTests : IDisposable
         Assert.Empty(_server.Saves);
 
         _active = _client;                                                 // back online
-        var again = Service();                                             // even after a restart
+        SaveSyncService again = Service();                                             // even after a restart
         Assert.Equal(1, again.PendingCount);
         Assert.Equal(1, await again.PushPendingAsync(default));
 
@@ -214,21 +214,23 @@ public sealed class SaveSyncTests : IDisposable
     [Fact]
     public async Task An_unreachable_server_is_treated_as_offline_not_as_an_empty_server()
     {
-        using var dead = new RommApiClient("http://127.0.0.1:9", "u", "p", false);
-        _active = dead;
-        WriteLocal(Srm, "x");
+        using (RommApiClient dead = new("http://127.0.0.1:9", "u", "p", false))
+        {
+            _active = dead;
+            WriteLocal(Srm, "x");
 
-        var check = await Service().InspectAsync(Rom, [SaveItem_], default);
+            SaveCheck check = await Service().InspectAsync(Rom, [SaveItem_], default);
 
-        Assert.False(check.Online);
-        Assert.Empty(check.NeedingChoice);
-        Assert.Equal(SaveAction.None, check.Items[0].Action);              // not "upload": the server just couldn't be asked
+            Assert.False(check.Online);
+            Assert.Empty(check.NeedingChoice);
+            Assert.Equal(SaveAction.None, check.Items[0].Action);              // not "upload": the server just couldn't be asked
+        }
     }
 
     [Fact]
     public async Task Save_states_travel_the_same_way_through_the_states_api()
     {
-        var svc = Service();
+        SaveSyncService svc = Service();
         WriteLocal(StateFile, "state v1");
         Assert.Equal(1, await svc.PushChangesAsync(Rom, [StateItem], default));
         Assert.Single(_server.States);
@@ -240,7 +242,7 @@ public sealed class SaveSyncTests : IDisposable
         Assert.Equal(1, _server.StateUpdates);
 
         File.Delete(StateFile);
-        var check = await svc.InspectAsync(Rom, [StateItem], default);
+        SaveCheck check = await svc.InspectAsync(Rom, [StateItem], default);
         Assert.Equal(SaveAction.Download, check.Items[0].Action);
         await svc.DownloadAsync(Rom, check.Items[0], default);
         Assert.Equal("state v2", File.ReadAllText(StateFile));
@@ -250,11 +252,11 @@ public sealed class SaveSyncTests : IDisposable
     public async Task A_state_that_was_just_uploaded_is_in_step_when_looked_at_again()
     {
         // Regression: the upload response and the later listing report the same time to different precision.
-        var svc = Service();
+        SaveSyncService svc = Service();
         WriteLocal(StateFile, "resume point");
         await svc.PushChangesAsync(Rom, [StateItem], default);
 
-        var check = await Service().InspectAsync(Rom, [StateItem], default);   // e.g. the next time the game is launched
+        SaveCheck check = await Service().InspectAsync(Rom, [StateItem], default);   // e.g. the next time the game is launched
 
         Assert.Equal(SaveAction.None, check.Items[0].Action);
         Assert.Empty(check.NeedingChoice);                                     // so the player is not asked anything
@@ -265,9 +267,9 @@ public sealed class SaveSyncTests : IDisposable
     {
         WriteLocal(StateFile, "filed by an older version");
         await Service().PushChangesAsync(Rom, [StateItem], default);          // StateItem is filed as plain "retroarch"
-        var named = new SaveItem("autostate", SaveKind.State, StateFile, "retroarch-genesis_plus_gx", "genesis_plus_gx_libretro", LegacyEmulator: "retroarch");
+        SaveItem named = new("autostate", SaveKind.State, StateFile, "retroarch-genesis_plus_gx", "genesis_plus_gx_libretro", LegacyEmulator: "retroarch");
 
-        var check = await Service().InspectAsync(Rom, [named], default);
+        SaveCheck check = await Service().InspectAsync(Rom, [named], default);
 
         Assert.NotNull(check.Items[0].Server);
         Assert.Equal(SaveAction.None, check.Items[0].Action);                  // the same file: nothing to ask
@@ -281,8 +283,8 @@ public sealed class SaveSyncTests : IDisposable
         await Service().PushChangesAsync(Rom, [StateItem], default);
         File.Delete(StateFile);
 
-        var other = new SaveItem("autostate", SaveKind.State, StateFile, "retroarch-blastem", "blastem_libretro");
-        var check = await Service().InspectAsync(Rom, [other], default);
+        SaveItem other = new("autostate", SaveKind.State, StateFile, "retroarch-blastem", "blastem_libretro");
+        SaveCheck check = await Service().InspectAsync(Rom, [other], default);
 
         Assert.Null(check.Items[0].Server);
         Assert.Empty(check.NeedingChoice);
@@ -293,17 +295,17 @@ public sealed class SaveSyncTests : IDisposable
     {
         // Filed by an earlier version as "retroarch-genesis_plus_gx"; RomM's web player files it as "genesis_plus_gx".
         _server.States.Add(new FakeRommServer.StoredAsset { Id = 40, RomId = Rom, FileName = "Road Rash.state.auto", Emulator = "retroarch-genesis_plus_gx", Bytes = [1, 2, 3], Updated = DateTime.UtcNow.AddHours(-1) });
-        var item = new SaveItem("autostate", SaveKind.State, StateFile, "genesis_plus_gx", "genesis_plus_gx_libretro", LegacyEmulator: "retroarch", FormerEmulator: "retroarch-genesis_plus_gx");
+        SaveItem item = new("autostate", SaveKind.State, StateFile, "genesis_plus_gx", "genesis_plus_gx_libretro", LegacyEmulator: "retroarch", FormerEmulator: "retroarch-genesis_plus_gx");
         WriteLocal(StateFile, "a new resume point");
 
-        var svc = Service();
-        var check = await svc.InspectAsync(Rom, [item], default);
+        SaveSyncService svc = Service();
+        SaveCheck check = await svc.InspectAsync(Rom, [item], default);
         Assert.NotNull(check.Items[0].Server);                                   // still recognised under the old name
         Assert.Equal("retroarch-genesis_plus_gx", check.Items[0].Server!.Emulator);
 
         await svc.UploadAsync(Rom, check.Items[0], default);
 
-        var row = Assert.Single(_server.States);
+        FakeRommServer.StoredAsset row = Assert.Single(_server.States);
         Assert.Equal(40, row.Id);                                                // moved, not duplicated
         Assert.Equal("genesis_plus_gx", row.Emulator);
         Assert.Equal("a new resume point", System.Text.Encoding.UTF8.GetString(row.Bytes));
@@ -331,9 +333,9 @@ public sealed class SaveSyncTests : IDisposable
     {
         WriteLocal(StateFile, "first");
         File.SetLastWriteTime(StateFile, new DateTime(2026, 11, 21, 10, 0, 0, 1));
-        var svc = Service();
+        SaveSyncService svc = Service();
         Assert.Equal(1, await svc.PushChangesAsync(Rom, [DatedState], default));
-        var row = Assert.Single(_server.States);
+        FakeRommServer.StoredAsset row = Assert.Single(_server.States);
         Assert.Matches(RommStateName, row.FileName);
         Assert.Equal("genesis_plus_gx", row.Emulator);
 
@@ -354,7 +356,7 @@ public sealed class SaveSyncTests : IDisposable
         _server.States.Add(new FakeRommServer.StoredAsset { Id = 50, RomId = Rom, FileName = "Road Rash.state.auto", Emulator = "retroarch-genesis_plus_gx", Bytes = [1], Updated = DateTime.UtcNow.AddHours(-3) });
         _server.States.Add(new FakeRommServer.StoredAsset { Id = 51, RomId = Rom, FileName = "Road Rash [2026-11-21 09-00-00-000].state", Emulator = "genesis_plus_gx", Bytes = [2], Updated = DateTime.UtcNow.AddHours(-1) });
         _server.States.Add(new FakeRommServer.StoredAsset { Id = 52, RomId = Rom, FileName = "Road Rash [2026-11-21 13-00-00-000].state", Emulator = "picodrive", Bytes = [3], Updated = DateTime.UtcNow });   // another core's: not this one's
-        var check = await Service().InspectAsync(Rom, [DatedState], default);
+        SaveCheck check = await Service().InspectAsync(Rom, [DatedState], default);
         Assert.Equal(51, check.Items[0].Server!.Id);
     }
 
@@ -362,11 +364,11 @@ public sealed class SaveSyncTests : IDisposable
     public async Task A_state_somebody_else_saved_is_never_written_over_a_new_one_goes_up_beside_it()
     {
         WriteLocal(StateFile, "mine");
-        var web = new FakeRommServer.StoredAsset { Id = 60, RomId = Rom, FileName = "Road Rash [2026-11-21 09-00-00-000].state", Emulator = "genesis_plus_gx", Bytes = [9, 9], Updated = DateTime.UtcNow };
+        FakeRommServer.StoredAsset web = new() { Id = 60, RomId = Rom, FileName = "Road Rash [2026-11-21 09-00-00-000].state", Emulator = "genesis_plus_gx", Bytes = [9, 9], Updated = DateTime.UtcNow };
         _server.States.Add(web);
-        var svc = Service();
-        var item = DatedState;
-        var webCopy = new ServerCopy(60, "s", null, DateTimeOffset.UtcNow, 2, null, "genesis_plus_gx", web.FileName);
+        SaveSyncService svc = Service();
+        SaveItem item = DatedState;
+        ServerCopy webCopy = new(60, "s", null, DateTimeOffset.UtcNow, 2, null, "genesis_plus_gx", web.FileName);
 
         await svc.UploadAsync(Rom, new SaveStatus(item, SaveSyncService.Describe(item), webCopy, SaveAction.Upload), default);   // no record says this one is ours
 
@@ -381,10 +383,10 @@ public sealed class SaveSyncTests : IDisposable
     {
         // What earlier versions filed: "Road Rash.state.auto" under "retroarch-genesis_plus_gx" (this computer's record points at it).
         WriteLocal(StateFile, "old");
-        var svc = Service();
-        var old = new SaveItem("autostate", SaveKind.State, StateFile, "retroarch-genesis_plus_gx", "genesis_plus_gx_libretro", LegacyEmulator: "retroarch");
+        SaveSyncService svc = Service();
+        SaveItem old = new("autostate", SaveKind.State, StateFile, "retroarch-genesis_plus_gx", "genesis_plus_gx_libretro", LegacyEmulator: "retroarch");
         await svc.PushChangesAsync(Rom, [old], default);
-        var row = Assert.Single(_server.States);
+        FakeRommServer.StoredAsset row = Assert.Single(_server.States);
         Assert.Equal("Road Rash.state.auto", row.FileName);
 
         WriteLocal(StateFile, "newer");
@@ -400,17 +402,17 @@ public sealed class SaveSyncTests : IDisposable
     [Fact]
     public async Task A_folder_save_travels_as_a_zip_and_comes_back_as_a_folder()
     {
-        var folder = Path.Combine(_root, "work", "SAVEDATA", "ULUS10041");
+        string folder = Path.Combine(_root, "work", "SAVEDATA", "ULUS10041");
         WriteLocal(Path.Combine(folder, "DATA.BIN"), "game data");
         WriteLocal(Path.Combine(folder, "PARAM.SFO"), "params");
-        var item = new SaveItem("autosave", SaveKind.Save, folder, "ppsspp", IsFolder: true);
+        SaveItem item = new("autosave", SaveKind.Save, folder, "ppsspp", IsFolder: true);
 
-        var svc = Service();
+        SaveSyncService svc = Service();
         Assert.Equal(1, await svc.PushChangesAsync(Rom, [item], default));
         Assert.Equal("ULUS10041.zip", _server.Saves[0].FileName);
 
         Directory.Delete(folder, true);
-        var check = await svc.InspectAsync(Rom, [item], default);
+        SaveCheck check = await svc.InspectAsync(Rom, [item], default);
         await svc.DownloadAsync(Rom, check.Items[0], default);
 
         Assert.Equal("game data", File.ReadAllText(Path.Combine(folder, "DATA.BIN")));
@@ -422,21 +424,21 @@ public sealed class SaveSyncTests : IDisposable
     public async Task A_wii_save_folder_with_its_data_subfolder_round_trips_through_the_server()
     {
         // Dolphin's Wii save: User/Wii/title/00010000/<id in hex>/data/..., found from the game's disc.
-        var disc = Path.Combine(_root, "work", "wii.iso");
+        string disc = Path.Combine(_root, "work", "wii.iso");
         Directory.CreateDirectory(Path.GetDirectoryName(disc)!);
-        var header = new byte[0x100];
+        byte[] header = new byte[0x100];
         System.Text.Encoding.ASCII.GetBytes("RMGE01").CopyTo(header, 0);
         File.WriteAllBytes(disc, header);
-        var ctx = new RommFrontend.Core.Emulators.LaunchContext
+        LaunchContext ctx = new()
         {
             RomPath = disc, InstallDir = Path.Combine(_root, "work", "dolphin"), ExePath = "x", PlatformSlug = "wii", BiosFiles = [],
             Paths = new RommFrontend.Core.Storage.AppPaths(Path.Combine(_root, "work")), RomId = 1,
         };
-        var item = Assert.Single(RommFrontend.Core.Emulators.DolphinSaves.Items(ctx));
+        SaveItem item = Assert.Single(RommFrontend.Core.Emulators.DolphinSaves.Items(ctx));
         WriteLocal(Path.Combine(item.LocalPath, "data", "RMGE.dat"), "wii progress");
         WriteLocal(Path.Combine(item.LocalPath, "data", "banner.bin"), "banner");
 
-        var svc = Service();
+        SaveSyncService svc = Service();
         Assert.Equal(1, await svc.PushChangesAsync(Rom, [item], default));
         Assert.Equal("524d4745.zip", _server.Saves[0].FileName);
 
@@ -451,18 +453,18 @@ public sealed class SaveSyncTests : IDisposable
     public async Task A_wii_u_save_travels_as_a_zip_of_its_title_folders_and_comes_back_the_same()
     {
         // Cemu: portable/mlc01/usr/save/00050000/<title>/{user,meta}, staged into the game's own store and synced from there.
-        var ctx = new RommFrontend.Core.Emulators.LaunchContext
+        LaunchContext ctx = new()
         {
             RomPath = "Game.wua", InstallDir = Path.Combine(_root, "work", "cemu"), ExePath = "x", PlatformSlug = "wiiu", BiosFiles = [],
             Paths = new RommFrontend.Core.Storage.AppPaths(Path.Combine(_root, "work")), RomId = 1,
         };
-        var title = Path.Combine(RommFrontend.Core.Emulators.CemuSaves.SaveRoot(ctx), "101c9400");
+        string title = Path.Combine(RommFrontend.Core.Emulators.CemuSaves.SaveRoot(ctx), "101c9400");
         WriteLocal(Path.Combine(title, "user", "80000001", "game_data.sav"), "wii u progress");
         WriteLocal(Path.Combine(title, "meta", "saveinfo.xml"), "<info/>");
         RommFrontend.Core.Emulators.CemuSaves.Capture(ctx, DateTime.Now.AddMinutes(-1));
-        var item = Assert.Single(RommFrontend.Core.Emulators.CemuSaves.Items(ctx));
+        SaveItem item = Assert.Single(RommFrontend.Core.Emulators.CemuSaves.Items(ctx));
 
-        var svc = Service();
+        SaveSyncService svc = Service();
         Assert.Equal(1, await svc.PushChangesAsync(Rom, [item], default));
         Assert.Equal("WiiUSave.zip", _server.Saves[0].FileName);
 
@@ -479,9 +481,9 @@ public sealed class SaveSyncTests : IDisposable
     [Fact]
     public async Task Discarding_a_stale_resume_point_keeps_a_backup()
     {
-        var svc = Service();
+        SaveSyncService svc = Service();
         WriteLocal(StateFile, "stale state");
-        var status = new SaveStatus(StateItem, SaveSyncService.Describe(StateItem), null, SaveAction.None);
+        SaveStatus status = new(StateItem, SaveSyncService.Describe(StateItem), null, SaveAction.None);
 
         svc.DiscardLocal(Rom, status);
 
@@ -492,8 +494,8 @@ public sealed class SaveSyncTests : IDisposable
     [Fact]
     public async Task Only_the_newest_backups_are_kept()
     {
-        var svc = Service();
-        for (var i = 0; i < 8; i++)
+        SaveSyncService svc = Service();
+        for (int i = 0; i < 8; i++)
         {
             WriteLocal(Srm, "v" + i);
             svc.DiscardLocal(Rom, new SaveStatus(SaveItem_, null, null, SaveAction.None));
@@ -513,23 +515,23 @@ public sealed class SaveSyncTests : IDisposable
     [Fact]
     public void RetroArch_keeps_each_games_saves_in_its_own_folder_where_the_sync_looks()
     {
-        var install = Path.Combine(_root, "ra");
+        string install = Path.Combine(_root, "ra");
         Directory.CreateDirectory(install);
-        var ctx = Context(install, Path.Combine(_root, "cache", "Pokemon Emerald Version.gba"), 121);
+        LaunchContext ctx = Context(install, Path.Combine(_root, "cache", "Pokemon Emerald Version.gba"), 121);
 
         EmulatorCatalog.RetroArch.Configure!(ctx);
-        var items = EmulatorCatalog.RetroArch.SaveItems!(ctx);
+        IReadOnlyList<SaveItem> items = EmulatorCatalog.RetroArch.SaveItems!(ctx);
 
         Assert.Equal(2, items.Count);
-        var save = items.Single(i => i.Kind == SaveKind.Save);
-        var state = items.Single(i => i.Kind == SaveKind.State);
+        SaveItem save = items.Single(i => i.Kind == SaveKind.Save);
+        SaveItem state = items.Single(i => i.Kind == SaveKind.State);
         Assert.Equal(Path.Combine(_root, "saves", "retroarch", "121", "Pokemon Emerald Version.srm"), save.LocalPath);
         Assert.Equal(Path.Combine(_root, "states", "retroarch", "121", "Pokemon Emerald Version.state.auto"), state.LocalPath);
         Assert.Equal("autosave", save.Slot);
         Assert.Equal("mgba", save.Emulator);
         Assert.Equal("mgba_libretro", save.Core);
 
-        var cfg = File.ReadAllText(Path.Combine(install, "retroarch.cfg"));
+        string cfg = File.ReadAllText(Path.Combine(install, "retroarch.cfg"));
         Assert.Contains($"savefile_directory = \"{Path.GetDirectoryName(save.LocalPath)}\"", cfg);
         Assert.Contains($"savestate_directory = \"{Path.GetDirectoryName(state.LocalPath)}\"", cfg);
         Assert.Contains("savestate_auto_save = \"true\"", cfg);     // save the state when the game is closed...
@@ -541,10 +543,10 @@ public sealed class SaveSyncTests : IDisposable
     [Fact]
     public void Two_games_with_the_same_file_name_do_not_share_saves()
     {
-        var install = Path.Combine(_root, "ra");
+        string install = Path.Combine(_root, "ra");
         Directory.CreateDirectory(install);
-        var a = EmulatorCatalog.RetroArch.SaveItems!(Context(install, "C:\\x\\Tetris.gb", 1));
-        var b = EmulatorCatalog.RetroArch.SaveItems!(Context(install, "C:\\x\\Tetris.nes", 2));
+        IReadOnlyList<SaveItem> a = EmulatorCatalog.RetroArch.SaveItems!(Context(install, "C:\\x\\Tetris.gb", 1));
+        IReadOnlyList<SaveItem> b = EmulatorCatalog.RetroArch.SaveItems!(Context(install, "C:\\x\\Tetris.nes", 2));
         Assert.NotEqual(a[0].LocalPath, b[0].LocalPath);
     }
 }
@@ -555,22 +557,22 @@ public sealed class SyncStampTests
     public void The_same_server_copy_is_recognised_whether_the_time_has_microseconds_or_not()
     {
         // What the real server did: "...:37.7137990+00:00" in the upload response, "...:37+00:00" in the listing.
-        var response = DateTimeOffset.Parse("2026-11-11T15:06:37.7137990+00:00");
-        var listing = DateTimeOffset.Parse("2026-11-11T15:06:37+00:00");
+        DateTimeOffset response = DateTimeOffset.Parse("2026-11-11T15:06:37.7137990+00:00");
+        DateTimeOffset listing = DateTimeOffset.Parse("2026-11-11T15:06:37+00:00");
         Assert.True(SyncStamp.Same(SyncStamp.FromTime(response, 20670502), SyncStamp.FromTime(listing, 20670502)));
     }
 
     [Fact]
     public void Stamps_saved_by_an_earlier_version_still_match_the_new_ones()
     {
-        var oldFormat = "2026-11-11T15:06:37.7137990+00:00|20670502";
+        string oldFormat = "2026-11-11T15:06:37.7137990+00:00|20670502";
         Assert.True(SyncStamp.Same(oldFormat, SyncStamp.FromTime(DateTimeOffset.Parse("2026-11-11T15:06:37+00:00"), 20670502)));
     }
 
     [Fact]
     public void A_different_size_or_a_later_time_is_a_different_copy()
     {
-        var t = DateTimeOffset.Parse("2026-11-11T15:06:37+00:00");
+        DateTimeOffset t = DateTimeOffset.Parse("2026-11-11T15:06:37+00:00");
         Assert.False(SyncStamp.Same(SyncStamp.FromTime(t, 100), SyncStamp.FromTime(t, 101)));
         Assert.False(SyncStamp.Same(SyncStamp.FromTime(t, 100), SyncStamp.FromTime(t.AddMinutes(5), 100)));
     }

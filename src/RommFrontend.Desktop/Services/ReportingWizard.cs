@@ -42,8 +42,8 @@ internal sealed partial class ReportingFlow
     /// <summary>"Send error report" on a failure: the same steps, with the area, platform, emulator, title and what the app showed filled in.</summary>
     public Task ErrorAsync(string title, string message, ProblemInfo? info)
     {
-        var emulator = info?.Emulator is { Length: > 0 } label ? EmulatorList.Find(label)?.Emulator : null;
-        var draft = new Draft
+        EmulatorDefinition? emulator = info?.Emulator is { Length: > 0 } label ? EmulatorList.Find(label)?.Emulator : null;
+        Draft draft = new()
         {
             AreaKnown = true,
             Area = info?.Emulator is { Length: > 0 } ? ReportAreas.Emulator : ReportAreas.Other,
@@ -60,13 +60,13 @@ internal sealed partial class ReportingFlow
 
     private async Task WizardAsync(Draft d)
     {
-        var stages = d.AreaKnown
+        Stage[] stages = d.AreaKnown
             ? new[] { Stage.Summary, Stage.Steps, Stage.Reply, Stage.Review }
             : new[] { Stage.Area, Stage.Summary, Stage.Steps, Stage.Reply, Stage.Review };
-        for (var i = 0; i >= 0 && i < stages.Length;)
+        for (int i = 0; i >= 0 && i < stages.Length;)
         {
-            var (n, total) = (i + 1, stages.Length);
-            var nav = stages[i] switch
+            (int n, int total) = (i + 1, stages.Length);
+            Nav nav = stages[i] switch
             {
                 Stage.Area => await AreaStageAsync(d, n, total),
                 Stage.Summary => await SummaryStageAsync(d, n, total),
@@ -86,8 +86,8 @@ internal sealed partial class ReportingFlow
     {
         while (true)
         {
-            var items = ReportAreas.All.Select(a => new MenuEntry("status", a.Title, a.Hint)).ToList();
-            var pick = await ui.ShowMenuAsync(StepTitle(n, total, "What is the problem about?"), items, "Back closes this without sending anything.");
+            List<MenuEntry> items = ReportAreas.All.Select(a => new MenuEntry("status", a.Title, a.Hint)).ToList();
+            int pick = await ui.ShowMenuAsync(StepTitle(n, total, "What is the problem about?"), items, "Back closes this without sending anything.");
             if (pick < 0) return Nav.Back;
             d.Area = ReportAreas.All[pick];
             if (!d.Area.NeedsEmulator) { d.Emulator = null; d.EmulatorName = null; return Nav.Next; }
@@ -98,9 +98,9 @@ internal sealed partial class ReportingFlow
     /// <summary>1a: which emulator. False when the player went back to the areas.</summary>
     private async Task<bool> EmulatorChoiceAsync(Draft d, int n, int total)
     {
-        var all = EmulatorList.All;
-        var items = all.Select(e => new MenuEntry("platforms", e.Label)).Append(new MenuEntry("platforms", "Not sure, or another one")).ToList();
-        var pick = await ui.ShowMenuAsync(StepTitle(n, total, "Which emulator?"), items, "Its log is added to the report if there is one. You see everything before it is sent.");
+        IReadOnlyList<EmulatorListing> all = EmulatorList.All;
+        List<MenuEntry> items = all.Select(e => new MenuEntry("platforms", e.Label)).Append(new MenuEntry("platforms", "Not sure, or another one")).ToList();
+        int pick = await ui.ShowMenuAsync(StepTitle(n, total, "Which emulator?"), items, "Its log is added to the report if there is one. You see everything before it is sent.");
         if (pick < 0) return false;
         d.Emulator = pick < all.Count ? all[pick].Emulator : null;
         d.EmulatorName = pick < all.Count ? all[pick].Label : null;
@@ -112,7 +112,7 @@ internal sealed partial class ReportingFlow
     {
         while (true)
         {
-            var result = await ui.ShowKeyboardAsync(new KeyboardOptions
+            KeyboardResult result = await ui.ShowKeyboardAsync(new KeyboardOptions
             {
                 Title = StepTitle(n, total, "Describe the problem briefly"),
                 Subtitle = $"A short title, up to {ReportLimits.BriefTitle} characters.",
@@ -127,7 +127,7 @@ internal sealed partial class ReportingFlow
     // 3: how to make it happen again, over several lines
     private async Task<Nav> StepsStageAsync(Draft d, int n, int total)
     {
-        var result = await ui.ShowKeyboardAsync(new KeyboardOptions
+        KeyboardResult result = await ui.ShowKeyboardAsync(new KeyboardOptions
         {
             Title = StepTitle(n, total, d.Error is null ? "How can it be made to happen again?" : "What were you doing when it happened?"),
             Subtitle = "One step on each line (use the New line key). This helps a lot, but you can leave it empty: press Done with nothing typed.",
@@ -143,19 +143,19 @@ internal sealed partial class ReportingFlow
     {
         while (true)
         {
-            var pick = await ui.ChoiceAsync(StepTitle(n, total, "Would you like a reply?"),
+            int pick = await ui.ChoiceAsync(StepTitle(n, total, "Would you like a reply?"),
                 "You can add an email address so you can be answered. It is kept private: it is never shown publicly or put in the issue tracker." +
                 (d.Email is null ? "" : $"\n\nAt the moment: {d.Email}"),
                 d.Email is null ? 1 : 0, [d.Email is null ? "Add an email address" : "Change the email address", "No thanks", "Back"]);
             if (pick is < 0 or 2) return Nav.Back;
             if (pick == 1) { d.Email = null; return Nav.Next; }
 
-            var result = await ui.ShowKeyboardAsync(new KeyboardOptions
+            KeyboardResult result = await ui.ShowKeyboardAsync(new KeyboardOptions
             {
                 Title = "Your email address", Subtitle = "Only used to reply to this report.", Initial = d.Email ?? "", MaxLength = ReportLimits.Contact,
             });
             if (result.Cancelled) continue;
-            var email = result.Text.Trim();
+            string email = result.Text.Trim();
             if (email.Length == 0) { d.Email = null; return Nav.Next; }
             if (!LooksLikeEmail(email))
             {
@@ -170,16 +170,18 @@ internal sealed partial class ReportingFlow
     // 5: gather the logs and controller details, show all of it, and send it only if they say so
     private async Task<Nav> ReviewStageAsync(Draft d, int n, int total)
     {
-        var pad = ui.ActivePad;
-        var installDir = d.Emulator is null ? null : services.Emulators.InstallDir(d.Emulator);
+        GamepadInfo? pad = ui.ActivePad;
+        string? installDir = d.Emulator is null ? null : services.Emulators.InstallDir(d.Emulator);
         IReadOnlyList<ReportSection> attachments;
         using (ui.BeginProgress("Gathering the logs and your controller's details"))
-            attachments = await Task.Run(() => ReportAttachments.Gather(services.Activity, services.EmulatorLogs, services.Settings, pad, d.Emulator, installDir, d.Error));
+        {
+                attachments = await Task.Run(() => ReportAttachments.Gather(services.Activity, services.EmulatorLogs, services.Settings, pad, d.Emulator, installDir, d.Error));
+        }
 
         while (true)
         {
-            var report = Reports.NewProblem(d.Area?.Title ?? ReportAreas.Other.Title, d.Platform, d.EmulatorName, d.Title, d.Steps, d.Email, attachments);
-            var choice = await ui.ShowNotesChoiceAsync(StepTitle(n, total, "Send this report?"),
+            IssueReport report = Reports.NewProblem(d.Area?.Title ?? ReportAreas.Other.Title, d.Platform, d.EmulatorName, d.Title, d.Steps, d.Email, attachments);
+            int choice = await ui.ShowNotesChoiceAsync(StepTitle(n, total, "Send this report?"),
                 "This is everything that will be sent. Nothing has been sent yet.", ReportPreview.For(report), ["Send", "Back", "Cancel"]);
             if (choice == 0)
             {

@@ -12,8 +12,10 @@ public abstract record DownloadSource
     /// <summary>Downloads and parses a JSON document (a release feed) without reflection.</summary>
     protected static async Task<JsonDocument> GetDocumentAsync(HttpClient http, string url, CancellationToken ct)
     {
-        await using var stream = await http.GetStreamAsync(url, ct);
-        return await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+        await using (Stream stream = await http.GetStreamAsync(url, ct))
+        {
+            return await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+        }
     }
 
     public abstract Task<(string Url, string FileName)> ResolveAsync(HttpClient http, CancellationToken ct);
@@ -21,16 +23,20 @@ public abstract record DownloadSource
     /// <summary>The latest build and when it was published (for the update check). By default the date is the file's own "Last-Modified".</summary>
     public virtual async Task<LatestBuild> ResolveBuildAsync(HttpClient http, CancellationToken ct)
     {
-        var (url, name) = await ResolveAsync(http, ct);
+        (string? url, string? name) = await ResolveAsync(http, ct);
         return new LatestBuild(url, name, await LastModifiedAsync(http, url, ct), null);
     }
 
     /// <summary>When the server says a file was last changed, or null if it does not say.</summary>
     protected static async Task<DateTimeOffset?> LastModifiedAsync(HttpClient http, string url, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Head, url);
-        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-        return response.IsSuccessStatusCode ? response.Content.Headers.LastModified : null;
+        using (HttpRequestMessage request = new(HttpMethod.Head, url))
+        {
+            using (HttpResponseMessage response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct))
+            {
+                return response.IsSuccessStatusCode ? response.Content.Headers.LastModified : null;
+            }
+        }
     }
 }
 
@@ -48,25 +54,27 @@ public sealed record GitHubAsset(string Repo, string AssetPattern) : DownloadSou
 {
     public override async Task<(string, string)> ResolveAsync(HttpClient http, CancellationToken ct)
     {
-        var build = await ResolveBuildAsync(http, ct);
+        LatestBuild build = await ResolveBuildAsync(http, ct);
         return (build.Url, build.FileName);
     }
 
     public override async Task<LatestBuild> ResolveBuildAsync(HttpClient http, CancellationToken ct)
     {
-        using var doc = await GetDocumentAsync(http, $"https://api.github.com/repos/{Repo}/releases/latest", ct);
-        var rx = new Regex(AssetPattern, RegexOptions.IgnoreCase);
-        var published = doc.RootElement.TryGetProperty("published_at", out var at) && at.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(at.GetString(), out var when) ? when : (DateTimeOffset?)null;
-        var tag = doc.RootElement.TryGetProperty("tag_name", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
-        foreach (var a in doc.RootElement.GetProperty("assets").EnumerateArray())
+        using (JsonDocument doc = await GetDocumentAsync(http, $"https://api.github.com/repos/{Repo}/releases/latest", ct))
         {
-            var name = a.GetProperty("name").GetString()!;
-            if (!rx.IsMatch(name)) continue;
-            // An asset uploaded later than the release was published (builds that are replaced in place) is the better date.
-            var uploaded = a.TryGetProperty("updated_at", out var up) && up.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(up.GetString(), out var w) ? w : (DateTimeOffset?)null;
-            return new LatestBuild(a.GetProperty("browser_download_url").GetString()!, name, uploaded > published ? uploaded : published, tag);
+            Regex rx = new(AssetPattern, RegexOptions.IgnoreCase);
+            DateTimeOffset? published = doc.RootElement.TryGetProperty("published_at", out JsonElement at) && at.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(at.GetString(), out DateTimeOffset when) ? when : (DateTimeOffset?)null;
+            string? tag = doc.RootElement.TryGetProperty("tag_name", out JsonElement t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
+            foreach (JsonElement a in doc.RootElement.GetProperty("assets").EnumerateArray())
+            {
+                string name = a.GetProperty("name").GetString()!;
+                if (!rx.IsMatch(name)) continue;
+                // An asset uploaded later than the release was published (builds that are replaced in place) is the better date.
+                DateTimeOffset? uploaded = a.TryGetProperty("updated_at", out JsonElement up) && up.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(up.GetString(), out DateTimeOffset w) ? w : (DateTimeOffset?)null;
+                return new LatestBuild(a.GetProperty("browser_download_url").GetString()!, name, uploaded > published ? uploaded : published, tag);
+            }
+            throw new InvalidOperationException($"No asset matching /{AssetPattern}/ in latest release of {Repo}");
         }
-        throw new InvalidOperationException($"No asset matching /{AssetPattern}/ in latest release of {Repo}");
     }
 }
 
@@ -78,24 +86,28 @@ public sealed record DolphinLatest(string UrlPattern = @"-x64\.7z$", string Syst
 {
     public override async Task<(string, string)> ResolveAsync(HttpClient http, CancellationToken ct)
     {
-        using var doc = await GetDocumentAsync(http, "https://dolphin-emu.org/update/latest/beta", ct);
-        foreach (var a in doc.RootElement.GetProperty("artifacts").EnumerateArray())
+        using (JsonDocument doc = await GetDocumentAsync(http, "https://dolphin-emu.org/update/latest/beta", ct))
         {
-            var url = a.GetProperty("url").GetString()!;
-            if (Regex.IsMatch(url, UrlPattern)) return (url, Path.GetFileName(url));
+            foreach (JsonElement a in doc.RootElement.GetProperty("artifacts").EnumerateArray())
+            {
+                string url = a.GetProperty("url").GetString()!;
+                if (Regex.IsMatch(url, UrlPattern)) return (url, Path.GetFileName(url));
+            }
+            throw new InvalidOperationException($"No {System} build in the Dolphin feed");
         }
-        throw new InvalidOperationException($"No {System} build in the Dolphin feed");
     }
 
     /// <summary>The same build with the name Dolphin gives it in its feed ("2609b").</summary>
     public override async Task<LatestBuild> ResolveBuildAsync(HttpClient http, CancellationToken ct)
     {
-        var (url, name) = await ResolveAsync(http, ct);
+        (string? url, string? name) = await ResolveAsync(http, ct);
         string? label = null;
         try
         {
-            using var doc = await GetDocumentAsync(http, "https://dolphin-emu.org/update/latest/beta", ct);
-            if (doc.RootElement.TryGetProperty("shortrev", out var rev) && rev.ValueKind == JsonValueKind.String) label = rev.GetString();
+            using (JsonDocument doc = await GetDocumentAsync(http, "https://dolphin-emu.org/update/latest/beta", ct))
+            {
+                if (doc.RootElement.TryGetProperty("shortrev", out JsonElement rev) && rev.ValueKind == JsonValueKind.String) label = rev.GetString();
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException) { }
         return new LatestBuild(url, name, await LastModifiedAsync(http, url, ct), label);
@@ -151,7 +163,7 @@ public sealed class EmulatorDefinition
     {
         get
         {
-            var bracket = Name.IndexOf(" (", StringComparison.Ordinal);
+            int bracket = Name.IndexOf(" (", StringComparison.Ordinal);
             return bracket > 0 ? Name[..bracket] : Name;
         }
     }
@@ -261,8 +273,8 @@ public sealed record LibretroStable(string Folder, string File = "RetroArch.7z")
     /// <summary>The newest stable version, such as "1.22.2".</summary>
     public static async Task<string> LatestVersionAsync(HttpClient http, CancellationToken ct)
     {
-        var page = await http.GetStringAsync(Index, ct);
-        var versions = Regex.Matches(page, @"href=""/stable/(\d+(?:\.\d+)+)/""").Select(m => Version.Parse(m.Groups[1].Value)).ToList();
+        string page = await http.GetStringAsync(Index, ct);
+        List<Version> versions = Regex.Matches(page, @"href=""/stable/(\d+(?:\.\d+)+)/""").Select(m => Version.Parse(m.Groups[1].Value)).ToList();
         if (versions.Count == 0) throw new InvalidOperationException("No stable RetroArch version was found on libretro's build server");
         return versions.Max()!.ToString();
     }
@@ -272,7 +284,7 @@ public sealed record LibretroStable(string Folder, string File = "RetroArch.7z")
 
     public override async Task<LatestBuild> ResolveBuildAsync(HttpClient http, CancellationToken ct)
     {
-        var (url, name) = await ResolveAsync(http, ct);
+        (string? url, string? name) = await ResolveAsync(http, ct);
         return new LatestBuild(url, name, await LastModifiedAsync(http, url, ct), "v" + url.Split('/')[^4]);
     }
 }
