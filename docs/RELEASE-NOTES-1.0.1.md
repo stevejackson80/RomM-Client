@@ -2,20 +2,21 @@
 
 A fullscreen, controller-driven client for your [RomM](https://romm.app) server, for Windows and Linux. It syncs your platforms and games, downloads and caches the ROMs you play, installs and sets up the emulators for you, and keeps your saves in step with the server.
 
-**New in this release:** the old menu replaced by Library, Emulators, Settings and About pages on the top bar, a platform manager to install, update, remove and choose emulators, a choice for each platform between the emulator's own controls and a custom setup, a controller screen, a Button style setting, emulator updates on stable builds, background sync, a step-by-step problem report, Cemu (Wii U) support that works out of the box, and a new project website. Items marked **(new)** below are new since 0.8.3.
+**New in this release:** the old menu replaced by Library, Emulators, Settings and About pages on the top bar, a platform manager to install, update, remove and choose emulators, a choice for each platform between the emulator's own controls and a custom setup, a controller screen, a Button style setting, emulator updates on stable builds, background sync, a step-by-step problem report, Cemu (Wii U) support that works out of the box, messages that say why a game would not start (and a check for missing firmware before it downloads), a controller drawing for every console, and a new project website. Items marked **(new)** below are new since 0.8.3.
 
 ---
 
 ### Installing and updating the app
 - **Windows:** an installer with two types: *Normal* (your user, Start menu entry, data in `%LOCALAPPDATA%\RomM-Client`) or *Portable* (any folder you pick, data in a `data` folder beside the program; delete the folder to remove it). Silent installs are supported (`/VERYSILENT`, `/PORTABLE=1`).
 - **Linux (x64, Steam Deck / SteamOS):** a single AppImage that needs no install and no root. Data is kept in `~/.local/share/RomM-Client`.
-- **Self-updating:** the app checks for a newer version at start-up and from **About → Check for updates**. You can download and install it (checked against the release's SHA-256 sums), be reminded later, or ignore that version. Your data is never touched.
+- **Self-updating:** the app checks for a newer version at start-up and from **About → Check for updates**. You can download and install it (checked against the release's SHA-256 sums), be reminded later, or ignore that version. Your data is never touched. **(new)** The check happens before **Who's playing?**, even with a single account, and is not repeated when you switch accounts.
 
 ### Your RomM server and library
 - **Sign in** with a username and password, or a RomM client API token. Credentials are stored encrypted (Windows DPAPI, or an owner-only key file on Linux).
 - **Accounts:** several users, or several servers, on one computer. Start-up shows **Who's playing?**; each account has its own settings, library, play history, stats and saves, while emulators and downloaded games, firmware, soundtracks and covers are shared. Removing an account asks for its own password.
 - **Library sync:** platforms, games, covers and metadata are synced and saved to disk, so browsing works offline.
   - **(new) Background sync:** a turning sign beside your name shows it is syncing; nothing covers the screen, and a click on it stops it.
+  - **(new) Who's playing:** the person you pick has their library synced under their picture (the rest of the screen fades) before the home page opens. Press Back to stop waiting.
   - **(new) Collections** load again (the sign-in was missing a permission), and when part of a sync fails the app says why instead of showing an empty list.
 - **Browsing:** platforms grouped by manufacturer with a colour of their own, a **Continue playing** row, game rows with cover, regions, size and download state, other versions of a game ("Play version…"), and games that RomM files as saves are hidden.
 - **Search:** an on-screen keyboard with live matches on a controller; type-ahead on a keyboard.
@@ -27,6 +28,12 @@ A fullscreen, controller-driven client for your [RomM](https://romm.app) server,
 - **Now playing screen:** cover, emulator, session clock, total and last play time, and live stages through to sending your saves. Close the game in the emulator, press **Stop game**, or hold **Back + Start** (Share + Options on a PlayStation pad).
 - **Saves sync with your server**, per game and per emulator: memory cards, battery saves, save folders and, where the emulator allows it, **resume points**. Versions are kept, and one account's progress is never uploaded to another's server.
 - **Resume points** (stop mid-game, carry on later) are on for RetroArch, DuckStation and PCSX2, per platform or per game.
+- **(new) When a game will not start, the message says why.** The app reads the log the emulator wrote and puts the cause in words: the exact ROM files an arcade set is missing (and that the set is probably from a different MAME version), or that a BIOS or firmware file is missing and has to be added on the platform in RomM. Other emulators' own error lines are shown too.
+- **(new) Firmware is checked before the game downloads** for the RetroArch systems that cannot start without it (3DO, PC-FX, Sega CD, CD-i, Intellivision, ColecoVision), as it already was for Xbox and PS3, with a message naming the file to add. A system whose core has a replacement or does not need it (Dreamcast, Saturn, Amiga, Atari 5200, Atari Lynx) is never blocked.
+- **(new) Firmware goes where each emulator reads it:** most RetroArch cores read the system folder, but Flycast (Dreamcast), Fuse (ZX Spectrum), FinalBurn Neo (Neo Geo), Kronos (Saturn) and SAME_CDi (CD-i) read a folder of their own, and the files are now put there.
+- **(new) Multi-file games:** RomM adds a playlist (.m3u) to the zip of a game kept as several files. When it only lists one disc (or one disc's own .cue and .bin or .iso files) the disc's .cue is launched, because some cores (Beetle PCE, Opera) cannot open a playlist; a playlist of several discs is still launched as a playlist.
+- **(new) Amstrad CPC Plus / GX4000 cartridges** (a .bin dump) play: the app wraps the dump as a .cpr, uses the CPC 6128+ model in 24-bit colour, and copes with an apostrophe in the file name (Caprice32 cannot open one).
+- **(new) Window size:** in windowed mode the size you drag the window to is remembered, and a window opens in the middle of the screen.
 - **Game progress** (status, completion, rating) is set from the game's options and synced to the server.
 - **Discord status** (off by default) shows the game, the platform and the emulator, without repeating the platform.
 - **PSP extra content:** DLC held on the server in a game's `dlc` folder is installed into PPSSPP. **PS3 game updates** can be looked up, downloaded from Sony (or from your server's `update` folder), checked and installed into RPCS3.
@@ -68,25 +75,27 @@ Nintendo Switch is intentionally not included.
 - **Hints follow your pad:** the footer shows Xbox, PlayStation or Nintendo button names for whatever you used last.
 - **(new) Controls: Emulator's own or Custom**, per platform (platform manager → **Controls**). Emulator's own is the default: the emulator reads your controller itself and you set it up in its own input settings; the first game on a platform shows a note saying so. Custom has RomM Client map your controller and lets you remap it on the controller screen.
 - **(new) One switch for RetroArch:** Emulators -> RetroArch -> **Controls for every RetroArch platform** flips every platform RetroArch plays between the emulator's own controls and Custom, without touching what you remapped.
-- **(new) Controller screen** for every platform (Controls → Custom): the console's own controller (drawn for every console, not just Nintendo, Sega, Sony and Xbox) on one side, your pad's button for each control on the other. Change any control by pressing the button you want, or step through choices; each pad keeps its own choices per platform. Used by RetroArch, DuckStation, PCSX2, RPCS3, Dolphin, Azahar, melonDS, xemu, PPSSPP, Xenia and Cemu.
+- **(new) Controller screen** for every platform (Controls → Custom): the console's own controller (drawn for every console, including the Amiga CD32, Intellivision, Vectrex, Pokémon Mini and CD-i; only the Commodore PET, DOS and Doom use a standard gamepad) on one side, your pad's button for each control on the other. Change any control by pressing the button you want, or step through choices; each pad keeps its own choices per platform. Used by RetroArch, DuckStation, PCSX2, RPCS3, Dolphin, Azahar, melonDS, xemu, PPSSPP, Xenia and Cemu.
 - **(new) Button style** (Settings): choose Xbox, PlayStation or Nintendo and every hint and picture uses it whatever you press; leave it on Automatic and they follow the controller you used last.
 - **(new) Controller test** (Emulators page): press every button and move every stick and see each one register, with the pad's identity and raw inputs. Can be sent as a problem report.
 - **(new) Unknown pads:** a pad the system does not recognise is named and laid out from a built-in controller database, and given to the emulators too.
 - **(new)** With **Custom**, emulators are set up for the pad in use, not a default: pad profiles for Cemu, RetroArch, RPCS3, xemu, PPSSPP, melonDS, Xenia and the rest.
 
 ### Feedback and reports
-- **(new) Report a problem** is a short step-by-step form: pick the area, a title, how to make it happen, an optional email, then **review exactly what will be sent**. Every report gets a short reference (like `K7QM-2XDF`).
+- **(new) Report a problem** is a short step-by-step form: pick the area, a title, how to make it happen, an optional email, then **review exactly what will be sent**. For an emulator problem you pick the exact emulator or RetroArch core. Every report gets a short reference (like `K7QM-2XDF`).
 - **Send feedback**, and a **Send error report** button on failure dialogs. Nothing is sent unless you choose it; server addresses, user names, computer and folder names are removed first, and your library and saves are never included.
 - Reports go to the project's own service by default; set `ReportsUrl` to `"off"` to remove the options.
 
 ### Website
 - **(new)** A new site with Features, Platforms, Getting started and Download pages, real screenshots, and light and dark themes: https://romm-client.ijacks.co.uk
+- **(new)** The Platforms page lists every system by manufacturer, with a search box and filters, and says what each one needs on your RomM server (firmware and file names, or nothing) and what limits it has (such as the MAME version arcade games need).
 
 ### A note about Linux
 The Linux version is built and runs, but it has had far less testing than Windows. The controller setup in particular has only been tried on Windows, with Xbox-style and PlayStation pads. Games have been played with a pad in RetroArch, RPCS3, xemu, PPSSPP, melonDS, Dolphin, DuckStation, PCSX2, Xenia, Azahar and Cemu. If you try any of it on Linux, please tell us how it goes from About → Send feedback.
 
 ### Known issues
-- **New systems not yet tried by hand:** the computers (Commodore, Amiga, Amstrad CPC, ZX Spectrum), DOS, Doom, Atari 5200, PC-FX and CD-i were added from RomM's list of browser-playable systems and use the same cores RomM does. Some need firmware from your RomM server (the Amiga's Kickstart, for one). Flash (Ruffle) is not supported.
+- **Systems added from RomM's list of browser-playable systems** use the same cores RomM does. Played by hand: Amiga, Amiga CD32, Amstrad CPC, ZX Spectrum, Atari 5200, CD-i and Neo Geo (the Commodore 128, PET and VIC-20 share their emulator with the 64, which was). **Not yet tried by hand:** 3DO, DOS, Doom, Neo Geo Pocket, Pokémon Mini, PC-FX, ColecoVision, Intellivision, Vectrex and WonderSwan. Flash (Ruffle) is not supported.
+- **Arcade needs a MAME 0.78 / 2003-Plus set.** The core is MAME 2003-Plus, so a ROM set from a newer MAME (the usual download) may be missing files or have different versions of them and will not start; the message then lists the files it could not find. Use a Full Non-Merged set made for MAME 2003-Plus, kept zipped. Games that need CHD files are not supported yet. Neo Geo needs `neogeo.zip` as firmware on its platform.
 - **Emulator's own controls:** a freshly installed PCSX2, DuckStation or Cemu has no controller bound until you bind one in the emulator's own input settings (or choose **Custom** for that platform). The first game on each platform says so.
 - **Steam running with a PlayStation pad (Windows):** Steam Input can make sticks and triggers laggy or stuck in emulators. Turn off *Enable Steam Input for PlayStation Controllers* in Steam's controller settings, or quit Steam before playing. See the README for details.
 - **Azahar (3DS)** will not open its window while a Bluetooth Nintendo pad (an N64 pad was seen) is connected: switch that pad off before starting a 3DS game.
