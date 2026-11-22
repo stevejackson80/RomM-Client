@@ -18,9 +18,72 @@ env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
+# Only what a change can affect is built and tested. The first job lists the files the change touched and decides which of the two
+# parts needs checking (the rules are in .github/scripts/changed-areas.sh, which is tested here before it is used):
+#   client   the desktop app: build and test on Windows, test on Linux, native builds
+#   web      the website and the reports service: build and test
+# A change to documents or the installer scripts runs neither; a change to the shared contracts, the solution or this workflow runs both.
+# The jobs are skipped, not left out, so a skipped part counts as passing if checks ever become required to merge.
 jobs:
+  changes:
+    name: What changed
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      client: ${{ steps.areas.outputs.client }}
+      web: ${{ steps.areas.outputs.web }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Check the script that decides
+        run: bash .github/scripts/test-changed-areas.sh
+
+      - name: Work out what changed
+        id: areas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -u
+          # When in any doubt, check everything.
+          everything() {
+            echo "client=true" >> "$GITHUB_OUTPUT"
+            echo "web=true" >> "$GITHUB_OUTPUT"
+            echo "Checking everything: $1"
+            exit 0
+          }
+          case "$EVENT" in
+            pull_request)
+              files="$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename')" || everything "the pull request's files could not be listed"
+              ;;
+            push)
+              if [[ "$BEFORE" =~ ^0+$ ]]; then everything "a new branch"; fi
+              files="$(gh api "repos/$REPO/compare/$BEFORE...$AFTER" --paginate --jq '.files[].filename')" || everything "the change could not be compared"
+              ;;
+            *)
+              everything "started by hand"
+              ;;
+          esac
+          [ -n "$files" ] || everything "no files were listed"
+          count="$(printf '%s\n' "$files" | wc -l)"
+          if [ "$count" -ge 300 ]; then everything "a very large change ($count files)"; fi
+          echo "$count changed files:"
+          printf '%s\n' "$files" | sed 's/^/  /'
+          printf '%s\n' "$files" | bash .github/scripts/changed-areas.sh | tee -a "$GITHUB_OUTPUT"
+
   build-test:
-    name: Build and test
+    name: Client build and test
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 20
     steps:
@@ -37,26 +100,46 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
+      # The two test projects bring in everything the desktop app is made of: the core library, the app and the shared contracts.
       - name: Restore
-        run: dotnet restore RommFrontend.slnx
+        shell: powershell
+        run: |
+          foreach ($p in 'tests/RommFrontend.Tests', 'tests/RommFrontend.Desktop.Tests') {
+            dotnet restore $p
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - name: Build (warnings are errors)
-        run: dotnet build RommFrontend.slnx --configuration Release --no-restore -warnaserror
+        shell: powershell
+        run: |
+          foreach ($p in 'tests/RommFrontend.Tests', 'tests/RommFrontend.Desktop.Tests') {
+            dotnet build $p --configuration Release --no-restore -warnaserror
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - name: Test
-        run: >
-          dotnet test RommFrontend.slnx --configuration Release --no-build
-          --logger "trx;LogFileName=test-results.trx" --results-directory TestResults
+        shell: powershell
+        run: |
+          $failed = 0
+          foreach ($p in 'tests/RommFrontend.Tests', 'tests/RommFrontend.Desktop.Tests') {
+            dotnet test $p --configuration Release --no-build --logger "trx;LogFileName=$(Split-Path $p -Leaf).trx" --results-directory TestResults
+            if ($LASTEXITCODE -ne 0) { $failed = $LASTEXITCODE }
+          }
+          exit $failed
 
       - name: Test summary
         if: always()
         shell: powershell
         run: |
-          $trx = Get-ChildItem TestResults -Filter *.trx -Recurse | Select-Object -First 1
-          if (-not $trx) { [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "### Tests`nNo results were produced.`n"); exit 0 }
-          [xml]$x = Get-Content $trx.FullName
-          $c = $x.TestRun.ResultSummary.Counters
-          [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "### Tests`n| Total | Passed | Failed | Skipped |`n|---|---|---|---|`n| $($c.total) | $($c.passed) | $($c.failed) | $($c.notExecuted) |`n")
+          $files = @(Get-ChildItem TestResults -Filter *.trx -Recurse)
+          if ($files.Count -eq 0) { [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "### Tests`nNo results were produced.`n"); exit 0 }
+          $total = 0; $passed = 0; $failed = 0; $skipped = 0
+          foreach ($f in $files) {
+            [xml]$x = Get-Content $f.FullName
+            $c = $x.TestRun.ResultSummary.Counters
+            $total += [int]$c.total; $passed += [int]$c.passed; $failed += [int]$c.failed; $skipped += [int]$c.notExecuted
+          }
+          [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "### Tests`n| Total | Passed | Failed | Skipped |`n|---|---|---|---|`n| $total | $passed | $failed | $skipped |`n")
 
       - name: Upload test results
         if: always()
@@ -69,9 +152,83 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
+  # The website, the reports service and the tests of both. The shared contracts come in with them.
+  web-build-test:
+    name: Website build and test
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      # The Aspire host is not used by any test, so it is built on its own to keep it compiling.
+      - name: Restore
+        shell: powershell
+        run: |
+          foreach ($p in 'tests/RommClient.Web.Tests', 'tests/RommClient.Api.Tests', 'src/RommClient.AppHost') {
+            dotnet restore $p
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Build (warnings are errors)
+        shell: powershell
+        run: |
+          foreach ($p in 'tests/RommClient.Web.Tests', 'tests/RommClient.Api.Tests', 'src/RommClient.AppHost') {
+            dotnet build $p --configuration Release --no-restore -warnaserror
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Test
+        shell: powershell
+        run: |
+          $failed = 0
+          foreach ($p in 'tests/RommClient.Web.Tests', 'tests/RommClient.Api.Tests') {
+            dotnet test $p --configuration Release --no-build --logger "trx;LogFileName=$(Split-Path $p -Leaf).trx" --results-directory TestResults
+            if ($LASTEXITCODE -ne 0) { $failed = $LASTEXITCODE }
+          }
+          exit $failed
+
+      - name: Test summary
+        if: always()
+        shell: powershell
+        run: |
+          $files = @(Get-ChildItem TestResults -Filter *.trx -Recurse)
+          if ($files.Count -eq 0) { [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "### Website tests`nNo results were produced.`n"); exit 0 }
+          $total = 0; $passed = 0; $failed = 0; $skipped = 0
+          foreach ($f in $files) {
+            [xml]$x = Get-Content $f.FullName
+            $c = $x.TestRun.ResultSummary.Counters
+            $total += [int]$c.total; $passed += [int]$c.passed; $failed += [int]$c.failed; $skipped += [int]$c.notExecuted
+          }
+          [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "### Website tests`n| Total | Passed | Failed | Skipped |`n|---|---|---|---|`n| $total | $passed | $failed | $skipped |`n")
+
+      - name: Upload test results
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-website
+          path: TestResults
+          if-no-files-found: ignore
+          retention-days: 1
+
   # The core library, the app and their tests are cross-platform; this runs them on Linux as well as the Windows job above.
   test-linux:
-    name: Test on Linux
+    name: Client test on Linux
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 15
     steps:
@@ -91,6 +248,8 @@ jobs:
   # Compiles the core library and the app natively (ahead of time), and runs a short check of what that puts at risk.
   aot-smoke:
     name: Native build (${{ matrix.name }})
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
     runs-on: ${{ fromJSON(matrix.runner) }}
     timeout-minutes: 20
     strategy:
