@@ -32,10 +32,23 @@ public sealed class ControllerArtTests
     {
         // These used to be drawn on the standard gamepad; each now has a drawing of its own.
         foreach (var platform in new[]
-                 { "atari2600", "atari5200", "atari7800", "lynx", "tg16", "pc-fx", "neogeo", "arcade", "3do", "virtualboy", "ngp", "wonderswan", "colecovision", "saturn", "wiiu", "c64", "amiga" })
+                 { "atari2600", "atari5200", "atari7800", "lynx", "tg16", "pc-fx", "neogeo", "arcade", "3do", "virtualboy", "ngp", "wonderswan", "colecovision", "saturn", "wiiu", "c64", "amiga",
+                   "amiga-cd32", "intellivision", "vectrex", "pokemini", "philips-cd-i" })
             Assert.NotNull(ControllerArt.For(platform));
         Assert.NotNull(ControllerArt.For("game-boy-pocket"));   // another name for the Game Boy
         Assert.NotNull(ControllerArt.For("atari-2600-plus"));
+    }
+
+    [Fact]
+    public void Every_platform_has_its_own_controller_and_drawing_except_those_with_no_pad_of_their_own()
+    {
+        var all = EmulatorCatalog.All.SelectMany(e => e.Platforms).Distinct().ToList();
+        // The Commodore PET is a keyboard computer, and DOS and Doom are played with the keyboard and mouse: a standard gamepad is right for them.
+        var generic = all.Where(p => !PlatformControllers.HasOwn(p)).Order().ToList();
+        Assert.Equal(["cpet", "doom", "dos"], generic);
+        // Everything else has a drawing as well as a controller of its own (the test above checks that the two agree).
+        Assert.All(all.Except(generic), p => Assert.NotNull(ControllerArt.For(p)));
+        Assert.All(generic, p => Assert.Null(ControllerArt.For(p)));
     }
 
     private static MainWindow Open()

@@ -42,10 +42,39 @@ public sealed class ControllerMapTests : IDisposable
     [Fact]
     public void A_platform_without_a_controller_of_its_own_has_the_generic_one()
     {
-        Assert.False(PlatformControllers.HasOwn("intellivision"));
-        Assert.Same(PlatformControllers.RetroPad, PlatformControllers.For("intellivision"));
+        Assert.False(PlatformControllers.HasOwn("dos"));
+        Assert.Same(PlatformControllers.RetroPad, PlatformControllers.For("dos"));
         Assert.Equal("Atari 2600 joystick", PlatformControllers.For("atari-2600-plus").Name);   // an aliased platform has its controller
         Assert.Equal("SNES controller", PlatformControllers.For("super-nintendo").Name);   // by any of its names
+    }
+
+    [Fact]
+    public void The_consoles_that_were_added_later_have_their_own_controllers_read_the_way_their_cores_read_a_pad()
+    {
+        // Slot ids are the RetroPad controls the core reads (see each core's documentation), so a remapped control reaches the right button.
+        PlatformController C(string slug) => PlatformControllers.For(slug);
+        ControllerSlot Slot(string slug, string id) => C(slug).Find(id)!;
+
+        Assert.Equal("Amiga CD32 pad", C("amiga-cd32").Name);
+        Assert.Equal(["Red", "Blue", "Green", "Yellow", "Rewind", "Forward", "Play"],
+            new[] { "b", "a", "y", "x", "l", "r", "start" }.Select(id => Slot("amiga-cd32", id).Label));
+        Assert.Equal(PadControl.South, Slot("amiga-cd32", "b").Default);   // Red is the fire button, as on a joystick
+
+        Assert.Equal(["Left action button", "Right action button", "Top action button"],
+            new[] { "b", "a", "y" }.Select(id => Slot("intellivision", id).Label));
+        Assert.Equal(["Keypad Clear", "Keypad Enter", "Keypad 0", "Keypad 5"], new[] { "l2", "r2", "l3", "r3" }.Select(id => Slot("intellivision", id).Label));
+        Assert.NotNull(C("intellivision").Find("rs_up"));                  // the right stick picks keypad keys
+        Assert.NotNull(C("intellivision").Find("ls_up"));                  // the left stick is the 16-way disc
+
+        Assert.Equal(["Button 1", "Button 2", "Button 3", "Button 4"], new[] { "a", "b", "x", "y" }.Select(id => Slot("vectrex", id).Label));
+
+        Assert.Equal(["A", "B", "C", "Power", "Shake"], new[] { "a", "b", "r", "select", "l" }.Select(id => Slot("pokemini", id).Label));
+
+        Assert.Equal(["Z", "X", "A", "S"], new[] { "b", "a", "y", "x" }.Select(id => Slot("philips-cd-i", id).Label));
+
+        // Every one of their controls is something RetroArch can be told about.
+        foreach (var slug in new[] { "amiga-cd32", "intellivision", "vectrex", "pokemini", "philips-cd-i" })
+            Assert.All(C(slug).Slots, s => Assert.NotNull(PlatformControllers.RetroArchStem(PlatformControllers.RetroPadKey(s.Id))));
     }
 
     [Fact]

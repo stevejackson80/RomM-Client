@@ -80,7 +80,37 @@ internal static class ControllerArt
         ["atari7800"] = Joystick(console: true, twoFire: true),
         ["c64"] = Joystick(console: false, twoFire: true), ["c128"] = Joystick(console: false, twoFire: true), ["c-plus-4"] = Joystick(console: false, twoFire: true),
         ["vic-20"] = Joystick(console: false, twoFire: true), ["zxs"] = Joystick(console: false, twoFire: true), ["acpc"] = Joystick(console: false, twoFire: true),
-        ["amiga"] = Joystick(console: false, twoFire: true), ["amiga-cd32"] = Joystick(console: false, twoFire: true),
+        ["amiga"] = Joystick(console: false, twoFire: true),
+
+        // The CD32 pad: a wide grey pad with the D-pad on the left, four coloured buttons on the right, Rewind and Forward on the top corners and Play below.
+        ["amiga-cd32"] = Make([new(50, 100, 420, 170, 70)], [], [],
+            DPad(125, 185),
+            [C("x", 395, 150, 17, Yellow), C("y", 360, 185, 17, Green), C("a", 430, 185, 17, Blue), C("b", 395, 220, 17, Red),
+             B("l", 70, 76, 110, 22, Grey), B("r", 340, 76, 110, 22, Grey), B("start", 235, 232, 50, 18, Grey)]),
+
+        // The Intellivision controller: the disc on top (the D-pad and the left stick), the keypad below (the right stick picks 1 to 9 on it,
+        // and its presses are 5 and 0), the action buttons on the sides, a button for the top action across the top and a few small ones.
+        ["intellivision"] = Make([new(110, 12, 300, 316, 22)], [new(212, 52, 96, 96, 48), new(212, 196, 28, 28, 4), new(280, 196, 28, 28, 4), new(212, 264, 28, 28, 4), new(280, 264, 28, 28, 4)], [(260, 100, 52)],
+            DPad(260, 100), Stick("ls", 260, 100, 66),
+            [B("y", 200, 2, 120, 18, Grey), B("b", 116, 120, 34, 64, Red), B("a", 370, 120, 34, 64, Red), B("l", 116, 196, 34, 30, Grey), B("r", 370, 196, 34, 30, Grey),
+             C("x", 133, 262, 15, Grey), B("select", 114, 296, 50, 18, Grey), B("start", 356, 296, 50, 18, Grey),
+             B("rs_up", 246, 196, 28, 28), B("rs_left", 212, 230, 28, 28), B("r3", 246, 230, 28, 28), B("rs_right", 280, 230, 28, 28), B("rs_down", 246, 264, 28, 28),
+             B("l2", 212, 298, 28, 28, Grey), B("l3", 246, 298, 28, 28, Grey), B("r2", 280, 298, 28, 28, Grey)]),
+
+        // The Vectrex controller: an analogue stick on the left and four buttons in a row.
+        ["vectrex"] = Make([new(60, 80, 400, 190, 28)], [], [(150, 175, 54)],
+            DPad(150, 175),
+            [C("a", 270, 200, 20, Grey), C("b", 320, 200, 20, Grey), C("x", 370, 200, 20, Grey), C("y", 420, 200, 20, Grey)]),
+
+        // The Pokémon Mini: a small upright handheld with the screen on top, the D-pad on the left, A and B on the right, C below, Power and Shake above.
+        ["pokemini"] = Make([new(185, 15, 150, 310, 48)], [new(205, 40, 110, 90, 6)], [],
+            DPad(235, 220),
+            [C("a", 312, 198, 15, Red), C("b", 297, 238, 15, Red), C("r", 262, 292, 14, Grey), B("select", 276, 140, 44, 14, Grey), B("l", 200, 140, 50, 14, Grey)]),
+
+        // The CD-i controller: a wide pad with the D-pad on the left and four buttons in two rows (A and S above, Z and X below).
+        ["philips-cd-i"] = Make([new(70, 110, 380, 150, 55)], [], [],
+            DPad(145, 185),
+            [C("y", 345, 163, 18, Blue), C("x", 395, 163, 18, Blue), C("b", 345, 210, 18, Blue), C("a", 395, 210, 18, Blue)]),
 
         // The 5200's wide controller: the stick on the left, the keypad on the right, a fire button on each side and Start and Pause above.
         ["atari5200"] = Make([new(50, 60, 420, 230, 28)], [new(120, 155, 60, 60, 30), .. Keypad(300, 105)], [],
