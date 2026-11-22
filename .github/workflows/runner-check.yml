@@ -22,7 +22,6 @@ env:
 
 jobs:
   linux:
-    name: Linux runner (job ${{ matrix.slot }})
     if: inputs.system != 'windows'
     runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 15
@@ -35,9 +34,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # Cone mode (the default) takes folders only; a file such as global.json needs the patterns below.
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            deploy/build-machines
-            global.json
+            /deploy/build-machines/
+            /global.json
 
       - name: Which runner is this
         run: |
@@ -86,7 +87,6 @@ jobs:
         run: sleep 45
 
   windows:
-    name: Windows runner (job ${{ matrix.slot }})
     if: inputs.system != 'linux'
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 30
@@ -98,9 +98,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # Cone mode (the default) takes folders only; a file such as global.json needs the patterns below.
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            deploy/build-machines
-            global.json
+            /deploy/build-machines/
+            /global.json
 
       - name: Which runner is this
         shell: powershell
@@ -132,8 +134,13 @@ jobs:
           $failed = $false
           foreach ($url in 'https://api.github.com', 'https://github.com', 'https://objects.githubusercontent.com', 'https://api.nuget.org/v3/index.json',
                            'https://builds.dotnet.microsoft.com', 'https://aka.ms/vs/17/release/vs_BuildTools.exe', 'https://buildbot.libretro.com') {
-            try { $r = Invoke-WebRequest -Uri $url -Method Head -UseBasicParsing -TimeoutSec 20; "{0}  {1}" -f $r.StatusCode, $url }
-            catch { "FAILED  $url  ($($_.Exception.Message))"; $failed = $true }
+            # Any answer from the site counts as reachable, even an error page (some hosts only serve files, not their front page):
+            # only a connection that cannot be made is a failure, as with curl on Linux.
+            try { $r = Invoke-WebRequest -Uri $url -Method Head -UseBasicParsing -TimeoutSec 20; "{0}  {1}" -f [int]$r.StatusCode, $url }
+            catch {
+              if ($_.Exception.Response) { "{0}  {1}  (it answered)" -f [int]$_.Exception.Response.StatusCode, $url }
+              else { "FAILED  $url  ($($_.Exception.Message))"; $failed = $true }
+            }
           }
           if ($failed) { exit 1 }
 
