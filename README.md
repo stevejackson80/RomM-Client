@@ -357,19 +357,25 @@ builds overlap; a native AOT build uses a few GB of memory, so size the machine 
 
 | | Linux | Windows |
 |---|---|---|
-| System | Debian | Windows 11 **Pro** (Home cannot accept Remote Desktop, and has no Group Policy editor to stop it restarting for updates mid-build) |
+| System | Debian **13** (not 12: the SDL3 library the app bundles needs glibc 2.38 or newer, and Debian 12 has 2.36) | Windows 11 **Pro** (Home cannot accept Remote Desktop, and has no Group Policy editor to stop it restarting for updates mid-build) |
 | CPU | 8 vCPUs | 8 vCPUs |
 | Memory | 16 GB, growing to 32 GB (dynamic) | 16 GB, growing to 32 GB (dynamic) |
 | Runner labels | `self-hosted`, `Linux`, `X64` | `self-hosted`, `Windows`, `X64` |
 
-**Tools the jobs use** (the SDK itself is not needed: `actions/setup-dotnet` installs the one `global.json` asks for on every run):
+**Installing the tools:** two scripts in `deploy/build-machines/` do it, and can be run again (what is installed is left alone; `-CheckOnly` / `--check` report what is installed and change nothing).
+On Windows, from an elevated Windows PowerShell: `powershell -ExecutionPolicy Bypass -File deploy\build-machines\install-windows.ps1`. On Debian, as root:
+`sudo bash deploy/build-machines/install-linux.sh --runner-user runner` (`--runner-user` also creates the user that will own the runners; the runner refuses to run as root).
+The scripts do not install the .NET SDK (`actions/setup-dotnet` installs the latest 10.0 SDK on each runner the first time) or the runners themselves.
+
+**What they install** (and so what the jobs use):
 
 - *Both:* Git, and the GitHub CLI (`gh`) for the release jobs.
 - *Linux:* clang and the zlib headers (`clang`, `zlib1g-dev`) for native builds; `curl` (the AppImage script downloads and checks `appimagetool`); the libraries the
-  runner itself needs (ICU, OpenSSL). Headless UI tests and the sound and controller checks also want fontconfig and the ALSA and udev libraries: if a job reports a
-  missing `.so` file, install it. Check `df /tmp` as well: the AppImage job builds in `/tmp`, and a `/tmp` held in memory has run out of room before (give it 8 GB or more).
+  runner itself needs (ICU, OpenSSL). Headless UI tests and the sound and controller checks also want fontconfig and the ALSA and udev libraries. The script's package list was
+  checked in clean Debian 13 and Debian 12 containers: on Debian 13 the core and UI tests, the native build with warnings as errors, and the controller and sound checks all pass; on
+  Debian 12 the tests pass but the controller check cannot load SDL3 (glibc too old), and the script says so. Check `df /tmp` as well: the AppImage job builds in `/tmp`, and a `/tmp` held in memory has run out of room before (give it 8 GB or more).
 - *Windows:* Visual Studio Build Tools with the **Desktop development with C++** workload (the MSVC compiler and the Windows SDK, for native builds), Windows PowerShell 5.1
-  (included with Windows), and Inno Setup 6 (`winget install JRSoftware.InnoSetup`) for the installer. The CI workflow adds the Visual Studio Installer folder (`vswhere`) to the path itself.
+  (included with Windows), and Inno Setup 6 for the installer (the newest 6.x: Inno Setup 7 is out, and the workflow asks for 6). The CI workflow adds the Visual Studio Installer folder (`vswhere`) to the path itself.
   Install Windows updates by hand at a quiet time and stop Windows restarting by itself (Group Policy, Windows Update, *Configure Automatic Updates*), because a restart
   kills a job half-way.
 
