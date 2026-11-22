@@ -42,7 +42,8 @@ the emulators, and keeps saves in step with the server. Read `README.md` for the
 
 ## Code standards
 
-- **C#** with nullable references on. Follow the style around you; there is no `.editorconfig` yet. Keep types and methods small and named for what they do.
+- **C#** with nullable references on. Follow `.editorconfig` and the style around you. Format only the lines you change: `dotnet format` reports about a thousand places in files that are
+  fine (object initializers are written both ways), so never reformat a whole file. Keep types and methods small and named for what they do.
 - **Comments** are plain English that say why, not what. Public and internal members get `///` summaries. A rule that is not obvious from the code
   (a core's quirk, a number from documentation) is written next to the code, with where it came from.
 - **Native AOT:** no reflection-based serialisation (use the source-generated JSON contexts, `CoreJson` and `ReportJson`), no `Assembly` scanning,
