@@ -278,6 +278,54 @@ public sealed class PlayTests
         finally { settings.ControllerModes.Clear(); settings.ControllerHintShown.Clear(); }
     });
     [Fact]
+    public void Every_emulator_says_it_is_using_its_own_controls_the_first_time_a_platform_is_played() => Headless.Run(() =>
+    {
+        var w = Open();
+        var settings = Fixture.Services.Settings;
+        var checkedPlatforms = new List<string>();
+        try
+        {
+            settings.ControllerModes.Clear();
+            settings.ControllerHintShown.Clear();
+            var platforms = RommFrontend.Core.Emulators.EmulatorCatalog.All.SelectMany(e => e.Platforms).Distinct().OrderBy(p => p).ToList();
+            foreach (var slug in platforms)
+            {
+                var req = Fixture.Services.Emulators.GetRequirement(slug);
+                if (req is null) continue;                                   // no emulator for it on this system (Linux has fewer)
+                var platform = new RommPlatform { Id = 5000 + checkedPlatforms.Count, Slug = slug, Name = "Platform " + slug };
+
+                var first = w.Play.TellAboutControlsAsync(platform, req);
+                Settle();
+                Assert.True(w.HasDialogOpen, $"{slug} ({req.Emulator.Name}): no note on the first game");
+                Assert.Contains(Texts(w), t => t.Contains("Platform " + slug + " games are using " + req.Emulator.Name + "'s own controller settings"));
+                w.OnAction(InputAction.Accept);
+                Settle();
+                Assert.True(first.IsCompleted);
+
+                var again = w.Play.TellAboutControlsAsync(platform, req);    // the second game on it: nothing to say
+                Settle();
+                Assert.True(again.IsCompleted);
+                Assert.False(w.HasDialogOpen, $"{slug}: the note came up twice");
+                checkedPlatforms.Add(slug);
+            }
+            // Every platform RetroArch plays, and every standalone emulator, was covered.
+            Assert.All(RommFrontend.Core.Emulators.PlatformCatalog.RetroArchCoreOptions.Keys, k => Assert.Contains(k, checkedPlatforms));
+            var emulatorsSeen = checkedPlatforms.Select(s => Fixture.Services.Emulators.GetRequirement(s)!.Emulator.Id).Distinct().ToList();
+            Assert.Contains("retroarch", emulatorsSeen);
+            Assert.True(emulatorsSeen.Count >= 2);
+        }
+        finally { settings.ControllerModes.Clear(); settings.ControllerHintShown.Clear(); }
+    });
+
+    [Fact]
+    public void The_app_sets_controls_up_for_every_emulator_in_the_catalog()
+    {
+        // The note about the emulator's own controls (and the Controls switch) apply to every emulator it can play with.
+        Assert.All(RommFrontend.Core.Emulators.EmulatorCatalog.All, e => Assert.True(RommFrontend.Core.Controllers.ControllerSupport.Uses(e.Id), e.Id));
+        Assert.False(RommFrontend.Core.Controllers.ControllerSupport.Uses("no-such-emulator"));
+    }
+
+    [Fact]
     public void A_game_whose_platform_is_missing_from_the_library_explains_that() => Headless.Run(() =>
     {
         var w = Open();
