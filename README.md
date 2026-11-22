@@ -333,12 +333,15 @@ GitHub Actions (`.github/workflows`), run on this repository's self-hosted runne
 + `X64`). The Windows runner needs Visual Studio's C++ tools (native builds), Windows PowerShell 5.1 and Inno Setup 6 (installer);
 the Linux runner needs clang, zlib headers and the GitHub CLI (`gh`):
 
-- **CI** (`ci.yml`): on pushes to `main` and every pull request it restores, builds Release with warnings treated as
-  errors, runs the tests (summary on the run page, `.trx` attached) on Windows, and runs them on Linux too. It also
-  compiles the app natively for `win-x64` and `linux-x64`, checks that controller and sound support load, and, only when
-  started by hand ("Run workflow"), keeps those builds for a day as `RommFrontend-native-<rid>` artifacts.
+- **CI** (`ci.yml`): on pushes to `main` and every pull request it first lists the files the change touched
+  (`.github/scripts/changed-areas.sh`, which has its own test) and checks only what they affect. Documents and the installer scripts run
+  nothing; the desktop app (`src/RommFrontend.*`, its tests, `tools/`) is built with warnings treated as errors and tested on Windows
+  (summary on the run page, `.trx` attached), tested on Linux, and compiled natively for `win-x64` and `linux-x64` with a check that controller
+  and sound support load; the website and the reports service (`src/RommClient.*`) have their own build and test job. A change to the shared
+  contracts, the solution, `global.json` or the workflow itself runs both, as does any file the rules do not know. Only when started by hand
+  ("Run workflow") are the native builds kept for a day as `RommFrontend-native-<rid>` artifacts.
 - **Release** (`release.yml`): pushing a tag such as `v1.0.0` builds the Windows installer (Inno Setup) and the Linux
-  tarball, checks each one installs, and attaches them with checksums to a GitHub Release (each build job adds its own
+  AppImage, checks that each one works (a silent portable install, and the AppImage's controller check), and attaches them with checksums to a GitHub Release (each build job adds its own
   file to the release, so nothing depends on Actions artifact storage, whose monthly allowance blocks uploads once used up).
   "Run workflow" builds them without publishing.
 - **Emulator sources** (`emulator-sources.yml`): weekly and on demand, checks that every emulator download and
@@ -346,6 +349,59 @@ the Linux runner needs clang, zlib headers and the GitHub CLI (`gh`):
 - **Dependabot** keeps NuGet packages and the actions themselves up to date.
 
 `global.json` pins the SDK (10.0.100, rolling forward within the feature band) so CI and local builds match.
+
+### The build machines
+
+CI and releases run on two virtual machines on an Unraid server, one for each system, each with up to four runners (more than one lets
+builds overlap; a native AOT build uses a few GB of memory, so size the machine for the number of runners you start).
+
+| | Linux | Windows |
+|---|---|---|
+| System | Debian | Windows 11 **Pro** (Home cannot accept Remote Desktop, and has no Group Policy editor to stop it restarting for updates mid-build) |
+| CPU | 8 vCPUs | 8 vCPUs |
+| Memory | 16 GB, growing to 32 GB (dynamic) | 16 GB, growing to 32 GB (dynamic) |
+| Runner labels | `self-hosted`, `Linux`, `X64` | `self-hosted`, `Windows`, `X64` |
+
+**Tools the jobs use** (the SDK itself is not needed: `actions/setup-dotnet` installs the one `global.json` asks for on every run):
+
+- *Both:* Git, and the GitHub CLI (`gh`) for the release jobs.
+- *Linux:* clang and the zlib headers (`clang`, `zlib1g-dev`) for native builds; `curl` (the AppImage script downloads and checks `appimagetool`); the libraries the
+  runner itself needs (ICU, OpenSSL). Headless UI tests and the sound and controller checks also want fontconfig and the ALSA and udev libraries: if a job reports a
+  missing `.so` file, install it. Check `df /tmp` as well: the AppImage job builds in `/tmp`, and a `/tmp` held in memory has run out of room before (give it 8 GB or more).
+- *Windows:* Visual Studio Build Tools with the **Desktop development with C++** workload (the MSVC compiler and the Windows SDK, for native builds), Windows PowerShell 5.1
+  (included with Windows), and Inno Setup 6 (`winget install JRSoftware.InnoSetup`) for the installer. The CI workflow adds the Visual Studio Installer folder (`vswhere`) to the path itself.
+  Install Windows updates by hand at a quiet time and stop Windows restarting by itself (Group Policy, Windows Update, *Configure Automatic Updates*), because a restart
+  kills a job half-way.
+
+**Making the virtual machines in Unraid** (menu names vary a little between Unraid versions):
+
+1. In **Settings, VM Manager**, set **Default VirtIO Windows Drivers ISO** (download the latest `virtio-win` ISO there, or put it in the `isos` share).
+2. Add a VM from the Windows 11 template: Machine **Q35**, BIOS **OVMF with TPM** (Windows 11 needs UEFI and a TPM), primary vDisk bus **VirtIO**, 150 GB or more
+   (Build Tools and four runners fill a disk), the Windows 11 ISO as the install ISO, the **VirtIO Drivers ISO** attached, and a VirtIO network.
+   For a Debian VM, use its template with a VirtIO disk and network; Debian has the drivers already.
+3. Windows Setup cannot see a VirtIO disk until you load its driver. On *Where do you want to install Windows?*, choose **Load driver**, **Browse**, then the VirtIO CD,
+   `viostor`, `w11`, `amd64`, and pick **Red Hat VirtIO SCSI controller**. (With the SCSI bus, load `vioscsi` instead. Setting the bus to **SATA** needs no driver,
+   but it is slower; builds are disk-heavy, so use VirtIO.) If setup wants a network and has none, load `NetKVM` the same way, or press Shift+F10 and run
+   `OOBE\BYPASSNRO`.
+4. Once Windows is installed, run `virtio-win-guest-tools` from the drivers disc (the balloon driver is what makes dynamic memory work).
+
+**Runners** (up to four on each machine, each in its own folder and each with its own token): on GitHub, *Settings, Actions, Runners, New self-hosted runner* shows
+the download and a registration token (valid for an hour; it is only used while configuring, the runner keeps its own credentials afterwards). For each runner, in its own
+folder (for example `actions-runner-1` to `actions-runner-4`):
+
+```
+# Linux
+./config.sh --url https://github.com/stevejackson80/RomM-Client --token <TOKEN> --name romm-linux-1 --labels self-hosted,Linux,X64 --unattended
+sudo ./svc.sh install && sudo ./svc.sh start
+```
+
+```
+# Windows (an elevated PowerShell)
+.\config.cmd --url https://github.com/stevejackson80/RomM-Client --token <TOKEN> --name romm-windows-1 --labels self-hosted,Windows,X64 --runasservice --unattended
+```
+
+Never put a token in the repository. The runners can read the repository's secrets, so use the machines for this repository only, and if the source is ever made
+public, do not let them build pull requests from forks.
 
 ## Games list and soundtracks
 
