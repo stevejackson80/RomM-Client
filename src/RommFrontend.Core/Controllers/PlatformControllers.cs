@@ -132,7 +132,31 @@ public static class PlatformControllers
              S("l2", "L", PadControl.LeftTrigger), S("r2", "R", PadControl.RightTrigger), Start], Dpad()),
         // The home computers read a joystick: a fire button (and a second one on the Amiga's and some others).
         ["c64"] = Joystick(), ["c128"] = Joystick(), ["c-plus-4"] = Joystick(), ["vic-20"] = Joystick(),
-        ["zxs"] = Joystick(), ["acpc"] = Joystick(), ["amiga"] = Joystick(), ["amiga-cd32"] = Joystick(),
+        ["zxs"] = Joystick(), ["acpc"] = Joystick(), ["amiga"] = Joystick(),
+        // PUAE reads the CD32's own pad for CD32 games: Red is RetroPad B, Blue A, Green Y and Yellow X; Play is Start, Rewind and Forward are L and R.
+        ["amiga-cd32"] = Make("Amiga CD32 pad",
+            [S("b", "Red", PadControl.South), S("a", "Blue", PadControl.East), S("y", "Green", PadControl.West), S("x", "Yellow", PadControl.North),
+             S("l", "Rewind", PadControl.LeftShoulder), S("r", "Forward", PadControl.RightShoulder), S("start", "Play", PadControl.Start)], Dpad()),
+        // FreeIntv: the three action buttons are B (left), A (right) and Y (top); the disc is the D-pad (8 directions) or the left stick (16);
+        // the right stick picks keypad keys 1 to 9 (up, left, right and down are 2, 4, 6 and 8) with its presses 5 and 0, and L2 and R2 are Clear and Enter.
+        ["intellivision"] = Make("Intellivision controller",
+            [S("b", "Left action button", PadControl.South), S("a", "Right action button", PadControl.East), S("y", "Top action button", PadControl.West),
+             S("x", "Last keypad button again", PadControl.North), S("l", "Mini-keypad (left)", PadControl.LeftShoulder), S("r", "Mini-keypad (right)", PadControl.RightShoulder),
+             S("l2", "Keypad Clear", PadControl.LeftTrigger), S("r2", "Keypad Enter", PadControl.RightTrigger),
+             S("l3", "Keypad 0", PadControl.LeftStick), S("r3", "Keypad 5", PadControl.RightStick),
+             S("select", "Swap controllers", PadControl.Back), S("start", "Pause", PadControl.Start)],
+            Dpad(), LeftStick("Disc "), RightStick("Keypad ")),
+        // VecX: the four buttons are RetroPad A, B, X and Y (1, 2, 3 and 4); the stick is the D-pad.
+        ["vectrex"] = Make("Vectrex controller",
+            [S("a", "Button 1", PadControl.East), S("b", "Button 2", PadControl.South), S("x", "Button 3", PadControl.North), S("y", "Button 4", PadControl.West),
+             S("up", "Stick up", PadControl.DPadUp), S("down", "Stick down", PadControl.DPadDown), S("left", "Stick left", PadControl.DPadLeft), S("right", "Stick right", PadControl.DPadRight)]),
+        // PokeMini: A and B are A and B, C is R, Power is Select and Shake is L.
+        ["pokemini"] = Make("Pokémon Mini",
+            [S("a", "A", PadControl.East), S("b", "B", PadControl.South), S("r", "C", PadControl.RightShoulder),
+             S("select", "Power", PadControl.Back), S("l", "Shake", PadControl.LeftShoulder)], Dpad()),
+        // SAME_CDi: the buttons are named as the core names them (Z, X, A and S) on RetroPad B, A, Y and X.
+        ["philips-cd-i"] = Make("Philips CD-i controller",
+            [S("b", "Z", PadControl.South), S("a", "X", PadControl.East), S("y", "A", PadControl.West), S("x", "S", PadControl.North)], Dpad()),
         ["gb"] = Make("Game Boy", [S("a", "A", PadControl.East), S("b", "B", PadControl.South), Select, Start], Dpad()),
         ["gbc"] = Make("Game Boy Color", [S("a", "A", PadControl.East), S("b", "B", PadControl.South), Select, Start], Dpad()),
         ["gba"] = Make("Game Boy Advance",
