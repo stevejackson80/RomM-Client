@@ -6,6 +6,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for Discord presence.</summary>
 public sealed class DiscordPresenceTests
 {
     /// <summary>Plays the part of the Discord app: answers the handshake with READY and every status with an acknowledgement.</summary>
@@ -233,6 +234,7 @@ public sealed class DiscordPresenceTests
         }
     }
 
+    /// <summary>A Discord connection that refuses to connect, keeping what it was asked to show.</summary>
     private sealed class RefusingDiscord : IDiscordConnection
     {
         public readonly List<string> Activities = new();

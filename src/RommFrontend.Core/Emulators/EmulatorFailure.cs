@@ -4,11 +4,6 @@ using RommFrontend.Core.Reports;
 
 namespace RommFrontend.Core.Emulators;
 
-/// <summary>What was found out about why an emulator stopped.</summary>
-/// <param name="Reason">A sentence or two in plain words when the cause is known (null when it is not).</param>
-/// <param name="Output">The lines the emulator printed, or that it wrote in its log, which point at the cause.</param>
-public sealed record FailureFinding(string? Reason, string Output);
-
 /// <summary>
 /// Works out why an emulator stopped straight away. Most print nothing the app can see, but every one writes a log (RetroArch's is
 /// asked for in the launch arguments, the rest keep their own), so the lines in it that report an error are looked up and shown.

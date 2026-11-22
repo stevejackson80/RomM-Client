@@ -4,6 +4,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for emulator configuration.</summary>
 public sealed class EmulatorConfigTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-cfg-" + Guid.NewGuid().ToString("N"));

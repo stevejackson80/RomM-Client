@@ -2,8 +2,6 @@ using RommFrontend.Desktop.Services;
 using RommFrontend.Core;
 using RommFrontend.Core.Controllers;
 using RommFrontend.Core.Emulators;
-using RommFrontend.Core.Input;
-using RommFrontend.Desktop.Ui;
 
 namespace RommFrontend.Desktop.Views;
 

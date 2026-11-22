@@ -2,6 +2,7 @@ using RommFrontend.Core.Controllers;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for controller capture.</summary>
 public sealed class ControllerCaptureTests
 {
     private static PadDetails Details(bool gamepad = true) => new(

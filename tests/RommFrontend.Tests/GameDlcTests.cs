@@ -6,6 +6,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for game DLC.</summary>
 public sealed class GameDlcTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-dlc-" + Guid.NewGuid().ToString("N"));

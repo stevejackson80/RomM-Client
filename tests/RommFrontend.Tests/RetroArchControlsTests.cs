@@ -3,6 +3,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for RetroArch controls.</summary>
 public sealed class RetroArchControlsTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-ra-" + Guid.NewGuid().ToString("N"));

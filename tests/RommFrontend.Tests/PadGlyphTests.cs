@@ -4,6 +4,7 @@ using RommFrontend.Core.Input;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for pad glyph.</summary>
 public sealed class PadGlyphTests
 {
     [Fact]

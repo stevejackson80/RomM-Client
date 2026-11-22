@@ -4,6 +4,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for PCSX2 setup.</summary>
 public sealed class Pcsx2SetupTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-pcsx2-" + Guid.NewGuid().ToString("N"));

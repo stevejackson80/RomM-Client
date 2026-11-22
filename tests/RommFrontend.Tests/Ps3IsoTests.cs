@@ -3,6 +3,7 @@ using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for PS3 ISO.</summary>
 public sealed class Ps3IsoTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "romm-iso-" + Guid.NewGuid().ToString("N"));

@@ -8,7 +8,6 @@ using RommFrontend.Core;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Library;
 using RommFrontend.Core.Stats;
-using RommFrontend.Core.Storage;
 using RommFrontend.Core.Input;
 using RommFrontend.Core.Reports;
 using RommFrontend.Core.Updates;
@@ -173,6 +172,7 @@ public sealed class WebsiteScreenshots
         return new Cleanup(() => { foreach (string d in dirs) { try { Directory.Delete(d, true); } catch (IOException) { } } });
     }
 
+    /// <summary>Runs an undo action when it is disposed.</summary>
     private sealed class Cleanup(Action undo) : IDisposable { public void Dispose() => undo(); }
 
     [Fact]
@@ -292,12 +292,14 @@ public sealed class WebsiteScreenshots
         Shot(w, "update");
     });
 
+    /// <summary>A web handler that accepts every request, as the reports API would.</summary>
     private sealed class Accepting : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent($$"""{"id":"{{Guid.NewGuid()}}"}""", Encoding.UTF8, "application/json") });
     }
 
+    /// <summary>A pad probe with a single pad attached.</summary>
     private sealed class OnePad(RommFrontend.Core.Emulators.GamepadInfo pad) : RommFrontend.Desktop.Input.IPadProbe
     {
         public IReadOnlyList<RommFrontend.Core.Emulators.GamepadInfo> Attached => [pad];

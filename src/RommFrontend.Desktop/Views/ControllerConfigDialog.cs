@@ -24,6 +24,7 @@ internal sealed class ControllerConfigDialog : ContentControl, IInputHandler
     /// <summary>How long the screen waits for a press when asked to listen.</summary>
     internal static readonly TimeSpan ListenFor = TimeSpan.FromSeconds(8);
 
+    /// <summary>A pad in the controller list and whether it is plugged in now.</summary>
     internal sealed record PadEntry(GamepadInfo Info, bool Connected);
 
     private readonly AppServices _svc;

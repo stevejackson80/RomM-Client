@@ -4,6 +4,7 @@ using RommFrontend.Core.Library;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for PS3 server updates.</summary>
 public sealed class Ps3ServerUpdatesTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "romm-ps3srv-" + Guid.NewGuid().ToString("N"));

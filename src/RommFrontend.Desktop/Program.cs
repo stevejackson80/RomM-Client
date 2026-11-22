@@ -3,6 +3,7 @@ using RommFrontend.Desktop.Input;
 
 namespace RommFrontend.Desktop;
 
+/// <summary>Starts the app.</summary>
 internal static class Program
 {
     [STAThread]

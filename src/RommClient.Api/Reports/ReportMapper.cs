@@ -77,6 +77,7 @@ public sealed class ReportMapper(TimeProvider clock)
         };
     }
 
+    /// <summary>The problems found in one report, kept by field name so they can be returned together.</summary>
     private sealed class Errors
     {
         private readonly Dictionary<string, List<string>> _errors = new();

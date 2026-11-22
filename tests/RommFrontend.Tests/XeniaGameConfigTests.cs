@@ -4,6 +4,7 @@ using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for Xenia game configuration.</summary>
 public sealed class XeniaGameConfigTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "romm-xcfg-" + Guid.NewGuid().ToString("N"));

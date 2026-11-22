@@ -49,6 +49,7 @@ public sealed class FakeRommServer : IDisposable
     public int DeviceRegistrations;
 
     // ---- saves and states ----
+    /// <summary>A save or state held by the fake server.</summary>
     public sealed class StoredAsset
     {
         public int Id; public int RomId; public string FileName = ""; public string? Slot; public string? Emulator; public byte[] Bytes = [];

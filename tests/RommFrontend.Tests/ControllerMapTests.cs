@@ -4,6 +4,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for controller map.</summary>
 public sealed class ControllerMapTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-map-" + Guid.NewGuid().ToString("N"));

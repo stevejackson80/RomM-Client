@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using RommFrontend.Core.Input;
@@ -10,6 +9,7 @@ using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for pointer.</summary>
 public sealed class PointerTests
 {
     private static MainWindow Open()

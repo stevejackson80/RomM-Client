@@ -9,6 +9,7 @@ using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for emulator choice menu.</summary>
 public sealed class EmulatorChoiceMenuTests
 {
     private static MainWindow Open()

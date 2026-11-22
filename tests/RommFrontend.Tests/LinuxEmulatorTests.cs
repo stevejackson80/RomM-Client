@@ -190,6 +190,7 @@ public sealed class LinuxEmulatorTests : IDisposable
 
     // ------------------------------------------------------------------ the install itself
 
+    /// <summary>A small web server that serves one package file for the test.</summary>
     private sealed class PackageServer : IDisposable
     {
         private readonly HttpListener _listener = new();

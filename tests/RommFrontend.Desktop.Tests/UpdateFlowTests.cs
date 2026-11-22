@@ -9,6 +9,7 @@ using RommFrontend.Desktop.Services;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for update flow.</summary>
 public sealed class UpdateFlowTests
 {
     private static readonly UpdateInfo Newer = new("9.9.9", "RomM Client v9.9.9", "## What's new\n- A shiny thing", new DateTimeOffset(2026, 11, 13, 10, 0, 0, TimeSpan.Zero),

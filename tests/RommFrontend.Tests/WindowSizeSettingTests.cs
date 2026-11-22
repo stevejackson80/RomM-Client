@@ -2,6 +2,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for window size setting.</summary>
 public sealed class WindowSizeSettingTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-window-size-" + Guid.NewGuid().ToString("N"));

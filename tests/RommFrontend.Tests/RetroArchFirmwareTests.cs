@@ -2,6 +2,7 @@ using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for RetroArch firmware.</summary>
 public sealed class RetroArchFirmwareTests
 {
     private static string[] Files(params string[] names) => names.Select(n => Path.Combine("cache", "bios", "x", n)).ToArray();

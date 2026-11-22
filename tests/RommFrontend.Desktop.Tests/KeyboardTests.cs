@@ -2,10 +2,10 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using RommFrontend.Core.Input;
 using RommFrontend.Desktop.Views;
-using RommFrontend.Desktop;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for keyboard.</summary>
 public sealed class KeyboardTests
 {
     private static MainWindow Open(int tab = 0)

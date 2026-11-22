@@ -15,6 +15,7 @@ namespace RommFrontend.Desktop.Tests;
 /// <summary>Reporting a problem, step by step, from the main menu or from a failure.</summary>
 public sealed class ReportWizardTests : IDisposable
 {
+    /// <summary>A web handler that answers from a function and keeps every request it was sent.</summary>
     private sealed class Recording(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler
     {
         public List<(string Url, string Body)> Requests { get; } = [];

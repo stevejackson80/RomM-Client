@@ -4,6 +4,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for emulator environment.</summary>
 public sealed class EmulatorEnvironmentTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-env-" + Guid.NewGuid().ToString("N"));

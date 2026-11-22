@@ -8,6 +8,7 @@ public sealed class PlayHistory
 {
     private const int MaxEntries = 60;
 
+    /// <summary>When a game was last played and how many times.</summary>
     public sealed record Entry(int RomId, DateTimeOffset LastPlayed, int Count);
 
     private readonly string _file;

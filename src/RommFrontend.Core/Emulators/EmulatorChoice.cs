@@ -15,8 +15,3 @@ public sealed record EmulatorChoice(string EmulatorId, string? Core = null)
         return parts[0].Length == 0 ? null : new(parts[0], parts.Length == 2 && parts[1].Length > 0 ? parts[1] : null);
     }
 }
-
-/// <summary>A choice that is valid for a platform on this system, with what the player sees.</summary>
-/// <param name="Label">"Dolphin" or "RetroArch · PicoDrive".</param>
-/// <param name="IsDefault">The one used when nothing is chosen.</param>
-public sealed record EmulatorChoiceInfo(EmulatorChoice Choice, EmulatorDefinition Emulator, string Label, bool IsDefault);

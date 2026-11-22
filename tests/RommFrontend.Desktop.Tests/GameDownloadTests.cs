@@ -7,6 +7,7 @@ using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for game download.</summary>
 public sealed class GameDownloadTests
 {
     private static MainWindow OpenGenesisGames()

@@ -3,6 +3,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for the Xbox and Xbox 360 emulator setup.</summary>
 public sealed class XboxTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-xbox-" + Guid.NewGuid().ToString("N"));

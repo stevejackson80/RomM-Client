@@ -10,8 +10,10 @@ using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for controller configuration.</summary>
 public sealed class ControllerConfigTests
 {
+    /// <summary>A set of pads standing in for the real ones, with the controls held on them set by the test.</summary>
     private sealed class FakePads(params GamepadInfo[] pads) : IPadProbe
     {
         public HashSet<PadControl> Held { get; } = [];

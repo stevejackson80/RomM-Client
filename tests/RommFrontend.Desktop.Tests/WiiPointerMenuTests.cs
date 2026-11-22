@@ -3,6 +3,7 @@ using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for Wii pointer menu.</summary>
 public sealed class WiiPointerMenuTests
 {
     [Fact]

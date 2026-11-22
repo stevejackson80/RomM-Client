@@ -155,6 +155,7 @@ public sealed class ProgressiveDownload : IDisposable
 
     public void Dispose() => Cancel();
 
+    /// <summary>A stream over the file while it is still being downloaded: a read waits for the bytes it needs and ends at the true end.</summary>
     private sealed class Reader(ProgressiveDownload owner, FileStream file) : Stream
     {
         private long _position;

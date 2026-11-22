@@ -4,6 +4,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for Xenia name.</summary>
 public sealed class XeniaNameTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-xname-" + Guid.NewGuid().ToString("N"));

@@ -1,6 +1,5 @@
 using RommFrontend.Core;
 using RommFrontend.Desktop.Views;
-using System.IO;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Emulators;
 using RommFrontend.Core.Saves;

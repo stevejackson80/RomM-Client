@@ -2,6 +2,7 @@ using Avalonia.Media.Imaging;
 
 namespace RommFrontend.Desktop.Ui;
 
+/// <summary>Loads pictures from disk for the screens.</summary>
 internal static class Images
 {
     /// <summary>Loads a picture from disk at a limited decoded width, so large covers don't use much memory.</summary>
@@ -29,15 +30,4 @@ internal static class Images
         }
         catch (Exception) { return null; }
     }
-}
-
-internal static class Format
-{
-    public static string Bytes(long bytes) => bytes switch
-    {
-        <= 0 => "",
-        < 1L << 20 => $"{bytes / 1024.0:0} KB",
-        < 1L << 30 => $"{bytes / 1048576.0:0.#} MB",
-        _ => $"{bytes / 1073741824.0:0.##} GB",
-    };
 }

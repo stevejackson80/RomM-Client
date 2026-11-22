@@ -16,6 +16,7 @@ namespace RommFrontend.Desktop.Tests;
 /// <summary>The controller test from the main menu, through to a report being sent.</summary>
 public sealed class ControllerTestFlowTests : IDisposable
 {
+    /// <summary>A web handler that answers from a function and keeps every request it was sent.</summary>
     private sealed class Recording : HttpMessageHandler
     {
         public List<(string Url, string Body)> Requests { get; } = [];
@@ -27,6 +28,7 @@ public sealed class ControllerTestFlowTests : IDisposable
         }
     }
 
+    /// <summary>A pad reader that returns what the test sets instead of reading a real pad.</summary>
     private sealed class FakeReader(PadDetails details) : IJoystickReader
     {
         public PadDetails Details => details;
@@ -34,6 +36,7 @@ public sealed class ControllerTestFlowTests : IDisposable
         public void Dispose() { }
     }
 
+    /// <summary>A list of attached joysticks set by the test.</summary>
     private sealed class FakeSource(params JoystickEntry[] joysticks) : IJoystickSource
     {
         public bool Navigation = true;

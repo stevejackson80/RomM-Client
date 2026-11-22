@@ -2,6 +2,7 @@ using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for ASCII launch path.</summary>
 public sealed class AsciiLaunchPathTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "romm-ascii-" + Guid.NewGuid().ToString("N"));

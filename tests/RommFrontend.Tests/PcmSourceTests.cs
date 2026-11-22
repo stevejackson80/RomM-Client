@@ -2,6 +2,7 @@ using RommFrontend.Core.Audio;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for PCM source.</summary>
 public sealed class PcmSourceTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "romm-pcm-" + Guid.NewGuid().ToString("N"));

@@ -2,6 +2,7 @@ using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for selected growth.</summary>
 public class SelectedGrowthTests
 {
     [Theory]

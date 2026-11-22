@@ -6,8 +6,6 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Core.Emulators;
 
-public sealed record EmulatorRequirement(EmulatorDefinition Emulator, string PlatformSlug, string? Core, bool Installed);
-
 /// <summary>Resolves, installs, configures and launches emulators.</summary>
 public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings, EmulatorHost? hostOverride = null, Action? settingsChanged = null, HttpClient? httpOverride = null)
 {

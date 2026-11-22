@@ -7,8 +7,6 @@ using RommFrontend.Desktop.Input;
 
 namespace RommFrontend.Desktop.Services;
 
-public enum SoundtrackState { Stopped, Loading, Playing, Paused }
-
 /// <summary>
 /// Plays a game's soundtrack (the audio files RomM stores beside the game) on this computer.
 /// A track is saved into the cache the first time it is played (and plays from there afterwards, which also works offline);

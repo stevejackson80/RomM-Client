@@ -7,16 +7,6 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Core.Saves;
 
-/// <summary>How one save stands: what this computer has, what the server has, and what to do about it.</summary>
-public sealed record SaveStatus(SaveItem Item, LocalCopy? Local, ServerCopy? Server, SaveAction Action);
-
-/// <summary>The result of looking at a game's saves. <see cref="Online"/> is false when the server could not be asked.</summary>
-public sealed record SaveCheck(bool Online, IReadOnlyList<SaveStatus> Items)
-{
-    /// <summary>The saves the player has to decide about before the game starts: a server copy that differs from this computer's.</summary>
-    public IReadOnlyList<SaveStatus> NeedingChoice => Items.Where(i => i.Action is SaveAction.Download or SaveAction.Conflict).ToList();
-}
-
 /// <summary>
 /// Keeps each game's save data in step with the RomM server: looks at both sides, downloads the server's copy when the
 /// player wants it, uploads this computer's copy after play, and never replaces a local save without keeping a backup.
@@ -296,6 +286,7 @@ public sealed class SaveSyncService
 
     public int PendingCount { get { lock (_gate) return LoadPending().Count; } }
 
+    /// <summary>A game whose saves could not be sent to the server yet, kept to try again.</summary>
     internal sealed record PendingGame(int RomId, List<SaveItem> Items);
 
     private string PendingFile => Path.Combine(_paths.Root, "saves-pending.json");

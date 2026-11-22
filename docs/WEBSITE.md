@@ -108,7 +108,7 @@ reports once GitHub has taken them). There is no way to read a report back.
 | `POST /api/reports/issues` | `IssueReport`: client info, title, description, optional steps, optional details, optional contact email | Issue, and opened on GitHub |
 
 Refusals are `400` (with the problem field by field), `413` (more than 128 KB), or `429` with `Retry-After` (see below). The formats and
-limits are in `src/RommClient.Contracts/Reports.cs`. `GET /health` and `/alive` answer for Docker and Aspire.
+limits are in `src/RommClient.Contracts/ReportLimits.cs`. `GET /health` and `/alive` answer for Docker and Aspire.
 
 **Protection.** The endpoints are public, so: one address may send 10 reports per 10 minutes (`Reports:RateLimitPerWindow`,
 `Reports:RateLimitWindowMinutes`); requests over 128 KB are refused; every field is checked and cleaned (control characters removed, a

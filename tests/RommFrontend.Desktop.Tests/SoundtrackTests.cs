@@ -5,10 +5,10 @@ using Avalonia.VisualTree;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Input;
 using RommFrontend.Desktop.Services;
-using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for soundtrack.</summary>
 public sealed class SoundtrackTests
 {
     private static RommRom Rom101 => Fixture.Services.Library.Current!.Roms.Single(r => r.Id == 101);
@@ -109,6 +109,7 @@ public sealed class SoundtrackTests
         Assert.Equal(SoundtrackState.Stopped, player.State);
     });
 
+    /// <summary>An audio output that reports there is no sound device.</summary>
     private sealed class NoDevice : RommFrontend.Desktop.Input.IAudioOutput
     {
         public bool Open(int sampleRate, int channels, out string? error) { error = "No sound device is available."; return false; }

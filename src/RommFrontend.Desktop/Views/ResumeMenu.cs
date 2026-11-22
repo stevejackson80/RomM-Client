@@ -1,6 +1,5 @@
 using RommFrontend.Core;
 using RommFrontend.Core.Emulators;
-using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Desktop.Views;
 

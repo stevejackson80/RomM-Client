@@ -2,6 +2,7 @@ using RommFrontend.Core.Input;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for pad action.</summary>
 public sealed class PadActionTests
 {
     private static HashSet<InputAction> Actions(PadState state)

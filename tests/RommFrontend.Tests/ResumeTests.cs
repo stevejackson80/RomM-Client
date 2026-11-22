@@ -4,6 +4,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for resume.</summary>
 public sealed class ResumeTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-resume-" + Guid.NewGuid().ToString("N"));

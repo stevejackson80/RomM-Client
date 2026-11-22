@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
@@ -9,6 +8,7 @@ using RommFrontend.Desktop.Ui;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for sync icon.</summary>
 public sealed class SyncIconTests
 {
     /// <summary>Where the middle of the drawn icon is when it is turned by <paramref name="angle"/> (the average place of its bright pixels).</summary>

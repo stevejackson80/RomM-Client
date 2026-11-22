@@ -10,14 +10,6 @@ using RommFrontend.Desktop.Ui;
 
 namespace RommFrontend.Desktop.Views;
 
-/// <summary>One line of an <see cref="ActionsPage"/>: what it is called, the value beside it, and what choosing it does.</summary>
-/// <param name="Detail">The value shown at the right; asked for again every time the page is shown or something was done, so it stays true.</param>
-/// <param name="Run">What happens when it is chosen; the page is redrawn afterwards.</param>
-public sealed record PageRow(string Icon, string Label, Func<string?>? Detail, Func<Task> Run, bool Danger = false, Control? Leading = null);
-
-/// <summary>A heading and the rows under it. A null heading draws no title (just a gap).</summary>
-public sealed record PageSection(string? Title, IReadOnlyList<PageRow> Rows);
-
 /// <summary>
 /// A page of the top bar made of sections of rows (Library, Emulators, Settings, About): the main menu's items, grouped by what they
 /// are for. Up and down move, accept does the row, and up from the first row reaches the tab bar. The rows are built again each time

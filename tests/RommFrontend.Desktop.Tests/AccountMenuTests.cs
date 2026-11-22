@@ -9,6 +9,7 @@ using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for account menu.</summary>
 public sealed class AccountMenuTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-account-ui-" + Guid.NewGuid().ToString("N"));

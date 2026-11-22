@@ -3,23 +3,6 @@ using System.Text;
 
 namespace RommFrontend.Core.Emulators;
 
-/// <summary>Something wrong with a piece of downloadable content that was not installed because of it.</summary>
-/// <param name="File">The file it came in (as the server names it).</param>
-/// <param name="Reason">What is wrong, as a phrase that follows the file name ("is for another game: ...").</param>
-public sealed record DlcProblem(string File, string Reason);
-
-/// <summary>What putting a game's downloadable content in place did.</summary>
-/// <param name="Installed">How many pieces were installed now.</param>
-/// <param name="AlreadyThere">How many were already installed from before.</param>
-/// <param name="Problems">Pieces that could not be installed, which the player has not been told about before.</param>
-public sealed record DlcInstallResult(int Installed, int AlreadyThere, IReadOnlyList<DlcProblem> Problems)
-{
-    /// <summary>The words to show the player for the problems, or null when there are none.</summary>
-    public string? ProblemText() => Problems.Count == 0 ? null :
-        string.Join("\n\n", Problems.Select(p => $"{p.File} {p.Reason}.")) +
-        "\n\nThe game starts without " + (Problems.Count == 1 ? "it" : "them") + ". Check the file on your RomM server (it may be damaged, or kept with the wrong game).";
-}
-
 /// <summary>
 /// Downloadable content for Xbox 360 games in Xenia Canary. RomM keeps it in the game's dlc folder, usually as ZIP files each holding a
 /// package (an STFS file named by its content ID, in folders such as 4D5307D1/00000002). Xenia has no way to be told about a package

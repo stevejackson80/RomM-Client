@@ -3,6 +3,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for Azahar.</summary>
 public sealed class AzaharTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-azahar-" + Guid.NewGuid().ToString("N"));

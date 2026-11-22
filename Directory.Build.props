@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Makes the code style rules marked "warning" in .editorconfig (no 'var') fail the build, as -warnaserror does for every other warning. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+</Project>

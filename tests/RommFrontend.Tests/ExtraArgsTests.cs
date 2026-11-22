@@ -4,6 +4,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for extra arguments.</summary>
 public sealed class ExtraArgsTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-xargs-" + Guid.NewGuid().ToString("N"));

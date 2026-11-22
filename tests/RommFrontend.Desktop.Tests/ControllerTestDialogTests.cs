@@ -11,8 +11,10 @@ using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for controller test dialog.</summary>
 public sealed class ControllerTestDialogTests
 {
+    /// <summary>A pad reader that returns what the test sets instead of reading a real pad.</summary>
     private sealed class FakeReader(PadDetails details) : IJoystickReader
     {
         public PadSnapshot Next = PadSnapshot.Empty;
@@ -29,6 +31,7 @@ public sealed class ControllerTestDialogTests
     private static PadSnapshot Look(PadControl[]? controls = null, bool[]? buttons = null, short[]? axes = null, byte[]? hats = null) =>
         new(new HashSet<PadControl>(controls ?? []), new short[6], buttons ?? [false, false, false, false], axes ?? [0, 0, 0], hats ?? [0]);
 
+    /// <summary>A clock the test moves by hand.</summary>
     private sealed class Clock { public TimeSpan Now; }
 
     private static (ControllerTestDialog Dialog, FakeReader Reader, Clock Clock) Open(PadDetails? details = null)

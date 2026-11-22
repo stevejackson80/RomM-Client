@@ -49,6 +49,7 @@ public static class Mp3Info
         return 10 + size;
     }
 
+    /// <summary>What the header of one MP3 frame says: bit rate, sample rate and size, used to estimate a track's length.</summary>
     private readonly record struct Frame(int BitrateKbps, int SampleRate, int SamplesPerFrame, int SideInfoBytes);
 
     private static bool TryParseHeader(ReadOnlySpan<byte> h, out Frame frame)

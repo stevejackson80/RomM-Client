@@ -4,6 +4,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for emulator saves.</summary>
 public sealed class EmulatorSavesTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-emusaves-" + Guid.NewGuid().ToString("N"));

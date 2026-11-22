@@ -8,9 +8,6 @@ using RommFrontend.Core.Input;
 
 namespace RommFrontend.Desktop.Ui;
 
-/// <summary>One footer entry: an action label and the button(s) that trigger it.</summary>
-public sealed record Hint(string Label, params Glyph[] Buttons);
-
 /// <summary>
 /// Footer legend showing the controls for whatever the player is using: coloured A/B/X/Y for Xbox,
 /// Cross/Circle/Square/Triangle for PlayStation, keycaps for keyboard.

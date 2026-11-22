@@ -2,6 +2,7 @@ using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for emulator exit.</summary>
 public class EmulatorExitTests
 {
     private static readonly TimeSpan Long = TimeSpan.FromMinutes(20);

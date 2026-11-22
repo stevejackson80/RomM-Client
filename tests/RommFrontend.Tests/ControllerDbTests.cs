@@ -2,6 +2,7 @@ using RommFrontend.Core.Controllers;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for controller database.</summary>
 public sealed class ControllerDbTests
 {
     private const string Sample = """

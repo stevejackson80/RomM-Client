@@ -10,17 +10,6 @@ using RommFrontend.Desktop.Ui;
 
 namespace RommFrontend.Desktop.Views;
 
-/// <summary>Where a game is up to, as the "Playing" screen tells it.</summary>
-public enum PlayingStage { Starting, Playing, Closing }
-
-/// <summary>What the "Playing" screen shows about a game.</summary>
-/// <param name="Game">The game's title.</param>
-/// <param name="Emulator">What plays it ("RetroArch · Genesis Plus GX", "Dolphin").</param>
-/// <param name="Chips">Short facts shown as chips under the title (platform, emulator, resume).</param>
-/// <param name="TotalPlayed">"4h 20m", or "Not played".</param>
-/// <param name="LastPlayed">"Yesterday", "3 days ago", "Never".</param>
-public sealed record PlayingInfo(string Game, string Emulator, IReadOnlyList<string> Chips, string TotalPlayed, string LastPlayed);
-
 /// <summary>
 /// Fills the window while a game runs in its emulator (this window stays where it is, so it is already there, with the answer
 /// to "is it starting?", the moment the emulator closes): the game's cover, its name and what plays it, how long this session
@@ -170,6 +159,7 @@ public sealed class PlayingDialog : ContentControl, IInputHandler, IDisposable
         }
     }
 
+    /// <summary>Whether a step of the playing dialog is waiting, in progress or finished.</summary>
     public enum StageState { Pending, Active, Done }
 
     // ------------------------------------------------------------------ state

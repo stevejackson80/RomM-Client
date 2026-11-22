@@ -3,6 +3,7 @@ using RommFrontend.Core.Library;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for platform grouping.</summary>
 public class PlatformGroupingTests
 {
     private static RommPlatform P(string slug, string name, string? family = null, int? generation = null) =>

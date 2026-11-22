@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 
 namespace IconGen;
 
+/// <summary>Tests for program.</summary>
 internal static class Program
 {
     // Windows asks for 16/24/32/48/256 at 100-200% DPI plus 20/40/64/72/80/96/128 at other scales.

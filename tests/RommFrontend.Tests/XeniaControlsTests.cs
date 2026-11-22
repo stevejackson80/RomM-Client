@@ -2,6 +2,7 @@ using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for Xenia controls.</summary>
 public sealed class XeniaControlsTests
 {
     private static GamepadInfo Pad(GamepadFamily family) => new("Test pad", family);

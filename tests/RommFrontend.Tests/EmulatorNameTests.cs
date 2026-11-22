@@ -2,6 +2,7 @@ using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for emulator name.</summary>
 public sealed class EmulatorNameTests
 {
     [Theory]

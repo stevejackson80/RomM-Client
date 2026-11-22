@@ -44,6 +44,16 @@ the emulators, and keeps saves in step with the server. Read `README.md` for the
 
 - **C#** with nullable references on. Follow `.editorconfig` and the style around you. Format only the lines you change: `dotnet format` reports about a thousand places in files that are
   fine (object initializers are written both ways), so never reformat a whole file. Keep types and methods small and named for what they do.
+- **No `var`.** Every local is declared with its type (`List<string> names = new();`, `foreach (RommRom rom in roms)`, `out int count`, `is int index and > 0`).
+  The only exception is an anonymous type, which has no name to write. `.editorconfig` makes this a warning and `Directory.Build.props` turns
+  that into a build error (`EnforceCodeStyleInBuild`), so it is caught by `-warnaserror`.
+- **One type per file, and the file is named for the type** (`RommRom.cs` holds `RommRom`): classes, records, structs, interfaces, enums and delegates.
+  Nested types stay inside their parent. A partial type's files are named to say so (`EmulatorManager.Updates.cs`); source-generator partials
+  (`[GeneratedRegex]`, `[LibraryImport]`, JSON contexts) are the only partials with one file. Top-level-statement `Program.cs` files and the
+  generated EF Core migrations are the other exceptions. A new type gets a new file.
+- **`using` statements in code always have braces** (`using (FileStream file = File.OpenRead(path)) { ... }`), never the `using var` form and never
+  without a block. The `using` directives at the top of a file are not affected.
+- **Every type is documented** with a `/// <summary>` (nested, private and test types too), saying what it is for.
 - **Comments** are plain English that say why, not what. Public and internal members get `///` summaries. A rule that is not obvious from the code
   (a core's quirk, a number from documentation) is written next to the code, with where it came from.
 - **Native AOT:** no reflection-based serialisation (use the source-generated JSON contexts, `CoreJson` and `ReportJson`), no `Assembly` scanning,

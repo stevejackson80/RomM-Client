@@ -8,7 +8,6 @@ using Avalonia.Media;
 using RommFrontend.Core;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Input;
-using RommFrontend.Core.Library;
 using RommFrontend.Desktop.Input;
 using RommFrontend.Desktop.Services;
 using RommFrontend.Desktop.Ui;
@@ -18,6 +17,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Desktop;
 
+/// <summary>The app's window: holds the stack of screens and dialogs and passes input to the one on top.</summary>
 public partial class MainWindow : Window
 {
     private readonly AppServices _svc;

@@ -5,6 +5,7 @@ using RommFrontend.Core;
 
 namespace RommFrontend.Desktop;
 
+/// <summary>The application: starts the window for the active account and opens a new one when the account is switched.</summary>
 public partial class App : Application
 {
     public override void Initialize() => AvaloniaXamlLoader.Load(this);

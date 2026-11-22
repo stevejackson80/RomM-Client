@@ -14,8 +14,10 @@ namespace RommFrontend.Desktop.Tests;
 /// </summary>
 internal static class DemoLibrary
 {
+    /// <summary>A made-up platform for the demo library.</summary>
     private sealed record Platform(int Id, string Slug, string Name, string Family, int Generation, string Tag);
 
+    /// <summary>A made-up game for the demo library.</summary>
     private sealed record Game(int Id, string Platform, string Title, string Blurb, string? Status = null, int Completion = 0, int Rating = 0,
         int Minutes = 0, int AddedDaysAgo = 40, bool Downloaded = false, bool Soundtrack = false, int GigaBytesX10 = 5);
 

@@ -6,6 +6,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for RPCS3.</summary>
 public sealed class Rpcs3Tests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-rpcs3-" + Guid.NewGuid().ToString("N"));

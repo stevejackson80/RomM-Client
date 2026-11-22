@@ -3,22 +3,6 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace RommClient.Web.Services;
 
-/// <summary>A file a release offers for download.</summary>
-public sealed record ReleaseFile(string Name, string Url, long Size);
-
-/// <summary>One release of the app and the files to download it.</summary>
-public sealed record LatestRelease(string Version, string Title, DateTimeOffset Published, bool Prerelease, string Url, ReleaseFile? Windows, ReleaseFile? Linux);
-
-/// <summary>
-/// What to offer for download: the newest normal release (if there has been one), and the newest pre-release, but only when
-/// it is newer than that normal release (there is nothing to gain from offering an older pre-release).
-/// </summary>
-public sealed record Downloads(LatestRelease? Stable, LatestRelease? Preview)
-{
-    /// <summary>The one the page leads with: the normal release if there is one, otherwise the pre-release.</summary>
-    public LatestRelease? Primary => Stable ?? Preview;
-}
-
 /// <summary>
 /// Reads the list of releases the app itself reads to look for updates (a plain file in the public releases repository), so the
 /// download page always shows what is newest. The newest is found by version number, not by its place in the list, and the answer is

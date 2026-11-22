@@ -6,6 +6,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for report wizard core.</summary>
 public sealed class ReportWizardCoreTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "romm-wizard-" + Guid.NewGuid().ToString("N"));

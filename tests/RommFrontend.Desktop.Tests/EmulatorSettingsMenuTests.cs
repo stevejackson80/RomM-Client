@@ -8,6 +8,7 @@ using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for emulator settings menu.</summary>
 public sealed class EmulatorSettingsMenuTests
 {
     private static MainWindow Open(int tab)

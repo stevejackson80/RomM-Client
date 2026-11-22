@@ -4,6 +4,7 @@ using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for Xenia DLC.</summary>
 public sealed class XeniaDlcTests : IDisposable
 {
     private const uint Game = 0x4D5307D1;

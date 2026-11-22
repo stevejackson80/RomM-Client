@@ -5,6 +5,7 @@ using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for keyboard symbol.</summary>
 public sealed class KeyboardSymbolTests
 {
     private static MainWindow Open()

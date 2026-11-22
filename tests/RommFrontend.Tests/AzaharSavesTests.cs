@@ -5,6 +5,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for Azahar saves.</summary>
 public sealed class AzaharSavesTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-azsave-" + Guid.NewGuid().ToString("N"));

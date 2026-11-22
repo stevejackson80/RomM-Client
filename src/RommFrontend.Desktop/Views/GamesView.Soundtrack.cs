@@ -8,6 +8,7 @@ using RommFrontend.Desktop.Ui;
 namespace RommFrontend.Desktop.Views;
 
 // The soundtrack card in the detail panel, and "the music follows the selected game".
+/// <summary>The soundtrack part of the games list: the card in the detail panel, and music that follows the selected game.</summary>
 public sealed partial class GamesView
 {
     private CancellationTokenSource? _autoplayCts;

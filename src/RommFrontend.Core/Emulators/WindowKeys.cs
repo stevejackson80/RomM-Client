@@ -67,9 +67,11 @@ public static class WindowKeys
         Union = new InputUnion { Keyboard = new KeyboardInput { VirtualKey = vk, Flags = up ? 0x0002u : 0u } },
     };
 
+    /// <summary>One Windows SendInput record (a keyboard or mouse event).</summary>
     [StructLayout(LayoutKind.Sequential)]
     private struct Input { public uint Type; public InputUnion Union; }
 
+    /// <summary>The keyboard or mouse part of a Windows SendInput record, which share the same space.</summary>
     [StructLayout(LayoutKind.Explicit)]
     private struct InputUnion
     {
@@ -77,9 +79,11 @@ public static class WindowKeys
         [FieldOffset(0)] public MouseInput Mouse;   // makes the union the size Windows expects
     }
 
+    /// <summary>The keyboard event inside a Windows SendInput record.</summary>
     [StructLayout(LayoutKind.Sequential)]
     private struct KeyboardInput { public ushort VirtualKey, ScanCode; public uint Flags, Time; public UIntPtr ExtraInfo; }
 
+    /// <summary>The mouse event inside a Windows SendInput record (here only to make the union the size Windows expects).</summary>
     [StructLayout(LayoutKind.Sequential)]
     private struct MouseInput { public int X, Y; public uint MouseData, Flags, Time; public UIntPtr ExtraInfo; }
 

@@ -12,6 +12,7 @@ using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for play.</summary>
 public sealed class PlayTests
 {
     private static MainWindow Open()

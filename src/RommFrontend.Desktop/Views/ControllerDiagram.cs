@@ -7,9 +7,6 @@ using RommFrontend.Desktop.Ui;
 
 namespace RommFrontend.Desktop.Views;
 
-/// <summary>How a spot on a controller drawing is shown.</summary>
-internal enum SpotState { Idle, Assigned, Changed, Selected }
-
 /// <summary>
 /// An outline drawing of a controller with its buttons, sticks, bumpers and triggers. It is used twice on the controller screen: for
 /// the pad in the player's hands (a standard gamepad, every control there) and for the platform's own controller, drawn as that

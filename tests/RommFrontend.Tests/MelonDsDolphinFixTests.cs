@@ -4,6 +4,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for melonDS Dolphin fix.</summary>
 public sealed class MelonDsDolphinFixTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-mdf-" + Guid.NewGuid().ToString("N"));

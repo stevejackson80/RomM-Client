@@ -5,21 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace RommClient.Api.GitHub;
 
-/// <summary>Opens issues in the configured GitHub repository.</summary>
-public interface IGitHubIssues
-{
-    bool Enabled { get; }
-
-    /// <summary>Opens an issue and returns its number and web address. Throws <see cref="GitHubException"/> when GitHub refuses or can't be reached.</summary>
-    Task<(int Number, string Url)> CreateAsync(string title, string body, CancellationToken ct);
-}
-
-public sealed class GitHubException(string message, bool retryable) : Exception(message)
-{
-    /// <summary>False when trying again would get the same answer (a bad token, a missing repository).</summary>
-    public bool Retryable { get; } = retryable;
-}
-
+/// <summary>Creates GitHub issues from reports, when the server has been set up with a repository and a token.</summary>
 public sealed class GitHubIssueClient(HttpClient http, IOptions<GitHubOptions> options) : IGitHubIssues
 {
     private GitHubOptions Options => options.Value;

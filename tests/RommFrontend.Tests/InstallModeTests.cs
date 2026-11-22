@@ -2,6 +2,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for install mode.</summary>
 public sealed class InstallModeTests : IDisposable
 {
     private readonly string _app = Path.Combine(Path.GetTempPath(), "romm-install-" + Guid.NewGuid().ToString("N"));

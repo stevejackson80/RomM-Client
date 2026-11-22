@@ -6,6 +6,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for emulator updates.</summary>
 public sealed class EmulatorUpdatesTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-emuupd-" + Guid.NewGuid().ToString("N"));
@@ -22,6 +23,7 @@ public sealed class EmulatorUpdatesTests : IDisposable
         public FakeWeb() => Client = new HttpClient(new Handler(this));
         public void Dispose() => Client.Dispose();
 
+        /// <summary>A web handler that answers the requests the test expects from fixed content.</summary>
         private sealed class Handler(FakeWeb web) : HttpMessageHandler
         {
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)

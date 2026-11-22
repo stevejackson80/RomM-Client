@@ -9,6 +9,7 @@ namespace RommFrontend.Core.Controllers;
 /// </summary>
 public sealed class PadStyles
 {
+    /// <summary>A pad's drawing style chosen by words in its name (and its maker, when one is given).</summary>
     private sealed record NameRule(InputSource Style, string? Vendor, string[] Words);
 
     private readonly Dictionary<(int Vendor, int Product), InputSource> _products = [];

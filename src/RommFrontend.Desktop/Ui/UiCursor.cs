@@ -1,5 +1,3 @@
-using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Input;
 
 namespace RommFrontend.Desktop.Ui;
@@ -16,6 +14,7 @@ internal static class UiCursor
 
     private static readonly Cursor HandCursor = new(StandardCursorType.Hand);
 
+    /// <summary>A cursor setting that changes with whether the mouse or a pad is in use.</summary>
     private sealed class Source : IObservable<Cursor?>
     {
         private readonly List<IObserver<Cursor?>> _observers = [];
@@ -37,6 +36,7 @@ internal static class UiCursor
             return new Unsubscribe(() => _observers.Remove(observer));
         }
 
+        /// <summary>Stops a cursor setting's observer from being told about changes.</summary>
         private sealed class Unsubscribe(Action action) : IDisposable { public void Dispose() => action(); }
     }
 

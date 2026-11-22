@@ -9,6 +9,7 @@ namespace RommFrontend.Tests;
 /// </summary>
 internal static class StfsTestPackage
 {
+    /// <summary>A file to put in a test package, with its folder and whether its blocks are scattered.</summary>
     public sealed record File(string Name, byte[] Data, string Folder = "", bool Chained = false);
 
     private const int Block = 0x1000;

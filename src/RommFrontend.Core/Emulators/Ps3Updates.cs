@@ -7,33 +7,6 @@ using RommFrontend.Core.Api;
 
 namespace RommFrontend.Core.Emulators;
 
-/// <summary>One update (patch) Sony offers for a PlayStation 3 game.</summary>
-public sealed record Ps3Patch(string Version, long Size, string Sha1, string Url, RommRomFile? ServerFile = null)
-{
-    /// <summary>The update's file name: what Sony serves it as, or what it is called on the RomM server.</summary>
-    public string FileName => ServerFile?.FileName ?? Path.GetFileName(new Uri(Url).LocalPath);
-}
-
-/// <summary>What Sony's servers have for a game, set against what RPCS3 already has installed.</summary>
-public sealed record Ps3UpdateStatus(string TitleId, string? InstalledVersion, IReadOnlyList<Ps3Patch> Patches)
-{
-    /// <summary>The newest version Sony has.</summary>
-    public Ps3Patch? Latest => Patches.Count == 0 ? null : Patches.MaxBy(p => Ps3Updates.VersionNumber(p.Version));
-
-    /// <summary>
-    /// The updates to install, oldest first. Sony's updates build on each other (RPCS3 refuses 02.51 unless 02.50 is already
-    /// installed), so every update newer than the installed version is needed, in order.
-    /// </summary>
-    public IReadOnlyList<Ps3Patch> Pending => Patches
-        .Where(p => Ps3Updates.VersionNumber(p.Version) > Ps3Updates.VersionNumber(InstalledVersion))
-        .OrderBy(p => Ps3Updates.VersionNumber(p.Version)).ToList();
-
-    public bool UpdateAvailable => Pending.Count > 0;
-
-    /// <summary>The total download for <see cref="Pending"/>.</summary>
-    public long PendingBytes => Pending.Sum(p => p.Size);
-}
-
 /// <summary>
 /// Game updates for the PlayStation 3. Sony publishes a small XML list of updates per game (the same list a real console and
 /// tools such as Rusty-PSN use); an update is a <c>.pkg</c> file that RPCS3 installs into its own hard disk. This reads the

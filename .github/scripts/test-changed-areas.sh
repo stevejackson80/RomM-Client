@@ -40,7 +40,7 @@ expect "false true" src/RommClient.Api/Program.cs
 expect "false true" tests/RommClient.Web.Tests/WebTests.cs
 
 # Shared or unknown: both.
-expect "true true" src/RommClient.Contracts/Reports.cs
+expect "true true" src/RommClient.Contracts/ReportLimits.cs
 expect "true true" global.json
 expect "true true" RommFrontend.slnx
 expect "true true" .github/workflows/ci.yml

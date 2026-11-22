@@ -3,6 +3,7 @@ using RommFrontend.Desktop.Services;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for save description.</summary>
 public sealed class SaveDescriptionTests
 {
     private static readonly DateTimeOffset Time = new(2026, 11, 11, 15, 6, 0, TimeSpan.Zero);

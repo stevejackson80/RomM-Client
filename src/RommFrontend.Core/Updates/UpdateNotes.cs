@@ -3,12 +3,6 @@ using System.Text.RegularExpressions;
 
 namespace RommFrontend.Core.Updates;
 
-/// <summary>What a line of a release's notes is, so it can be laid out with the right spacing.</summary>
-public enum NoteKind { Heading, Subheading, Paragraph, Bullet, SubBullet, Row }
-
-/// <summary>One piece of a release's notes with its markdown symbols removed.</summary>
-public sealed record NoteBlock(NoteKind Kind, string Text);
-
 /// <summary>Turns a release's markdown notes into plain text, either as structured blocks (to show in full) or a short summary.</summary>
 public static class UpdateNotes
 {

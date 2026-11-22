@@ -5,6 +5,7 @@ using RommFrontend.Desktop.Services;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for window size.</summary>
 public sealed class WindowSizeTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-window-ui-" + Guid.NewGuid().ToString("N"));

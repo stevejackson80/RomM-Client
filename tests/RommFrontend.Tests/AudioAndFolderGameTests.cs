@@ -1,11 +1,10 @@
-using System.Net;
 using RommFrontend.Core.Api;
-using RommFrontend.Core.Audio;
 using RommFrontend.Core.Library;
 using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for audio and folder game.</summary>
 public sealed class AudioAndFolderGameTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-audio-" + Guid.NewGuid().ToString("N"));

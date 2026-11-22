@@ -4,6 +4,7 @@ using RommFrontend.Core.Updates;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for finding, downloading and installing a new version of the app.</summary>
 public sealed class UpdateTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "romm-update-" + Guid.NewGuid().ToString("N"));
@@ -193,6 +194,7 @@ public sealed class UpdateTests : IDisposable
         }
     }
 
+    /// <summary>A web handler that answers every request with a fixed body and keeps the requests.</summary>
     private sealed class FakeHandler(string body) : HttpMessageHandler
     {
         public List<string> Requested { get; } = [];
@@ -291,6 +293,7 @@ public sealed class UpdateTests : IDisposable
         }
     }
 
+    /// <summary>A web handler that answers the file and its checksum list the test needs.</summary>
     private sealed class Routes(byte[] file, string sums) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

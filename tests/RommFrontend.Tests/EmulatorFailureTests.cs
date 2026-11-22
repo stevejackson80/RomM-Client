@@ -2,6 +2,7 @@ using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for emulator failure.</summary>
 public sealed class EmulatorFailureTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-fail-" + Guid.NewGuid().ToString("N"));

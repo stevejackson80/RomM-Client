@@ -4,6 +4,7 @@ using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for PS3 updates.</summary>
 public sealed class Ps3UpdatesTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "romm-ps3upd-" + Guid.NewGuid().ToString("N"));

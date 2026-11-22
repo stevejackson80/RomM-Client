@@ -27,6 +27,7 @@ public sealed class EmulatorUpdatesUiTests : IDisposable
 
     public void Dispose() { _hold.Release(100); _http.Dispose(); try { Directory.Delete(_root, true); } catch { } }
 
+    /// <summary>A web handler that answers the requests the test expects from fixed content.</summary>
     private sealed class Handler(EmulatorUpdatesUiTests t) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)

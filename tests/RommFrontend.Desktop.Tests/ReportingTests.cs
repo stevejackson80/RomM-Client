@@ -11,8 +11,10 @@ using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for reporting.</summary>
 public sealed class ReportingTests : IDisposable
 {
+    /// <summary>A web handler that answers from a function and keeps every request it was sent.</summary>
     private sealed class Recording(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler
     {
         public List<(string Url, string Body)> Requests { get; } = [];

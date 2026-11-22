@@ -3,6 +3,7 @@ using RommFrontend.Desktop.Services;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for emulator label.</summary>
 public sealed class EmulatorLabelTests
 {
     [Fact]

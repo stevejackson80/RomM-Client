@@ -6,6 +6,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for Dolphin.</summary>
 public sealed class DolphinTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-dolphin-" + Guid.NewGuid().ToString("N"));
@@ -23,6 +24,7 @@ public sealed class DolphinTests : IDisposable
           {"system":"Windows x64","url":"https://dl.example/releases/2609b/dolphin-2609b-x64.7z"}]}
         """;
 
+    /// <summary>A web handler that answers every request with a fixed release feed.</summary>
     private sealed class FeedHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>

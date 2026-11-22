@@ -5,6 +5,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for pad style.</summary>
 public sealed class PadStyleTests
 {
     private static InputSource Style(int vendor, int product, string name) => PadStyles.Default.Find(vendor, product, name) ?? InputSource.Xbox;

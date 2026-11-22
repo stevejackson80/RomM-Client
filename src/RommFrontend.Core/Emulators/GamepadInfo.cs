@@ -1,8 +1,5 @@
 namespace RommFrontend.Core.Emulators;
 
-/// <summary>The kind of controller, as far as choosing an emulator's input driver goes.</summary>
-public enum GamepadFamily { Other, Xbox, PlayStation }
-
 /// <summary>The controller the player is using, so an emulator can be set up to read it.</summary>
 /// <param name="Name">The name the system reports for it (for example "Xbox Series X Controller").</param>
 /// <param name="VendorId">The USB vendor id, or 0 if unknown.</param>

@@ -3,6 +3,7 @@ using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for CPC cartridge.</summary>
 public sealed class CpcCartridgeTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-cpc-" + Guid.NewGuid().ToString("N"));

@@ -3,6 +3,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for emulator list.</summary>
 public sealed class EmulatorListTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-list-" + Guid.NewGuid().ToString("N"));

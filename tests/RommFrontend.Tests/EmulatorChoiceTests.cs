@@ -4,6 +4,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for emulator choice.</summary>
 public sealed class EmulatorChoiceTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-choice-" + Guid.NewGuid().ToString("N"));

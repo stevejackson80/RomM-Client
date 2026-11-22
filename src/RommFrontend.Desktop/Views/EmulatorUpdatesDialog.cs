@@ -17,8 +17,10 @@ namespace RommFrontend.Desktop.Views;
 /// </summary>
 public sealed class EmulatorUpdatesDialog : ContentControl, IInputHandler, IDisposable
 {
+    /// <summary>Which part of the emulator updates dialog is showing.</summary>
     private enum Mode { Choose, Running, Done }
 
+    /// <summary>One emulator update in the dialog, with the controls that show its progress.</summary>
     private sealed class Row
     {
         public required EmulatorUpdate Update { get; init; }

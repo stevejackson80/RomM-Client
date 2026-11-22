@@ -1,11 +1,11 @@
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Json;
-using RommFrontend.Core.Saves;
 using RommFrontend.Core.Stats;
 using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for cross platform.</summary>
 public sealed class CrossPlatformTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "romm-xp-" + Guid.NewGuid().ToString("N"));

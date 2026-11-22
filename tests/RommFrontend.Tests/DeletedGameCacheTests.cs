@@ -2,6 +2,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for deleted game cache.</summary>
 public sealed class DeletedGameCacheTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-del-" + Guid.NewGuid().ToString("N"));

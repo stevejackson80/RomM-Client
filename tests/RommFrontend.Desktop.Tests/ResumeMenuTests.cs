@@ -8,6 +8,7 @@ using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for resume menu.</summary>
 public sealed class ResumeMenuTests
 {
     private static MainWindow Open(int tab)

@@ -5,12 +5,12 @@ using Avalonia.Headless;
 using Avalonia.VisualTree;
 using RommFrontend.Core.Input;
 using RommFrontend.Desktop.Views;
-using RommFrontend.Desktop;
 using RommFrontend.Core.Storage;
 using RommFrontend.Desktop.Ui;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests that each page renders and shows what it should.</summary>
 public sealed class PageTests
 {
     private static MainWindow Open(int tab = 0)

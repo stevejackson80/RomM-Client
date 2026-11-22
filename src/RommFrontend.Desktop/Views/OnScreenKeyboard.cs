@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using RommFrontend.Core.Input;
@@ -10,55 +9,18 @@ using RommFrontend.Desktop.Ui;
 
 namespace RommFrontend.Desktop.Views;
 
-/// <summary>One dropdown/side-list entry offered while typing.</summary>
-public sealed record Suggestion(string Title, string? Detail, object? Tag);
-
-/// <param name="Cancelled">The player backed out (Esc, or the Back button) instead of choosing Done. Callers that do not care still get the text typed so far.</param>
-public sealed record KeyboardResult(string Text, Suggestion? Picked, bool Cancelled = false);
-
-public sealed class KeyboardOptions
-{
-    public string Title { get; init; } = "";
-    public string Initial { get; init; } = "";
-
-    /// <summary>A line or two under the title saying what is wanted (wraps).</summary>
-    public string Subtitle { get; init; } = "";
-
-    /// <summary>The most characters that can be typed.</summary>
-    public int MaxLength { get; init; } = 200;
-
-    /// <summary>Show how many characters have been typed out of <see cref="MaxLength"/>.</summary>
-    public bool ShowCount { get; init; }
-
-    /// <summary>Several lines: a key adds a new line (for text such as steps to repeat a problem).</summary>
-    public bool Multiline { get; init; }
-
-    /// <summary>Show dots instead of characters (passwords / tokens).</summary>
-    public bool Masked { get; init; }
-
-    /// <summary>Matches for the text typed so far, best first. Null = no suggestion list.</summary>
-    public Func<string, IReadOnlyList<Suggestion>>? Suggest { get; init; }
-
-    /// <summary>Called on every edit so the screen behind can update live.</summary>
-    public Action<string>? TextChanged { get; init; }
-}
-
-/// <summary>Receives typed characters when a physical keyboard is used while a dialog is open.</summary>
-public interface ITextSink
-{
-    void TypeText(string text);
-    void Backspace();
-}
-
 /// <summary>
 /// Controller-driven on-screen keyboard with a live suggestion list.
 /// D-pad moves, A types, X backspace, Y space, LB shift, Start done, B close. Mouse clicks work too.
 /// </summary>
 public sealed class OnScreenKeyboard : ContentControl, IInputHandler, ITextSink
 {
+    /// <summary>What a key on the on-screen keyboard does.</summary>
     private enum Kind { Char, Space, Newline, Backspace, Clear, Shift, Done }
+    /// <summary>Whether the selection is on the keys or on the suggestions.</summary>
     private enum Zone { Keys, Suggestions }
 
+    /// <summary>One key on the on-screen keyboard, with its characters and its place on screen.</summary>
     private sealed class Key
     {
         public string Label = "";

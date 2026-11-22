@@ -7,6 +7,7 @@ using RommFrontend.Desktop.Views;
 
 namespace RommFrontend.Desktop.Tests;
 
+/// <summary>Tests for platforms page.</summary>
 public sealed class PlatformsPageTests
 {
     private static MainWindow Open()

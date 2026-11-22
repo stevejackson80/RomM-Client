@@ -1,19 +1,6 @@
-using Avalonia;
 using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Desktop.Views;
-
-/// <summary>A piece of a controller's body.</summary>
-internal sealed record Part(double X, double Y, double Width, double Height, double Radius);
-
-/// <summary>A control on a platform's controller: where it is on the 520 by 340 drawing, its shape and an optional colour.</summary>
-internal sealed record Spot(string Slot, double X, double Y, double Width, double Height, bool Round, string? Color = null)
-{
-    public Rect Rect => new(X, Y, Width, Height);
-}
-
-/// <summary>The drawing of one platform's controller: its body (the outer edge of the parts together), things drawn on it, rings for sticks and its controls.</summary>
-internal sealed record Art(IReadOnlyList<Part> Body, IReadOnlyList<Part> Decor, IReadOnlyList<(double X, double Y, double R)> Rings, IReadOnlyList<Spot> Spots);
 
 /// <summary>
 /// Each platform's own controller drawn roughly as the real one looks, with every control where it is on that controller and the

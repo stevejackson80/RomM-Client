@@ -4,6 +4,7 @@ using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
+/// <summary>Tests for account.</summary>
 public sealed class AccountTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-accounts-" + Guid.NewGuid().ToString("N"));
