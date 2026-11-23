@@ -56,7 +56,7 @@ Facts and docs
 - A new platform or emulator with no controller outline (`ControllerArt`) or controls (`PlatformControllers`), or not added to the
   controller tests. Treat as Must fix.
 - For a platform or emulator change, search the repo for its name, slug and core name and compare with a fully finished similar
-  platform. Report places that should mention it and do not: the catalogs, `PlatformStyle`, `PlatformGrouping`, `Platforms.razor`,
+  platform. Report places that should mention it and do not: the catalogs, `Platforms.razor`,
   `README.md`, `docs/CONTROLLERS.md`, `docs/TEST-PLAN.md`, `docs/TODO.md`, the release notes, and the tests.
 
 Security (flag, then suggest `qa` or `security-review` for depth)

@@ -22,7 +22,7 @@ Check each place and record **present / missing / not applicable** (with a reaso
 | `src/RommFrontend.Core/Emulators/EmulatorList` | what the report menu offers |
 | `src/RommFrontend.Core/Controllers/PlatformControllers.cs` | the controls (see `controller-art`) |
 | `src/RommFrontend.Desktop/Views/ControllerArt.cs` | the outline (see `controller-art`) |
-| `src/RommFrontend.Core/Library/PlatformStyle.cs`, `PlatformGrouping.cs` | accent colour and group; check what the fallback looks like if absent |
+| `src/RommFrontend.Core/Library/PlatformStyle.cs`, `PlatformGrouping.cs` | accent colour and group. These list only the major consoles; most platforms are meant to be absent (the server's family and a generated colour are used), so report "absent" as fine unless the platform's siblings are listed |
 | `src/RommClient.Web/Components/Pages/Platforms.razor` | what to add to RomM, and the limits |
 | `README.md` | the platform list, if it lists them |
 | `docs/CONTROLLERS.md` | the controller design |
