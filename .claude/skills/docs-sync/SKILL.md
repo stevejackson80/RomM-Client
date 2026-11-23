@@ -19,7 +19,8 @@ Check each place and record **present / missing / not applicable** (with a reaso
 | `src/RommFrontend.Core/Emulators/PlatformCatalog.cs` | the platform, its core, its core name |
 | `src/RommFrontend.Core/Emulators/EmulatorCatalog*.cs` | the emulator and its setup, and `FirmwareFolders` if it needs firmware |
 | `src/RommFrontend.Core/Emulators/RetroArchFirmware.cs` | firmware files, only if the core truly cannot start without them |
-| `src/RommFrontend.Core/Emulators/EmulatorList` | what the report menu offers |
+| `src/RommFrontend.Core/Emulators/EmulatorList` | built from the catalogs, so it needs no edit; only check the report menu still shows the platform |
+| `tests/RommClient.Web.Tests/PageTests.cs` | the platforms page test hard-codes the number of systems (`Assert.Equal(54, …)` twice); a new platform row changes it, so bump both |
 | `src/RommFrontend.Core/Controllers/PlatformControllers.cs` | the controls (see `controller-art`) |
 | `src/RommFrontend.Desktop/Views/ControllerArt.cs` | the outline (see `controller-art`) |
 | `src/RommFrontend.Core/Library/PlatformStyle.cs`, `PlatformGrouping.cs` | accent colour and group. These list only the major consoles; most platforms are meant to be absent (the server's family and a generated colour are used), so report "absent" as fine unless the platform's siblings are listed |

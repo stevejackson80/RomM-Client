@@ -49,6 +49,8 @@ A passing test does not mean it looks right. Render the controller screen for th
   `dotnet test tests/RommFrontend.Desktop.Tests --filter A_picture_of_the_screen`, view the picture, and **revert the list**
   (`git diff` must show no change to that file). The title on the screen is the platform's title; the helper passes the slug as
   the title, so a title that reads like a slug is the helper's input, not an app bug.
+- Point `ROMM_CONTROLLER_SCREENSHOT` at a folder outside the repo (the scratchpad or a temp folder) so the pictures are never
+  committed.
 - If you need a different setup (no pad, a certain emulator name), write a small temporary test modelled on that one and
   **delete it afterwards** (no probe tests left in the tree).
 - Or run the app in the preview server and open the platform's controller page.

@@ -23,6 +23,10 @@ You write the code. Other skills do the rest: `qa` (build and test), `style-revi
    not "add".
 4. **If the request does not match what the repo shows** (it already exists, only part exists, or "implement" could mean code or a
    hands-on trial), say what you found and ask one question before changing anything.
+   **No platform named?** ("add a platform we do not support yet") Find candidates yourself: take the systems RomM supports (its
+   documentation's platform table, and the slugs in `Platforms.razor`) and compare them with `PlatformCatalog.cs`; keep the ones that
+   are missing and have a libretro core. Check each candidate's slug and core against a source before choosing, state which you
+   chose and why, and ask one question if none is clear.
 5. Find the existing pattern nearest to the change and copy its shape. Core has no UI code; the Desktop app does not depend on the website.
 
 ## 2. Write the code
