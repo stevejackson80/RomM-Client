@@ -37,6 +37,9 @@ local `main`: in a worktree the local `main` is often stale and the diff shows u
    ```powershell
    dotnet publish src/RommFrontend.Desktop --runtime win-x64 -warnaserror
    ```
+   Run it from PowerShell, not Git Bash. The native link step needs `vswhere.exe`, which is not on the Git Bash PATH; if it fails
+   with a missing `vswhere`, add `C:\Program Files (x86)\Microsoft Visual Studio\Installer` to PATH and run it again (this fixed it
+   in a trial). A change that adds a platform or page text also needs the Web tests (`RommClient.Web.Tests`), which count systems.
 
 Run long commands in the background and read the result when they finish.
 
