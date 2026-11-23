@@ -133,6 +133,11 @@ public static class PlatformControllers
         ["vectrex"] = Make("Vectrex controller",
             [S("a", "Button 1", PadControl.East), S("b", "Button 2", PadControl.South), S("x", "Button 3", PadControl.North), S("y", "Button 4", PadControl.West),
              S("up", "Stick up", PadControl.DPadUp), S("down", "Stick down", PadControl.DPadDown), S("left", "Stick left", PadControl.DPadLeft), S("right", "Stick right", PadControl.DPadRight)]),
+        // O2EM: the joystick is the D-pad and its Action button is RetroPad B; Y moves the on-screen keyboard, Select shows or hides it and Start
+        // presses Enter on it (libretro-o2em, libretro.c: input descriptors and update_input).
+        ["odyssey-2"] = Make("Odyssey 2 joystick",
+            [S("b", "Action", PadControl.South), S("y", "Move keyboard", PadControl.West),
+             S("select", "Show or hide keyboard", PadControl.Back), S("start", "Keyboard Enter", PadControl.Start)], Dpad()),
         // PokeMini: A and B are A and B, C is R, Power is Select and Shake is L.
         ["pokemini"] = Make("Pokémon Mini",
             [S("a", "A", PadControl.East), S("b", "B", PadControl.South), S("r", "C", PadControl.RightShoulder),

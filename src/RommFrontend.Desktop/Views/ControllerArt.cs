@@ -89,6 +89,11 @@ internal static class ControllerArt
             DPad(150, 175),
             [C("a", 270, 200, 20, Grey), C("b", 320, 200, 20, Grey), C("x", 370, 200, 20, Grey), C("y", 420, 200, 20, Grey)]),
 
+        // The Odyssey 2 joystick: a small pad with the stick on the left and the one red Action button on the right; the keyboard keys sit along the top.
+        ["odyssey-2"] = Make([new(110, 60, 300, 220, 40)], [], [(200, 175, 54)],
+            DPad(200, 175),
+            [C("b", 335, 175, 26, Red), B("y", 160, 78, 60, 20, Grey), B("select", 230, 78, 60, 20, Grey), B("start", 300, 78, 60, 20, Grey)]),
+
         // The Pokémon Mini: a small upright handheld with the screen on top, the D-pad on the left, A and B on the right, C below, Power and Shake above.
         ["pokemini"] = Make([new(185, 15, 150, 310, 48)], [new(205, 40, 110, 90, 6)], [],
             DPad(235, 220),
