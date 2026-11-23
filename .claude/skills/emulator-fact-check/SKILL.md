@@ -19,7 +19,10 @@ Two wrong "required" claims in this project came from memory. Do not rely on mem
 
 1. **Run it.** `retroarch.exe -L <core> "<game path>"` (the game path in quotes), and read the log or the result. Test with the
    file missing and present when the claim is about "required".
-2. **The core's own documentation** (libretro docs, the emulator's manual or source). Fetch it and cite where the fact came from.
+2. **The core's own source or documentation.** The quickest strong source is often the core's source file (for libretro cores,
+   `libretro.c` or the input code, on GitHub): it shows the real button mapping, extensions and which system files are read and
+   whether the core starts without them. The libretro docs page (`docs.libretro.com/library/<core>/`) and the emulator's manual come
+   next. Fetch it and cite where the fact came from (file or URL).
 3. If neither is possible, **say it is unverified** and write it that way in the code comment, docs and website. Do not guess.
 
 ## Output

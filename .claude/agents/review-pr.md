@@ -22,7 +22,7 @@ Read `CLAUDE.md` first for the project's rules.
   gh pr view <n> --repo stevejackson80/RomM-Client --json title,body,baseRefName,headRefName,files,commits
   gh pr diff <n> --repo stevejackson80/RomM-Client
   ```
-  For a branch: `git diff main...HEAD`.
+  For a branch: `git diff origin/main...HEAD`.
 - Read the PR description: what it claims, and what it says was and was not checked.
 - For each changed file, read the surrounding code and the callers, not only the diff. Check that the description matches the diff
   (nothing unmentioned, nothing promised and missing).

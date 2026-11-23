@@ -42,9 +42,15 @@ and the platform is in `ControllerArtTests` and `ControllerMapTests`. Add it to 
 
 A passing test does not mean it looks right. Render the controller screen for the platform and view the image with the Read tool:
 
-- The Desktop tests save pictures when `ROMM_SCREENSHOT_DIR` is set (see `PageTests` and `ControllerArtTests` for how a window is
-  opened and settled). Use the existing helper to render the platform's controller screen; if none shows that screen, write a
-  small temporary test that does, and **delete it afterwards** (no probe tests left in the tree).
+- The helper is the `A_picture_of_the_screen` test in `tests/RommFrontend.Desktop.Tests/ControllerConfigTests.cs`. It draws the
+  controller screen and saves `controller-<platform>.png` into the folder named by **`ROMM_CONTROLLER_SCREENSHOT`** (not
+  `ROMM_SCREENSHOT_DIR`, which belongs to the page tests and does not draw this screen). Its platform list is hard-coded
+  (`"snes", "ps3", "n64"`): temporarily change it to the platform you are checking, run
+  `dotnet test tests/RommFrontend.Desktop.Tests --filter A_picture_of_the_screen`, view the picture, and **revert the list**
+  (`git diff` must show no change to that file). The title on the screen is the platform's title; the helper passes the slug as
+  the title, so a title that reads like a slug is the helper's input, not an app bug.
+- If you need a different setup (no pad, a certain emulator name), write a small temporary test modelled on that one and
+  **delete it afterwards** (no probe tests left in the tree).
 - Or run the app in the preview server and open the platform's controller page.
 
 Check each of these:
