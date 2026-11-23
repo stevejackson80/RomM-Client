@@ -53,8 +53,9 @@ Every new or changed platform or emulator needs its controller considered, never
    emulator's own binding). Check the mapping against the core or its docs (`emulator-fact-check`) and put the source in a comment.
 2. **The outline:** an entry in `ControllerArt` that draws that console's own controller (stick, D-pad, buttons, shoulders) with a
    place for every control, not a generic pad.
-3. **Tests:** add the platform to the lists in `ControllerArtTests` and `ControllerMapTests` (every slot has a place; every control is
-   something RetroArch can be told about).
+3. **Tests:** add the platform to the explicit lists in `ControllerArtTests` and `ControllerMapTests` (every slot has a place; every
+   control is something RetroArch can be told about). The tests that loop over every platform need no edit, and the older-console
+   theory `Every_control_of_a_platforms_controller_is_drawn_on_it` is not for new platforms; `controller-art` has the detail.
 4. **Look at it:** render the controller screen and view the picture. Check the outline looks like the real controller, every
    control has a place, and pressing a button highlights the right one.
 5. **Docs:** `docs/CONTROLLERS.md` and test plan item 19.5b list it.

@@ -53,7 +53,9 @@ Run long commands in the background and read the result when they finish.
    not available, say the check was not run.
 2. **Secrets and personal data.** Search the diff (`git diff origin/main...HEAD`, plus uncommitted and untracked files) for keys, tokens,
    passwords, connection strings, `.env` files, email addresses, and local paths such as a user profile folder.
-3. **Code review for security.** Run the `security-review` skill on the diff. Pay particular attention to what this app touches:
+3. **Code review for security.** Run the `security-review` skill on the diff. If the Skill tool cannot find it, review the diff by hand
+   against the list below and say in the report "manual diff review, not the `security-review` skill". Pay particular attention to
+   what this app touches:
    - Downloads and archive extraction (zip-slip and path traversal, files written outside the intended folder, unverified hashes,
      downloads over plain HTTP).
    - Launching emulators and processes (arguments built from a ROM name, server data or user input; quoting; shell injection).
@@ -66,6 +68,13 @@ Run long commands in the background and read the result when they finish.
 
 Report each finding with file and line, what an attacker or a bad server response could do, and a suggested fix. Do not fix
 security problems silently: list them and let the user decide, unless the fix is a one-line obvious change.
+
+## Line endings
+
+Git prints "LF will be replaced by CRLF the next time Git touches it" on most commands here (`* text=auto` in `.gitattributes`, and
+Windows). It is expected and harmless: do not "fix" it, and do not treat it as a failure. One related trap: `git status` can list a file
+as modified while `git diff <file>` shows nothing, a line-ending leftover. If you did not edit that file, confirm `git diff <file>` is
+empty and run `git checkout -- <file>`; if you did edit it, leave it. Never commit a file whose only change is its line endings.
 
 ## Flaky tests
 

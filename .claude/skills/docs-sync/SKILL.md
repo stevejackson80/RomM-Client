@@ -20,7 +20,8 @@ Check each place and record **present / missing / not applicable** (with a reaso
 | `src/RommFrontend.Core/Emulators/EmulatorCatalog*.cs` | the emulator and its setup, and `FirmwareFolders` if it needs firmware |
 | `src/RommFrontend.Core/Emulators/RetroArchFirmware.cs` | firmware files, only if the core truly cannot start without them |
 | `src/RommFrontend.Core/Emulators/EmulatorList` | built from the catalogs, so it needs no edit; only check the report menu still shows the platform |
-| `tests/RommClient.Web.Tests/PageTests.cs` | the platforms page test hard-codes the number of systems (`Assert.Equal(54, …)` twice); a new platform row changes it, so bump both |
+| `tests/RommClient.Web.Tests/PageTests.cs` | the platforms page test hard-codes the number of systems (`Assert.Equal(<n>, …)` twice, and the page heading); a new platform row changes it, so bump both |
+| `tests/RommFrontend.Tests/RommParityTests.cs` | the slug parity test: add an `[InlineData("<romm slug>", "<our canonical slug>")]` for the platform's RomM slug and for each older alias RomM has used (check RomM's `backend/utils/platform_slugs.py` and its slug migration) |
 | `src/RommFrontend.Core/Controllers/PlatformControllers.cs` | the controls (see `controller-art`) |
 | `src/RommFrontend.Desktop/Views/ControllerArt.cs` | the outline (see `controller-art`) |
 | `src/RommFrontend.Core/Library/PlatformStyle.cs`, `PlatformGrouping.cs` | accent colour and group. These list only the major consoles; most platforms are meant to be absent (the server's family and a generated colour are used), so report "absent" as fine unless the platform's siblings are listed |
