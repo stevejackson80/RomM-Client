@@ -1,0 +1,61 @@
+---
+name: controller-art
+description: Draw, check or fix the controller outline for a platform (ControllerArt.cs and its PlatformControllers entry) by building it, rendering it and looking at it. Use whenever a platform or emulator is added or its controls change, or when an outline looks wrong.
+---
+
+# controller-art: a controller that looks like the real one
+
+Two files describe one controller, and they must agree:
+
+- `src/RommFrontend.Core/Controllers/PlatformControllers.cs`: the **slots** (id, label, the RetroPad button or emulator binding it maps to).
+- `src/RommFrontend.Desktop/Views/ControllerArt.cs`: the **drawing**, with a spot for every slot id.
+
+## 1. Get the facts
+
+- List the real controller's controls from a source (the console's manual, the core's docs, a photo), not memory. For the mapping
+  from a control to a RetroPad button, use `emulator-fact-check` and put the source in a comment, as the Vectrex entry does.
+- Decide each control's slot id from the existing vocabulary: `a b x y l r l2 r2 l3 r3 start select up down left right`, stick
+  directions as `ls_up`, `rs_left`, and so on. Reuse a similar finished platform's ids so the screen and the default bindings follow.
+- If the platform has no pad of its own (keyboard and mouse only, like DOS, Doom and the PET), say so and why. Then it is
+  deliberately left out of `ControllerArt`, and the list in
+  `Every_platform_has_its_own_controller_and_drawing_except_those_with_no_pad_of_their_own` is updated to include it.
+
+## 2. Draw it
+
+Add an entry to `ByPlatform` in `ControllerArt.cs`, near a similar one, with a comment saying what the controller looks like.
+The canvas is about 520 x 340. `Make(body, decor, rings, spots…)`:
+
+| Part | Meaning |
+|---|---|
+| `body` | `new(x, y, width, height, cornerRadius)`: the shell shapes. Several overlapping shapes make handles and grips (SNES, N64). |
+| `decor` | Extra shapes on top of the body: a screen, a keypad, a speaker grille. |
+| `rings` | `(cx, cy, radius)`: circles for a stick well or a disc. |
+| spots | The controls: `C(id, cx, cy, r, color)` round, `B(id, x, y, w, h, color)` rectangular, `DPad(cx, cy)`, `Stick(prefix, cx, cy, reach)`. |
+
+Colours: `Red Green Blue Yellow Grey Pink`, the colours of the real buttons; leave it off for a plain button. Share a drawing
+between platforms that use the same pad (as `MegaDrive()` serves genesis, 32X and Sega CD) and add the aliases, not copies.
+
+Rules the tests enforce: every slot has exactly one spot and no spot has an unknown id (`A_drawing_has_a_spot_for_every_control…`),
+and the platform is in `ControllerArtTests` and `ControllerMapTests`. Add it to those lists.
+
+## 3. Render it and look
+
+A passing test does not mean it looks right. Render the controller screen for the platform and view the image with the Read tool:
+
+- The Desktop tests save pictures when `ROMM_SCREENSHOT_DIR` is set (see `PageTests` and `ControllerArtTests` for how a window is
+  opened and settled). Use the existing helper to render the platform's controller screen; if none shows that screen, write a
+  small temporary test that does, and **delete it afterwards** (no probe tests left in the tree).
+- Or run the app in the preview server and open the platform's controller page.
+
+Check each of these:
+- It reads as that console's pad, not an Xbox pad, and nothing is clipped or overlapping.
+- Every control has a place and a readable label, and the proportions are sensible against a photo of the real controller.
+- Button colours match the real buttons, and a pressed button highlights the right spot.
+- It still looks right in the other button styles (Xbox, PlayStation, Nintendo) where labels change.
+
+Adjust the coordinates, render again, and repeat until it looks right. Say which pictures you looked at.
+
+## 4. Finish
+
+Keep `docs/CONTROLLERS.md` and test plan item 19.5b in step (the `docs-sync` skill finds what is missing). Report: the controls and
+where each came from, what was rendered and looked at, and what was not tried (a real pad, the real emulator's response).

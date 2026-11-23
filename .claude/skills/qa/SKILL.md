@@ -1,0 +1,80 @@
+---
+name: qa
+description: Run the same checks CI runs (warnings-as-errors build, per-project tests, native AOT publish) plus security checks (vulnerable packages, secrets, security code review) on the current changes and report exactly what passed, failed and was not run. Use before opening a pull request or whenever the user asks to check, test or verify the build.
+---
+
+# qa: check the change the way CI does
+
+Report facts. Never say "all good" for something that was not run.
+
+## Pick the scope from the diff
+
+`git diff --name-only main...HEAD` plus uncommitted files. Then:
+
+| Changed | Run |
+|---|---|
+| `src/RommFrontend.Core` | Core tests, Desktop tests (Desktop depends on Core) |
+| `src/RommFrontend.Desktop` | Desktop tests, and the AOT publish |
+| `src/RommClient.*` | `RommClient.Web.Tests` and/or `RommClient.Api.Tests` for what changed |
+| docs only | Skip the build; say so |
+
+## Steps (stop the website preview first if the website is built: it locks the program file)
+
+1. Build as CI does:
+   ```powershell
+   dotnet build RommFrontend.slnx --configuration Release -warnaserror
+   ```
+2. Test one project at a time, with `-warnaserror`:
+   ```powershell
+   dotnet test tests/RommFrontend.Tests -warnaserror
+   dotnet test tests/RommFrontend.Desktop.Tests -warnaserror
+   dotnet test tests/RommClient.Web.Tests -warnaserror
+   dotnet test tests/RommClient.Api.Tests -warnaserror
+   ```
+   Add `ROMM_NETWORK_TESTS=1` only if the change touches emulator download sources.
+3. If Desktop changed, check native AOT:
+   ```powershell
+   dotnet publish src/RommFrontend.Desktop --runtime win-x64 -warnaserror
+   ```
+
+Run long commands in the background and read the result when they finish.
+
+## Security checks (every time code or dependencies changed)
+
+1. **Vulnerable packages.** Build first, then:
+   ```powershell
+   dotnet list RommFrontend.slnx package --vulnerable --include-transitive
+   ```
+   Report any package with a known advisory, its severity, and whether a fixed version exists. If it needs network access that is
+   not available, say the check was not run.
+2. **Secrets and personal data.** Search the diff (`git diff main...HEAD`, plus uncommitted and untracked files) for keys, tokens,
+   passwords, connection strings, `.env` files, email addresses, and local paths such as a user profile folder.
+3. **Code review for security.** Run the `security-review` skill on the diff. Pay particular attention to what this app touches:
+   - Downloads and archive extraction (zip-slip and path traversal, files written outside the intended folder, unverified hashes,
+     downloads over plain HTTP).
+   - Launching emulators and processes (arguments built from a ROM name, server data or user input; quoting; shell injection).
+   - Handling of the RomM server: credentials and tokens stored or logged, TLS validation switched off, redirects, untrusted
+     JSON from the server.
+   - The reports API and website: input validation, rate limiting, what a report may contain (no personal data), injection,
+     and output encoding in Razor pages.
+   - Save sync: overwriting files, paths taken from server data.
+   - Logs and error messages that expose tokens or full local paths.
+
+Report each finding with file and line, what an attacker or a bad server response could do, and a suggested fix. Do not fix
+security problems silently: list them and let the user decide, unless the fix is a one-line obvious change.
+
+## Flaky tests
+
+`BackgroundSyncTests` (the sign test), `SoundtrackTests` and `DiscordPresenceTests` (status removal) depend on timing. If one of
+them fails alone, re-run it once, and say you did. If it fails again, it is a bug in the test: make it deterministic rather than
+re-running further.
+
+## Look at what you draw
+
+If a screen or picture changed, render it and look at it (controller tests, `ROMM_SCREENSHOT_DIR`, or the preview server). Passing
+tests do not show that it looks right.
+
+## Report
+
+A short table: step (including each security check), result, and "not run" with the reason. List failures with the test name and first useful line of the message.
+Name anything that cannot be checked here (a real emulator, a controller, the Linux runner).
