@@ -49,6 +49,8 @@ public sealed class RommParityTests : IDisposable
     [InlineData("fba", "arcade")]
     [InlineData("commodore-64c", "c64")]
     [InlineData("atari-2600-plus", "atari2600")]
+    [InlineData("watara-slash-quickshot-supervision", "supervision")]
+    [InlineData("supervision", "supervision")]
     public void The_other_names_RomM_files_a_system_under_are_the_same_platform(string slug, string canonical)
     {
         Assert.Equal(canonical, PlatformCatalog.Canonical(slug));

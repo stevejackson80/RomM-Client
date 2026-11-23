@@ -138,6 +138,11 @@ public static class PlatformControllers
         ["odyssey-2"] = Make("Odyssey 2 joystick",
             [S("b", "Action", PadControl.South), S("y", "Move keyboard", PadControl.West),
              S("select", "Show or hide keyboard", PadControl.Back), S("start", "Keyboard Enter", PadControl.Start)], Dpad()),
+        // Potator: the Supervision's pad is the D-pad, A and B, Select and Start, mapped to the same RetroPad buttons (libretro/potator,
+        // platform/libretro/libretro.c: input descriptors and update_input).
+        ["supervision"] = Make("Supervision",
+            [S("a", "A", PadControl.East), S("b", "B", PadControl.South),
+             S("select", "Select", PadControl.Back), S("start", "Start", PadControl.Start)], Dpad()),
         // PokeMini: A and B are A and B, C is R, Power is Select and Shake is L.
         ["pokemini"] = Make("Pokémon Mini",
             [S("a", "A", PadControl.East), S("b", "B", PadControl.South), S("r", "C", PadControl.RightShoulder),
