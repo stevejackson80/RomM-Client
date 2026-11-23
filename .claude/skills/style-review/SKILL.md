@@ -5,7 +5,7 @@ description: Check the current diff against RomM Client's house rules (no var, u
 
 # style-review: the diff against CLAUDE.md
 
-Review only the lines changed (`git diff main...HEAD` and uncommitted changes). Never reformat a whole file, and never run
+Review only the lines changed (`git diff origin/main...HEAD` and uncommitted changes). Never reformat a whole file, and never run
 `dotnet format` over files.
 
 ## Checklist

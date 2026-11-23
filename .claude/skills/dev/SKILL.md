@@ -10,6 +10,9 @@ You write the code. Other skills do the rest: `qa` (build and test), `style-revi
 
 ## 1. Start clean
 
+0. `git fetch origin`, and base new work on `origin/main`, not the local `main`, which is often stale in a worktree (a session started
+   from a stale `main` will not have these skills). If a skill named here (`qa`, `controller-art`, and so on) is not found by the
+   Skill tool, read its file in `.claude/skills/<name>/SKILL.md` and follow it; do not skip it.
 1. `git status` and `git branch --show-current`. Never work on `main`. If on `main`, branch first: `feature/…`, `fix/…` or `docs/…`.
 2. Read what the change touches: `CLAUDE.md` is already loaded; read `docs/CONTROLLERS.md` for pad work, `docs/TODO.md` for the item
    if there is one, `docs/WEBSITE.md` for website work.
@@ -65,7 +68,7 @@ Run the `docs-sync` skill for a new or changed platform or emulator: it searches
 what is missing. If the change is a new or changed platform or emulator, update: the catalogs, the controller entries and outline (above),
 `PlatformStyle` and `PlatformGrouping` only for a major console (they list just those; smaller platforms such as Intellivision, Vectrex
 and Pokémon Mini use the server's family and a generated colour, so do not add one platform alone), `Platforms.razor`, `README.md` if it lists platforms,
-`docs/CONTROLLERS.md`, `docs/TEST-PLAN.md`, `docs/TODO.md`, and the release notes. If it changes a screen, render it and look (`ROMM_SCREENSHOT_DIR`,
+`docs/CONTROLLERS.md`, `docs/TEST-PLAN.md`, `docs/TODO.md`, and the release notes. If it changes a screen, render it and look (`ROMM_SCREENSHOT_DIR` for pages, `ROMM_CONTROLLER_SCREENSHOT` for the controller screen,
 the controller tests, or the preview server).
 
 ## 5. Hand off
