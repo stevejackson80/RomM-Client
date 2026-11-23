@@ -25,6 +25,11 @@ new platform needs), `docs-sync` (every place that should mention it) and `emula
 
 - **Branches, never `main`.** New work goes on its own branch (`feature/…`, `fix/…`, `docs/…`) and reaches `main` only through a pull request.
   Never commit or push to `main`, and never force-push.
+- **New work starts from the latest `main`.** Run `git fetch origin` and branch from `origin/main`, never from another feature branch or from
+  the local `main`, which is often behind (`git fetch origin main:main` brings it up to date when no worktree has it checked out).
+- **Keep the main checkout on `main` and up to date** (`git pull`). Worktree sessions started from the desktop app read the project's skills,
+  agents, hooks and settings from the main checkout's root, not from the worktree. If that checkout is on an old branch, or behind, new
+  sessions silently run without the skills or with out-of-date ones. After a merge, pull it.
 - **Every pull request:** open it, turn on Auto-fix for it right away, and leave the merge to the owner. Say what changed, what was checked, and
   what was not.
 - **Releases are pre-releases** unless the owner says it is stable. A release candidate is
