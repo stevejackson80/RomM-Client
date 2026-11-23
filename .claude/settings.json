@@ -7,7 +7,7 @@
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-main-checkout.sh\"",
             "timeout": 30,
-            "statusMessage": "Checking the main checkout"
+            "statusMessage": "Updating the main checkout"
           }
         ]
       }
