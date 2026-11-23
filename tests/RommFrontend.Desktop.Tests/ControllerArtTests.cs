@@ -34,7 +34,7 @@ public sealed class ControllerArtTests
         // These used to be drawn on the standard gamepad; each now has a drawing of its own.
         foreach (string? platform in new[]
                  { "atari2600", "atari5200", "atari7800", "lynx", "tg16", "pc-fx", "neogeo", "arcade", "3do", "virtualboy", "ngp", "wonderswan", "colecovision", "saturn", "wiiu", "c64", "amiga",
-                   "amiga-cd32", "intellivision", "vectrex", "pokemini", "philips-cd-i" })
+                   "amiga-cd32", "intellivision", "vectrex", "pokemini", "philips-cd-i", "odyssey-2" })
             Assert.NotNull(ControllerArt.For(platform));
         Assert.NotNull(ControllerArt.For("game-boy-pocket"));   // another name for the Game Boy
         Assert.NotNull(ControllerArt.For("atari-2600-plus"));

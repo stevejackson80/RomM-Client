@@ -37,6 +37,8 @@ public sealed class RetroArchFirmwareTests
         Assert.NotNull(RetroArchFirmware.Problem("sega-cd", "picodrive_libretro", "Sega CD", []));      // RomM's other name for it
         Assert.Null(RetroArchFirmware.Problem("colecovision", "bluemsx_libretro", "ColecoVision", []));   // that core does not use this file
         Assert.NotNull(RetroArchFirmware.Problem("colecovision", "gearcoleco_libretro", "ColecoVision", []));
+        Assert.NotNull(RetroArchFirmware.Problem("videopac-g7000", "o2em_libretro", "Odyssey 2", []));           // another name for the Odyssey 2
+        Assert.Null(RetroArchFirmware.Problem("odyssey-2", "o2em_libretro", "Odyssey 2", Files("o2rom.bin")));
     }
 
     [Theory]

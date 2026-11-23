@@ -187,12 +187,12 @@ public sealed class PageTests : IDisposable
         Assert.Contains("cdimono1.zip", html);
         Assert.Contains("MAME 0.78 / 2003-Plus", html);
         Assert.Contains("kick34005.A500", html);
-        // The filter buttons, and one row for each of the 54 systems, each marked with what it needs.
+        // The filter buttons, and one row for each of the 55 systems, each marked with what it needs.
         foreach (string? chip in new[] { "all", "none", "optional", "required", "format" })
             Assert.Contains($"data-chip=\"{chip}\"", html);
-        Assert.Equal(54, System.Text.RegularExpressions.Regex.Matches(html, "data-row ").Count);
+        Assert.Equal(55, System.Text.RegularExpressions.Regex.Matches(html, "data-row ").Count);
         int counts = new[] { "none", "optional", "required" }.Sum(n => System.Text.RegularExpressions.Regex.Matches(html, $"data-need=\"{n}\"").Count);
-        Assert.Equal(54, counts);
+        Assert.Equal(55, counts);
         Assert.Matches(@"platforms[.\w-]*\.js", await Page("/"));   // the script that makes the buttons and search work (its address carries a fingerprint)
     }
 

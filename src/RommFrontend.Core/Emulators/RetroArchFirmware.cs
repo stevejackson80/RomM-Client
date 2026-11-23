@@ -25,6 +25,9 @@ public static class RetroArchFirmware
         new("philips-cd-i", [], [["cdimono1.zip", "cdimono2.zip", "cdibios.zip"]], "a CD-i BIOS (cdimono1.zip)"),
         new("intellivision", [], [["exec.bin"], ["grom.bin"]], "the Intellivision BIOS (exec.bin and grom.bin)"),
         new("colecovision", ["gearcoleco_libretro"], [["colecovision.rom", "coleco.rom", "os7.u2"]], "the ColecoVision BIOS (colecovision.rom)"),
+        // O2EM looks for o2rom.bin in the system folder and its retro_load_game returns false when the file is missing or under 1 KB
+        // (libretro-o2em, libretro.c: load_bios), so the game cannot start without it. The core option for the Videopac+ BIOS files is not set here.
+        new("odyssey-2", ["o2em_libretro"], [["o2rom.bin"]], "the Odyssey 2 BIOS (o2rom.bin)"),
     ];
 
     /// <summary>
