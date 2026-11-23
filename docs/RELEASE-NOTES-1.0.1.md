@@ -86,10 +86,6 @@ Nintendo Switch is intentionally not included.
 - **Send feedback**, and a **Send error report** button on failure dialogs. Nothing is sent unless you choose it; server addresses, user names, computer and folder names are removed first, and your library and saves are never included.
 - Reports go to the project's own service by default; set `ReportsUrl` to `"off"` to remove the options.
 
-### Website
-- A new site with Features, Platforms, Getting started and Download pages, real screenshots, and light and dark themes: https://romm-client.ijacks.co.uk
-- The Platforms page lists every system by manufacturer, with a search box and filters, and says what each one needs on your RomM server (firmware and file names, or nothing) and what limits it has (such as the MAME version arcade games need).
-
 ### A note about Linux
 The Linux version is built and runs, but it has had far less testing than Windows. The controller setup in particular has only been tried on Windows, with Xbox-style and PlayStation pads. Games have been played with a pad in RetroArch, RPCS3, xemu, PPSSPP, melonDS, Dolphin, DuckStation, PCSX2, Xenia, Azahar and Cemu. If you try any of it on Linux, please tell us how it goes from About → Send feedback.
 
