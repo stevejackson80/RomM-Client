@@ -2,7 +2,7 @@
 
 A fullscreen, controller-driven client for your [RomM](https://romm.app) server, for Windows and Linux. It syncs your platforms and games, downloads and caches the ROMs you play, installs and sets up the emulators for you, and keeps your saves in step with the server.
 
-This is the first stable release, and the list below is everything RomM Client does today. It is the base later releases are compared against.
+This is the first stable release, and the list below is everything RomM Client does today.
 
 ---
 
@@ -94,7 +94,7 @@ Nintendo Switch is intentionally not included.
 The Linux version is built and runs, but it has had far less testing than Windows. The controller setup in particular has only been tried on Windows, with Xbox-style and PlayStation pads. Games have been played with a pad in RetroArch, RPCS3, xemu, PPSSPP, melonDS, Dolphin, DuckStation, PCSX2, Xenia, Azahar and Cemu. If you try any of it on Linux, please tell us how it goes from About → Send feedback.
 
 ### Known issues
-- **Systems added from RomM's list of browser-playable systems** use the same cores RomM does. Played by hand: Amiga, Amiga CD32, Amstrad CPC, ZX Spectrum, Atari 5200, CD-i and Neo Geo (the Commodore 128, PET and VIC-20 share their emulator with the 64, which was). **Not yet tried by hand:** 3DO, DOS, Doom, Neo Geo Pocket, Pokémon Mini, PC-FX, ColecoVision, Intellivision, Vectrex and WonderSwan. Flash (Ruffle) is not supported.
+- **Systems added from RomM's list of browser-playable systems** use the same cores RomM does. Played by hand: 3DO, Amiga, Amiga CD32, Amstrad CPC, ZX Spectrum, Atari 5200, CD-i and Neo Geo (the Commodore 128, PET and VIC-20 share their emulator with the 64, which was). **Not yet tried by hand:** DOS, Doom, Neo Geo Pocket, Pokémon Mini, PC-FX, ColecoVision, Intellivision, Vectrex and WonderSwan. Flash (Ruffle) is not supported.
 - **Arcade needs a MAME 0.78 / 2003-Plus set.** The core is MAME 2003-Plus, so a ROM set from a newer MAME (the usual download) may be missing files or have different versions of them and will not start; the message then lists the files it could not find. Use a Full Non-Merged set made for MAME 2003-Plus, kept zipped. Games that need CHD files are not supported yet. Neo Geo needs `neogeo.zip` as firmware on its platform.
 - **Emulator's own controls:** a freshly installed PCSX2, DuckStation or Cemu has no controller bound until you bind one in the emulator's own input settings (or choose **Custom** for that platform). The first game on each platform says so.
 - **Steam running with a PlayStation pad (Windows):** Steam Input can make sticks and triggers laggy or stuck in emulators. Turn off *Enable Steam Input for PlayStation Controllers* in Steam's controller settings, or quit Steam before playing. See the README for details.
