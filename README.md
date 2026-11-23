@@ -410,16 +410,9 @@ sudo ./svc.sh install && sudo ./svc.sh start
 ```
 
 ```
-# Windows (an elevated PowerShell), once: a local account for the runners (it needs no administrator rights)
-net user runner <PASSWORD> /add
-# then, for each runner
-.\config.cmd --url https://github.com/stevejackson80/RomM-Client --token <TOKEN> --name romm-windows-1 --labels self-hosted,Windows,X64 --runasservice --windowslogonaccount .\runner --windowslogonpassword <PASSWORD> --unattended
+# Windows (an elevated PowerShell)
+.\config.cmd --url https://github.com/stevejackson80/RomM-Client --token <TOKEN> --name romm-windows-1 --labels self-hosted,Windows,X64 --runasservice --unattended
 ```
-
-Run the Windows runners as a real local account, as above, and not as the default (*Network Service*): that account has no user session, and the installer's
-silent-install check in the release workflow cannot start there (setup exits with code 1 and writes no log). To move a runner that already exists, remove it
-(`.\config.cmd remove --token <TOKEN>` stops and uninstalls its service; Windows runners have no `svc.cmd`), give the account the folder (`icacls "<runner folder>" /grant "runner:(OI)(CI)F" /T`) and
-register it again with the command above.
 
 Never put a token in the repository. The runners can read the repository's secrets, so use the machines for this repository only, and if the source is ever made
 public, do not let them build pull requests from forks.
