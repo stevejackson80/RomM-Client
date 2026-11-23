@@ -63,7 +63,8 @@ A fix gets a test that fails without it (confirm that by running it before the f
 
 Run the `docs-sync` skill for a new or changed platform or emulator: it searches for every place that should mention it and reports
 what is missing. If the change is a new or changed platform or emulator, update: the catalogs, the controller entries and outline (above),
-`PlatformStyle` and `PlatformGrouping` where they apply, `Platforms.razor`, `README.md` if it lists platforms,
+`PlatformStyle` and `PlatformGrouping` only for a major console (they list just those; smaller platforms such as Intellivision, Vectrex
+and Pokémon Mini use the server's family and a generated colour, so do not add one platform alone), `Platforms.razor`, `README.md` if it lists platforms,
 `docs/CONTROLLERS.md`, `docs/TEST-PLAN.md`, `docs/TODO.md`, and the release notes. If it changes a screen, render it and look (`ROMM_SCREENSHOT_DIR`,
 the controller tests, or the preview server).
 
