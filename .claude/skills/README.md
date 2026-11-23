@@ -29,4 +29,8 @@ current branch) and give it only the target. It is read-only; it never posts, ap
 - A skill loads into the **current session**, so it sees everything already said in it. Anything that must be independent of earlier
   work (such as a review) is an agent in `.claude/agents/` instead.
 - Skills are guidance, not enforcement. A rule that must always hold (such as never committing to `main`) belongs in a hook.
+- **Skills are read from the main checkout.** Worktree sessions started from the desktop app take the project's skills, agents, hooks and
+  settings from the main checkout's root, not from the worktree. A session-start hook (`.claude/hooks/check-main-checkout.sh`, set up in
+  `.claude/settings.json`) warns when that checkout is not on `main` or is behind `origin/main`. It only warns and changes nothing;
+  the fix is `git switch main` or `git pull` there. If a skill is still not found, run `/reload-skills` and then `/skills`.
 - Keep a skill short and specific, and change it when the project's rules change. `CLAUDE.md` is the source of truth for the rules.
