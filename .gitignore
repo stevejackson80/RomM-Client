@@ -122,7 +122,9 @@ appsettings.Development.json
 # also hid source folders named "Data" (the API's database model and migrations).
 /data/
 
-# Claude Code local state and scratch
-.claude/
+# Claude Code local state and scratch (the shared skills and agents are checked in)
+.claude/*
+!.claude/skills/
+!.claude/agents/
 deploy/.env
 .env

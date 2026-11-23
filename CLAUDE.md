@@ -4,6 +4,13 @@ A fullscreen, controller-driven client for a RomM server (Windows and Linux): it
 the emulators, and keeps saves in step with the server. Read `README.md` for the features, `docs/CONTROLLERS.md` for the controller design,
 `docs/TODO.md` for small jobs and `docs/ROADMAP.md` for bigger plans.
 
+## Skills
+
+Project skills live in `.claude/skills/` (see its `README.md`). Use `dev` for coding, then `qa`, `style-review` and `open-pr`; The `review-pr` agent
+(`.claude/agents/review-pr.md`) reviews a pull request in its own fresh context, so it has not seen how the code was written. For a platform or emulator, `dev` calls `controller-art` (the controls and the controller outline, which every
+new platform needs), `docs-sync` (every place that should mention it) and `emulator-fact-check` (check emulator facts before writing them).
+`release-candidate` and `website-screenshots` run only when asked.
+
 ## Layout
 
 | Folder | What is in it |
