@@ -9,6 +9,10 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 - [ ] **Redeploy the website** (the container) so the new pages and pictures from #130 go live.
 - [ ] Optionally walk the new test plan sections (17 to 22 in `docs/TEST-PLAN.md`) once on Windows before publishing: the top-bar pages, the platform manager, Controls, Button style, stable RetroArch and the weekly check. They are covered by automated tests but have only been tried by hand in part.
 
+## Next release
+
+- [ ] **The update notes do not draw Markdown tables.** In the app's update dialog (`UpdateNotes.Blocks`) the *Supported emulators* table of the 1.0.1 notes shows as plain lines (the header row and every row joined with dashes, no columns). Draw a table as a grid, or write the table in the release notes as a list instead, and look at the dialog with the real notes (`docs/RELEASE-NOTES-<version>.md`) before the next release.
+
 ## Known gaps (from `docs/CONTROLLERS.md`)
 
 
