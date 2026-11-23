@@ -71,12 +71,14 @@ public sealed class ControllerMapTests : IDisposable
 
         Assert.Equal(["Action", "Move keyboard", "Show or hide keyboard", "Keyboard Enter"], new[] { "b", "y", "select", "start" }.Select(id => Slot("odyssey-2", id).Label));
 
+        Assert.Equal(["A", "B", "Select", "Start"], new[] { "a", "b", "select", "start" }.Select(id => Slot("supervision", id).Label));
+
         Assert.Equal(["A", "B", "C", "Power", "Shake"], new[] { "a", "b", "r", "select", "l" }.Select(id => Slot("pokemini", id).Label));
 
         Assert.Equal(["Z", "X", "A", "S"], new[] { "b", "a", "y", "x" }.Select(id => Slot("philips-cd-i", id).Label));
 
         // Every one of their controls is something RetroArch can be told about.
-        foreach (string? slug in new[] { "amiga-cd32", "intellivision", "vectrex", "pokemini", "philips-cd-i", "odyssey-2" })
+        foreach (string? slug in new[] { "amiga-cd32", "intellivision", "vectrex", "pokemini", "philips-cd-i", "odyssey-2", "supervision" })
             Assert.All(C(slug).Slots, s => Assert.NotNull(PlatformControllers.RetroArchStem(PlatformControllers.RetroPadKey(s.Id))));
     }
 

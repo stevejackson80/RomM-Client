@@ -94,6 +94,11 @@ internal static class ControllerArt
             DPad(200, 175),
             [C("b", 335, 175, 26, Red), B("y", 160, 78, 60, 20, Grey), B("select", 230, 78, 60, 20, Grey), B("start", 300, 78, 60, 20, Grey)]),
 
+        // The Watara Supervision: a wide handheld with the screen in the middle, the D-pad on the left, A and B on a slant on the right, Select and Start below the screen.
+        ["supervision"] = Make([new(40, 50, 440, 240, 36)], [new(165, 80, 190, 120, 6)], [],
+            DPad(100, 180),
+            [C("a", 440, 160, 20, Grey), C("b", 395, 195, 20, Grey), B("select", 195, 225, 50, 16, Grey), B("start", 275, 225, 50, 16, Grey)]),
+
         // The Pokémon Mini: a small upright handheld with the screen on top, the D-pad on the left, A and B on the right, C below, Power and Shake above.
         ["pokemini"] = Make([new(185, 15, 150, 310, 48)], [new(205, 40, 110, 90, 6)], [],
             DPad(235, 220),
