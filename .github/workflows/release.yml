@@ -100,8 +100,10 @@ jobs:
           $setup = Get-ChildItem installer-out -Filter *.exe | Select-Object -First 1
           $dir = Join-Path $env:RUNNER_TEMP 'portable-check'
           $log = Join-Path $env:RUNNER_TEMP 'portable-install.log'
+          # The runners' folders have a space in them (C:\GitHub Actions\...), so the paths are quoted inside one argument string: as separate
+          # array items they would be split at the space and setup would exit with code 1 before it wrote a log.
           # /SUPPRESSMSGBOXES: a message box would wait forever on a runner service, which has no desktop to show it on.
-          $proc = Start-Process $setup.FullName -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/PORTABLE=1', "/DIR=$dir", "/LOG=$log"
+          $proc = Start-Process $setup.FullName -PassThru -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /PORTABLE=1 /DIR=`"$dir`" /LOG=`"$log`""
           if (-not $proc.WaitForExit(120000)) {
             Write-Host 'The installer did not finish within 2 minutes; its log so far:'
             if (Test-Path $log) { Get-Content $log -Tail 40 }
