@@ -1,6 +1,6 @@
 ---
 name: platform-work
-description: Checklist for adding or changing a platform or emulator in RomM Client: find every place it appears, verify emulator facts against the real core or its docs, draw and look at the controller, and bring the docs in step. Use from develop whenever a platform, emulator, core, firmware file or controller mapping is added or changed.
+description: "Checklist for adding or changing a platform or emulator in RomM Client: find every place it appears, verify emulator facts against the real core or its docs, draw and look at the controller, and bring the docs in step. Use from develop whenever a platform, emulator, core, firmware file or controller mapping is added or changed."
 argument-hint: "[platform or emulator]"
 ---
 
