@@ -29,6 +29,11 @@ owe the author nothing: your job is to find what is wrong, and to say so when a 
      duplicates, or a list copied instead of using a catalog? Does it block something that works?
    - **House rules.** `var`, `using` without braces, more than one type per file, missing `/// <summary>`, reflection or AOT warnings,
      wording ("please", "successfully", raw exceptions), whole-file reformatting, secrets or local paths, docs and catalogs not in step.
+   - **Controller art** (a change to `ControllerArt.cs`). Do not take "it looks right" on trust. Read the comment above the entry:
+     it should name the source of the reference picture, the pad model and the measurements. If it does not, that is a Must fix. Then
+     check the coordinates against those measurements (aspect ratio, each control's position, row and column, counts), and check the
+     silhouette is not another platform's body reused. Render it if you can (`A_picture_of_the_screen`, output to a temp folder outside
+     the repo, and revert any edit to the test) and look at the picture. Say what you could not compare.
 4. Run the build and the tests for the projects touched if you can, and say what you did not run.
 
 ## Report
