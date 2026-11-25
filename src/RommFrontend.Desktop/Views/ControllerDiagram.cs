@@ -92,6 +92,13 @@ internal sealed class ControllerDiagram : Canvas
     private void DrawArt(Art art)
     {
         DrawBody(art.Body);
+        foreach (string outline in art.Outlines ?? [])
+        {
+            Children.Add(new Avalonia.Controls.Shapes.Path
+            {
+                Data = Geometry.Parse(outline), Fill = Palette.Panel, Stroke = Outline, StrokeThickness = 3, StrokeJoin = PenLineJoin.Round,
+            });
+        }
         foreach (Part d in art.Decor)
             Add(new Border { BorderBrush = Ring, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(d.Radius) }, d.X, d.Y, d.Width, d.Height);
         foreach ((double x, double y, double r) in art.Rings) DrawRing(x, y, r);
