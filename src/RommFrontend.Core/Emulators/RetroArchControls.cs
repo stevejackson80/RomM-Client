@@ -29,6 +29,24 @@ public static class RetroArchControls
         ("menu_toggle", PadControl.Guide),
     ];
 
+    /// <summary>
+    /// Beetle Saturn's id for its "3D Control Pad" device: RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_ANALOG, 0) in the core's input.c, which is
+    /// ((0 + 1) &lt;&lt; 8) | 5 = 261 (the base ids are from libretro.h and were not re-read; untried with a game).
+    /// </summary>
+    internal const string Saturn3DPadDevice = "261";
+
+    /// <summary>
+    /// Has Beetle Saturn read player 1 as the 3D Control Pad when the player turned that on, and takes the setting out again for any other
+    /// launch (retroarch.cfg is shared by every core, and 261 means nothing to the others). Works on Windows and Linux.
+    /// </summary>
+    public static void ApplyDevice(LaunchContext ctx, FlatCfg cfg)
+    {
+        bool want = ctx.CorePath is not null && Path.GetFileNameWithoutExtension(ctx.CorePath) == "mednafen_saturn_libretro"
+            && ctx.Toggles.Contains(PlatformControllers.Saturn3DPadToggle);
+        if (want) cfg.Set("input_libretro_device_p1", Saturn3DPadDevice);
+        else cfg.RemoveStartingWith($"input_libretro_device_p1 = \"{Saturn3DPadDevice}\"");
+    }
+
     /// <summary>The joypad driver RetroArch is told to use on Windows. The stable build has no SDL3 driver (it quietly falls back to XInput/DirectInput); SDL2 is in every build.</summary>
     public const string JoypadDriver = "sdl2";
 

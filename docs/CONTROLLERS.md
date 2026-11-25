@@ -34,6 +34,8 @@ RetroArch also has **Controls for every RetroArch platform** (Emulators page, Re
 
 The controller screen draws each console's own controller (`Core/Controllers/PlatformControllers.cs` lists its controls, `Desktop/Views/ControllerArt.cs` draws it, and a test checks the two agree). The Atari 2600/5200/7800, Lynx, PC Engine/TurboGrafx-16, PC-FX, Neo Geo, arcade, 3DO, Virtual Boy, Neo Geo Pocket, WonderSwan, ColecoVision, Saturn, Wii U Pro Controller, Amiga CD32, Intellivision, Vectrex, Odyssey 2, Supervision, Pokémon Mini, CD-i and the home computers' joystick were added with the RomM-matching cores; their button names and layouts follow each core's documented mapping and have not been checked against every core (the CD-i buttons are named as its core names them, Z, X, A and S). Only the Commodore PET, DOS and Doom show the generic RetroPad: they are played with a keyboard, mouse or no pad of their own, and a test lists exactly these.
 
+The Saturn is drawn as its 3D Control Pad (the analog one, with a stick and a mode switch). The stick is the left stick and the mode switch is Select, and both only do something when *Use the 3D Control Pad* is on and Beetle Saturn plays the game: the app then sets player 1 to the core's "3D Control Pad" device (id 261, from the core's source). The default Saturn core, Yabause, and the other cores are unchanged. This has not been tried with a game yet.
+
 ## How each one is done (Custom)
 
 - **RetroArch** (Windows): the app uses RetroArch's SDL2 joypad driver (the stable build has no SDL3 one) and writes player 1's buttons
