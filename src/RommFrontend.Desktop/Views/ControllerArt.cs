@@ -277,11 +277,25 @@ internal static class ControllerArt
         [.. from row in Enumerable.Range(0, 4) from col in Enumerable.Range(0, 3) select new Part(x + col * 36, y + row * 38, 30, 30, 4)];
 
     // The Mega Drive's pad: a long rounded body, a round D-pad on the left, Mode and Start between, A B C rising to the right, X Y Z above them.
-    private static Art MegaDrive() => Make([new(40, 100, 440, 180, 90)], [new(75, 140, 100, 100, 50)], [],
-        DPad(125, 190),
-        [B("select", 233, 128, 54, 20, Grey), B("start", 233, 238, 54, 20, Grey),
-         C("y", 330, 238, 19), C("b", 378, 220, 19), C("a", 426, 202, 19),
-         C("l", 336, 168, 13), C("x", 378, 154, 13), C("r", 420, 140, 13)]);
+    // The 6-button Mega Drive / Genesis pad, photographed square-on (a Retro-Bit copy of the Sega pad, same shape and layout; supplied by the
+    // project owner). Overall 1.92 : 1 (about 420 x 219 here). A crescent: a shallow arch across the top, rounded ends that curve down into
+    // two handle tips, and a wide concave dip along the bottom. Centre as % of width / height: D-pad 32/59 (a round disc 11% of the width with
+    // a cross on it, in a round well 34% of the width), Start 48/57 (a small pill, 8% wide), the face buttons in a cluster in an oval well:
+    // bottom row A 76/74, B 86/68, C 96/65 (each about 9% of the width, rising to the right), top row X 73/59, Y 82/52, Z 90/47 (smaller,
+    // also rising). Mode is on the side of the real pad and cannot be seen from above: it is drawn as a small bar at the bottom edge. The
+    // cable and the SEGA logo are not drawn.
+    private static Art MegaDrive() => MakeOutlined(
+        [
+            "M 260,60.8 C 314.5,60.8 362.3,69.1 398.1,90.7 C 431.6,109.8 465.1,138.5 469.6,171.9 C 470.3,203 465.1,241.2 445.9,265.1 " +
+            "C 436.4,275.9 424.4,279.9 412.5,279.9 C 395.8,279.9 379,272.3 362.3,260.3 C 336,242.4 302.5,234.1 260,234.1 " +
+            "C 217.5,234.1 184,242.4 157.7,260.3 C 141,272.3 124.2,279.9 107.5,279.9 C 95.6,279.9 83.6,275.9 74.1,265.1 " +
+            "C 54.9,241.2 49.7,203 50.4,171.9 C 54.9,138.5 88.4,109.8 121.9,90.7 C 157.7,69.1 205.5,60.8 260,60.8 Z",
+        ],
+        [new(83.9, 95.4, 141, 141, 70.5), new(118.5, 130, 70.5, 70.5, 35), new(284.6, 99, 151.8, 137.4, 68)], [],
+        CrossDPad(153.2, 164.7, 24, 23),
+        [B("select", 237, 213, 46, 14, Grey), B("start", 236.7, 147.6, 33.5, 19.1, Grey),
+         C("y", 330, 200.6, 18.6), C("b", 367.1, 180.3, 17.9), C("a", 410.1, 168.3, 18.6),
+         C("l", 315.7, 157.6, 15.5), C("x", 351.5, 138.5, 14.3), C("r", 387.4, 127.7, 13.1)]);
 
     // The Master System's pad: a plain block with a D-pad and two big square buttons.
     private static Art MasterSystem() => Make([new(120, 105, 280, 160, 18)], [new(130, 115, 260, 12, 6)], [],
