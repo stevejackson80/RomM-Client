@@ -34,6 +34,9 @@ owe the author nothing: your job is to find what is wrong, and to say so when a 
      check the coordinates against those measurements (aspect ratio, each control's position, row and column, counts), and check the
      silhouette is not another platform's body reused. Render it if you can (`A_picture_of_the_screen`, output to a temp folder outside
      the repo, and revert any edit to the test) and look at the picture. Say what you could not compare.
+     If the outline or layout visibly differs from what the comment describes, or the change or its message says the drawing "cannot"
+     draw something and leaves it approximated, that is a Must fix: `ControllerArt` should have been extended (rotation, curves, paths),
+     as its own commit with its own test. A change that extends `ControllerArt` must leave every other platform's drawing unchanged.
 4. Run the build and the tests for the projects touched if you can, and say what you did not run.
 
 ## Report
