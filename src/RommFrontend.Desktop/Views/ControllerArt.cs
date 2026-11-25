@@ -200,11 +200,28 @@ internal static class ControllerArt
             DPad(260, 120),
             [B("b", 108, 105, 36, 100, Red), B("a", 376, 105, 36, 100, Red)]),
 
-        // The Saturn pad: a wide body, the D-pad on the left, A B C below X Y Z, and a shoulder button each side.
-        ["saturn"] = Make([new(40, 100, 150, 190, 65), new(330, 100, 150, 190, 65), new(100, 115, 320, 120, 35)], [], [],
-            DPad(115, 195),
-            [C("y", 345, 150, 16, Yellow), C("x", 385, 150, 16, Yellow), C("l", 425, 150, 16, Yellow), C("b", 345, 198, 16), C("a", 385, 198, 16), C("r", 425, 198, 16),
-             B("l2", 55, 78, 100, 22), B("r2", 365, 78, 100, 22), B("start", 235, 240, 50, 18, Grey)]),
+        // The black Saturn 3D Control Pad, photographed square-on from above (supplied by the project owner; roughly square-on, a little
+        // wider on the right). Overall 0.97 : 1 (about 313 x 320 here). The main frame is a circle (the outline's upper half is that circle, and the
+        // whole circle is drawn), with a base and two short feet running out below it and a shallow flat gap between the feet. Centre as % of width / height: analog stick 31/36 (a
+        // round well, 15% of the width across), D-pad 35/58 (a cross on a round disc, 12% across), Start 50/70 (a round button), the mode
+        // switch 50/87 (a small slider under Start), the face buttons in two rows rising to the right: X 55/42, Y 66/38, Z 77/33 over
+        // A 58/60, B 73/53, C 88/49 (each 9% across). L and R are on the back of the pad and cannot be seen from above: they are drawn as bars
+        // on the shoulders. The cable is not drawn.
+        ["saturn"] = MakeOutlined(
+        [
+            "M 262.6,13.8 C 342.9,13.8 408,78.9 408,159.2 C 408,203.8 401.7,263.1 390.6,302.1 C 386.1,318.8 384.3,328 371.3,328.8 " +
+            "C 356.5,329.2 343.5,329.2 337.2,325.4 C 330.5,320.6 327.5,305.8 321.2,292.8 C 304.5,302.1 286,304.7 262.6,304.7 " +
+            "C 239.2,304.7 220.7,302.1 204,292.8 C 197.7,305.8 194.7,320.6 188,325.4 C 181.7,329.2 168.7,329.2 153.9,328.8 " +
+            "C 140.9,328 139.1,318.8 134.6,302.1 C 123.5,263.1 117.2,203.8 117.2,159.2 C 107.9,140.7 108.6,99.9 122.7,83.2 " +
+            "C 139.4,64.6 158,49.8 182.1,36.4 C 211.8,22.7 237.7,14.6 262.6,13.8 Z",
+            // The main frame is a circle (about 93% of the width across, centred 262.6, 159.2): drawn whole, so its lower rim shows
+            // where the base and feet run out below it.
+            "M 117.2,159.2 A 145.4,145.4 0 1 1 408,159.2 A 145.4,145.4 0 1 1 117.2,159.2 Z",
+        ],
+            [new(148.7, 177.7, 78, 78, 39)], [(156.1, 125.9, 40)],
+            CrossDPad(187.7, 216.7, 25, 22), Stick("ls", 156.1, 125.9, 26),
+            [C("y", 297.1, 153.7, 14.8), C("x", 329.7, 138.8, 14.8), C("l", 362, 127.7, 14.8), C("b", 305.3, 194.5, 14.8), C("a", 340.5, 175.9, 14.8), C("r", 376.9, 161.8, 14.8),
+             B("l2", 146, 52, 52, 18), B("r2", 322, 52, 52, 18), C("start", 260, 250.1, 16.7, Grey), B("select", 239.6, 280.7, 44.5, 13, Grey)]),
 
         // The Wii U Pro Controller: an Xbox-like body with a Nintendo pad's button layout (A at the right) and + and - above the logo.
         ["wiiu"] = Make([new(60, 50, 400, 215, 95), new(40, 170, 140, 150, 70), new(340, 170, 140, 150, 70)], [], [(150, 120, 30), (330, 225, 30)],
