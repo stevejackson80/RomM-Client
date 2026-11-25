@@ -6,10 +6,11 @@ the emulators, and keeps saves in step with the server. Read `README.md` for the
 
 ## Skills
 
-Project skills live in `.claude/skills/` (see its `README.md`). Use `dev` for coding, then `qa`, `style-review` and `open-pr`; The `review-pr` agent
-(`.claude/agents/review-pr.md`) reviews a pull request in its own fresh context, so it has not seen how the code was written. For a platform or emulator, `dev` calls `controller-art` (the controls and the controller outline, which every
-new platform needs), `docs-sync` (every place that should mention it) and `emulator-fact-check` (check emulator facts before writing them).
-`release-candidate` and `website-screenshots` run only when asked.
+Project skills live in `.claude/skills/` and agents in `.claude/agents/` (see the skills `README.md`). Use `develop` for any code change; it
+calls `platform-work` for a platform or emulator, then loops through `peer-review` (bugs, design and house rules) and `security-review`
+(credentials, archives, paths, launching, downloads, packages). Each review is run by its own agent (`peer-reviewer`, `security-reviewer`) in a
+fresh context so it can disagree with the author. A reviewer that cannot be found is a failure, never a skipped step. Opening the pull
+request, QA runs and releases have no skill yet: follow "How we work" and "Build and test" below by hand.
 
 ## Layout
 
@@ -27,8 +28,8 @@ new platform needs), `docs-sync` (every place that should mention it) and `emula
   Never commit or push to `main`, and never force-push.
 - **New work starts from the latest `main`.** Run `git fetch origin` and branch from `origin/main`, never from another feature branch or from
   the local `main`, which is often behind (`git fetch origin main:main` brings it up to date when no worktree has it checked out).
-- **Keep the main checkout on `main` and up to date** (`git pull`). Worktree sessions started from the desktop app read the project's skills,
-  agents, hooks and settings from the main checkout's root, not from the worktree. If that checkout is on an old branch, or behind, new
+- **Keep the main checkout on `main` and up to date** (`git pull`). Worktree sessions started from the desktop app read the project's skills
+  and settings from the main checkout's root, not from the worktree. If that checkout is on an old branch, or behind, new
   sessions silently run without the skills or with out-of-date ones. After a merge, pull it.
 - **Every pull request:** open it, turn on Auto-fix for it right away, and leave the merge to the owner. Say what changed, what was checked, and
   what was not.
