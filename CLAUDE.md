@@ -33,6 +33,10 @@ request, QA runs and releases have no skill yet: follow "How we work" and "Build
   sessions silently run without the skills or with out-of-date ones. After a merge, pull it.
 - **Every pull request:** open it, turn on Auto-fix for it right away, and leave the merge to the owner. Say what changed, what was checked, and
   what was not.
+- **Always offer the pull request.** When a turn finishes work on a branch (committed, not on `main`, no pull request open for it yet),
+  end it with `wrap_up` whose first button is the `create_pr` app action, so the owner can push and open the pull request with one click
+  instead of typing it. If the work is not committed yet, offer `commit` first. Never push or open the pull request without that click or an
+  explicit request.
 - **Releases are pre-releases** unless the owner says it is stable. A release candidate is
   `gh release create vX.Y.Z-rc.N --repo stevejackson80/RomM-Client --target main --title "RomM Client vX.Y.Z-rc.N" --prerelease --generate-notes`.
   Do not cut the final release, or any release, unless asked. The final one uses the hand-written notes in `docs/RELEASE-NOTES-<version>.md`
