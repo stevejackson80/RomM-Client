@@ -19,11 +19,16 @@ internal static class ControllerArt
         B("up", cx - 14, cy - 44, 28, 30), B("down", cx - 14, cy + 14, 28, 30), B("left", cx - 44, cy - 14, 30, 28), B("right", cx + 14, cy - 14, 30, 28),
     ];
 
-    /// <summary>A D-pad with its arms touching, as a real cross is (each arm 20 across and 19 long).</summary>
-    private static IEnumerable<Spot> NintendoDPad(double cx, double cy) =>
-    [
-        B("up", cx - 10, cy - 29, 20, 19), B("down", cx - 10, cy + 10, 20, 19), B("left", cx - 29, cy - 10, 19, 20), B("right", cx + 10, cy - 10, 19, 20),
-    ];
+    /// <summary>A D-pad with its arms touching, as a real cross is (by default each arm 20 across and 19 long).</summary>
+    private static IEnumerable<Spot> CrossDPad(double cx, double cy, double width = 20, double length = 19)
+    {
+        double h = width / 2;
+        return
+        [
+            B("up", cx - h, cy - h - length, width, length), B("down", cx - h, cy + h, width, length),
+            B("left", cx - h - length, cy - h, length, width), B("right", cx + h, cy - h, length, width),
+        ];
+    }
 
     private static IEnumerable<Spot> Stick(string prefix, double cx, double cy, double reach, string? color = null) =>
     [
@@ -65,7 +70,7 @@ internal static class ControllerArt
             "L 191,26.5 C 191.4,16.4 193.2,10 201.4,10 L 260,10 Z",
         ],
             [new(119, 75, 73, 73, 36.5), new(350.6, 68.5, 52.4, 52.4, 26.2)], [(261.5, 184.8, 30)],
-            NintendoDPad(155.7, 111.6), Stick("ls", 261.5, 184.8, 24),
+            CrossDPad(155.7, 111.6), Stick("ls", 261.5, 184.8, 24),
             [B("l", 128, 33, 60, 20), B("r", 332, 33, 60, 20), B("l2", 236, 278, 48, 22), C("start", 260.9, 116.5, 13.7, Red),
              C("rs_up", 374.4, 73.3, 11, Yellow), C("rs_down", 374.4, 114.3, 11, Yellow), C("rs_left", 353.9, 93.8, 11, Yellow), C("rs_right", 394.5, 93.8, 11, Yellow),
              C("y", 325, 114.3, 13.2, Green), C("b", 349.3, 139, 13.2, Blue)]),
@@ -213,10 +218,31 @@ internal static class ControllerArt
         ["ps2"] = DualShock(),
         ["ps3"] = DualShock(),
 
-        ["ngc"] = Make([new(90, 70, 340, 200, 100), new(55, 160, 120, 160, 55), new(345, 160, 120, 160, 55)], [], [(150, 130, 30), (335, 235, 26)],
-            DPad(185, 230), Stick("ls", 150, 130, 42), Stick("rs", 335, 235, 38, Yellow),
-            [C("a", 400, 150, 26, Green), C("b", 360, 178, 14, Red), C("x", 443, 128, 15, Grey), C("y", 392, 100, 15, Grey),
-             B("z", 310, 76, 48, 16, Blue), B("l", 70, 48, 90, 20, Grey), B("r", 360, 48, 90, 20, Grey), B("start", 240, 152, 44, 18, Grey)]),
+        // The purple GameCube pad, photographed square-on from above (supplied by the project owner, 2000 x 2000). Overall 1.43 : 1 (about 458 x 318
+        // here). The silhouette is one outline made of a top bar that arches across the pad, a large round lobe at each end of it (the left holds
+        // the stick, the right the face buttons), and under each lobe a smaller lobe on its own strut (the D-pad on the left, the C stick on the
+        // right) with open space between the two, then a long handle at each far side that tapers to a rounded tip with a narrow crevice
+        // between it and the lower lobe. Centre as % of width / height: control stick 28/39 (grey octagon in a round well, 11 across the well),
+        // D-pad 40/68 (cross, 13 across), Start 64/39 (a small round button under the bar), A 68/39 (big, 6 across), B 61/52 (round, 3.5 across),
+        // Y 59/26 (a grey oval lying down) and X 77/42 (a grey oval standing), C stick 66/68 (yellow, 7.5 across). L and R are the grey triggers
+        // behind the top corners; Z is the blue button on the right shoulder, beside R. The cable is not drawn.
+        ["ngc"] = MakeOutlined(
+        [
+            // The L and R triggers, showing behind the top corners.
+            "M 76.1,48.2 C 74.9,26.7 98.8,10.5 122.7,11.4 C 137,12.4 146.6,19.6 141.8,31.5 L 134.6,48.2 Z",
+            "M 443.9,48.2 C 445.1,26.7 421.2,10.5 397.3,11.4 C 383,12.4 373.4,19.6 378.2,31.5 L 385.4,48.2 Z",
+            "M 260,10.5 C 328.1,10.5 387.8,21.9 421.2,39.8 C 449.8,41 471.3,57.8 479.7,86.4 C 486.9,110.3 489.2,148.5 489.2,184.3 " +
+            "C 490,232.1 489.2,279.8 482.1,308.5 C 476.1,327.6 449.8,327.6 437.9,313.3 C 426,291.8 421.2,251.2 409.2,220.1 " +
+            "C 402.1,251.2 368.7,270.3 335.2,270.3 C 299.4,270.3 277.9,241.6 279.1,208.2 C 277.9,191.5 292.2,167.6 313.7,154.5 " +
+            "C 304.2,144.9 280.3,144.2 260,143.7 C 239.7,144.2 215.8,144.9 206.3,154.5 C 227.8,167.6 242.1,191.5 240.9,208.2 " +
+            "C 242.1,241.6 220.6,270.3 184.8,270.3 C 151.3,270.3 117.9,251.2 110.8,220.1 C 98.8,251.2 94,291.8 82.1,313.3 " +
+            "C 70.2,327.6 43.9,327.6 37.9,308.5 C 30.8,279.8 30,232.1 30.8,184.3 C 30.8,148.5 33.1,110.3 40.3,86.4 " +
+            "C 48.7,57.8 70.2,41 98.8,39.8 C 132.2,21.9 191.9,10.5 260,10.5 Z",
+        ],
+            [], [(127.5, 117.5, 45), (332.4, 215.4, 29)],
+            CrossDPad(188.4, 213, 20, 20), Stick("ls", 127.5, 117.5, 30), Stick("rs", 332.4, 215.4, 24, Yellow),
+            [C("a", 394.2, 118.7, 26.7, Green), C("b", 344.8, 142.5, 16.2, Red), B("x", 430.9, 83.7, 26, 46, Grey), B("y", 357.6, 56.7, 46, 26, Grey),
+             B("z", 368, 30, 32, 16, Blue), B("l", 80, 14, 40, 18, Grey), B("r", 404, 14, 40, 18, Grey), C("start", 260, 117.5, 10, Grey)]),
 
         // The Wii Remote on the left, the pointer between, the Nunchuk on the right.
         ["wii"] = Make([new(45, 15, 115, 310, 28), new(300, 35, 170, 260, 70)], [], [(385, 130, 28)],
