@@ -49,23 +49,87 @@ For each fact, record: claim, how it was checked (ran, link, unverified), result
 
 `PlatformControllers.cs` gives the slots (id, label, RetroPad button). `ControllerArt.cs` draws a spot for every slot id. They must agree.
 
-- List the real controls from a manual, the core's docs or a photo. Slot ids come from the existing vocabulary
-  (`a b x y l r l2 r2 l3 r3 start select up down left right`, `ls_up`, `rs_left`…); reuse a similar platform's ids.
+### 3a. Get a reference picture first
+
+A drawing made from memory or from a similar platform's code comes out looking like that other platform. So before any code:
+
+- You need a **photo of the real pad, straight on from above**, or a manual diagram. The user may supply one. If not, find one
+  (the console's manual, the core's docs, a product or museum photo) and note its source. If you cannot get one, **stop and ask**:
+  do not draw from memory.
+- Use the pad's own controls, not a variant. Say which model the picture shows (for example the 6-button Genesis pad, not the
+  3-button one). If the platform shipped several pads, pick the one the emulator's default maps to.
+
+### 3b. Measure it, and write the numbers down
+
+Before writing code, fill in this table from the picture and keep it (it goes in the code comment, see 3f). Use the pad's overall
+width as 100% for every horizontal figure and its height as 100% for every vertical one, then scale to the 520 x 340 canvas.
+
+| Measure | Example |
+|---|---|
+| Overall width : height | 2.6 : 1 |
+| Silhouette in words | crescent, dips at the centre, long handles that curve down at both ends |
+| Where the cable leaves | top centre (not drawn, but it tells you which edge is the top) |
+| Each control: centre x%, y%, size as % of height, shape | `a` 62%, 75%, 9%, round |
+| Counts and arrangement | 6 face buttons in 2 rows of 3, each row rising to the right; top row smaller |
+| Shared sizes | all three top-row buttons the same size, smaller than the bottom row |
+| Controls with no slot | Mode button on the side: not drawn, say so |
+
+If you cannot fill a row from the picture, say so in the report instead of guessing it.
+
+### 3c. Choose shapes for what is there, not for what is easy
+
+- `Make` can draw only **rounded rectangles** (body and decor, with a corner radius), **circles** (`rings`) and the spots
+  (`C` round, `B` rectangular, `DPad` as four squares, `Stick` as four dots). It cannot rotate a shape or draw a curve, a cross-shaped
+  D-pad or a circular well cut into a body.
+- Overlapping rounded rectangles can build handles, notches and a stepped silhouette (see `snes`, `n64`, `dreamcast`). Do not reuse
+  another platform's body unless the picture really has that body: a similar pad is a place to start reading, not a template.
+  Rendering the new one next to that platform's must show a different silhouette.
+- If the real shape needs something the primitives cannot do (a crescent, a round D-pad plate), **say so**. Either approximate it
+  with overlapping shapes and write in the report exactly what is not matched, or add the primitive as a separate, small change with
+  its own test. Never replace the real shape with a different, easier one and call it done.
+- Real controls keep their real relative sizes, rows and spacing. Do not put six buttons in a diamond because a diamond is the usual
+  four-button layout; follow the arrangement in the picture. Small controls (Start, Select) are small and sit where the real ones do.
+- Slot ids come from the existing vocabulary (`a b x y l r l2 r2 l3 r3 start select up down left right`, `ls_up`, `rs_left`…); reuse a
+  similar platform's ids so the default bindings follow. Which physical button gets which id is a fact: check it with step 2.
+- Leave `color` off for a plain button. Give a colour only where the real button has one (the screen shows the user's own pad
+  glyph inside each spot, so a plain real button is correct).
 - No pad of its own (keyboard and mouse, like DOS)? Say so, leave it out of `ControllerArt`, and add it to the list in
   `Every_platform_has_its_own_controller_and_drawing_except_those_with_no_pad_of_their_own`.
-- Add an entry to `ByPlatform` near a similar one: `Make(body, decor, rings, spots…)` on a canvas of about 520 x 340, with
-  `C`, `B`, `DPad`, `Stick` spots. Real button colours (`Red Green Blue Yellow Grey Pink`). Share a drawing between platforms with the
-  same pad and add aliases, not copies.
-- Tests: the "every platform" ones pick it up from the catalog. Add the platform by hand to
-  `A_console_with_its_own_controller_does_not_look_like_an_Xbox_pad` and the own-pad slug loop in `ControllerMapTests`. Do not add it to
-  `Every_control_of_a_platforms_controller_is_drawn_on_it`.
-- **Render it and look.** A pass does not mean it looks right. `A_picture_of_the_screen` (`ControllerConfigTests.cs`) saves
-  `controller-<platform>.png` into the folder named by `ROMM_CONTROLLER_SCREENSHOT` (not `ROMM_SCREENSHOT_DIR`). Point it at the
-  scratchpad, temporarily change its hard-coded platform list to yours, run it in the background, view the picture with Read, then
-  **revert the list** (`git diff` shows no change to that file). Its "xemu doesn't use these choices" line is the helper's fixed
-  argument, not your platform.
-  Check: it reads as that console's pad, nothing is clipped, every control has a readable label, colours match, and it still looks right
-  in the Xbox, PlayStation and Nintendo label styles. Adjust, render, repeat.
+- Share a drawing between platforms with the same pad and add aliases, not copies.
+
+### 3d. Tests
+
+The "every platform" ones pick it up from the catalog. Add the platform by hand to
+`A_console_with_its_own_controller_does_not_look_like_an_Xbox_pad` and the own-pad slug loop in `ControllerMapTests`. Do not add it to
+`Every_control_of_a_platforms_controller_is_drawn_on_it`. Passing tests say nothing about whether it looks right: that is 3e.
+
+### 3e. Render it, put it next to the picture, and compare
+
+`A_picture_of_the_screen` (`ControllerConfigTests.cs`) saves `controller-<platform>.png` into the folder named by
+`ROMM_CONTROLLER_SCREENSHOT` (not `ROMM_SCREENSHOT_DIR`). Point it at the scratchpad, temporarily change its hard-coded platform list
+to yours, run it in the background, then **revert the list** (`git diff` shows no change to that file). Its "xemu doesn't use these
+choices" line is the helper's fixed argument, not your platform.
+
+View the render and the reference picture one after the other with Read, then go through the 3b table row by row and write a one-line
+verdict for each: silhouette, proportions, every control's position and size, counts and rows, what is missing. Then these checks:
+
+1. **Cover the labels.** Could someone who knows the console name it from the outline alone? If it would be taken for another
+   platform's pad (an SNES dumbbell, an Xbox pad), it fails, whatever the tests say.
+2. Overall aspect ratio within about 10% of the picture. Each control within about 5% of the pad's width of its real position, and
+   in the right row, column and order.
+3. The same number of controls, in the same arrangement, with the same relative sizes.
+4. Nothing clipped or overlapping; every control has a readable label; it still looks right in the Xbox, PlayStation and Nintendo
+   label styles.
+
+Adjust and render again. **Do at least two render rounds**, and stop only when checks 1 to 4 pass or the remaining difference is
+something the primitives cannot draw (3c), which you then state. In the report, say which picture you compared against and list every
+row that still differs.
+
+### 3f. Leave the numbers in the code
+
+Above the entry, a comment gives the source of the picture (a URL or a manual name, not the picture itself, which is not committed),
+which pad model it is, and the 3b figures that decided the layout. Whoever changes it later, and the reviewer, can then check the
+drawing against the same numbers.
 
 ## 4. Docs
 
@@ -75,4 +139,5 @@ text (for example "Pokémon") with Write or Edit and search the file for `Ã` af
 
 ## 5. Report
 
-The place table, each fact and how it was checked, what you rendered and looked at, and what was not tried.
+The place table, each fact and how it was checked, the reference picture you compared against and the 3b table with a verdict per row,
+what you rendered and looked at, every row that still differs, and what was not tried.
