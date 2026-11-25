@@ -78,15 +78,16 @@ If you cannot fill a row from the picture, say so in the report instead of guess
 
 ### 3c. Choose shapes for what is there, not for what is easy
 
-- `Make` can draw only **rounded rectangles** (body and decor, with a corner radius), **circles** (`rings`) and the spots
+- Today `Make` draws **rounded rectangles** (body and decor, with a corner radius), **circles** (`rings`) and the spots
   (`C` round, `B` rectangular, `DPad` as four squares, `Stick` as four dots). It cannot rotate a shape or draw a curve, a cross-shaped
-  D-pad or a circular well cut into a body.
+  D-pad or a circular well cut into a body. **That list is a starting point, not a limit on the drawing**: see 3c-2.
 - Overlapping rounded rectangles can build handles, notches and a stepped silhouette (see `snes`, `n64`, `dreamcast`). Do not reuse
   another platform's body unless the picture really has that body: a similar pad is a place to start reading, not a template.
   Rendering the new one next to that platform's must show a different silhouette.
-- If the real shape needs something the primitives cannot do (a crescent, a round D-pad plate), **say so**. Either approximate it
-  with overlapping shapes and write in the report exactly what is not matched, or add the primitive as a separate, small change with
-  its own test. Never replace the real shape with a different, easier one and call it done.
+- **If the real shape needs something `ControllerArt` cannot draw, you change `ControllerArt` (and the code that draws it) so it can.**
+  Do not approximate it with the shapes that exist, do not leave it out, and do not write "not matched" in the report and carry on.
+  A pad that does not look like the real one is not finished, and "the drawing cannot do it" is never the reason it is allowed to
+  look wrong. Follow 3c-2.
 - Real controls keep their real relative sizes, rows and spacing. Do not put six buttons in a diamond because a diamond is the usual
   four-button layout; follow the arrangement in the picture. Small controls (Start, Select) are small and sit where the real ones do.
 - Slot ids come from the existing vocabulary (`a b x y l r l2 r2 l3 r3 start select up down left right`, `ls_up`, `rs_left`…); reuse a
@@ -96,6 +97,24 @@ If you cannot fill a row from the picture, say so in the report instead of guess
 - No pad of its own (keyboard and mouse, like DOS)? Say so, leave it out of `ControllerArt`, and add it to the list in
   `Every_platform_has_its_own_controller_and_drawing_except_those_with_no_pad_of_their_own`.
 - Share a drawing between platforms with the same pad and add aliases, not copies.
+
+### 3c-2. When ControllerArt cannot draw it
+
+Work out which feature of the real pad is missing (a shape turned at an angle, a curved or tapering handle, a polygon or path for a
+silhouette, an ellipse, a cross-shaped D-pad, a round plate set into the body), then add it, in this order:
+
+1. **Extend the model and the renderer.** The data is `Part`, `Art` and `Spot` (`src/RommFrontend.Desktop/Views/`) and `Make` in
+   `ControllerArt.cs`; they are drawn in `ControllerDiagram.cs`. Add the smallest general thing that does the job (for example a
+   rotation on a `Part`, or a path or polygon part), not something written for one platform. New fields default to "no change" so
+   every existing drawing stays exactly as it is. Native AOT rules apply: no reflection, no new trim or AOT warnings.
+2. **Prove nothing else moved.** Render every platform that has art before and after (3e's helper, with its list set to all of them,
+   then reverted) and compare the pictures of the pads that you did not change. Any difference you did not intend is a bug.
+3. **Test it.** A test for the new feature (it draws, it stays on the canvas, the bounds test covers it) that fails without the change.
+4. **Commit it on its own**, before the platform's own drawing, so it can be reviewed and reverted separately.
+5. Then draw the platform using it, and carry on with 3d and 3e.
+
+If the change is large (a new drawing model rather than a new field or two), stop and show the user the plan first, as `develop`'s
+checkpoint says. That is a reason to ask before starting, not a reason to skip the work.
 
 ### 3d. Tests
 
@@ -121,9 +140,14 @@ verdict for each: silhouette, proportions, every control's position and size, co
 4. Nothing clipped or overlapping; every control has a readable label; it still looks right in the Xbox, PlayStation and Nintendo
    label styles.
 
-Adjust and render again. **Do at least two render rounds**, and stop only when checks 1 to 4 pass or the remaining difference is
-something the primitives cannot draw (3c), which you then state. In the report, say which picture you compared against and list every
-row that still differs.
+5. **Trace the outline.** Walk round the silhouette of the photo and then of the render: the direction and curve of every edge, where
+   a handle slants or tapers, which corners are round and which are square. A difference you can see in the outline fails, even when
+   the controls are in the right place.
+
+Adjust and render again. **Do at least two render rounds**, and stop only when checks 1 to 5 pass. A difference is never accepted
+because `ControllerArt` cannot draw it: change `ControllerArt` (3c-2) and render again. The only differences you may leave are ones
+that come from the photo itself (its angle, lighting, or a cable), and you name each one. In the report, say which picture you compared
+against and list every row that still differs and why.
 
 ### 3f. Leave the numbers in the code
 
