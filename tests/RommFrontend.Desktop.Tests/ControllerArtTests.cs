@@ -29,6 +29,27 @@ public sealed class ControllerArtTests
     }
 
     [Fact]
+    public void A_pad_with_an_outline_draws_it_and_keeps_it_and_every_control_on_the_canvas()
+    {
+        Headless.Run(() =>
+        {
+            Art art = ControllerArt.For("n64")!;
+            Assert.NotEmpty(art.Outlines!);
+            foreach (string outline in art.Outlines!)
+            {
+                Avalonia.Rect bounds = Avalonia.Media.Geometry.Parse(outline).Bounds;
+                Assert.True(bounds.Left >= 0 && bounds.Top >= 0 && bounds.Right <= ControllerDiagram.DrawingWidth && bounds.Bottom <= ControllerDiagram.DrawingHeight, $"outline {bounds}");
+            }
+            // The last outline is the main body; every control sits within its bounds or on a shape behind it.
+            Avalonia.Rect body = Avalonia.Media.Geometry.Parse(art.Outlines![^1]).Bounds;
+            foreach (Spot spot in art.Spots)
+                Assert.True(body.Inflate(40).Contains(spot.Rect.Center), $"{spot.Slot} is far outside the body");
+            ControllerDiagram diagram = new(art);
+            Assert.Contains(diagram.Children, c => c is Avalonia.Controls.Shapes.Path);
+        });
+    }
+
+    [Fact]
     public void A_console_with_its_own_controller_does_not_look_like_an_Xbox_pad()
     {
         // These used to be drawn on the standard gamepad; each now has a drawing of its own.

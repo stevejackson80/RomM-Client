@@ -19,6 +19,12 @@ internal static class ControllerArt
         B("up", cx - 14, cy - 44, 28, 30), B("down", cx - 14, cy + 14, 28, 30), B("left", cx - 44, cy - 14, 30, 28), B("right", cx + 14, cy - 14, 30, 28),
     ];
 
+    /// <summary>A D-pad with its arms touching, as a real cross is (each arm 20 across and 19 long).</summary>
+    private static IEnumerable<Spot> NintendoDPad(double cx, double cy) =>
+    [
+        B("up", cx - 10, cy - 29, 20, 19), B("down", cx - 10, cy + 10, 20, 19), B("left", cx - 29, cy - 10, 19, 20), B("right", cx + 10, cy - 10, 19, 20),
+    ];
+
     private static IEnumerable<Spot> Stick(string prefix, double cx, double cy, double reach, string? color = null) =>
     [
         C(prefix + "_up", cx, cy - reach, 10, color), C(prefix + "_down", cx, cy + reach, 10, color),
@@ -27,6 +33,10 @@ internal static class ControllerArt
 
     private static Art Make(Part[] body, Part[] decor, (double, double, double)[] rings, params IEnumerable<Spot>[] spots) =>
         new(body, decor, rings, spots.SelectMany(s => s).ToArray());
+
+    /// <summary>A pad whose body is paths, drawn in order (a shape behind the main one comes first).</summary>
+    private static Art MakeOutlined(string[] outlines, Part[] decor, (double, double, double)[] rings, params IEnumerable<Spot>[] spots) =>
+        new([], decor, rings, spots.SelectMany(s => s).ToArray(), outlines);
 
     private static readonly Dictionary<string, Art> ByPlatform = new()
     {
@@ -38,11 +48,27 @@ internal static class ControllerArt
             [B("select", 204, 203, 50, 18, Grey), B("start", 264, 203, 50, 18, Grey), B("l", 50, 92, 110, 22), B("r", 360, 92, 110, 22),
              C("x", 405, 156, 15, Blue), C("y", 373, 190, 15, Green), C("a", 437, 190, 15, Red), C("b", 405, 224, 15, Yellow)]),
 
-        ["n64"] = Make([new(50, 110, 110, 215, 40), new(360, 110, 110, 215, 40), new(205, 150, 110, 175, 45), new(50, 110, 420, 95, 40)], [], [(260, 215, 30)],
-            DPad(105, 175), Stick("ls", 260, 215, 40),
-            [B("l", 60, 78, 100, 22), B("r", 360, 78, 100, 22), B("l2", 225, 298, 70, 24), B("start", 237, 125, 46, 18, Red),
-             C("rs_up", 415, 118, 10, Yellow), C("rs_down", 415, 182, 10, Yellow), C("rs_left", 383, 150, 10, Yellow), C("rs_right", 447, 150, 10, Yellow),
-             C("y", 395, 235, 17, Green), C("b", 435, 260, 19, Blue)]),
+        // The grey N64 pad, photographed square-on (supplied by the project owner). Overall 1.05 : 1 (about 338 x 317 here). Three handles: the
+        // outer two lean in and taper to a rounded end, the centre one is longer and tapers to a narrow tip; a top tab carries the logo.
+        // Controls, centre as % of pad width / height: D-pad 18/36 (plate 36 across), Start 50/33 round, B (green) 69/32, A (blue) 77/42,
+        // C buttons a diamond at 83/28 (reach 12% of the width, each 6.5 across), stick well 50/52 round (20 across). L and R are the
+        // shoulder buttons seen behind the top corners; Z is under the centre handle, so it is drawn on the handle. The cable is not drawn.
+        ["n64"] = MakeOutlined(
+        [
+            // The L and R shoulder buttons, the darker wedges that show behind the top corners.
+            "M 121.8,57 L 123,47.5 C 141,38 164,31 190.5,28 L 192.3,57 Z", "M 398.2,57 L 397,47.5 C 379,38 356,31 329.5,28 L 327.7,57 Z",
+            "M 260,10 L 318.6,10 C 326.8,10 328.6,16.4 329,26.5 L 329.9,36.5 C 360.6,45.7 399.1,49.3 417.4,84.1 C 426.5,102.4 428.4,139 429.3,166.5 " +
+            "C 430.2,203.1 431.1,230.5 422.9,248.8 C 415.6,267.1 393.6,270.8 379,258 C 366.1,247 360.6,221.4 358.8,197.6 C 357.9,182.9 357,175.6 351.5,174.7 " +
+            "C 338.7,173.8 320.4,175.6 313.4,188.4 C 309.4,239.7 300.3,285.4 283.8,314.7 C 276.5,327.5 265.5,327.5 260,327.5 C 254.5,327.5 243.5,327.5 236.2,314.7 " +
+            "C 219.7,285.4 210.6,239.7 206.6,188.4 C 199.6,175.6 181.3,173.8 168.5,174.7 C 163,175.6 162.1,182.9 161.2,197.6 C 159.4,221.4 153.9,247 141,258 " +
+            "C 126.4,270.8 104.5,267.1 97.1,248.8 C 88.9,230.5 89.8,203.1 90.7,166.5 C 91.6,139 93.5,102.4 102.6,84.1 C 120.9,49.3 159.4,45.7 190.1,36.5 " +
+            "L 191,26.5 C 191.4,16.4 193.2,10 201.4,10 L 260,10 Z",
+        ],
+            [new(119, 75, 73, 73, 36.5), new(350.6, 68.5, 52.4, 52.4, 26.2)], [(261.5, 184.8, 30)],
+            NintendoDPad(155.7, 111.6), Stick("ls", 261.5, 184.8, 24),
+            [B("l", 128, 33, 60, 20), B("r", 332, 33, 60, 20), B("l2", 236, 278, 48, 22), C("start", 260.9, 116.5, 13.7, Red),
+             C("rs_up", 374.4, 73.3, 11, Yellow), C("rs_down", 374.4, 114.3, 11, Yellow), C("rs_left", 353.9, 93.8, 11, Yellow), C("rs_right", 394.5, 93.8, 11, Yellow),
+             C("y", 325, 114.3, 13.2, Green), C("b", 349.3, 139, 13.2, Blue)]),
 
         ["genesis"] = MegaDrive(),
         ["sega32"] = MegaDrive(),
