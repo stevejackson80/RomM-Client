@@ -42,7 +42,8 @@ forget. All commands here are PowerShell. Never push, and never open the pull re
 ## 2. Settle the open questions
 
 Ask the user only when the answer changes the design (which platform, which behaviour, a public-facing choice). For anything with a
-conventional answer, choose it, carry on, and list it in the report as an assumption.
+conventional answer, choose it, carry on, and list it in the report as an assumption. **Two exceptions that always ask:** a controller
+drawing needs a photo from the user (`platform-work` 3a), and it is not finished until the user says the render matches it (3e).
 
 **Checkpoint on large work.** If the plan touches more than three areas (Core, Desktop, Web, Api, tests, docs, installer or workflows
 each count as one) or more than ten files, write the plan down (files, approach, tests, risks), show it to the user, and wait for an OK

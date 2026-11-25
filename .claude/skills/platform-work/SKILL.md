@@ -53,9 +53,16 @@ For each fact, record: claim, how it was checked (ran, link, unverified), result
 
 A drawing made from memory or from a similar platform's code comes out looking like that other platform. So before any code:
 
-- You need a **photo of the real pad, straight on from above**, or a manual diagram. The user may supply one. If not, find one
-  (the console's manual, the core's docs, a product or museum photo) and note its source. If you cannot get one, **stop and ask**:
-  do not draw from memory.
+- **Ask the user for a photo before you do anything else in this section, and wait for it.** Say which pad it is for and what you
+  need: the real pad photographed **straight on from above, square to the camera, with the whole pad in frame and nothing tilted**
+  (a front view with the pad turned, or a view from an angle, shifts every position and makes the handles lean, and the drawing then
+  copies the tilt). A manual diagram that is square-on will do. Do not start measuring or drawing until they answer.
+- Do not go looking for a photo yourself in place of asking. A photo you found is a fallback only when the user says they do not
+  have one: show it to them, say what is wrong with it (tilt, perspective, a different model), and get their OK before you measure
+  from it. If they decline or there is none, **stop**: do not draw from memory.
+- When the user sends a photo, check it before using it: is it square-on, is it the right model, is the whole pad visible? If not,
+  say what is wrong and ask for another. Note where it came from in the code comment (3f); the user's own photo is credited as
+  "supplied by the project owner", not by a URL.
 - Use the pad's own controls, not a variant. Say which model the picture shows (for example the 6-button Genesis pad, not the
   3-button one). If the platform shipped several pads, pick the one the emulator's default maps to.
 
@@ -146,12 +153,18 @@ verdict for each: silhouette, proportions, every control's position and size, co
 
 Adjust and render again. **Do at least two render rounds**, and stop only when checks 1 to 5 pass. A difference is never accepted
 because `ControllerArt` cannot draw it: change `ControllerArt` (3c-2) and render again. The only differences you may leave are ones
-that come from the photo itself (its angle, lighting, or a cable), and you name each one. In the report, say which picture you compared
+that come from the photo itself (lighting, shadows, or a cable), and you name each one. In the report, say which picture you compared
 against and list every row that still differs and why.
+
+**Then show the user, and let them decide.** Give them the path of your final render, say it is to be compared with their photo, and
+ask whether it looks like the pad. Your own check (1 to 5) says when to stop adjusting, not whether the job is done: the user's answer
+does. If they say it is not right, ask what is wrong (or for a closer or squarer photo if the photo is what limits it), change it, render
+and ask again. Do not mark the pad finished, commit it as final, or start the reviews until they say it matches.
 
 ### 3f. Leave the numbers in the code
 
-Above the entry, a comment gives the source of the picture (a URL or a manual name, not the picture itself, which is not committed),
+Above the entry, a comment gives the source of the picture ("supplied by the project owner", a URL, or a manual name; never the picture
+itself, which is not committed),
 which pad model it is, and the 3b figures that decided the layout. Whoever changes it later, and the reviewer, can then check the
 drawing against the same numbers.
 
