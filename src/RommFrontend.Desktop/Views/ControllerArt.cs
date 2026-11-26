@@ -142,20 +142,24 @@ internal static class ControllerArt
         ["xbox360"] = Xbox360(),
         ["xbox"] = XboxOriginal(),
 
-        // The original Game Boy (DMG, grey), photographed straight on (supplied by the project owner; the pad is about 533 x 877 in a 2000 x 1000
-        // picture). Overall 0.61 : 1 (about 194 x 320 here). An upright body with small corners, except the bottom right, which is cut away in a
-        // large curve; a narrow cap across the top. The screen sits in a dark grey bezel with its own rounded bottom-right corner. Centre as % of
-        // width / height: D-pad 20/57 (a cross 25% across, on a round plate), B 69/63 and A 87/55 (round, 12% across, A higher), Select 39/79 and
-        // Start 56/78 (slanted pills; drawn level here because the drawing cannot tilt a shape); the bezel is 85% across and 39% tall, the screen 54%
-        // across. The power light, speaker slots, name and headphone socket are not drawn.
+        // The original Game Boy (DMG, grey), photographed straight on against a plain background (supplied by the project owner, 1280 x 1280). The
+        // outline is traced from the picture's pixels (the silhouette followed round and simplified to within 1.5 pixels): 642 x 1052 in the picture,
+        // so 0.61 : 1 (about 195 x 320 here). An upright body with small corners, except the bottom right, which is cut away in a large curve; a narrow
+        // cap across the top. The screen sits in a grey bezel. Centre as % of width / height: D-pad 32/66 (a cross 26% across, on a round plate), B 57/68
+        // and A 74/61 (round, 12% across, A higher), Select 34/79 and Start 52/78 (slanted pills; drawn level here because the drawing cannot tilt a
+        // shape); the bezel is 85% across and 39% tall, the screen 54% across. The power light, speaker slots, name and headphone socket are not drawn.
         ["gb"] = MakeOutlined(
         [
-            "M 169.1,10.1 L 352.7,10.1 C 356.4,10.1 357.5,12.7 357.5,16.3 L 357.5,289.4 C 357.5,309.4 343.6,329.5 318,330.2 L 175.7,330.2 " +
-            "C 167.7,330.2 164,326.6 164,320.4 L 164,16.3 C 164,12.7 165.1,10.1 169.1,10.1 Z",
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 167.3,10.2 L 173.4,10.2 L 174.6,10.9 L 181,10.9 L 182.5,10.2 L 187.6,10.2 L 188.9,10.9 L 193.1,10.2 L 194.6,10.9 " +
+            "L 198.3,10.2 L 199.8,10.9 L 217.7,11.2 L 340.6,11.2 L 342.1,10.6 L 348.8,10.9 L 353,10.2 L 355.2,10.9 L 356.4,12.1 " +
+            "L 357.6,16 L 357,25.1 L 357.6,27.6 L 357.3,284.5 L 355.8,296.9 L 351.5,308.2 L 344.5,317 L 337.2,321.8 L 325.4,326.1 " +
+            "L 312,327.3 L 309.2,328.2 L 274.3,329.8 L 167.6,329.8 L 164.2,327.9 L 163,324.6 L 162.7,141.3 L 163,27.6 L 163.6,25.8 " +
+            "L 163,24.2 L 163,14.8 L 163.9,12.4 L 165.5,10.9 Z",
         ],
-        [new(177.5, 36.8, 165.3, 124.1, 10), new(207.4, 51, 105.1, 96, 3), new(173.5, 198.1, 59.8, 59.8, 29.9)], [],
-        CrossDPad(203.4, 228, 17.5, 15.2),
-        [C("a", 331.9, 217.8, 12, Red), C("b", 299.8, 232.8, 12, Red), B("select", 221.3, 270.5, 27, 10), B("start", 253.8, 269.8, 27, 10)]),
+        [new(177.2, 35.3, 164.8, 124.6, 8), new(205.4, 50.5, 106.7, 96.1, 3), new(171.4, 198, 59.6, 59.6, 29.8)], [],
+        CrossDPad(201.2, 227.8, 17.6, 16.2),
+        [C("a", 332.2, 215.6, 11.6, Red), C("b", 300.3, 232.3, 11.6, Red), B("select", 218.9, 270.4, 26, 9.5), B("start", 253, 269.5, 26, 9.5)]),
         // The Game Boy Color (teal), photographed straight on (supplied by the project owner; about 612 x 1000). Overall 0.58 : 1 (about 185 x 321
         // here). An upright rounded rectangle with small top corners and larger bottom corners. The screen sits in a dark bezel across the top
         // half; below it the controls. Centre as % of width / height: D-pad 19/64
