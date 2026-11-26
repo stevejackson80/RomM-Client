@@ -502,7 +502,7 @@ internal static class ControllerArt
         [C("triangle", 433.3, 132.5, 12.1), C("square", 407.6, 158.9, 12.1), C("circle", 459.4, 158.9, 12.1), C("cross", 433.3, 185.3, 12.1),
          B("select", 341.6, 246, 23.8, 10.2, Grey), B("start", 370.2, 246, 23.8, 10.2, Grey), B("l1", 68.6, 78.7, 57.2, 8.9), B("r1", 405.6, 78.7, 57.2, 8.9)]),
         ["psx"] = PsxDualShock(),
-        ["ps2"] = PsxDualShock(),
+        ["ps2"] = Ps2DualShock(),
         ["ps3"] = Ps3DualShock(),
 
         // The purple GameCube pad, photographed square-on from above (supplied by the project owner, 2000 x 2000). Overall 1.43 : 1 (about 458 x 318
@@ -644,13 +644,39 @@ internal static class ControllerArt
     private static Part[] Keypad() =>
         [.. from row in Enumerable.Range(0, 4) from col in Enumerable.Range(0, 3) select new Part(345 + col * 36, 100 + row * 38, 30, 30, 4)];
 
-    // The Xbox 360 pad: sticks top-left and bottom-right, a disc D-pad, coloured A B X Y and the lit Xbox button.
-    private static Art Xbox360() => Make([new(60, 50, 400, 215, 95), new(40, 170, 140, 150, 70), new(340, 170, 140, 150, 70)],
-        [new(238, 56, 44, 44, 22), new(160, 195, 60, 60, 30)], [(150, 120, 30), (330, 225, 30)],
-        DPad(190, 225), Stick("ls", 150, 120, 40), Stick("rs", 330, 225, 40),   // reach 40 keeps the left stick's up spot clear of the bumper above it
-        [B("lt", 90, 6, 100, 26), B("rt", 330, 6, 100, 26), B("lb", 85, 38, 110, 24), B("rb", 325, 38, 110, 24),
-         C("lsc", 150, 120, 15), C("rsc", 330, 225, 15), B("back", 212, 109, 54, 24, Grey), B("start", 276, 109, 54, 24, Grey), C("guide", 260, 78, 14, Green),
-         C("xy", 385, 88, 16, Yellow), C("xx", 353, 120, 16, Blue), C("xb", 417, 120, 16, Red), C("xa", 385, 152, 16, Green)]);
+    // The Xbox 360 wired pad (black), photographed from the front on white (supplied by the project owner, 680 x 680). The cable is left out. The outline is traced from
+    // the picture's pixels (the silhouette simplified to within 1.5 pixels): 497 x 347 in the picture, so 1.43 : 1 (about 437 x 305 here). Two bumpers on a dipped top
+    // edge and two long grips running down and inward, with an asymmetric layout: the left stick high at the left, the D-pad (a round disc with a cross) below it, the
+    // right stick low at the right, the lit Xbox button in the middle with Back and Start either side, and the coloured A, B, X and Y in a diamond (Y top, X left, B
+    // right, A bottom). Centre as % of width / height: left stick 30/25, D-pad 41/50, right stick 66/50, Guide 50/25, Y 79/15, X 70/25, B 89/25, A 79/35.
+    // LB and RB are the bumpers; LT and RT sit behind them and are drawn as thin bars above them.
+    private static Art Xbox360() => MakeOutlined(
+        [
+            "M 352.8,17.3 L 381.9,18.2 L 398.6,23.5 L 416.2,33.2 L 419.7,38.4 L 420.6,44.6 L 429.4,58.7 L 440.8,86.8 L 454.9,128.2 " +
+            "L 466.4,171.3 L 476,229.4 L 477.8,250.5 L 476,283.1 L 472.5,296.3 L 464.6,312.1 L 455.8,319.2 L 448.8,321.8 L 438.2,321.8 " +
+            "L 418.8,316.5 L 391.6,299.8 L 348.4,262 L 335.2,254 L 316.8,247 L 292.1,242.6 L 220.8,242.6 L 190.9,248.8 L 173.3,256.7 " +
+            "L 156.6,269 L 120.5,304.2 L 96.8,317.4 L 82.7,321.8 L 70.4,321.8 L 59.8,317.4 L 54.5,312.1 L 47.5,298.9 L 42.2,276.9 " +
+            "L 41.3,242.6 L 44.8,203.9 L 51.9,161.6 L 64.2,114.1 L 80.9,69.2 L 95.9,37.6 L 106.4,29.6 L 127.6,20.8 L 142.5,18.2 " +
+            "L 158.4,18.2 L 163.6,20 L 169.8,26.1 L 174.2,26.1 L 199.7,39.3 L 212.9,42.8 L 242,43.7 L 247.2,38.4 L 264,38.4 " +
+            "L 270.1,43.7 L 295.6,42.8 L 314.1,38.4 L 334.4,27 L 344.9,24.4 Z",
+        ],
+        [new(86.6, 53, 81, 81, 40.5), new(139.4, 122.5, 95, 95, 47.5), new(266.2, 124.2, 88, 88, 44), new(225.7, 68.8, 49.3, 49.3, 24.6)], [],
+        CrossDPad(187, 170, 26.4, 24.2),
+        Stick("ls", 127.1, 93.4, 33.4),
+        Stick("rs", 310.2, 168.2, 31.7),
+        [B("lt", 91.9, 18.6, 88, 8.8),
+         B("rt", 340.1, 18.6, 88, 8.8),
+         B("lb", 92.8, 28.3, 95, 14.1),
+         B("rb", 333, 28.3, 95, 14.1),
+         C("lsc", 127.1, 93.4, 26.4),
+         C("rsc", 310.2, 168.2, 24.6),
+         C("back", 209, 95.2, 9.7, Grey),
+         C("start", 298.7, 95.2, 9.7, Grey),
+         C("guide", 250.3, 93.4, 21.1, Green),
+         C("xy", 378.8, 61.8, 15.8, Yellow),
+         C("xx", 345.4, 94.3, 15.8, Blue),
+         C("xb", 412.2, 94.3, 15.8, Red),
+         C("xa", 378.8, 126.9, 15.8, Green)]);
 
     // The original Xbox pad (the "Duke"), photographed from the front on white (supplied by the project owner, 474 x 266, small). The outline is
     // traced from the picture's pixels (the silhouette followed round and simplified to within 1.2 pixels): 308 x 244 in the picture, so 1.26 : 1
@@ -732,6 +758,42 @@ internal static class ControllerArt
          C("triangle", 399.9, 82.8, 17.6), C("square", 355.5, 118, 17.6), C("circle", 444.4, 118, 17.6), C("cross", 400.8, 154.1, 17.6),
          B("select", 211, 118.2, 21, 13, Grey), B("start", 294.8, 116.6, 21, 13, Grey), B("analog", 252, 156.5, 21, 12, Grey),
          C("l3", 192.1, 187.6, 13), C("r3", 332.9, 187.6, 13)]);
+
+    // The PlayStation 2 pad (a black DualShock 2 style pad), photographed from the front on white (supplied by the project owner, 1024 x 964). The cable and the
+    // reflection under the grips are left out. The outline is traced from the picture's pixels (the silhouette simplified to within 1.5 pixels): 993 x 636 in the
+    // picture, so 1.56 : 1 (about 441 x 282 here). Two raised shoulder bumps, a flat top edge, and two long rounded grips; the sticks sit in round wells low in the
+    // body. D-pad 23/45 (four arms), face buttons round, 7% across: triangle 79/38, square 72/45, circle 87/45, cross 82/52; Select 43/46, Start 60/46, Analog 52/54;
+    // sticks 38/58 and 67/58 (caps 12% across). L1 and L2 and R1 and R2 are drawn as bars on the shoulder bumps (L2 above L1), since they are on the front edge.
+    // The cable and the printed names are not drawn.
+    private static Art Ps2DualShock() => MakeOutlined(
+        [
+            "M 126.1,31.7 L 140.3,31.7 L 150.6,33 L 157.7,34.8 L 167.4,39.2 L 170.1,41.5 L 172.3,45.5 L 177.2,61 L 179,63.2 L 187,68.5 " +
+            "L 341,69 L 344.6,66.8 L 349,61.4 L 351.2,47.7 L 353,42.8 L 363.7,35.2 L 377.9,32.6 L 393.4,32.6 L 404.1,34.4 L 416.5,40.1 " +
+            "L 421,45.9 L 425.8,59.7 L 439.2,69.4 L 450.7,81.9 L 457.4,93.4 L 461.4,105.4 L 468.5,174.2 L 480.9,260.8 L 479.6,275 " +
+            "L 477.3,281.2 L 473.3,287.9 L 464,297.2 L 458.7,300.8 L 445.4,307 L 424.1,307.4 L 420.1,304.3 L 408.5,298.5 L 400.1,290.1 " +
+            "L 389.4,273.7 L 365.5,229.7 L 363.7,229.7 L 353,236.8 L 343.7,240.8 L 331.7,243 L 319.3,242.2 L 309.1,239 L 297.1,231.9 " +
+            "L 286.9,220.4 L 282.9,212 L 281.5,206.2 L 279.3,204 L 248.2,203.5 L 245.1,207.1 L 242,218.2 L 237.1,226.2 L 226,235.9 " +
+            "L 214,241.3 L 204.7,243 L 189.6,242.2 L 178.5,238.6 L 161.7,228.4 L 159.9,229.3 L 130.6,282.1 L 121.3,295.4 L 113.7,302.1 " +
+            "L 101.7,307.4 L 73.7,307.4 L 60.9,301.2 L 53.3,294.5 L 45.8,284.3 L 40.9,271 L 40.4,260.8 L 56.4,172.4 L 67.1,103.2 " +
+            "L 71.1,90.3 L 77.7,78.8 L 88,67.7 L 98.6,59.2 L 101.3,47.2 L 104.4,40.6 L 115.5,33.5 Z",
+        ],
+        [], [(204.1, 163.8, 38.4), (332.4, 161.1, 38.4)],
+        [B("up", 124.1, 72.3, 24.9, 22.2), B("down", 124.1, 118.5, 24.9, 22.2), B("left", 101, 95.4, 24.9, 22.2), B("right", 147.2, 95.4, 24.9, 22.2)],
+        Stick("ls", 204.1, 163.8, 23.1),
+        Stick("rs", 332.4, 161.1, 23.1),
+        [B("l2", 104.6, 32.8, 66.6, 13.3),
+         B("r2", 353.2, 32.8, 66.6, 13.3),
+         B("l1", 104.6, 49.7, 66.6, 15.1),
+         B("r1", 353.2, 49.7, 66.6, 15.1),
+         C("triangle", 391.9, 78.5, 16),
+         C("square", 359, 107.4, 16),
+         C("circle", 428.7, 107.4, 16),
+         C("cross", 402.1, 134.9, 16),
+         B("select", 219.6, 106.1, 16, 9.8, Grey),
+         B("start", 293.7, 105.2, 16.9, 10.7, Grey),
+         B("analog", 259.1, 142, 15.1, 10.7, Grey),
+         C("l3", 204.1, 163.8, 27.5),
+         C("r3", 332.4, 161.1, 27.5)]);
 
     /// <summary>The drawing of this platform's controller, or null when it has none (it is then shown on a standard gamepad).</summary>
     public static Art? For(string platformSlug) => ByPlatform.GetValueOrDefault(PlatformCatalog.Canonical(platformSlug));
