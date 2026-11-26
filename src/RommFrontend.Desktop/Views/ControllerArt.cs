@@ -78,7 +78,16 @@ internal static class ControllerArt
         ["genesis"] = MegaDrive(),
         ["sega32"] = MegaDrive(),
         ["segacd"] = MegaDrive(),
-        ["sms"] = MasterSystem(),
+        // The Master System control pad, photographed straight on (supplied by the project owner, 1024 x 640). Overall 2.4 : 1 (about 440 x 182
+        // here). A long black rectangle with small corners, a raised block along the top right, a square rocker D-pad inside a red-outlined panel at
+        // the left, the SEGA name in the middle and two round buttons, each on its own square panel, at the right (the left one is marked "1
+        // START", the right one "2"). Centre as % of width / height: rocker 23/50 (a rounded square 13% of the width across), button 1 at 66/54
+        // and button 2 at 85/54 (round, 6% across). The console's own Pause button is not on the pad: it is drawn as a small bar on the raised top
+        // block so it still has a place. The cable and the SEGA name are not drawn.
+        ["sms"] = Make([new(39.9, 79.3, 440.2, 181.9, 6)],
+            [new(76.6, 93.5, 145.7, 149.3, 8), new(93.5, 113, 113, 113, 26), new(308.7, 142.2, 66.5, 83.8, 4), new(383.1, 142.2, 66.5, 83.8, 4), new(268, 84, 200, 36, 4)], [],
+            [B("up", 131, 115.5, 38, 34), B("down", 131, 189.5, 38, 34), B("left", 96, 150.5, 34, 38), B("right", 170, 150.5, 34, 38)],
+            [C("b", 342.8, 193.1, 24), C("a", 417.2, 193.1, 24), B("start", 336, 100, 45, 13, Grey)]),
         // The Game Gear, photographed straight on (supplied by the project owner; a small, soft picture, so the edges are less sure than on the
         // larger photos). Overall 1.78 : 1 (about 456 x 257 here). A wide, low body with a gently curved top edge, rounded corners and a deeper
         // curve at the bottom corners. The screen sits in a black bezel that narrows towards the bottom; the D-pad is a round rocker at the left
@@ -378,11 +387,6 @@ internal static class ControllerArt
         [B("select", 237, 213, 46, 14, Grey), B("start", 236.7, 147.6, 33.5, 19.1, Grey),
          C("y", 330, 200.6, 18.6), C("b", 367.1, 180.3, 17.9), C("a", 410.1, 168.3, 18.6),
          C("l", 315.7, 157.6, 15.5), C("x", 351.5, 138.5, 14.3), C("r", 387.4, 127.7, 13.1)]);
-
-    // The Master System's pad: a plain block with a D-pad and two big square buttons.
-    private static Art MasterSystem() => Make([new(120, 105, 280, 160, 18)], [new(130, 115, 260, 12, 6)], [],
-        DPad(185, 190),
-        [B("b", 268, 165, 52, 52, Red), B("a", 332, 165, 52, 52, Red), B("start", 234, 135, 54, 18, Grey)]);
 
     // The Dreamcast pad: triggers on top, the D-pad above the analogue stick on the left, A B X Y on the right and a memory card slot in the middle.
     private static Art Dreamcast() => Make([new(80, 95, 360, 165, 60), new(40, 170, 110, 130, 50), new(370, 170, 110, 130, 50)], [new(225, 175, 70, 70, 8)], [(165, 240, 28)],
