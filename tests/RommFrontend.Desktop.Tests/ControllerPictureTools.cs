@@ -339,11 +339,12 @@ public sealed class ControllerPictureTools
             using (FileStream stream = File.OpenRead(p[1]))
             {
                 Bitmap photo = new(stream);
-                Canvas canvas = new() { Width = photo.PixelSize.Width, Height = photo.PixelSize.Height, Background = Brushes.White };
+                double zoom = p.Length > 8 ? double.Parse(p[8], CultureInfo.InvariantCulture) : 1;
+                Canvas canvas = new() { Width = photo.PixelSize.Width * zoom, Height = photo.PixelSize.Height * zoom, Background = Brushes.White };
                 canvas.Children.Add(new Image { Source = photo, Width = canvas.Width, Height = canvas.Height });
-                Matrix toPicture = Matrix.CreateScale(1 / s, 1 / s) * Matrix.CreateTranslation(pcx - ccx / s, pcy - ccy / s);
+                Matrix toPicture = Matrix.CreateScale(1 / s, 1 / s) * Matrix.CreateTranslation(pcx - ccx / s, pcy - ccy / s) * Matrix.CreateScale(zoom, zoom);
                 void Add(Geometry g, IBrush brush, double width) =>
-                    canvas.Children.Add(new Avalonia.Controls.Shapes.Path { Data = g, Stroke = brush, StrokeThickness = width * s, RenderTransform = new MatrixTransform(toPicture), RenderTransformOrigin = RelativePoint.TopLeft });
+                    canvas.Children.Add(new Avalonia.Controls.Shapes.Path { Data = g, Stroke = brush, StrokeThickness = width * s * zoom, RenderTransform = new MatrixTransform(toPicture), RenderTransformOrigin = RelativePoint.TopLeft });
                 foreach (string outline in art.Outlines ?? []) Add(Geometry.Parse(outline), Brushes.Red, 3);
                 foreach (Part b in art.Body) Add(new RectangleGeometry(new Rect(b.X, b.Y, b.Width, b.Height), b.Radius, b.Radius), Brushes.Red, 3);
                 foreach (Spot spot in art.Spots) Add(spot.Round ? new EllipseGeometry(spot.Rect) : new RectangleGeometry(spot.Rect, 7, 7), Brushes.Lime, 3);
