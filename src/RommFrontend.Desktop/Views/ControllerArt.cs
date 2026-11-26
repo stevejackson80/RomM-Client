@@ -88,10 +88,31 @@ internal static class ControllerArt
         ["gb"] = GameBoy(),
         ["gbc"] = GameBoy(),
 
-        ["gba"] = Make([new(60, 100, 400, 160, 40)], [new(190, 115, 140, 115, 4)], [],
-            DPad(125, 180),
-            [C("a", 420, 165, 18, Pink), C("b", 382, 192, 18, Pink), B("l", 75, 76, 80, 22), B("r", 365, 76, 80, 22),
-             B("select", 200, 240, 44, 18, Grey), B("start", 276, 240, 44, 18, Grey)]),
+        // The Game Boy Advance (black), photographed flat and square-on (supplied by the project owner, 2000 x 2000). Overall 1.8 : 1 (about 456 x 254
+        // here). A wide, low body with a raised plateau across the top centre that steps down in a diagonal to each shoulder, a shallow curve along the
+        // bottom that is lowest in the middle, and the grey L and R triggers showing as thin wedges outside the shoulders that run down the sides as
+        // strips. The screen sits in a big dark bezel with the name under it. Centre as % of width / height: D-pad 14/40 (a cross 14% across), A 91/39
+        // and B 82/45 (round, 6% across, B lower), Start 20/65 and Select 20/75 (small round buttons), L and R on the shoulder wedges at 15/9 and 85/9;
+        // the bezel is 53% across and the screen 43%. The power light, the speaker and the cable port are not drawn.
+        ["gba"] = MakeOutlined(
+        [
+            // The grey L and R triggers behind the shoulders, drawn first so only what sticks out shows.
+            "M 133.8,55 C 101.2,59.5 58.8,65.8 43.8,74.5 C 38.2,78.2 37.2,89.5 40.8,95 C 36.2,122 34.8,189.5 36.8,242 L 42.5,239.5 " +
+            "C 41.8,189.5 43.2,132 43.8,102 C 43.8,92 45.8,85 51.2,82 C 63.8,74.5 91.2,69.5 116.2,63.2 " +
+            "C 126.2,59.5 130,57.5 133.8,55 Z",
+            "M 386.2,55 C 418.8,59.5 461.2,65.8 476.2,74.5 C 481.8,78.2 482.8,89.5 479.2,95 " +
+            "C 483.8,122 485.2,189.5 483.2,242 L 477.5,239.5 C 478.2,189.5 476.8,132 476.2,102 C 476.2,92 474.2,85 468.8,82 " +
+            "C 456.2,74.5 428.8,69.5 403.8,63.2 C 393.8,59.5 390,57.5 386.2,55 Z",
+            "M 260,44 C 293.8,43.5 343.8,44 366.2,46.5 C 381.2,49.5 388.8,58.2 403.8,63.2 C 428.8,69.5 456.2,74.5 468.8,82 " +
+            "C 474.2,85 476.2,92 476.2,102 C 476.8,132 478.2,189.5 477.5,239.5 C 476.2,252 470,259.5 458.8,264.5 " +
+            "C 428.8,279.5 356.2,296.5 260,297 C 163.8,296.5 91.2,279.5 61.2,264.5 C 50,259.5 43.8,252 42.5,239.5 " +
+            "C 41.8,189.5 43.2,132 43.8,102 C 43.8,92 45.8,85 51.2,82 C 63.8,74.5 91.2,69.5 116.2,63.2 " +
+            "C 131.2,58.2 138.8,49.5 153.8,46.5 C 176.2,44 226.2,43.5 260,44 Z",
+        ],
+        [new(142.5, 73.2, 240, 200, 30), new(165, 93.2, 195, 128.8, 4)], [],
+        CrossDPad(95, 144.5, 24, 20),
+        [C("a", 448.2, 142.5, 14.5), C("b", 408.2, 156.5, 13.8), B("l", 71.2, 56.5, 60, 16), B("r", 388.8, 56.5, 60, 16),
+         C("select", 125.8, 234, 8), C("start", 125.8, 209, 8)]),
 
         // Atari's joysticks from above: a square base, the stick in the middle and the fire button(s).
         ["atari2600"] = Joystick(console: true, twoFire: false),
