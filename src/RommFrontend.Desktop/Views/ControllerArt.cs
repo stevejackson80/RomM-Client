@@ -266,20 +266,66 @@ internal static class ControllerArt
             DPad(235, 220),
             [C("a", 312, 198, 15, Red), C("b", 297, 238, 15, Red), C("r", 262, 292, 14, Grey), B("select", 276, 140, 44, 14, Grey), B("l", 200, 140, 50, 14, Grey)]),
 
-        // The CD-i controller: a wide pad with the D-pad on the left and four buttons in two rows (A and S above, Z and X below).
-        ["philips-cd-i"] = Make([new(70, 110, 380, 150, 55)], [], [],
-            DPad(145, 185),
-            [C("y", 345, 163, 18, Blue), C("x", 395, 163, 18, Blue), C("b", 345, 210, 18, Blue), C("a", 395, 210, 18, Blue)]),
+        // The Philips CD-i controller (grey), photographed from above on a grey cloth (supplied by the project owner, 698 x 333). The cable is left out. The outline is traced
+        // from the picture's pixels (the silhouette simplified to within 1.5 pixels): 648 x 285 in the picture, so 2.3 : 1 (about 441 x 194 here). Two round ends joined by a
+        // narrower middle, with the right end larger than the left. A round thumb disc in the left end (drawn as four arms) and four round buttons in a diamond in the
+        // right end (S top, A left, X right, Z bottom). Centre as % of width / height: disc 19/50, S 75/40, A 68/53, X 85/54, Z 76/69.
+        ["philips-cd-i"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 118.2,76.5 L 137.3,76.5 L 150.9,79.2 L 168.5,86.7 L 182.1,96.2 L 188.3,98.3 L 272.6,96.9 L 397.7,98.3 L 409.9,100.3 " +
+            "L 424.2,105.1 L 443.3,115.9 L 454.1,125.5 L 464.3,138.4 L 472.5,154 L 477.9,173.7 L 478.6,192.8 L 475.9,208.4 L 471.8,220 " +
+            "L 459.6,239.7 L 442.6,256 L 422.2,266.9 L 407.9,269.6 L 385.5,268.3 L 369.8,264.9 L 354.9,258.7 L 335.8,245.8 L 329,243.8 " +
+            "L 99.9,246.5 L 91.7,244.5 L 80.8,239.7 L 62.5,226.1 L 55.7,218.6 L 46.8,204.3 L 40,185.3 L 38.7,176.5 L 40,152.7 " +
+            "L 42.1,143.1 L 49.5,124.1 L 59.1,109.8 L 69.3,98.9 L 82.2,89.4 L 93.7,83.3 Z",
+        ],
+        [new(81.2, 121.7, 89.8, 89.8, 44.9)], [],
+        [B("up", 115.2, 128.5, 21.8, 21.8), B("down", 115.2, 182.9, 21.8, 21.8), B("left", 88, 155.7, 21.8, 21.8), B("right", 142.4, 155.7, 21.8, 21.8)],
+        [C("x", 379.7, 144.8, 17, Blue),
+         C("a", 421.8, 180.2, 17, Blue),
+         C("b", 382.4, 214.2, 17, Blue),
+         C("y", 341.6, 178.8, 18.4, Blue)]),
 
-        // The 5200's wide controller: the stick on the left, the keypad on the right, a fire button on each side and Start and Pause above.
-        ["atari5200"] = Make([new(50, 60, 420, 230, 28)], [new(120, 155, 60, 60, 30), .. Keypad(300, 105)], [],
-            DPad(150, 185),
-            [B("b", 58, 105, 28, 90, Red), B("a", 434, 105, 28, 90, Red), B("start", 195, 78, 60, 20, Blue), B("select", 265, 78, 60, 20, Yellow)]),
+        // The Atari 5200 controller (black), photographed upright from the front on grey (supplied by the project owner, 512 x 512). The cable and the shadow are left out.
+        // The outline is traced from the picture's pixels (simplified to within 2 pixels): 158 x 369 in the picture, so 1 : 2.3 (about 134 x 314 here). A tall pad, not
+        // a wide one: Start, Pause and Reset in a row across the top, the round stick well below them, the 12-key keypad under that, narrowing towards the bottom, and a
+        // red fire button on each side of the top. Centre as % of width / height: Start 24/8, Pause 50/8, Reset 76/8, stick 50/36 (an analog stick, drawn as four arms),
+        // the keypad 3 across and 4 down from 40/58 to 63/94, the left fire button 1/13 and the right 99/12. The keypad and Reset are drawn but not mapped.
+        ["atari5200"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 275.7,14 L 297.8,14 L 300.4,16.6 L 321.6,16.6 L 322.5,32.7 L 326.7,35.3 L 327.6,77.8 L 322.5,88 L 322.5,144.9 " +
+            "L 324.2,196.8 L 315.7,326 L 314,329.4 L 207.7,329.4 L 206,327.7 L 204.3,287.7 L 197.5,196.8 L 199.2,144.9 L 199.2,88 " +
+            "L 194.1,77.8 L 195,35.3 L 199.2,32.7 L 200.1,16.6 L 274,16.6 Z",
+        ],
+        [new(218.4, 66.3, 88.4, 88.4, 44.2), new(219.2, 205.7, 25.5, 20.4, 3), new(248.1, 205.7, 25.5, 20.4, 3), new(276.2, 205.7, 25.5, 20.4, 3), new(219.2, 231.2, 25.5, 20.4, 3), new(248.1, 231.2, 25.5, 20.4, 3), new(276.2, 231.2, 25.5, 20.4, 3), new(219.2, 256.7, 25.5, 20.4, 3), new(248.1, 256.7, 25.5, 20.4, 3), new(276.2, 256.7, 25.5, 20.4, 3), new(219.2, 283, 25.5, 20.4, 3), new(248.1, 283, 25.5, 20.4, 3), new(276.2, 283, 25.5, 20.4, 3), new(278.7, 28.1, 34, 14.4, 3)], [(262.6, 110.5, 19.5)],
+        [B("up", 251.5, 70.6, 22.1, 22.1), B("down", 251.5, 128.4, 22.1, 22.1), B("left", 222.6, 99.4, 22.1, 22.1), B("right", 280.4, 99.4, 22.1, 22.1)],
+        [B("b", 193.7, 32.3, 8.5, 44.2, Red),
+         B("a", 319.5, 26.4, 8.5, 44.2, Red),
+         B("start", 209.8, 27.6, 34, 14.4, Blue),
+         B("select", 243.8, 27.6, 34, 14.4, Yellow)]),
 
-        // The Lynx: a wide handheld with the D-pad on the left, A and B on the right, the two option buttons on the top corners and Pause below.
-        ["lynx"] = Make([new(40, 80, 440, 180, 70)], [new(150, 100, 220, 130, 8)], [],
-            DPad(100, 170),
-            [C("b", 395, 205, 19), C("a", 440, 165, 19), B("l", 50, 62, 90, 18, Grey), B("r", 380, 62, 90, 18, Grey), B("start", 235, 250, 50, 18, Grey)]),
+        // The Atari Lynx, photographed from the front on white (supplied by the project owner, 1379 x 720). The outline is traced from the picture's pixels
+        // (the silhouette simplified to within 2 pixels): 1377 x 645 in the picture, so 2.1 : 1 (about 449 x 210 here). A wide handheld with the screen in the middle,
+        // a cross D-pad in a well at the left, two big buttons at the top right (B left, A right) with a mirrored pair under them for left-handed play, and three
+        // small buttons down each side of the screen: Option 1, Pause and Option 2 on the right (ON, POWER and BACKLIGHT on the left are not mapped). Centre as % of
+        // width / height: D-pad 12/49, B 81/20, A 89/15, Option 1 74/34, Pause 75/49, Option 2 74/62.
+        ["lynx"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 62.9,65.5 L 134,65.5 L 155.8,70.7 L 161.1,69.8 L 359.6,70.1 L 364.2,71.4 L 388,65.8 L 459.3,66.8 L 461.6,69.1 " +
+            "L 466.5,80.2 L 476.3,110.5 L 481.8,140.2 L 484.1,166.6 L 482.8,193.6 L 478.6,222.3 L 473.4,242.9 L 462.3,272.5 " +
+            "L 459.3,275.1 L 402,275.5 L 386.3,274.8 L 373.3,271.5 L 362.9,270.2 L 359.6,272.2 L 160.7,272.2 L 157.8,269.6 " +
+            "L 155.8,270.9 L 151,270.6 L 133.7,274.8 L 123.2,275.5 L 59,274.5 L 55.1,268 L 49.6,253.3 L 41.4,224.6 L 36.5,191.7 " +
+            "L 35.5,162.7 L 39.1,129.7 L 44.4,106.3 L 49.6,89.6 L 57.4,70.1 L 60,66.5 Z",
+        ],
+        [new(177.2, 102.2, 172.8, 132, 30), new(384.5, 224.8, 28.7, 28.7, 14.3), new(422.7, 233.9, 28.7, 28.7, 14.3)], [],
+        CrossDPad(88.2, 169, 20.9, 18.9),
+        [C("b", 397.9, 99.6, 14.3),
+         C("a", 437, 88.5, 14.3),
+         B("l", 363.7, 121.1, 13, 26.1),
+         B("start", 364.6, 156.6, 13, 22.8, Grey),
+         B("r", 363.7, 187, 13, 26.1)]),
 
         // The PC Engine's small pad: a D-pad on the left, Select and Run in the middle, II and I on the right.
         ["tg16"] = Make([new(80, 100, 360, 140, 22)], [], [],
@@ -350,10 +396,23 @@ internal static class ControllerArt
             [C("a", 340, 215, 16, Red), C("b", 300, 232, 16, Red), B("l", 70, 72, 100, 20), B("r", 350, 72, 100, 20),
              B("select", 214, 118, 44, 18, Grey), B("start", 266, 118, 44, 18, Grey)]),
 
-        // The Neo Geo Pocket: a stick on the left, A and B on the right, Option below.
-        ["ngp"] = Make([new(110, 100, 300, 150, 40)], [new(210, 118, 100, 80, 4)], [],
-            DPad(165, 175),
-            [C("b", 335, 195, 18), C("a", 378, 172, 18), B("start", 235, 235, 50, 18, Grey)]),
+        // The Neo Geo Pocket Color (blue), shown from the front (supplied by the project owner, 1170 x 656). The outline is traced from the picture's pixels
+        // (the silhouette simplified to within 1.5 pixels): 1107 x 653 in the picture, so 1.7 : 1 (about 443 x 261 here). A wide body with rounded corners, the screen in
+        // the middle, the click stick in a round well at the left, and two round buttons stepped at the right (A lower left, B upper right) with Option above them.
+        // Centre as % of width / height: stick 15/39, A 80/44, B 89/33, Option 88/13. Power and the speaker are not drawn.
+        ["ngp"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 218.2,38.2 L 356.6,38.6 L 358.2,39.4 L 417.4,39.8 L 470.2,42.2 L 473.8,42.6 L 478.2,44.6 L 481.4,49 L 481.4,265.8 " +
+            "L 480.2,270.6 L 477,276.2 L 471,282.2 L 466.2,284.6 L 456.6,287.4 L 430.2,291 L 370.6,295.8 L 279.8,299 L 211,298.2 " +
+            "L 139.4,295 L 75,289 L 63.4,287 L 49.4,281.8 L 44.2,276.6 L 40.6,270.6 L 39,258.6 L 39,50.2 L 40.6,46.6 L 45.8,43 " +
+            "L 76.2,40.6 Z",
+        ],
+        [new(155.6, 58.8, 214.8, 210.4, 10), new(60.8, 104, 72, 72, 36)], [],
+        [B("up", 87.6, 107.6, 18.4, 18.4), B("down", 87.6, 154, 18.4, 18.4), B("left", 64.4, 130.8, 18.4, 18.4), B("right", 110.8, 130.8, 18.4, 18.4)],
+        [C("b", 400.8, 153.2, 16.8),
+         C("a", 442.8, 124, 16.8),
+         B("start", 429.6, 63.2, 17.6, 17.6, Grey)]),
 
         // The WonderSwan held on its side: the X buttons on the left, the Y buttons and A and B on the right.
         ["wonderswan"] = Make([new(50, 100, 420, 150, 40)], [new(180, 115, 160, 120, 4)], [],
