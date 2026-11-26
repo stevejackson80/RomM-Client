@@ -395,17 +395,56 @@ internal static class ControllerArt
             [C("y", 297.1, 153.7, 14.8), C("x", 329.7, 138.8, 14.8), C("l", 362, 127.7, 14.8), C("b", 305.3, 194.5, 14.8), C("a", 340.5, 175.9, 14.8), C("r", 376.9, 161.8, 14.8),
              B("l2", 146, 52, 52, 18), B("r2", 322, 52, 52, 18), C("start", 260, 250.1, 16.7, Grey), B("select", 239.6, 280.7, 44.5, 13, Grey)]),
 
-        // The Wii U Pro Controller: an Xbox-like body with a Nintendo pad's button layout (A at the right) and + and - above the logo.
-        ["wiiu"] = Make([new(60, 50, 400, 215, 95), new(40, 170, 140, 150, 70), new(340, 170, 140, 150, 70)], [], [(150, 120, 30), (330, 225, 30)],
-            DPad(190, 225), Stick("ls", 150, 120, 40), Stick("rs", 330, 225, 40),
-            [B("zl", 90, 6, 100, 26), B("zr", 330, 6, 100, 26), B("l", 85, 38, 110, 24), B("r", 325, 38, 110, 24),
-             C("lsc", 150, 120, 15), C("rsc", 330, 225, 15), C("minus", 232, 100, 11, Grey), C("plus", 288, 100, 11, Grey), C("home", 260, 140, 13, Grey),
-             C("x", 385, 88, 16), C("y", 353, 120, 16), C("a", 417, 120, 16), C("b", 385, 152, 16)]),
+        // The Wii U Pro Controller (black), photographed from the front on white (supplied by the project owner, 1200 x 877). The outline is traced from the
+        // picture's pixels (the silhouette, ZL, ZR, L and R tabs included, simplified to within 1.2 pixels): 827 x 604 in the picture, so 1.37 : 1 (about 440 x
+        // 321 here). A wide, glossy body with two long grips, a dipped top edge with the four shoulder tabs standing above it, two sticks, a cross D-pad and four
+        // round face buttons in a diamond (X top, Y left, A right, B bottom) with Minus, Home and Plus in a row above the Power button. Centre as % of width /
+        // height: left stick 21/34 (cap 12% across), right stick 74/32, D-pad 31/53 (a cross 16% across), X 71/46, Y 61/54, A 76/54, B 71/65, Minus 43/37, Home 50/37,
+        // Plus 57/37. The Power button, the battery light and the names are not drawn.
+        ["wiiu"] = MakeOutlined(
+        [
+            "M 136,9.6 L 143,9.6 L 148.8,11.7 L 151.5,14.4 L 152.5,16.5 L 152.5,20.8 L 154.7,22.9 L 162.1,25 L 188.2,37.3 L 213.7,44.2 " +
+            "L 236.1,47.4 L 252,48.4 L 277,47.9 L 301,45.2 L 320.6,41 L 333.4,36.7 L 354.7,26.6 L 365.9,22.9 L 367.5,21.3 L 369.1,13.9 " +
+            "L 371.7,11.7 L 377.6,9.6 L 384,9.6 L 390.3,11.7 L 393,14.4 L 394.6,20.8 L 397.3,23.4 L 403.6,26.1 L 418,35.7 L 421.7,39.4 " +
+            "L 423.9,44.7 L 428.1,49.5 L 436.6,62.8 L 447.8,86.7 L 458.4,119.2 L 469.6,167.1 L 476.5,217.1 L 479.7,270.3 L 479.7,301.1 " +
+            "L 478.1,309.1 L 473.9,317.6 L 465.9,325.1 L 456.3,329.3 L 452.1,330.4 L 442.5,330.4 L 436.1,328.8 L 424.9,321.9 " +
+            "L 386.1,284.6 L 364.3,266.6 L 348.8,257 L 330.2,249.5 L 311.6,245.8 L 290.9,244.2 L 229.7,244.2 L 208.9,245.8 " +
+            "L 196.2,247.9 L 180.7,252.7 L 168.5,258.6 L 148.3,272.4 L 130.7,287.8 L 94,323 L 83.9,328.8 L 77.5,330.4 L 68.5,330.4 " +
+            "L 60.5,328.3 L 52,323.5 L 44.5,315 L 40.8,304.3 L 40.8,258 L 43.5,218.1 L 47.7,183.6 L 53.1,154.3 L 61,121.9 L 70.6,91 " +
+            "L 75.9,77.7 L 86,58.5 L 96.1,45.2 L 97.7,39.4 L 101.5,36.2 L 107.8,33 L 112.6,28.8 L 123.3,23.4 L 125.9,19.7 L 127.5,13.9 " +
+            "L 130.2,11.7 Z",
+        ],
+        [new(100.1, 84.3, 66, 66, 33), new(359.8, 77.4, 66, 66, 33)], [(133.1, 117.3, 27), (392.7, 110.4, 27)],
+        CrossDPad(177.3, 181.2, 24.5, 22.9),
+        Stick("ls", 133.1, 117.3, 22.3), Stick("rs", 392.7, 110.4, 22.3),
+        [B("zl", 127.8, 10.4, 26.6, 13.8), B("zr", 367.2, 10.4, 26.6, 13.8), B("l", 98.5, 28, 69.2, 13.8), B("r", 352.8, 28, 69.2, 13.8),
+         C("lsc", 133.1, 117.3, 26.6), C("rsc", 392.7, 110.4, 25.5), C("minus", 223.6, 129, 10.6, Grey), C("plus", 297, 129, 10.6, Grey), C("home", 260.3, 129, 10.6, Grey),
+         C("x", 343.3, 155.6, 13.8), C("y", 311.9, 184.4, 13.8), C("a", 373, 184.4, 13.8), C("b", 342.7, 213.1, 13.8)]),
 
-        ["psp"] = Psp(),
+        // The PSP (black, the 3000 series), photographed from the front on white (supplied by the project owner, 1500 x 1500). The outline is traced from the
+        // picture's pixels (the silhouette, silver corner trim included, simplified to within 2 pixels): 1384 x 584 in the picture, so 2.4 : 1 (about 440 x 186
+        // here). A wide body with a raised middle and rounded ends; the screen fills the middle. The D-pad (four arms in a ring) and the analog nub sit at the left,
+        // the four symbol buttons (triangle top, square left, circle right, cross bottom) at the right, and Select and Start along the bottom edge. L and R are on
+        // the top edge and cannot be seen from the front: they are drawn as bars at the top corners. The PS button, volume, the music button, the screen and the
+        // names are not drawn.
+        ["psp"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 388.9,77.3 L 404.2,77.6 L 417.6,91.3 L 420.1,92.6 L 439.8,94.2 L 455.4,94.2 L 463.7,106.2 L 471.6,123.1 L 477,141.2 " +
+            "L 479.3,154.9 L 479.9,172.7 L 478.9,187 L 476.1,197.2 L 474.5,210.2 L 470.7,219.4 L 467.2,226.8 L 463,231.5 L 458.3,241.7 " +
+            "L 453.8,245.8 L 419.8,247.8 L 415.3,250 L 404.8,261.1 L 402.3,262.1 L 391.8,262.7 L 188,262.4 L 84.3,261.1 L 76,257.9 " +
+            "L 68.1,250 L 57.6,234.7 L 48.7,216.9 L 43,198.8 L 40.1,177.8 L 40.4,157.1 L 44.2,135.2 L 50.6,115.8 L 60.1,98.9 " +
+            "L 63.3,94.5 L 67.1,92.6 L 75.7,82.7 L 80.5,79.8 L 84.6,78.6 L 112.3,78.9 L 115.5,77.6 L 196.6,78.9 L 336.5,78.9 " +
+            "L 385.8,78.3 Z",
+        ],
+        [new(55.8, 125.2, 64.9, 64.9, 32.4), new(131.5, 90.8, 255, 145.6, 6)], [(89.6, 217.1, 9.9)],
+        [B("up", 76.8, 125.8, 21, 21), B("down", 76.8, 168.7, 21, 21), B("left", 55.8, 147.1, 21, 21), B("right", 97.8, 147.1, 21, 21)],
+        Stick("ls", 89.6, 217.1, 15.9),
+        [C("triangle", 433.3, 132.5, 12.1), C("square", 407.6, 158.9, 12.1), C("circle", 459.4, 158.9, 12.1), C("cross", 433.3, 185.3, 12.1),
+         B("select", 341.6, 246, 23.8, 10.2, Grey), B("start", 370.2, 246, 23.8, 10.2, Grey), B("l1", 68.6, 78.7, 57.2, 8.9), B("r1", 405.6, 78.7, 57.2, 8.9)]),
         ["psx"] = PsxDualShock(),
         ["ps2"] = PsxDualShock(),
-        ["ps3"] = DualShock(),
+        ["ps3"] = Ps3DualShock(),
 
         // The purple GameCube pad, photographed square-on from above (supplied by the project owner, 2000 x 2000). Overall 1.43 : 1 (about 458 x 318
         // here). The silhouette is one outline made of a top bar that arches across the pad, a large round lobe at each end of it (the left holds
@@ -451,16 +490,45 @@ internal static class ControllerArt
              C("one", 102, 255, 13), C("two", 102, 290, 13), B("b", 166, 110, 14, 80, Grey), C("shake", 230, 230, 12),
              C("recenter", 230, 120, 10, Yellow), C("c", 385, 205, 18, Grey), B("z", 357, 240, 56, 22, Grey), C("nshake", 385, 278, 10)]),
 
-        ["nds"] = Make([new(110, 10, 300, 150, 22), new(90, 172, 340, 158, 22)], [new(160, 25, 200, 110, 4), new(180, 185, 160, 125, 4)], [],
-            DPad(135, 250),
-            [C("x", 395, 218, 14), C("y", 365, 250, 14), C("a", 425, 250, 14), C("b", 395, 282, 14),
-             B("select", 330, 304, 50, 18, Grey), B("start", 388, 304, 50, 18, Grey), B("l", 95, 150, 70, 16), B("r", 355, 150, 70, 16)]),
+        // The Nintendo DS Lite, photographed open from above on white (supplied by the project owner, 2000 x 2000). The outline is traced from the picture's pixels
+        // (the silhouette, hinge included, simplified to within 2.5 pixels): 1175 x 1193 in the picture, so about 1 : 1 (about 329 x 334 here). The lid with the upper screen,
+        // the hinge bar with the microphone, and the lower half with the lower screen between the controls: a cross D-pad at the left, four round face buttons in a
+        // diamond at the right (X top, Y left, A right, B bottom), and Start above Select under them. L and R sit at the ends of the hinge bar. The speakers, the power
+        // light and the names are not drawn.
+        ["nds"] = MakeOutlined(
+        [
+            "M 117.6,3 L 402.7,5.2 L 410.2,5.8 L 415.5,9.7 L 417.2,13.6 L 415,20.1 L 415.3,31.3 L 417.5,40.2 L 417.2,152.2 " +
+            "L 414.7,154.5 L 408.3,154.7 L 407.4,156.7 L 410.5,159.2 L 409.9,165.7 L 413.6,169.6 L 415.5,199.8 L 413.6,205.4 " +
+            "L 416.4,211.9 L 424.2,317.7 L 424.2,325.5 L 420.9,331.4 L 414.4,333.9 L 374.9,335.1 L 365.4,336.7 L 355.9,335.3 " +
+            "L 335.7,336.2 L 329.9,334.5 L 309.1,334.8 L 306.3,335.9 L 291.8,334.8 L 283.1,335.9 L 194.9,334.8 L 183.1,336.5 " +
+            "L 155.1,336.5 L 148.1,335.1 L 137.5,335.3 L 117.1,332 L 104.2,331.7 L 97.5,327.8 L 95.5,323 L 95.5,316.6 L 110.1,175.7 " +
+            "L 109.8,166.5 L 111.2,159.5 L 114.3,154.7 L 113.1,152.8 L 109.2,152.5 L 107,150 L 108.4,14.7 L 108.9,10.3 L 111.2,6.3 Z",
+        ],
+        [new(183.8, 29.1, 159.4, 116.5, 8), new(190.5, 35.5, 145.5, 103.8, 3), new(176.5, 183.3, 165.8, 129, 8), new(182.9, 190.6, 153.1, 113.1, 3)], [],
+        CrossDPad(140, 227.7, 15.1, 14.2),
+        [C("x", 381.2, 209.4, 9.6), C("y", 363.5, 226.8, 9.6), C("a", 399.2, 226.8, 9.6), C("b", 382.9, 244.8, 9.6),
+         C("start", 361.5, 285.6, 5.8, Grey), C("select", 362.9, 305.1, 5.8, Grey), B("l", 111.3, 158.7, 31.9, 11.6), B("r", 375.1, 158.7, 31.9, 11.6)]),
 
-        ["3ds"] = Make([new(90, 10, 340, 125, 20), new(60, 150, 400, 180, 26)], [new(130, 22, 260, 95, 4), new(160, 168, 200, 120, 4)], [(110, 200, 24)],
-            DPad(110, 290), Stick("ls", 110, 200, 34), Stick("rs", 410, 295, 24),
-            [C("x", 410, 185, 14), C("y", 380, 215, 14), C("a", 440, 215, 14), C("b", 410, 245, 14),
-             B("select", 175, 298, 44, 18, Grey), C("home", 260, 305, 13, Grey), B("start", 300, 298, 44, 18, Grey),
-             B("l", 65, 130, 75, 16), B("r", 380, 130, 75, 16), B("zl", 30, 100, 60, 16), B("zr", 430, 100, 60, 16)]),
+        // The Nintendo 3DS (the original model, black), photographed open from the front on white (supplied by the project owner, 580 x 580). The outline is traced
+        // from the picture's pixels (the silhouette simplified to within 1.2 pixels): 570 x 580 in the picture, so about 1 : 1 (about 325 x 331 here). Two halves joined
+        // by a hinge: the top lid with the upper screen, the lower half with the lower screen between the controls. The circle pad sits in a round well at the left above the
+        // D-pad; the four face buttons are a diamond at the right (X top, Y left, A right, B bottom); Select, Home and Start are small buttons under the screen. On the back edge of the lower half (a diagram of the New 3DS XL, supplied by the project owner, gives their order and widths) L and R are at the outer ends and ZL and ZR just inside them, so they are drawn as four bars along the hinge, which is where they sit seen from the front;
+        // the C-stick (New 3DS) is not on this model and
+        // is drawn as a small ring in the free space below the face buttons. The power button, the speakers and the cameras are not drawn.
+        ["3ds"] = MakeOutlined(
+        [
+            "M 382.8,5 L 408.5,5 L 415.3,8.4 L 418.7,11.8 L 421,17 L 421.6,160 L 420.5,161.2 L 414.2,161.7 L 414.2,162.9 L 420.5,169.1 " +
+            "L 422.2,174.8 L 421.6,179.4 L 417,183.4 L 418.2,207.9 L 417.6,325.3 L 415.3,330.5 L 409.6,335 L 116.1,335 L 114.4,333.9 " +
+            "L 112.1,335 L 108.7,332.7 L 104.7,327.6 L 103,317.3 L 103,182.3 L 97.8,178.3 L 97.8,175.4 L 99.5,172 L 101.8,170.9 " +
+            "L 109.2,171.4 L 110.4,170.3 L 105.8,165.7 L 105.2,164 L 107,162.9 L 105.8,161.2 L 100.7,161.2 L 99.5,160 L 101.3,19.2 " +
+            "L 104.1,14.1 L 107.5,10.7 L 116.1,7.3 L 119.5,7.8 L 128.6,6.7 L 368.6,7.3 L 381.1,6.1 Z",
+        ],
+        [new(103.2, 9.3, 314.1, 152.2, 20), new(166.5, 40, 186.4, 114, 4), new(175.1, 184.2, 168.1, 142.5, 6), new(185.3, 193.9, 149.3, 121.4, 4), new(111.2, 194.5, 59.3, 59.3, 29.6)], [],
+        CrossDPad(142, 284, 17.1, 15.7),
+        Stick("ls", 140.9, 224.2, 18.2), Stick("rs", 380.3, 282.9, 13.7),
+        [C("x", 379.1, 212.8, 9.1), C("y", 361.5, 231, 9.1), C("a", 396.8, 231, 9.1), C("b", 379.1, 249.8, 9.1),
+         B("select", 189.6, 317.1, 31.4, 8, Grey), C("home", 254.9, 321, 8, Grey), B("start", 281.9, 317.1, 31.4, 8, Grey),
+         B("l", 97.6, 169.4, 43.3, 10.3), B("r", 378.6, 169.4, 43.3, 10.3), B("zl", 140.6, 169.4, 40.5, 10.3), B("zr", 338.4, 169.4, 40.5, 10.3)]),
     };
 
     /// <summary>A joystick seen from above: a square base, the stick in the middle and the fire button(s), with the console's switches when it has them.</summary>
@@ -550,18 +618,29 @@ internal static class ControllerArt
          B("back", 221, 223.3, 28.6, 15.6, Grey), B("start", 270.4, 223.3, 28.6, 15.6, Grey),
          C("xy", 358.8, 89.4, 14.3, Yellow), C("xb", 390, 107.6, 14.3, Red), C("xx", 358.8, 125.8, 14.3, Blue), C("xa", 390, 142.7, 14.3, Green)]);
 
-    // The PSP: a wide body around the screen, the D-pad and the analogue nub on the left, the four symbol buttons on the right.
-    private static Art Psp() => Make([new(40, 90, 440, 190, 50)], [new(150, 108, 220, 130, 6)], [(95, 248, 22)],
-        DPad(95, 158), Stick("ls", 95, 248, 32),
-        [C("triangle", 425, 140, 16, Green), C("square", 393, 172, 16, Pink), C("circle", 457, 172, 16, Red), C("cross", 425, 204, 16, Blue),
-         B("select", 320, 252, 56, 20, Grey), B("start", 384, 252, 56, 20, Grey), B("l1", 50, 62, 110, 22), B("r1", 360, 62, 110, 22)]);
+    // The PlayStation 3 DualShock 3 (black), photographed from the front on white (supplied by the project owner, 500 x 500). The outline is traced from the
+    // picture's pixels (the silhouette simplified to within 1.5 pixels): 493 x 296 in the picture, so 1.67 : 1 (about 440 x 264 here). Unlike the PlayStation
+    // and PlayStation 2 pad it has a flat top with two short shoulder bumps and fuller grips. D-pad 21/50 (four arms), face buttons round, 7% across: triangle
+    // 80/32, square 71/50, circle 87/50, cross 80/68; Select 41/49, Start 59/48, the PS button 50/60; sticks 35/80 and 65/80 (caps 12% across). L1 and L2
+    // and R1 and R2 are drawn as bars on the shoulder bumps (L2 above L1), since they are on the front edge. The cable and the names are not drawn.
+    private static Art Ps3DualShock() => MakeOutlined(
+    [
+            "M 380.4,38.4 L 393.8,38.4 L 411.6,42 L 422.3,53.6 L 425,58.9 L 429.5,83 L 449.1,103.5 L 458.9,125.8 L 479.4,248.1 " +
+            "L 479.4,260.5 L 475.9,273 L 469.6,283.7 L 460.7,292.7 L 452.7,298 L 440.2,301.6 L 426.8,301.6 L 411.6,298 L 394.7,283.7 " +
+            "L 364.4,238.2 L 350.1,248.9 L 338.5,253.4 L 318,253.4 L 296.6,243.6 L 280.5,224 L 240.4,224.9 L 227,242.7 L 212.7,251.6 " +
+            "L 200.2,255.2 L 187.7,255.2 L 176.2,251.6 L 164.6,244.5 L 156.5,236.5 L 125.3,283.7 L 110.1,297.1 L 100.3,300.7 " +
+            "L 78.9,301.6 L 71.8,299.8 L 60.2,293.5 L 49.5,282.8 L 43.2,272.1 L 40.6,262.3 L 40.6,245.4 L 62,125.8 L 69.1,108 " +
+            "L 80.7,92.8 L 90.5,84.8 L 95,58.9 L 107.5,43.8 L 120.8,40.2 L 138.7,40.2 L 152.1,42.9 L 164.6,54.5 L 172.6,80.4 " +
+            "L 270.7,81.2 L 277.8,79.5 L 347.4,79.5 L 355.4,53.6 L 363.5,47.4 L 365.3,42 Z",
+    ],
+    [], [(195.3, 209.2, 35), (328.2, 209.2, 35)],
+    [B("up", 117.7, 107.6, 25, 25), B("down", 117.7, 159.3, 25, 25), B("left", 94.5, 133.4, 25, 25), B("right", 140.9, 133.4, 25, 25)],
+    Stick("ls", 195.3, 209.2, 25), Stick("rs", 328.2, 209.2, 25),
+    [B("l2", 99.9, 40.7, 62.4, 10.7), B("r2", 358.6, 40.7, 62.4, 10.7), B("l1", 99.9, 55.8, 62.4, 14.3), B("r1", 358.6, 55.8, 62.4, 14.3),
+     C("triangle", 390.7, 109.3, 15.2), C("square", 354.1, 145.9, 15.2), C("circle", 427.2, 145.9, 15.2), C("cross", 390.7, 181.6, 15.2),
+     B("select", 210.5, 137, 21.4, 12.5, Grey), B("start", 287.2, 135.2, 25, 16.1, Grey), C("analog", 260.4, 168.2, 10.7, Grey),
+     C("l3", 195.3, 209.2, 27.7), C("r3", 328.2, 209.2, 27.7)]);
 
-    private static Art DualShock() => Make([new(80, 70, 360, 180, 80), new(50, 170, 120, 150, 60), new(350, 170, 120, 150, 60)], [], [(205, 215, 32), (315, 215, 32)],
-        DPad(150, 125), Stick("ls", 205, 215, 44), Stick("rs", 315, 215, 44),
-        [B("l2", 95, 8, 90, 26), B("r2", 335, 8, 90, 26), B("l1", 85, 38, 110, 24), B("r1", 325, 38, 110, 24),
-         C("triangle", 375, 93, 16, Green), C("square", 343, 125, 16, Pink), C("circle", 407, 125, 16, Red), C("cross", 375, 157, 16, Blue),
-         B("select", 200, 106, 54, 20, Grey), B("start", 266, 106, 54, 20, Grey), C("analog", 260, 160, 13, Grey),
-         C("l3", 205, 215, 14), C("r3", 315, 215, 14)]);
 
     // The PlayStation DualShock (the grey PSone model), photographed from above (supplied by the project owner, 600 x 445, white background). The
     // outline is traced from the picture's pixels (the pad's silhouette with the cable cut out, followed round and simplified to within 0.8 pixel),
