@@ -146,6 +146,7 @@ public static class EmulatorCatalog
             // and says why a core stopped when the app is told nothing else (see EmulatorFailure).
             cfg.Set("frontend_log_level", "2");
             cfg.Set("libretro_log_level", "2");
+            RetroArchControls.ApplyDevice(ctx, cfg);
             RetroArchControls.Apply(ctx, cfg);
             cfg.Save();
             // Caprice32 runs a CPC Plus cartridge only on the 6128+ model, in 24-bit colour (see CpcCartridge).

@@ -8,6 +8,9 @@ namespace RommFrontend.Core.Controllers;
 /// </summary>
 public static class PlatformControllers
 {
+    /// <summary>The switch that has Beetle Saturn read the Saturn's 3D Control Pad (with its stick) instead of the digital Control Pad.</summary>
+    public const string Saturn3DPadToggle = "analog_pad";
+
     private static ControllerSlot S(string id, string label, PadControl def) => new(id, label, def);
 
     private static IEnumerable<ControllerSlot> Dpad() =>
@@ -108,11 +111,20 @@ public static class PlatformControllers
              S("up", "X1 (up)", PadControl.DPadUp), S("right", "X2 (right)", PadControl.DPadRight), S("down", "X3 (down)", PadControl.DPadDown), S("left", "X4 (left)", PadControl.DPadLeft),
              S("rs_up", "Y1 (up)", PadControl.RightStickUp), S("rs_right", "Y2 (right)", PadControl.RightStickRight), S("rs_down", "Y3 (down)", PadControl.RightStickDown), S("rs_left", "Y4 (left)", PadControl.RightStickLeft)]),
         ["colecovision"] = Make("ColecoVision controller", [S("b", "Left button", PadControl.South), S("a", "Right button", PadControl.East)], Dpad()),
-        // Beetle Saturn: A, B and C are RetroPad B, A and R; X, Y and Z are Y, X and L; the shoulder buttons are L2 and R2.
-        ["saturn"] = Make("Saturn controller",
+        // Beetle Saturn: A, B and C are RetroPad B, A and R; X, Y and Z are Y, X and L; the shoulder buttons are L2 and R2. The 3D Control Pad
+        // (the analog one) adds a stick, on the left stick, and a mode switch, on Select (docs.libretro.com/library/beetle_saturn and the core's
+        // input.c: input_map_3d_pad and input_map_3d_pad_mode_switch). The stick and the switch only do something when the 3D pad is turned
+        // on below; Beetle Saturn starts with the digital Control Pad.
+        ["saturn"] = Make("Saturn 3D Control Pad",
             [S("b", "A", PadControl.South), S("a", "B", PadControl.East), S("r", "C", PadControl.RightShoulder),
              S("y", "X", PadControl.West), S("x", "Y", PadControl.North), S("l", "Z", PadControl.LeftShoulder),
-             S("l2", "L", PadControl.LeftTrigger), S("r2", "R", PadControl.RightTrigger), Start], Dpad()),
+             S("l2", "L", PadControl.LeftTrigger), S("r2", "R", PadControl.RightTrigger), Start,
+             S("select", "Mode switch (3D pad only)", PadControl.Back)],
+            Dpad(), LeftStick("Analog stick (3D pad only) "))
+            with
+            {
+                Toggles = [new(Saturn3DPadToggle, "Use the 3D Control Pad (Beetle Saturn only)")],
+            },
         // The home computers read a joystick: a fire button (and a second one on the Amiga's and some others).
         ["c64"] = Joystick(), ["c128"] = Joystick(), ["c-plus-4"] = Joystick(), ["vic-20"] = Joystick(),
         ["zxs"] = Joystick(), ["acpc"] = Joystick(), ["amiga"] = Joystick(),

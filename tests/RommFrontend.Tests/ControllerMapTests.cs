@@ -178,6 +178,42 @@ public sealed class ControllerMapTests : IDisposable
         Assert.Contains("input_player1_a_btn = \"3\"", File.ReadAllText(path));
     }
 
+    [Fact]
+    public void Beetle_Saturn_reads_the_3D_pad_only_when_the_player_turned_it_on_and_other_launches_take_it_out_again()
+    {
+        LaunchContext Launch(string core, bool on) => new()
+        {
+            RomPath = Path.Combine(_root, "game.bin"), InstallDir = Path.Combine(_root, "emu"), ExePath = Path.Combine(_root, "emu", "emu.exe"),
+            PlatformSlug = "saturn", BiosFiles = [], Paths = new AppPaths(_root), Host = EmulatorHost.Windows, Gamepad = Pad,
+            CorePath = Path.Combine(_root, "emu", "cores", core + ".dll"),
+            Toggles = on ? new HashSet<string> { PlatformControllers.Saturn3DPadToggle } : new HashSet<string>(),
+        };
+        string path = Path.Combine(_root, "emu", "retroarch.cfg");
+        string Run(string core, bool on)
+        {
+            FlatCfg cfg = new(path);
+            RetroArchControls.ApplyDevice(Launch(core, on), cfg);
+            cfg.Save();
+            return File.ReadAllText(path);
+        }
+        Assert.DoesNotContain("input_libretro_device_p1", Run("mednafen_saturn_libretro", false));
+        Assert.Contains("input_libretro_device_p1 = \"261\"", Run("mednafen_saturn_libretro", true));
+        Assert.DoesNotContain("input_libretro_device_p1", Run("kronos_libretro", true));     // another core: 261 means nothing to it
+        Assert.Contains("input_libretro_device_p1 = \"261\"", Run("mednafen_saturn_libretro", true));
+        Assert.DoesNotContain("input_libretro_device_p1", Run("mednafen_saturn_libretro", false));
+    }
+
+    [Fact]
+    public void The_Saturn_stick_and_mode_switch_follow_the_players_choices_like_any_other_control()
+    {
+        AppSettings settings = new();
+        settings.SetControllerChoice(Pad.Key, Pad.Name, "saturn", "ls_up", PadControl.DPadUp);
+        settings.SetControllerChoice(Pad.Key, Pad.Name, "saturn", "select", PadControl.North);
+        string text = RetroArchControls.ProfileText(Pad, "saturn", ControllerMap.For(settings, Pad, "saturn"));
+        Assert.Contains("input_l_y_minus_btn = \"11\"", text);
+        Assert.Contains("input_select_btn = \"3\"", text);
+    }
+
     // ------------------------------------------------------------------ RPCS3
 
     [Fact]
