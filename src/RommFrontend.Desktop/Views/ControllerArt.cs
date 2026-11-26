@@ -86,7 +86,20 @@ internal static class ControllerArt
         ["xbox"] = XboxOriginal(),
 
         ["gb"] = GameBoy(),
-        ["gbc"] = GameBoy(),
+        // The Game Boy Color (teal), photographed straight on (supplied by the project owner; about 612 x 1000). Overall 0.58 : 1 (about 185 x 321
+        // here). An upright rounded rectangle with small top corners and larger bottom corners. The screen sits in a dark bezel across the top
+        // half; below it the controls. Centre as % of width / height: D-pad 19/64
+        // (a cross 26% across), B 56/67 and A 72/63 (round, 13% across, A higher), Select 47/83 and Start 63/83 (small slanted pills); the bezel
+        // is 89% across and 46% tall, the screen 57% across. The power light, speaker holes and name are not drawn. The original Game Boy
+        // (grey, with the buttons in a slanted pair) still uses the older drawing below.
+        ["gbc"] = MakeOutlined(
+        [
+            "M 187.9,9.9 L 330.7,9.9 C 344.3,9.9 352.8,18 352.8,34.3 L 352.8,296.1 C 352.8,318.2 340.2,330.8 317.1,330.8 L 204.9,330.8 " +
+            "C 182.8,330.8 167.5,319.3 167.5,296.8 L 167.5,34.3 C 167.5,18 175,9.9 187.9,9.9 Z",
+        ],
+        [new(176, 21.4, 164.9, 147.2, 14), new(205.6, 38.4, 104.7, 95.2, 3)], [],
+        CrossDPad(203.2, 220.7, 17, 15.5),
+        [C("a", 326.3, 215.6, 11.9), C("b", 292.6, 226.8, 12.2), B("select", 234, 270.7, 22, 10), B("start", 262.6, 270.7, 22, 10)]),
 
         // The Game Boy Advance (black), photographed flat and square-on (supplied by the project owner, 2000 x 2000). Overall 1.8 : 1 (about 456 x 254
         // here). A wide, low body with a raised plateau across the top centre that steps down in a diagonal to each shoulder, a shallow curve along the
