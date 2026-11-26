@@ -329,8 +329,8 @@ internal static class ControllerArt
              C("x", 385, 88, 16), C("y", 353, 120, 16), C("a", 417, 120, 16), C("b", 385, 152, 16)]),
 
         ["psp"] = Psp(),
-        ["psx"] = DualShock(),
-        ["ps2"] = DualShock(),
+        ["psx"] = PsxDualShock(),
+        ["ps2"] = PsxDualShock(),
         ["ps3"] = DualShock(),
 
         // The purple GameCube pad, photographed square-on from above (supplied by the project owner, 2000 x 2000). Overall 1.43 : 1 (about 458 x 318
@@ -469,6 +469,38 @@ internal static class ControllerArt
          C("triangle", 375, 93, 16, Green), C("square", 343, 125, 16, Pink), C("circle", 407, 125, 16, Red), C("cross", 375, 157, 16, Blue),
          B("select", 200, 106, 54, 20, Grey), B("start", 266, 106, 54, 20, Grey), C("analog", 260, 160, 13, Grey),
          C("l3", 205, 215, 14), C("r3", 315, 215, 14)]);
+
+    // The PlayStation DualShock (the grey PSone model), photographed from above (supplied by the project owner, 600 x 445, white background). The
+    // outline is traced from the picture's pixels (the pad's silhouette with the cable cut out, followed round and simplified to within 0.8 pixel),
+    // not estimated: 528 x 343 in the picture, so 1.5 : 1 (about 442 x 287 here); outline score 0.994. A wide body with a flat top edge between two raised shoulders and two long rounded grips.
+    // The DualShock 2 has the same shape and layout and uses this drawing too; the PlayStation 3 pad does not and keeps the older one. Centre as
+    // % of width / height: D-pad 17/34 (four arms, 14% across in all), face buttons round, 8% across: triangle 80/20, square 71/32, circle 92/32,
+    // cross 80/44; Select 41/34 and Start 59/34 (small), Analog 50/47; sticks 36/56 and 64/56 (round caps in wells 18% across). L1 and L2 on the
+    // left shoulder and R1 and R2 on the right are drawn as bars on the shoulders (L2 above L1), since they are on the front edge. The cable and
+    // the printed names are not drawn.
+    private static Art PsxDualShock() => MakeOutlined(
+        [
+            "M 387.8,27.1 L 409.6,27.1 L 410.4,28 L 414.6,28 L 420.5,29.6 L 423.8,32.1 L 430.5,34.7 L 434.7,39.7 L 441.4,61.5 " +
+            "L 454,69.9 L 464.9,80.8 L 471.6,90 L 478.3,105.1 L 480.8,118.5 L 480.8,143.6 L 481.7,144.4 L 481.7,260.1 L 482.5,260.9 " +
+            "L 481.7,262.6 L 481.7,272.7 L 479.1,282.7 L 474.9,291.1 L 469.9,297.8 L 460.7,306.2 L 452.3,310.4 L 439.8,313.7 " +
+            "L 425.5,313.7 L 413.8,310.4 L 401.2,302.8 L 390.3,290.3 L 377.7,268.5 L 370.2,252.5 L 361.8,240 L 352.6,247.5 " +
+            "L 343.4,251.7 L 332.5,254.2 L 311.5,253.4 L 297.3,247.5 L 288.9,240.8 L 282.2,232.4 L 278,224.9 L 276.3,219 L 271.3,217.3 " +
+            "L 269.6,218.2 L 268.8,217.3 L 242.8,217.3 L 235.3,230.8 L 226.9,240 L 213.5,249.2 L 206.8,250.9 L 202.6,253.4 " +
+            "L 197.6,253.4 L 196.7,254.2 L 178.3,253.4 L 166.6,248.4 L 157.3,240 L 150.6,250 L 136.4,278.5 L 127.2,292.8 L 117.1,302.8 " +
+            "L 104.6,309.5 L 90.3,312.9 L 76.1,312 L 61.8,306.2 L 54.3,300.3 L 49.2,294.4 L 44.2,285.2 L 40.9,273.5 L 41.7,142.8 " +
+            "L 42.5,141.9 L 42.5,121 L 43.4,120.1 L 43.4,115.9 L 47.6,102.5 L 53.4,91.6 L 66.8,75.7 L 82.8,64.8 L 89.5,43.9 " +
+            "L 95.3,37.2 L 110.4,30.5 L 123.8,28 L 138.9,28 L 154.8,31.3 L 164.9,42.2 L 167.4,43 L 170.8,52.3 L 170.8,57.3 L 173.3,69 " +
+            "L 178.3,73.2 L 179.1,72.4 L 181.6,73.2 L 184.2,72.4 L 191.7,72.4 L 192.5,73.2 L 201.8,73.2 L 202.6,72.4 L 205.9,73.2 " +
+            "L 207.6,72.4 L 211.8,73.2 L 216,72.4 L 217.7,73.2 L 219.4,72.4 L 346.7,72.4 L 350.9,67.3 L 351.8,59 L 353.4,53.9 " +
+            "L 361,39.7 L 370.2,31.3 Z",
+        ],
+        [], [(192.1, 187.6, 40), (332.9, 187.6, 40)],
+        [B("up", 114.3, 81.2, 30, 25), B("down", 114.3, 131.5, 30, 25), B("left", 85.8, 105.5, 30, 25), B("right", 141.9, 105.5, 30, 25)],
+        Stick("ls", 192.1, 187.6, 24), Stick("rs", 332.9, 187.6, 24),
+        [B("l2", 90.6, 28, 75, 15), B("r2", 383.9, 28, 75, 15), B("l1", 90.6, 45, 75, 17), B("r1", 383.9, 45, 75, 17),
+         C("triangle", 399.9, 82.8, 17.6), C("square", 355.5, 118, 17.6), C("circle", 444.4, 118, 17.6), C("cross", 400.8, 154.1, 17.6),
+         B("select", 211, 118.2, 21, 13, Grey), B("start", 294.8, 116.6, 21, 13, Grey), B("analog", 252, 156.5, 21, 12, Grey),
+         C("l3", 192.1, 187.6, 13), C("r3", 332.9, 187.6, 13)]);
 
     /// <summary>The drawing of this platform's controller, or null when it has none (it is then shown on a standard gamepad).</summary>
     public static Art? For(string platformSlug) => ByPlatform.GetValueOrDefault(PlatformCatalog.Canonical(platformSlug));
