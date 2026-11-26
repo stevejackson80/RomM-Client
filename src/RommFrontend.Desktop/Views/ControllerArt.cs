@@ -79,7 +79,25 @@ internal static class ControllerArt
         ["sega32"] = MegaDrive(),
         ["segacd"] = MegaDrive(),
         ["sms"] = MasterSystem(),
-        ["gamegear"] = GameGear(),
+        // The Game Gear, photographed straight on (supplied by the project owner; a small, soft picture, so the edges are less sure than on the
+        // larger photos). Overall 1.78 : 1 (about 456 x 257 here). A wide, low body with a gently curved top edge, rounded corners and a deeper
+        // curve at the bottom corners. The screen sits in a black bezel that narrows towards the bottom; the D-pad is a round rocker at the left
+        // edge, and on the right are the blue Start button above two round buttons set on a diagonal. Centre as % of width / height: D-pad 12/56
+        // (a disc 12% across), button 1 at 82/57 and button 2 at 87/53 (each 6% across), Start 85/37 (a blue teardrop, 5% across); the screen is
+        // 36% across. The speaker holes, the Sega name and the power light are not drawn.
+        ["gamegear"] = MakeOutlined(
+        [
+            "M 260,42.3 C 320.5,42.3 400.2,46.7 452.5,54.2 C 469.9,57.2 478.6,64.2 482.4,79.1 C 487.3,109 489.8,153.8 488.6,191.2 " +
+            "C 487.8,228.5 477.4,260.9 450,280.8 C 420.1,295.7 345.4,298.7 260,298.7 C 174.6,298.7 99.9,295.7 70,280.8 " +
+            "C 42.6,260.9 32.2,228.5 31.4,191.2 C 30.2,153.8 32.7,109 37.6,79.1 C 41.4,64.2 50.1,57.2 67.5,54.2 " +
+            "C 119.8,46.7 199.5,42.3 260,42.3 Z",
+            // The black bezel round the screen.
+            "M 123.8,64.2 L 410.1,64.2 C 417.6,69.2 395.2,153.8 365.3,216.1 C 357.9,226 352.9,229.8 342.9,229.8 L 191,229.8 " +
+            "C 181.1,229.8 173.6,226 166.1,216.1 C 141.2,153.8 113.8,69.2 123.8,64.2 Z",
+        ],
+        [new(187.3, 75.4, 163.1, 122, 4), new(49.1, 112.8, 57.2, 57.2, 28.6)], [],
+        CrossDPad(77.7, 141.4, 20, 18.5),
+        [C("b", 425.1, 148.8, 13.7), C("a", 456.2, 126.4, 13.7), C("start", 432.6, 85.3, 11.2, Blue)]),
         ["dc"] = Dreamcast(),
         ["jaguar"] = Jaguar(),
         ["xbox360"] = Xbox360(),
@@ -365,10 +383,6 @@ internal static class ControllerArt
     private static Art MasterSystem() => Make([new(120, 105, 280, 160, 18)], [new(130, 115, 260, 12, 6)], [],
         DPad(185, 190),
         [B("b", 268, 165, 52, 52, Red), B("a", 332, 165, 52, 52, Red), B("start", 234, 135, 54, 18, Grey)]);
-
-    private static Art GameGear() => Make([new(50, 90, 420, 170, 55)], [new(165, 105, 190, 140, 6)], [],
-        DPad(105, 175),
-        [C("b", 400, 210, 20), C("a", 440, 175, 20), B("start", 385, 112, 60, 20, Grey)]);
 
     // The Dreamcast pad: triggers on top, the D-pad above the analogue stick on the left, A B X Y on the right and a memory card slot in the middle.
     private static Art Dreamcast() => Make([new(80, 95, 360, 165, 60), new(40, 170, 110, 130, 50), new(370, 170, 110, 130, 50)], [new(225, 175, 70, 70, 8)], [(165, 240, 28)],
