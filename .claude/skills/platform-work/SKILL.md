@@ -91,13 +91,13 @@ Use the tools in `tests/RommFrontend.Desktop.Tests/ControllerPictureTools.cs`, w
 
 1. **Save the picture to a file** if it is only in the chat (the session keeps pictures under its `images` folder; use that path). Work in
    the **file's own pixels**: coordinates read off a scaled-down view of it are wrong, and so is stretching it into a square canvas.
-2. **Trace it.** `ROMM_PICTURE_TRACE="picture|output file|scale|canvas cx|picture cx|canvas cy|picture cy|colour threshold|cuts|tolerance"`, then
+2. **Trace it.** `ROMM_PICTURE_TRACE="picture|output file|scale|canvas cx|picture cx|canvas cy|picture cy|colour threshold|cuts|tolerance|step|smoothing|zones"`, then
    `dotnet test tests/RommFrontend.Desktop.Tests --filter "FullyQualifiedName~ControllerPictureTools"`. A drawing unit is
    `canvas cx + (picture x - picture cx) * scale` (the canvas is 520 x 340). Run once to read the silhouette's extent from the first line of the
    output, then set the scale so it fills about 440 x 300 and the centre to the middle of its extent, and run again. The colour threshold is how
    far from the background colour (the mean of the four corners) a pixel must be to count (40 is a start; 25 for a pale pad on white; look at
    the result, because a shadow raises the edge and a too-high value eats a pale pad). **Cuts** (`x0,y0,x1,y1;...`) take a cable, a stand or a
-   reflection out of the silhouette. Tolerance is in picture pixels: use 0.8 or less.
+   reflection out of the silhouette. Tolerance is in picture pixels: about 0.1% of the silhouette's width (1 for a 1000-pixel picture, 2 to 4 for a 2000-pixel one). **Step** (optional, default 255 = off) lets the background spread across soft gradients but not crisp edges, which removes a soft shadow; it fails on blurred pictures (an enlarged photo), so check the result. **Smoothing** (optional, a radius in picture pixels, 0 = none; about 0.4% of the width) rubs out speckle and ragged edges where a shadow or reflection meets the pad. **Zones** (optional, `x0,y0,x1,y1,threshold;...`) use a different colour threshold inside a rectangle: a dark pad with pale triggers needs a high threshold for the body and a low one only where the triggers are, in rectangles a reflection cannot reach; step them in along a curved corner. Read a few rows of the picture's brightness (a throwaway test) when you cannot tell a pale part of the pad from the background: if there is no edge in the numbers, no setting will find one, so cut at the visible end of the part. A shadow or reflection that touches the pad cannot always be separated: cut it with rectangles that are clear of the pad, and say in the report where it remains.
 3. **Use the output as the outline**, as it is (`M x,y L x,y ... Z` goes into `MakeOutlined`). Do not thin it by hand, round it, or re-draw
    it from a few of its points. Pieces that are separate parts of the real pad (a trigger behind the body, a bezel) are drawn as further
    outlines; where they cannot be told apart in the silhouette, cut them out and trace them on their own with another run.

@@ -47,7 +47,7 @@ public sealed class ControllerPictureTools
     /// <paramref name="threshold"/> in any channel, with the rectangles in <paramref name="cuts"/> (a cable, a stand) taken out, holes filled
     /// (anything the background cannot reach) and only the largest piece kept.
     /// </summary>
-    private static bool[] Silhouette(int w, int h, byte[] px, int threshold, IReadOnlyList<int[]> cuts)
+    private static bool[] Silhouette(int w, int h, byte[] px, int threshold, IReadOnlyList<int[]> cuts, int step, IReadOnlyList<int[]> zones)
     {
         int[] bg = new int[3];
         int count = 0;
@@ -64,25 +64,46 @@ public sealed class ControllerPictureTools
         }
         for (int c = 0; c < 3; c++) bg[c] /= count;
         bool[] ink = new bool[w * h];
+        int[] limit = new int[w * h];
+        Array.Fill(limit, threshold);
+        foreach (int[] z in zones)
+            for (int y = Math.Max(0, z[1]); y <= Math.Min(h - 1, z[3]); y++)
+                for (int x = Math.Max(0, z[0]); x <= Math.Min(w - 1, z[2]); x++) limit[y * w + x] = z[4];
         for (int i = 0; i < w * h; i++)
         {
-            for (int c = 0; c < 3; c++) if (Math.Abs(px[i * 4 + c] - bg[c]) > threshold) { ink[i] = true; break; }
+            for (int c = 0; c < 3; c++) if (Math.Abs(px[i * 4 + c] - bg[c]) > limit[i]) { ink[i] = true; break; }
         }
+        bool[] cut = new bool[w * h];
         foreach (int[] r in cuts)
+        {
             for (int y = Math.Max(0, r[1]); y <= Math.Min(h - 1, r[3]); y++)
-                for (int x = Math.Max(0, r[0]); x <= Math.Min(w - 1, r[2]); x++) ink[y * w + x] = false;
+                for (int x = Math.Max(0, r[0]); x <= Math.Min(w - 1, r[2]); x++) { ink[y * w + x] = false; cut[y * w + x] = true; }
+        }
         bool[] reach = new bool[w * h];
         Queue<int> queue = new();
         void Seed(int x, int y) { int i = y * w + x; if (!ink[i] && !reach[i]) { reach[i] = true; queue.Enqueue(i); } }
+        // The background spreads from the border over pixels close to the background colour, and (when a step is given) only across changes
+        // no bigger than the step between neighbours: soft shadows and gradients are background, a crisp edge is not.
+        void Grow(int from, int x, int y)
+        {
+            int j = y * w + x;
+            if (reach[j] || ink[j]) return;
+            if (!cut[j])
+            {
+                for (int c = 0; c < 3; c++) if (Math.Abs(px[from * 4 + c] - px[j * 4 + c]) > step) return;
+            }
+            reach[j] = true;
+            queue.Enqueue(j);
+        }
         for (int x = 0; x < w; x++) { Seed(x, 0); Seed(x, h - 1); }
         for (int y = 0; y < h; y++) { Seed(0, y); Seed(w - 1, y); }
         while (queue.Count > 0)
         {
             int i = queue.Dequeue(), x = i % w, y = i / w;
-            if (x > 0) Seed(x - 1, y);
-            if (x < w - 1) Seed(x + 1, y);
-            if (y > 0) Seed(x, y - 1);
-            if (y < h - 1) Seed(x, y + 1);
+            if (x > 0) Grow(i, x - 1, y);
+            if (x < w - 1) Grow(i, x + 1, y);
+            if (y > 0) Grow(i, x, y - 1);
+            if (y < h - 1) Grow(i, x, y + 1);
         }
         bool[] shape = new bool[w * h];
         for (int i = 0; i < w * h; i++) shape[i] = !reach[i];
@@ -185,13 +206,44 @@ public sealed class ControllerPictureTools
         return left;
     }
 
+    /// <summary>The optional last setting of a trace or check: the biggest change between neighbouring pixels the background may spread across (255 = any).</summary>
+    private static int StepOf(string[] p) => p.Length > 10 ? int.Parse(p[10]) : 255;
+
+    /// <summary>The optional last-but-one setting of a trace or check: the radius, in picture pixels, of the majority filter that rubs out speckle and ragged edges (0 = none).</summary>
+    private static int RadiusOf(string[] p) => p.Length > 11 ? int.Parse(p[11]) : 0;
+
+    /// <summary>Each pixel becomes whatever most of the pixels within <paramref name="radius"/> of it are (a box majority filter): speckle, a shadow's ragged edge and JPEG noise go, an edge stays where it is.</summary>
+    private static bool[] Smooth(bool[] shape, int w, int h, int radius)
+    {
+        if (radius <= 0) return shape;
+        int[] sum = new int[(w + 1) * (h + 1)];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                sum[(y + 1) * (w + 1) + x + 1] = (shape[y * w + x] ? 1 : 0) + sum[y * (w + 1) + x + 1] + sum[(y + 1) * (w + 1) + x] - sum[y * (w + 1) + x];
+        bool[] result = new bool[w * h];
+        for (int y = 0; y < h; y++)
+        {
+            int y0 = Math.Max(0, y - radius), y1 = Math.Min(h, y + radius + 1);
+            for (int x = 0; x < w; x++)
+            {
+                int x0 = Math.Max(0, x - radius), x1 = Math.Min(w, x + radius + 1);
+                int count = sum[y1 * (w + 1) + x1] - sum[y0 * (w + 1) + x1] - sum[y1 * (w + 1) + x0] + sum[y0 * (w + 1) + x0];
+                result[y * w + x] = count * 2 > (x1 - x0) * (y1 - y0);
+            }
+        }
+        return Largest(result, w, h);
+    }
+
+    /// <summary>The optional last setting of a trace or check: zones (<c>x0,y0,x1,y1,threshold;...</c>) where a different colour threshold applies, for a pale part of the pad (a grey trigger) that a dark body's threshold would miss, in a place a reflection cannot reach.</summary>
+    private static List<int[]> ZonesOf(string[] p) => p.Length > 12 ? ParseCuts(p[12]) : [];
+
     private static List<int[]> ParseCuts(string text) =>
         text.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(r => r.Split(',').Select(int.Parse).ToArray()).ToList();
 
     private static string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// ROMM_PICTURE_TRACE = picture|output file|scale|canvas cx|picture cx|canvas cy|picture cy|colour threshold|cuts|tolerance. Writes the outline
+    /// ROMM_PICTURE_TRACE = picture|output file|scale|canvas cx|picture cx|canvas cy|picture cy|colour threshold|cuts|tolerance|step|smoothing radius. Writes the outline
     /// of the silhouette as path data in drawing units (<c>M x,y L x,y ... Z</c>), the picture's size and the silhouette's extent. A drawing unit
     /// is <c>canvas cx + (picture x - picture cx) * scale</c>. Cuts are <c>x0,y0,x1,y1;...</c> rectangles to ignore (a cable); tolerance is in
     /// picture pixels (0.8 is strict).
@@ -206,7 +258,7 @@ public sealed class ControllerPictureTools
         Headless.Run(() =>
         {
             (int w, int h, byte[] px) = Load(p[0]);
-            bool[] shape = Silhouette(w, h, px, int.Parse(p[7]), ParseCuts(p[8]));
+            bool[] shape = Smooth(Silhouette(w, h, px, int.Parse(p[7]), ParseCuts(p[8]), StepOf(p), ZonesOf(p)), w, h, RadiusOf(p));
             List<(double X, double Y)> ring = Contour(shape, w, h);
             List<(double X, double Y)> poly = Simplify(ring, double.Parse(p[9], CultureInfo.InvariantCulture));
             int minX = w, maxX = 0, minY = h, maxY = 0, area = 0;
@@ -238,7 +290,7 @@ public sealed class ControllerPictureTools
         {
             Art art = ControllerArt.For(p[0])!;
             (int w, int h, byte[] px) = Load(p[1]);
-            bool[] shape = Silhouette(w, h, px, int.Parse(p[7]), ParseCuts(p[8]));
+            bool[] shape = Smooth(Silhouette(w, h, px, int.Parse(p[7]), ParseCuts(p[8]), StepOf(p), ZonesOf(p)), w, h, RadiusOf(p));
             List<Geometry> geometry = (art.Outlines ?? []).Select(o => Geometry.Parse(o)).ToList();
             geometry.AddRange(art.Body.Select(b => (Geometry)new RectangleGeometry(new Rect(b.X, b.Y, b.Width, b.Height), b.Radius, b.Radius)));
             int both = 0, onlyArt = 0, onlyPicture = 0;
