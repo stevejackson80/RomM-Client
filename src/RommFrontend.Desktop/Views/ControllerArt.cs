@@ -525,28 +525,30 @@ internal static class ControllerArt
          C("lsc", 150, 120, 15), C("rsc", 330, 225, 15), B("back", 212, 109, 54, 24, Grey), B("start", 276, 109, 54, 24, Grey), C("guide", 260, 78, 14, Green),
          C("xy", 385, 88, 16, Yellow), C("xx", 353, 120, 16, Blue), C("xb", 417, 120, 16, Red), C("xa", 385, 152, 16, Green)]);
 
-    // The original Xbox pad (the "Duke"), photographed from above (supplied by the project owner; roughly square-on, it looks slightly down on the
-    // grips). Overall 1.24 : 1 (about 398 x 320 here). A wide body with a flat top edge between two pointed shoulders, a big round jewel with the
-    // Xbox logo in the middle, a rounded dip along the bottom of the body, and two grips that run down and inward to rounded tips. Centre as % of
-    // width / height: left stick 16/27 (a cap 14% across in a well 21% across), D-pad 23/57 (a big round rocker 18% across, in a round well),
-    // right stick 76/57 (cap and well like the left), the jewel 50/31 (a ring 37% across), Back 42/70 and Start 56/70 (small pills), the face
-    // buttons in two columns, each about 7% across: Y 76/22 and X 76/34 on the left, B 84/28 and A 84/41 on the right, then White 79/12
-    // above Black 87/18 (small round buttons). The Microsoft name and the cable are not drawn.
+    // The original Xbox pad (the "Duke"), photographed from the front on white (supplied by the project owner, 474 x 266, small). The outline is
+    // traced from the picture's pixels (the silhouette followed round and simplified to within 1.2 pixels): 308 x 244 in the picture, so 1.26 : 1
+    // (about 400 x 317 here); outline score 0.99. A wide body with a dipped top edge between two pointed shoulders, a big round jewel with the Xbox
+    // logo in the middle, a rounded dip along the bottom of the body, and two grips that run down and inward to blunt tips. Centre as % of width /
+    // height: left stick 17/29 (a cap 14% across in a well 21% across), D-pad 26/58 (a round rocker 18% across, in a round well), right stick 74/58
+    // (cap and well like the left), the jewel 50/35 (a ring 36% across), Back 41/78 and Start 62/78 (small pills), the face buttons in two columns,
+    // each about 7% across: Y 50/32 and X 50/46 on the left, B 62/38 and A 62/52 on the right, then White 44/14 above Black 54/20 (small round
+    // buttons). The picture is small, so the control positions are good to a few percent. The Microsoft name and the cable are not drawn.
     private static Art XboxOriginal() => MakeOutlined(
         [
-            "M 260,21.3 C 301.2,21.3 346.7,17.3 383.1,12.2 C 409.3,25.8 437.8,59.9 450.5,99.8 C 460.5,133.9 463.3,196.4 461.1,247.6 " +
-            "C 459.9,276.1 454.8,301.7 443.4,318.7 C 437.8,328.7 429.2,333 417.8,331.5 C 409.3,330.7 403.6,328.7 399.4,324.4 " +
-            "C 386.6,304.5 363.8,273.2 355.3,254.8 C 338.2,276.1 298.4,289.7 260,289.7 C 221.6,289.7 181.8,276.1 164.7,254.8 " +
-            "C 156.2,273.2 133.4,304.5 120.6,324.4 C 116.4,328.7 110.7,330.7 102.2,331.5 C 90.8,333 82.2,328.7 76.6,318.7 " +
-            "C 65.2,301.7 60.1,276.1 58.9,247.6 C 56.7,196.4 59.5,133.9 69.5,99.8 C 82.2,59.9 110.7,25.8 136.9,12.2 " +
-            "C 173.3,17.3 218.8,21.3 260,21.3 Z",
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 139.8,12.1 L 148.9,18.6 L 160.6,13.4 L 167.1,17.3 L 176.2,17.3 L 187.9,23.8 L 211.3,31.6 L 259.4,38.1 L 299.7,34.2 " +
+            "L 323.1,27.7 L 345.2,17.3 L 351.7,18.6 L 363.4,13.4 L 372.5,18.6 L 382.9,12.1 L 405,31.6 L 424.5,56.3 L 437.5,79.7 " +
+            "L 450.5,117.4 L 457,152.5 L 459.6,179.8 L 458.3,276 L 451.8,305.9 L 438.8,322.8 L 425.8,328 L 410.2,328 L 353,259.1 " +
+            "L 328.3,272.1 L 310.1,278.6 L 272.4,285.1 L 249,285.1 L 221.7,281.2 L 203.5,276 L 169.7,259.1 L 165.8,259.1 L 111.2,325.4 " +
+            "L 91.7,326.7 L 82.6,322.8 L 73.5,315 L 64.4,294.2 L 60.5,260.4 L 60.5,187.6 L 69.6,122.6 L 78.7,91.4 L 93,62.8 " +
+            "L 109.9,39.4 Z",
         ],
-        [new(185.5, 35.2, 149, 149, 74.5), new(199, 48.7, 122, 122, 61), new(90.9, 58.6, 84, 84, 42), new(322.1, 151.6, 84, 84, 42), new(106.3, 146.6, 94, 94, 47)], [],
-        CrossDPad(153.3, 193.3, 24, 23),
-        [C("lsc", 132.9, 100.6, 22), C("rsc", 364.1, 193.6, 22),
-         C("lb", 411.6, 67.9, 9.4, Grey), C("rb", 378, 50, 10.8, Grey),
-         B("back", 213.7, 224.4, 28.4, 17, Grey), B("start", 270.5, 224.4, 28.4, 17, Grey),
-         C("xy", 364.4, 81.3, 14.8, Yellow), C("xb", 399.4, 101.2, 14.8, Red), C("xx", 365.2, 119.7, 14.8, Blue), C("xa", 398.5, 141, 14.8, Green)]);
+        [new(193.6, 50.4, 112, 112, 56), new(203.9, 60.7, 91.4, 91.4, 45.7), new(90.7, 66.9, 86, 86, 43), new(315.8, 151.6, 86, 86, 43), new(118.7, 162.6, 85, 85, 42.5)], [],
+        CrossDPad(161.2, 205.1, 22, 20),
+        [C("lsc", 133.9, 106.3, 22), C("rsc", 358.8, 194.7, 22),
+         C("lb", 406.1, 71.1, 8.5, Grey), C("rb", 374.9, 51.6, 9.5, Grey),
+         B("back", 221, 223.3, 28.6, 15.6, Grey), B("start", 270.4, 223.3, 28.6, 15.6, Grey),
+         C("xy", 358.8, 89.4, 14.3, Yellow), C("xb", 390, 107.6, 14.3, Red), C("xx", 358.8, 125.8, 14.3, Blue), C("xa", 390, 142.7, 14.3, Green)]);
 
     // The PSP: a wide body around the screen, the D-pad and the analogue nub on the left, the four symbol buttons on the right.
     private static Art Psp() => Make([new(40, 90, 440, 190, 50)], [new(150, 108, 220, 130, 6)], [(95, 248, 22)],
