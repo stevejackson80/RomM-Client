@@ -235,11 +235,35 @@ internal static class ControllerArt
             [B("select", 225, 195, 44, 18, Grey), B("start", 275, 195, 44, 18, Grey),
              C("x", 350, 145, 16), C("l", 390, 145, 16), C("r", 430, 145, 16), C("b", 350, 190, 16), C("a", 390, 190, 16), C("y", 430, 190, 16)]),
 
-        // The Neo Geo stick: a ball-top stick on the left, A B C D in a curve on the right, coin and start above.
-        ["neogeo"] = Make([new(40, 60, 440, 230, 18)], [], [(150, 190, 46)],
-            DPad(150, 190),
-            [C("b", 290, 235, 21, Red), C("a", 345, 215, 21, Yellow), C("y", 400, 195, 21, Green), C("x", 455, 175, 21, Blue),
-             B("select", 225, 85, 60, 20, Grey), B("start", 295, 85, 60, 20, Grey)]),
+        // The Neo Geo pad with a stick (the CD pad), from a square-on illustration (supplied by the project owner, 474 x 257; black on white). The
+        // outline is read from the picture's pixels (the top and bottom edge of the black shape in every 8th column, then smoothed), not
+        // estimated: 466 x 231 in the picture, so 1.9 : 1 (about 442 x 219 here). The body is the same on both sides: a fuller lobe at each end
+        // and a dip of about 7% of the height from the top and from the bottom in the middle, with the cable leaving at the top centre. A big
+        // ball-top stick sits in a round dish with eight arrows round it on the left; in the middle are Select above Start (slanted pills); on
+        // the right are four round buttons in a diamond: A at the bottom, B to its right and above it, C at the left and D at the top. Centre as
+        // % of width / height: stick 23/49 (the ball 8% across, the dish 40%), Select 52/52 and Start 52/72, A 75/66, B 85/57, C 68/47, D 80/37
+        // (each about 9% across). The cable and the printed names are not drawn.
+        ["neogeo"] = MakeOutlined(
+        [
+            "M 38.7,191.4 C 41.2,174 50.7,133.9 57.6,116.3 C 64.6,98.8 72.9,93.7 80.5,85.9 C 88.1,78.2 95.6,73.7 103.2,69.8 " +
+            "C 110.8,65.8 118.5,63.6 126,62.2 C 133.6,60.8 141.2,60.8 148.9,61.2 C 156.4,61.7 164,63.6 171.6,65 " +
+            "C 179.2,66.4 186.9,68.4 194.4,69.8 C 202,71.2 209.6,72.5 217.2,73.6 C 224.8,74.7 232.4,76.1 240,76.4 " +
+            "C 247.6,76.7 255.2,75.6 262.8,75.5 C 270.4,75.3 278,75.8 285.6,75.5 C 293.2,75.2 300.8,74.5 308.4,73.6 " +
+            "C 316,72.6 323.6,71.5 331.2,69.8 C 338.8,68 346.4,64.7 354,63.1 C 361.6,61.5 369.2,60.3 376.8,60.3 " +
+            "C 384.4,60.3 392,61.1 399.6,63.1 C 407.2,65.2 414.8,67.9 422.4,72.6 C 430,77.4 437.6,81.6 445.2,91.6 " +
+            "C 452.8,101.6 463,110.6 468,132.5 C 473.1,154.3 478.2,202 475.6,222.7 C 473.1,243.5 460.4,248.8 452.8,256.9 " +
+            "C 445.2,265 437.6,267.5 430,271.2 C 422.4,274.8 414.8,277.4 407.2,278.8 C 399.6,280.2 392,280.2 384.4,279.7 " +
+            "C 376.8,279.2 369.2,277.4 361.6,275.9 C 354,274.5 346.4,272.4 338.8,271.2 C 331.2,269.9 323.6,269.3 316,268.3 " +
+            "C 308.4,267.4 300.8,266.1 293.2,265.5 C 285.6,264.8 278,264.7 270.4,264.5 C 262.8,264.4 255.2,264.4 247.6,264.5 " +
+            "C 240,264.7 232.4,265 224.8,265.5 C 217.2,266 209.6,266.6 202,267.4 C 194.4,268.2 186.9,269.1 179.2,270.2 " +
+            "C 171.6,271.3 164,272.6 156.4,274 C 148.9,275.4 141.2,278.1 133.6,278.8 C 126,279.4 118.5,279.1 110.8,277.8 " +
+            "C 103.2,276.6 95.6,275 88.1,271.2 C 80.5,267.4 72.9,263.4 65.2,255 C 57.6,246.6 46.9,231.4 42.5,220.8 " +
+            "C 38,210.2 36.1,208.8 38.7,191.4 Z",
+        ],
+        [new(49.1, 66.9, 186.2, 186.2, 93.1)], [(142.2, 160, 30)],
+        [C("up", 142.2, 101.1, 11.4), C("down", 142.2, 220.8, 11.4), C("left", 80.5, 161, 11.4), C("right", 207.8, 161, 11.4)],
+        [C("b", 370.2, 190.4, 20.9, Red), C("a", 414.8, 160, 20.9, Yellow), C("y", 340.8, 137.2, 20.9, Green), C("x", 395.8, 111.6, 20.9, Blue),
+         B("select", 246.1, 143.9, 43, 17, Grey), B("start", 246.1, 202.8, 43, 17, Grey)]),
 
         // An arcade panel: the stick, six buttons in two rows, coin and start.
         ["arcade"] = Make([new(40, 70, 440, 200, 16)], [], [(120, 175, 46)],
