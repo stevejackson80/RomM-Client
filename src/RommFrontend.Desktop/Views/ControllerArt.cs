@@ -85,7 +85,20 @@ internal static class ControllerArt
         ["xbox360"] = Xbox360(),
         ["xbox"] = XboxOriginal(),
 
-        ["gb"] = GameBoy(),
+        // The original Game Boy (DMG, grey), photographed straight on (supplied by the project owner; the pad is about 533 x 877 in a 2000 x 1000
+        // picture). Overall 0.61 : 1 (about 194 x 320 here). An upright body with small corners, except the bottom right, which is cut away in a
+        // large curve; a narrow cap across the top. The screen sits in a dark grey bezel with its own rounded bottom-right corner. Centre as % of
+        // width / height: D-pad 20/57 (a cross 25% across, on a round plate), B 69/63 and A 87/55 (round, 12% across, A higher), Select 39/79 and
+        // Start 56/78 (slanted pills; drawn level here because the drawing cannot tilt a shape); the bezel is 85% across and 39% tall, the screen 54%
+        // across. The power light, speaker slots, name and headphone socket are not drawn.
+        ["gb"] = MakeOutlined(
+        [
+            "M 169.1,10.1 L 352.7,10.1 C 356.4,10.1 357.5,12.7 357.5,16.3 L 357.5,289.4 C 357.5,309.4 343.6,329.5 318,330.2 L 175.7,330.2 " +
+            "C 167.7,330.2 164,326.6 164,320.4 L 164,16.3 C 164,12.7 165.1,10.1 169.1,10.1 Z",
+        ],
+        [new(177.5, 36.8, 165.3, 124.1, 10), new(207.4, 51, 105.1, 96, 3), new(173.5, 198.1, 59.8, 59.8, 29.9)], [],
+        CrossDPad(203.4, 228, 17.5, 15.2),
+        [C("a", 331.9, 217.8, 12, Red), C("b", 299.8, 232.8, 12, Red), B("select", 221.3, 270.5, 27, 10), B("start", 253.8, 269.8, 27, 10)]),
         // The Game Boy Color (teal), photographed straight on (supplied by the project owner; about 612 x 1000). Overall 0.58 : 1 (about 185 x 321
         // here). An upright rounded rectangle with small top corners and larger bottom corners. The screen sits in a dark bezel across the top
         // half; below it the controls. Centre as % of width / height: D-pad 19/64
@@ -407,10 +420,6 @@ internal static class ControllerArt
         DPad(95, 158), Stick("ls", 95, 248, 32),
         [C("triangle", 425, 140, 16, Green), C("square", 393, 172, 16, Pink), C("circle", 457, 172, 16, Red), C("cross", 425, 204, 16, Blue),
          B("select", 320, 252, 56, 20, Grey), B("start", 384, 252, 56, 20, Grey), B("l1", 50, 62, 110, 22), B("r1", 360, 62, 110, 22)]);
-
-    private static Art GameBoy() => Make([new(170, 10, 180, 320, 22)], [new(190, 30, 140, 110, 6)], [],
-        DPad(225, 215),
-        [C("a", 320, 210, 17, Pink), C("b", 285, 235, 17, Pink), B("select", 205, 286, 50, 18, Grey), B("start", 265, 286, 50, 18, Grey)]);
 
     private static Art DualShock() => Make([new(80, 70, 360, 180, 80), new(50, 170, 120, 150, 60), new(350, 170, 120, 150, 60)], [], [(205, 215, 32), (315, 215, 32)],
         DPad(150, 125), Stick("ls", 205, 215, 44), Stick("rs", 315, 215, 44),
