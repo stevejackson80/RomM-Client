@@ -151,6 +151,8 @@ public static class EmulatorCatalog
             cfg.Save();
             // Caprice32 runs a CPC Plus cartridge only on the 6128+ model, in 24-bit colour (see CpcCartridge).
             if (CoreName(ctx) == "cap32_libretro") CpcCartridge.ApplyCoreOptions(ctx.InstallDir, CpcCartridge.IsCartridge(ctx.RomPath));
+            // Virtual Jaguar reads the pad's X, Y and Z only as a Pro Controller (see VirtualJaguarOptions).
+            if (CoreName(ctx) == "virtualjaguar_libretro") VirtualJaguarOptions.Apply(ctx.InstallDir);
             Directory.CreateDirectory(RetroArchSaveDir(ctx));
             Directory.CreateDirectory(RetroArchStateDir(ctx));
         },

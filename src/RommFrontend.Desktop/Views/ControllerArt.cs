@@ -302,15 +302,58 @@ internal static class ControllerArt
             DPad(200, 175),
             [C("b", 335, 175, 26, Red), B("y", 160, 78, 60, 20, Grey), B("select", 230, 78, 60, 20, Grey), B("start", 300, 78, 60, 20, Grey)]),
 
-        // The Watara Supervision: a wide handheld with the screen in the middle, the D-pad on the left, A and B on a slant on the right, Select and Start below the screen.
-        ["supervision"] = Make([new(40, 50, 440, 240, 36)], [new(165, 80, 190, 120, 6)], [],
-            DPad(100, 180),
-            [C("a", 440, 160, 20, Grey), C("b", 395, 195, 20, Grey), B("select", 195, 225, 50, 16, Grey), B("start", 275, 225, 50, 16, Grey)]),
+        // The Watara Supervision (grey), scanned from the front (supplied by the project owner, 581 x 1000). The outline is traced from the picture's pixels (the silhouette
+        // simplified to within 1.5 pixels): 572 x 1000 in the picture, so 0.57 : 1 (about 180 x 315 here). It is held upright, not on its side: a tall slab with the black
+        // screen bezel across the top, Select and Start as two small pills under it, four round black D-pad buttons at the lower left, and the two blue buttons on a slant at
+        // the lower right (B left, A right). Centre as % of width / height: D-pad 27/73, Select 50/59, Start 76/59, B 63/76, A 83/69.
+        ["supervision"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 214.8,15.8 L 293.5,16.1 L 341.4,15.5 L 345.2,16.4 L 348,19.6 L 348.4,61.8 L 347.4,173.9 L 347.1,187.5 L 346.2,189.4 " +
+            "L 347.1,193.5 L 346.2,196.3 L 346.8,199.1 L 346.8,202.6 L 346.2,203.5 L 346.8,209.8 L 345.8,211.4 L 346.8,217.4 " +
+            "L 345.5,219.3 L 346.8,224.3 L 345.5,226.5 L 346.5,232.5 L 345.2,234.4 L 346.2,240.1 L 345.2,241.3 L 345.8,247.3 " +
+            "L 344.9,249.9 L 346.2,253.3 L 344.6,256.5 L 345.5,259.3 L 345.5,262.5 L 344.6,264 L 345.5,266.9 L 345.5,273.5 " +
+            "L 344.6,275.1 L 345.2,276.6 L 345.2,299.6 L 347.3,310.2 L 347.3,316.5 L 345.4,319.9 L 341.6,321.8 L 334,322.8 " +
+            "L 324.7,322.9 L 304.9,322.9 L 303.3,322 L 299.8,322.9 L 297.3,322.9 L 295.8,322 L 289.8,322.9 L 286.9,322 L 284.1,323.2 " +
+            "L 280.6,322 L 277.5,322.9 L 275,322.9 L 273.1,322 L 267.4,322.9 L 264.6,322 L 262.7,322.9 L 251.3,323.2 L 245,322.9 " +
+            "L 243.5,322 L 240,322.9 L 237.8,322.9 L 235.9,322 L 232.4,322.9 L 230.2,322.9 L 228.3,322 L 224.9,322.9 L 223,322.9 " +
+            "L 221.4,322 L 215.1,322.9 L 212.6,321.7 L 207.9,322.9 L 190.9,322.9 L 183.9,321.4 L 178.3,317.9 L 174.8,314.4 L 173.8,310 " +
+            "L 171.6,308.1 L 170.7,303.7 L 170.7,279.8 L 170.1,276.3 L 170.1,234.4 L 170.7,232.8 L 170.1,229.1 L 170.7,224 " +
+            "L 170.1,221.8 L 170.7,218 L 170.1,212.4 L 170.7,210.8 L 170.4,203.9 L 171,201.3 L 170.4,199.5 L 171,194.4 L 170.4,189.4 " +
+            "L 171,188.1 L 172.3,158.5 L 171.6,20.5 L 174.8,16.4 L 176.7,15.8 L 200.3,15.5 Z",
+        ],
+        [new(184.4, 38.3, 152.8, 140.5, 4), new(202.4, 51.9, 115.3, 115, 2)], [],
+        [C("up", 215.9, 225.1, 8.5), C("down", 215.9, 260.4, 8.5), C("left", 198.3, 242.8, 8.5), C("right", 233.5, 242.8, 8.5)],
+        [C("b", 282.7, 251, 12.9, Blue),
+         C("a", 318.3, 230.5, 12.9, Blue),
+         B("select", 251.2, 194.6, 16.4, 7.6, Grey),
+         B("start", 297.5, 194.6, 16.4, 7.6, Grey)]),
 
-        // The Pokémon Mini: a small upright handheld with the screen on top, the D-pad on the left, A and B on the right, C below, Power and Shake above.
-        ["pokemini"] = Make([new(185, 15, 150, 310, 48)], [new(205, 40, 110, 90, 6)], [],
-            DPad(235, 220),
-            [C("a", 312, 198, 15, Red), C("b", 297, 238, 15, Red), C("r", 262, 292, 14, Grey), B("select", 276, 140, 44, 14, Grey), B("l", 200, 140, 50, 14, Grey)]),
+        // The Pokémon Mini (clear lime), photographed from the front on white (supplied by the project owner, 1600 x 1600). The outline is traced from the picture's pixels (the
+        // silhouette, with the lime side button, simplified to within 1.5 pixels): 1158 x 1474 in the picture, so 0.79 : 1 (about 243 x 310 here). A rounded upright body with a
+        // wider top, a long curved lower right edge, and the screen in a black oval at the top. The D-pad (a cross in a round well) is at the lower left, A and B are two round
+        // buttons on a slant at the lower right, and the Power button sits between them. The C button is the lime tab on the right edge; Shake is not a button and is drawn as a
+        // bar on the top left. Centre as % of width / height: D-pad 31/70, A 75/66, B 61/74, Power 50/68.
+        ["pokemini"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 246,15.5 L 291.2,16 L 320,17.9 L 328.4,19.1 L 333,20.6 L 339.5,23.5 L 344.9,26.9 L 350.8,31.5 L 355.7,31.7 L 357.8,32.6 " +
+            "L 360.1,34.7 L 363.2,39.1 L 367.6,47.7 L 369.9,55.2 L 371,61.3 L 374.3,88.4 L 375.6,104.4 L 375.6,110 L 374.3,113 " +
+            "L 374.3,114.5 L 378.3,148.5 L 380.9,187.7 L 381.5,215.7 L 381.1,242.3 L 379.6,277.4 L 377.7,298.8 L 376.7,304.5 " +
+            "L 374.1,310.4 L 371,314.8 L 366.2,319.4 L 359.6,323 L 351.7,324.9 L 345.8,324.9 L 339.5,323.6 L 334,321.5 L 329,318.4 " +
+            "L 322.3,315.2 L 316.4,312.9 L 314.1,312.5 L 309.5,310.4 L 289.1,304.5 L 279.8,302.6 L 260.9,300.1 L 235.1,299 " +
+            "L 209.7,297.2 L 193.3,295.1 L 177.8,292.3 L 170.4,289.8 L 163.1,286.2 L 156.4,281.4 L 152.2,277.2 L 147.1,270.5 " +
+            "L 142.7,261.7 L 140.2,252.6 L 139.1,239.6 L 138.5,198 L 139.6,164.2 L 141.7,136.1 L 145.4,101.6 L 151.3,64.5 L 153,56.3 " +
+            "L 155.3,48.9 L 160.8,39.3 L 166.2,32.8 L 170,29.4 L 175.5,25.6 L 185.3,21.2 L 191.9,19.5 L 204.2,18.1 L 222.3,17 " +
+            "L 226.1,16.4 Z",
+        ],
+        [new(186.5, 61.9, 142.8, 123.9, 62), new(197, 82.4, 122.8, 92.2, 6), new(156.7, 191, 79.8, 79.8, 39.9)], [],
+        CrossDPad(196.6, 229.8, 22, 19.4),
+        [C("a", 342.5, 218.3, 14.7, Green),
+         C("b", 296.8, 245.6, 14.7, Green),
+         C("select", 259.6, 224.6, 11.5, Grey),
+         B("r", 354, 31.4, 9.4, 39.9, Grey),
+         B("l", 192.8, 29.7, 33.6, 7.6, Grey)]),
 
         // The Philips CD-i controller (grey), photographed from above on a grey cloth (supplied by the project owner, 698 x 333). The cable is left out. The outline is traced
         // from the picture's pixels (the silhouette simplified to within 1.5 pixels): 648 x 285 in the picture, so 2.3 : 1 (about 441 x 194 here). Two round ends joined by a
@@ -460,10 +503,27 @@ internal static class ControllerArt
          C("a", 442.8, 124, 16.8),
          B("start", 429.6, 63.2, 17.6, 17.6, Grey)]),
 
-        // The WonderSwan held on its side: the X buttons on the left, the Y buttons and A and B on the right.
-        ["wonderswan"] = Make([new(50, 100, 420, 150, 40)], [new(180, 115, 160, 120, 4)], [],
-            DPad(115, 175), Stick("rs", 400, 150, 30),
-            [C("a", 440, 220, 16), C("b", 395, 228, 16), B("start", 235, 232, 50, 18, Grey)]),
+        // The WonderSwan (smoke black), photographed from the front on a grey ground and held on its side (supplied by the project owner, 1600 x 1600). The outline is traced from
+        // the picture's pixels (the silhouette simplified to within 1.5 pixels): 1410 x 882 in the picture, so 1.6 : 1 (about 440 x 275 here). A wide body with a bulge at the right
+        // and a flatter left side, a silver bezel with the screen in the middle, and the buttons at the sides. Held on its side both four-button groups are at the left: the X buttons
+        // above the Y buttons, each a small diamond of four rounded triangles. A and B are two buttons on a slant at the right, and Start is the pill under the screen (Sound, beside
+        // it, is not mapped). Centre as % of width / height: X group 20/32, Y group 20/70, A 88/62, B 83/69, Start 49/74.
+        ["wonderswan"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 421.1,32.9 L 448,33.2 L 456.1,35.4 L 466.4,41.9 L 473.6,49.4 L 477.6,56.9 L 480.1,68.1 L 479.2,125.5 L 477.3,180.8 " +
+            "L 477.3,208.8 L 475.7,254.4 L 472.9,262.8 L 469.8,268.1 L 464.2,274.4 L 453.9,281.5 L 452.3,290 L 451.4,291.8 " +
+            "L 444.2,300.6 L 438.3,302.4 L 435.8,302.4 L 432.1,303.7 L 428,303.7 L 424,304.9 L 417.4,304.9 L 398.1,306.8 L 352.2,307.7 " +
+            "L 294.8,305.6 L 204.9,298.1 L 95.1,294.3 L 88.2,293.4 L 81.4,290.9 L 78.3,287.5 L 76.4,281.5 L 68,275.3 L 61.1,267.2 " +
+            "L 58.3,261.6 L 52.7,242.9 L 44.9,206.3 L 41.1,172 L 40.5,156.4 L 40.8,136.1 L 41.8,120.5 L 44.3,100.3 L 47.4,81.9 " +
+            "L 51.7,62.5 L 55.5,53.8 L 59.2,48.5 L 64.2,43.8 L 73.6,37.6 L 79.5,35.4 L 89.8,34.4 L 336.3,33.8 Z",
+        ],
+        [new(164.5, 72.7, 184.1, 204.4, 30), new(181.7, 91.4, 149.8, 127.9, 4), new(202, 254.2, 34.3, 12.5, 6)], [],
+        [B("up", 96.2, 80.8, 20, 20), B("down", 96.2, 119.5, 20, 20), B("left", 76.9, 100.1, 20, 20), B("right", 115.5, 100.1, 20, 20)],
+        [B("rs_up", 96.8, 194.6, 20, 20), B("rs_down", 96.8, 233.3, 20, 20), B("rs_left", 77.5, 214, 20, 20), B("rs_right", 116.2, 214, 20, 20)],
+        [C("a", 445.3, 214.6, 17.2),
+         C("b", 421.9, 241.1, 17.2),
+         B("start", 234.7, 254.2, 31.2, 12.5, Grey)]),
 
         // The ColecoVision's controller: a stick on top, a keypad below and a side button on each side.
         ["colecovision"] = Make([new(140, 40, 240, 270, 22), new(100, 80, 50, 150, 12), new(370, 80, 50, 150, 12)], [new(180, 200, 160, 90, 4)], [(260, 120, 34)],
@@ -673,10 +733,6 @@ internal static class ControllerArt
         return Make([new(140, 55, 240, 240, 24)], [new(222, 135, 76, 80, 38)], [], DPad(260, 175), spots);
     }
 
-    /// <summary>A keypad of twelve keys, drawn as outlines.</summary>
-    private static Part[] Keypad(double x, double y) =>
-        [.. from row in Enumerable.Range(0, 4) from col in Enumerable.Range(0, 3) select new Part(x + col * 36, y + row * 38, 30, 30, 4)];
-
     // The Mega Drive's pad: a long rounded body, a round D-pad on the left, Mode and Start between, A B C rising to the right, X Y Z above them.
     // The 6-button Mega Drive / Genesis pad, photographed square-on (a Retro-Bit copy of the Sega pad, same shape and layout; supplied by the
     // project owner). Overall 1.92 : 1 (about 420 x 219 here). A crescent: a shallow arch across the top, rounded ends that curve down into
@@ -730,13 +786,33 @@ internal static class ControllerArt
          C("a", 397, 141.5, 13.6),
          C("b", 369.1, 171.2, 13.6)]);
 
-    // The Jaguar pad: a wide slab with a D-pad, Pause and Option, three fire buttons and a keypad.
-    private static Art Jaguar() => Make([new(40, 70, 440, 200, 28)], Keypad(), [],
-        DPad(115, 170),
-        [B("start", 195, 95, 64, 22, Grey), B("select", 267, 95, 64, 22, Grey), C("a", 195, 220, 20), C("b", 247, 220, 20), C("y", 299, 220, 20)]);
-
-    private static Part[] Keypad() =>
-        [.. from row in Enumerable.Range(0, 4) from col in Enumerable.Range(0, 3) select new Part(345 + col * 36, 100 + row * 38, 30, 30, 4)];
+    // The Atari Jaguar pad (dark grey), photographed from above on white (supplied by the project owner, 742 x 605). The cable and the watermark are left out. The outline
+    // is traced from the picture's pixels (the silhouette simplified to within 1.5 pixels): 728 x 550 in the picture, so 1.3 : 1 (about 397 x 300 here). A broad pad with
+    // two rounded shoulders, a flat top with a notch for the logo, and grips that curve in at the bottom. A round D-pad in a well at the top left, Pause and Option as two
+    // slanted pills beside it, and six orange buttons in a hex layout at the top right (A, B and C are the three big ones; X, Y and Z the three small ones, which are the Pro Controller's). Under them
+    // sits the 12-key keypad between two ribbed grips. Centre as % of width / height: D-pad 23/26, Pause 46/40, Option 53/39, A 80/27, B 72/34, C 65/42, X 74/19, Y 67/25,
+    // Z 60/32. The keypad is drawn but not mapped.
+    private static Art Jaguar() => MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 250.2,20.4 L 268.7,20.4 L 270.9,23.7 L 271.4,29.7 L 273.6,31.8 L 306.3,31.8 L 320,23.1 L 333.6,23.7 L 346.7,26.4 " +
+            "L 349.9,26.4 L 354.3,23.7 L 358.1,23.7 L 372.3,28.6 L 388.1,36.2 L 401.7,44.9 L 409.9,52 L 413.1,64 L 429,84.7 " +
+            "L 440.4,107.1 L 451.8,140.8 L 456.7,168.1 L 458.9,209.5 L 455.7,247.7 L 449.1,279.3 L 446.1,294.8 L 442.3,307.9 " +
+            "L 437.9,315.5 L 431.4,319.3 L 372.8,319.6 L 343.4,320.7 L 184.2,319.6 L 89.4,320.7 L 84.5,317.4 L 73.6,287.4 L 67.6,264 " +
+            "L 63.3,238.4 L 61.1,204.1 L 62.2,179 L 66,150.1 L 74.7,118.5 L 86.1,92.3 L 94.9,78.2 L 107.4,62.9 L 107.9,56.4 " +
+            "L 110.1,50.9 L 125.4,39.5 L 140.6,31.3 L 160.8,23.7 L 166.3,23.7 L 170.1,26.4 L 172.3,26.4 L 183.7,23.7 L 199.5,22.6 " +
+            "L 202.8,23.7 L 208.8,29.1 L 214.2,31.8 L 245.8,31.8 L 248,29.7 L 248.6,22 Z",
+        ],
+        [new(110.4, 39.2, 80.7, 80.7, 40.3), new(179.1, 172.2, 165.1, 144.4, 8), new(193.2, 186.9, 34.9, 14.2, 7), new(243.4, 186.9, 34.9, 14.2, 7), new(294.1, 186.9, 34.9, 14.2, 7), new(193.2, 218.5, 34.9, 14.2, 7), new(243.4, 218.5, 34.9, 14.2, 7), new(294.1, 218.5, 34.9, 14.2, 7), new(193.2, 250.1, 34.9, 14.2, 7), new(243.4, 250.1, 34.9, 14.2, 7), new(294.1, 250.1, 34.9, 14.2, 7), new(193.2, 282.3, 34.9, 14.2, 7), new(243.4, 282.3, 34.9, 14.2, 7), new(294.1, 282.3, 34.9, 14.2, 7)], [],
+        CrossDPad(150.7, 79.5, 21.8, 18.5),
+        [B("select", 227.6, 119.3, 29.4, 13.1, Grey),
+         B("start", 259.2, 118.2, 29.4, 13.1, Grey),
+         C("a", 383.4, 85, 15.8),
+         C("b", 350.2, 106.8, 15.8),
+         C("y", 321.9, 135.1, 15.8),
+         C("x", 356.7, 56.6, 12),
+         C("l2", 327.9, 77.9, 12),
+         C("r2", 302.2, 101.3, 12)]);
 
     // The Xbox 360 wired pad (black), photographed from the front on white (supplied by the project owner, 680 x 680). The cable is left out. The outline is traced from
     // the picture's pixels (the silhouette simplified to within 1.5 pixels): 497 x 347 in the picture, so 1.43 : 1 (about 437 x 305 here). Two bumpers on a dipped top
