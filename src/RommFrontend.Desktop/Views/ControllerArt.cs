@@ -333,10 +333,23 @@ internal static class ControllerArt
          B("select", 196.4, 308.7, 19, 9.5, Grey),
          B("start", 304.6, 308.7, 19, 9.5, Grey)]),
 
-        // The Vectrex controller: an analogue stick on the left and four buttons in a row.
-        ["vectrex"] = Make([new(60, 80, 400, 190, 28)], [], [(150, 175, 54)],
-            DPad(150, 175),
-            [C("a", 270, 200, 20, Grey), C("b", 320, 200, 20, Grey), C("x", 370, 200, 20, Grey), C("y", 420, 200, 20, Grey)]),
+        // The Vectrex controller (black), photographed from above on a wooden table (supplied by the project owner, 2000 x 1494). The coiled cable and the plug are left out. The outline is
+        // traced from the picture's pixels (the silhouette simplified to within 1.5 pixels), so it is only as sure as the dark body against the wood: 1877 x 722 in the picture, so about 2.6 : 1
+        // (about 469 x 181 here). A long black slab with a notch in the top edge where the cable enters. The analog stick in a round bezel at the left (drawn as four arms) and four round
+        // buttons in a row at the right, 1 to 4 from the left. Centre as % of width / height: stick 26/54, buttons 1 to 4 at 48, 60, 72 and 84 / 66.
+        ["vectrex"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 55,82 L 255,82 L 262.5,86 L 292,86 L 299.5,82 L 470,82.5 L 474.5,85.5 L 476.2,95 L 478.8,120 L 482.5,145 L 485,170 " +
+            "L 486.5,195 L 487,220 L 485.5,236.2 L 478.8,244.5 L 470,247.5 L 450,249 L 275,250 L 75,250 L 47.5,249 L 38.8,243.8 " +
+            "L 36,233.8 L 36.5,207.5 L 38,170 L 40,132.5 L 42,100 L 44.5,87.5 Z",
+        ],
+        [new(54.5, 95, 411.8, 133.8, 40), new(110, 131.2, 77.5, 77.5, 38.8)], [],
+        [B("up", 136.2, 130.8, 25, 22.5), B("down", 136.2, 186.8, 25, 22.5), B("left", 108.2, 158.8, 25, 22.5), B("right", 164.2, 158.8, 25, 22.5)],
+        [C("a", 250, 163.8, 18.8, Grey),
+         C("b", 305.5, 163.8, 18.8, Grey),
+         C("x", 362.5, 163.8, 18.8, Grey),
+         C("y", 418, 163.8, 18.8, Grey)]),
 
         // The Odyssey 2 joystick: a small pad with the stick on the left and the one red Action button on the right; the keyboard keys sit along the top.
         ["odyssey-2"] = Make([new(110, 60, 300, 220, 40)], [], [(200, 175, 54)],
@@ -457,16 +470,50 @@ internal static class ControllerArt
          B("start", 364.6, 156.6, 13, 22.8, Grey),
          B("r", 363.7, 187, 13, 26.1)]),
 
-        // The PC Engine's small pad: a D-pad on the left, Select and Run in the middle, II and I on the right.
-        ["tg16"] = Make([new(80, 100, 360, 140, 22)], [], [],
-            DPad(155, 170),
-            [B("select", 233, 160, 46, 18, Grey), B("start", 285, 160, 46, 18, Grey), C("b", 365, 175, 22, Red), C("a", 415, 175, 22, Red)]),
+        // The TurboGrafx-16 pad (black), photographed from above on white (supplied by the project owner, 708 x 421). The cable is left out. The outline is traced from the picture's pixels
+        // (the silhouette simplified to within 1.5 pixels): 698 x 321 in the picture, so 2.2 : 1 (about 440 x 202 here). A wide, low pad with a rounded dome at the top in the middle and
+        // slanted shoulders. A round D-pad at the left, Select and Run as two small pills under the dome, and II and I as two round buttons at the right (the two slide switches above them are
+        // not mapped). The PC Engine pad has the same layout. Centre as % of width / height: D-pad 16/74, Select 44/80, Run 56/80, II 74/80, I 85/80.
+        ["tg16"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 221.9,69.5 L 247.1,69.5 L 251.5,72 L 269.8,72 L 274.2,69.5 L 321.4,70.1 L 323.9,72.7 L 323.9,75.8 L 329,79 L 456.2,92.2 " +
+            "L 471.4,94.7 L 477,97.2 L 479.6,101 L 480.2,264.8 L 478.9,267.3 L 475.8,269.9 L 469.5,271.1 L 51.8,271.1 L 43.6,268.6 " +
+            "L 41.1,264.8 L 41.7,101 L 43,98.5 L 49.9,94.7 L 65,92.2 L 192.3,79 L 196.1,77.1 L 197.3,72 L 199.8,70.1 Z",
+        ],
+        [new(68.5, 168.7, 78.1, 78.1, 39.1)], [],
+        CrossDPad(107.5, 207.8, 22.7, 20.2),
+        [B("select", 217.2, 216, 32.8, 13.9, Grey),
+         B("start", 269.4, 216, 32.8, 13.9, Grey),
+         C("b", 367.1, 222.9, 18.9, Red),
+         C("a", 418.8, 222.9, 18.9, Red)]),
 
-        // The PC-FX pad: a D-pad and six buttons in two rows.
-        ["pc-fx"] = Make([new(70, 90, 380, 170, 40)], [], [],
-            DPad(130, 175),
-            [B("select", 225, 195, 44, 18, Grey), B("start", 275, 195, 44, 18, Grey),
-             C("x", 350, 145, 16), C("l", 390, 145, 16), C("r", 430, 145, 16), C("b", 350, 190, 16), C("a", 390, 190, 16), C("y", 430, 190, 16)]),
+        // The PC-FX pad (light grey), photographed from above on white (supplied by the project owner, 1020 x 500). The cable is left out. The outline is traced from the picture's
+        // pixels (the silhouette simplified to within 1.5 pixels): 980 x 445 in the picture, so 2.2 : 1 (about 441 x 200 here). A wide pad with a shallow dip in the bottom edge between two
+        // big rounded ends. A cross D-pad on a round disc at the left, the two mode switches and Select and Run in the middle, and six round buttons at the right in two rows climbing
+        // to the right (IV and V and VI above, III and II and I below). The mode switches are drawn but not mapped. Centre as % of width / height: D-pad 20/54, Select 45/72, Run 54/72,
+        // IV 70/49, V 77/42, VI 85/36, III 73/66, II 80/59, I 88/54.
+        ["pc-fx"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 255.5,70.3 L 265.4,70.3 L 268.1,73 L 310,73.9 L 369.4,79.3 L 419.3,87.9 L 431.9,88.8 L 446.3,96.9 L 454,105.9 " +
+            "L 463,123.4 L 474.2,157.2 L 478.7,180.6 L 480.5,199.5 L 480.1,214.8 L 475.6,229.6 L 467,243.1 L 460.3,249.9 L 452.2,255.7 " +
+            "L 444.1,259.8 L 434.2,262.9 L 393.7,267 L 350.5,269.7 L 341.9,269.7 L 337.4,267.9 L 325.7,256.6 L 315.8,251.2 " +
+            "L 305.9,248.5 L 282.5,246.3 L 248.3,245.8 L 220.9,247.6 L 209.6,249.4 L 196.6,255.3 L 190.7,259.8 L 182.6,268.3 " +
+            "L 177.7,270.1 L 137.6,268.3 L 92.6,264.7 L 79.1,261.6 L 69.2,257.1 L 62.5,252.6 L 51.7,241.8 L 47.6,235.9 L 43.1,226 " +
+            "L 40,211.6 L 40.4,193.6 L 43.6,169.8 L 51.2,140.5 L 63.4,111.7 L 67.4,105 L 72.8,99.1 L 77.8,95.5 L 85.9,91.9 L 161.5,78 " +
+            "L 184.9,75.7 L 192.1,76.2 L 217.7,73.9 L 249.7,73 Z",
+        ],
+        [new(78.4, 133.6, 88.2, 88.2, 44.1), new(246.3, 143, 27, 14.8, 10), new(246.3, 173.2, 27, 14.8, 10)], [],
+        CrossDPad(122.5, 177.6, 21.6, 17.3),
+        [B("select", 226.9, 211, 27.9, 10.8, Grey),
+         B("start", 262.9, 211, 27.9, 10.8, Grey),
+         C("x", 352, 165.5, 17.1),
+         C("l", 382.2, 148.8, 17.1),
+         C("r", 420.4, 136.7, 17.1),
+         C("y", 364.2, 203.8, 17.1),
+         C("a", 400.2, 188, 17.1),
+         C("b", 436.6, 176.8, 17.1)]),
 
         // The Neo Geo pad with a stick (the CD pad), from a square-on illustration (supplied by the project owner, 474 x 257; black on white). The
         // outline is read from the picture's pixels (the top and bottom edge of the black shape in every 8th column, then smoothed), not
@@ -542,11 +589,31 @@ internal static class ControllerArt
          B("l", 102.2, 81.8, 78, 13.2),
          B("r", 342.2, 81.8, 78, 13.2)]),
 
-        // The Virtual Boy's pad: a D-pad on each side, A and B, and a trigger under each hand.
-        ["virtualboy"] = Make([new(70, 95, 380, 170, 50)], [], [],
-            DPad(135, 185), Stick("rs", 385, 165, 32, Red),
-            [C("a", 340, 215, 16, Red), C("b", 300, 232, 16, Red), B("l", 70, 72, 100, 20), B("r", 350, 72, 100, 20),
-             B("select", 214, 118, 44, 18, Grey), B("start", 266, 118, 44, 18, Grey)]),
+        // The Virtual Boy pad (black), photographed from above on a pale ground (supplied by the project owner, 1296 x 968). The cable and the shadow are left out. The outline is traced from the
+        // picture's pixels (the silhouette simplified to within 1.5 pixels): 934 x 819 in the picture, so 1.1 : 1 (about 364 x 319 here). Two angled pods meeting at a V in the middle, each
+        // with a cross D-pad (the left one is the main D-pad, the right one is the second pad), and two long grips running down from them. Select and Start are two round buttons on the
+        // left pod and B and A are two red buttons on the right pod. The L and R triggers are underneath and are drawn as bars on the tops of the pods. Centre as % of width / height: left
+        // D-pad 31/28, Select 45/33, Start 52/35, B 66/37, A 73/33, right D-pad 77/28; both D-pads are the same size, 10% of the width across.
+        ["virtualboy"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 136.4,13.2 L 155.9,14.8 L 179.3,25.7 L 202.7,41.3 L 211.2,47.9 L 308,47.9 L 327.5,38.2 L 343.1,24.5 L 359.4,12.8 " +
+            "L 389.9,10.1 L 413.3,14.8 L 428.1,30.4 L 432.8,53.8 L 433.6,78 L 426.9,92.8 L 414,112.3 L 414,131.8 L 428.9,159.1 " +
+            "L 438.2,194.2 L 442.5,233.2 L 441.4,287.8 L 433.6,312 L 421.1,321.3 L 405.5,321.3 L 394.6,315.1 L 385.2,295.6 " +
+            "L 380.1,272.2 L 374.3,244.9 L 368.8,217.6 L 364.1,186.4 L 362.6,159.1 L 357.9,137.6 L 345,134.9 L 327.5,139.6 " +
+            "L 324.4,147.4 L 324.4,208.2 L 195.6,209 L 195.6,147.4 L 192.9,139.6 L 175.4,135.7 L 160.6,131.8 L 152.8,147.4 L 150,178.6 " +
+            "L 151.2,209.8 L 151.2,248.8 L 146.5,280 L 138.3,311.2 L 130.5,328.7 L 114.9,329.9 L 99.3,323.7 L 85.7,307.3 L 79.8,272.2 " +
+            "L 78.6,233.2 L 85.7,194.2 L 93.5,159.1 L 103.2,127.9 L 101.3,108.4 L 83.7,81.1 L 81.8,53.8 L 89.6,34.3 L 109.1,20.6 Z",
+        ],
+        [], [],
+        CrossDPad(132.5, 65.5, 17.2, 16.8),
+        [B("rs_up", 363.7, 40.1, 17.2, 16.8, Red), B("rs_down", 363.7, 74.1, 17.2, 16.8, Red), B("rs_left", 347, 56.9, 16.8, 17.2, Red), B("rs_right", 380.9, 56.9, 16.8, 17.2, Red)],
+        [C("a", 332.5, 81.9, 11.7, Red),
+         C("b", 304.1, 95.9, 11.7, Red),
+         C("select", 181.2, 88.9, 10.9, Grey),
+         C("start", 212.4, 98.6, 10.9, Grey),
+         B("l", 128.6, 18.7, 42.9, 9.4),
+         B("r", 366.5, 14.8, 42.9, 9.4)]),
 
         // The Neo Geo Pocket Color (blue), shown from the front (supplied by the project owner, 1170 x 656). The outline is traced from the picture's pixels
         // (the silhouette simplified to within 1.5 pixels): 1107 x 653 in the picture, so 1.7 : 1 (about 443 x 261 here). A wide body with rounded corners, the screen in
