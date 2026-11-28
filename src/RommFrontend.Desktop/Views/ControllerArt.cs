@@ -45,13 +45,53 @@ internal static class ControllerArt
 
     private static readonly Dictionary<string, Art> ByPlatform = new()
     {
-        ["nes"] = Make([new(50, 90, 420, 160, 10)], [new(70, 105, 380, 130, 6)], [],
-            DPad(140, 170), [B("select", 225, 196, 50, 18, Grey), B("start", 290, 196, 50, 18, Grey), C("b", 385, 185, 22, Red), C("a", 440, 185, 22, Red)]),
+        // The NES pad (grey with a dark panel), photographed square-on from above (supplied by the project owner, 2000 x 1569). The cable and the shadow under the pad
+        // are left out. The outline is traced from the picture's pixels (the silhouette simplified to within 1.5 pixels): 1708 x 743 in the picture, so 2.3 : 1 (about
+        // 437 x 190 here). A long grey rectangle with small rounded corners and a dark panel inside it: a cross D-pad at the left, the grey ridged Select and Start tray
+        // in the middle with two dark pills, and two round red buttons, each on its own square, at the right (B left, A right). Centre as % of width / height: D-pad
+        // 17/60, Select 40/63, Start 54/63, B 70/62, A 82/62. The Nintendo name and the grey stripes are not drawn.
+        ["nes"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 159.3,75.2 L 202.5,76.2 L 463.6,76.7 L 469.3,76.9 L 472.1,78 L 474.4,80.5 L 475.4,83.6 L 475.9,256.7 L 474.9,261 " +
+            "L 472.6,264.1 L 467.2,265.1 L 45.1,265.1 L 42,263.6 L 40.2,261.8 L 38.9,259 L 40,91.8 L 40.5,81.6 L 41.8,78.5 L 43.6,76.7 " +
+            "L 45.9,75.7 L 157.2,76.2 Z",
+        ],
+        [new(52.6, 106, 410.9, 145.9, 10), new(181.9, 190, 120.3, 40.2, 18), new(322.7, 185.4, 47.4, 46.1, 6), new(379.6, 185.4, 47.6, 46.1, 6)], [],
+        CrossDPad(117.2, 182.3, 28.7, 27.9),
+        [B("select", 196, 201.7, 35.8, 14.8, Grey),
+         B("start", 253.1, 201.7, 35.8, 14.8, Grey),
+         C("b", 347, 207.1, 19.2, Red),
+         C("a", 403.4, 207.1, 19.2, Red)]),
 
-        ["snes"] = Make([new(40, 120, 160, 150, 75), new(320, 120, 160, 150, 75), new(100, 140, 320, 110, 25)], [], [],
-            DPad(115, 190),
-            [B("select", 204, 203, 50, 18, Grey), B("start", 264, 203, 50, 18, Grey), B("l", 50, 92, 110, 22), B("r", 360, 92, 110, 22),
-             C("x", 405, 156, 15, Blue), C("y", 373, 190, 15, Green), C("a", 437, 190, 15, Red), C("b", 405, 224, 15, Yellow)]),
+        // The SNES pad (grey), photographed square-on from above (supplied by the project owner, 1920 x 1080). The cable is left out. The outline is traced from the
+        // picture's pixels (the silhouette simplified to within 1.5 pixels): 1826 x 806 in the picture, so 2.3 : 1 (about 440 x 194 here). A long body with a round end
+        // at each side and a dipped middle, a cross D-pad on a round plate at the left, Select and Start as two slanted pills in the middle, and four coloured buttons
+        // in a diamond on a big dark disc at the right (X blue top, Y green left, A red right, B yellow bottom). Centre as % of width / height: D-pad 21/53, Select 40/58,
+        // Start 51/58, X 78/40, Y 68/53, A 87/53, B 78/65. L and R sit on the shoulders behind the top corners and are drawn as bars there.
+        ["snes"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 164.2,73.2 L 168.5,73.5 L 171,74.2 L 177,80 L 181.8,80.2 L 250.7,80.7 L 253.4,79.7 L 260.1,79.7 L 262,80.7 L 286.1,81 " +
+            "L 334.8,80 L 339.7,75.4 L 344,74.2 L 396,74.2 L 405.9,75.4 L 414.6,78.3 L 423,82.6 L 429.1,86.7 L 435.6,94.4 " +
+            "L 443.5,100.5 L 452.4,109.4 L 457.7,115.7 L 463.5,123.8 L 470.3,135.7 L 474.4,145.3 L 477.5,155.4 L 479.4,165.5 " +
+            "L 479.9,172.3 L 479.9,178.6 L 478.9,187.5 L 476.5,197.4 L 472.4,208 L 467.1,218.1 L 461.1,227.2 L 453.6,236.6 " +
+            "L 445.7,244.8 L 435.1,253.5 L 429.1,257.6 L 422.8,261 L 412.7,264.8 L 405.4,266 L 375.3,267.2 L 365.2,265.8 L 356.8,262.7 " +
+            "L 349.5,259 L 325.4,245.8 L 188.8,247.2 L 183.2,250.1 L 170.5,258.3 L 162,262.2 L 155.3,263.9 L 137.5,265.8 L 126.4,266 " +
+            "L 117,265.3 L 108.3,263.6 L 98.2,260.3 L 87.3,254.7 L 80.8,250.4 L 69.2,241.2 L 57.7,228.9 L 51.4,219.8 L 48.3,213.7 " +
+            "L 45.9,208 L 43,198.3 L 41.3,189.4 L 40.3,180.2 L 40.1,170.4 L 40.6,162.4 L 42.5,150.8 L 44.9,142.6 L 50.9,129.6 " +
+            "L 59.1,117.8 L 63.5,112.8 L 77.7,99.3 L 78.2,96.6 L 80.1,93.2 L 84.7,88.9 L 92.1,83.8 L 102,79 L 110.7,76.9 L 123,75.6 Z",
+        ],
+        [new(78.8, 125.4, 98.8, 98.8, 49.4), new(302.2, 85.6, 177.4, 177.4, 88.7)], [],
+        CrossDPad(128.2, 174.8, 26.5, 25.9),
+        [B("select", 199.9, 183.4, 30.1, 10.8, Grey),
+         B("start", 249.3, 182.9, 30.1, 10.8, Grey),
+         B("l", 95.6, 74.8, 79.5, 6.3),
+         B("r", 335.4, 75.8, 96.4, 6.3),
+         C("x", 388.2, 140.4, 14.9, Blue),
+         C("y", 344.1, 174.6, 14.9, Green),
+         C("a", 431.1, 174.3, 14.9, Red),
+         C("b", 387.7, 207.8, 14.9, Yellow)]),
 
         // The grey N64 pad, photographed square-on (supplied by the project owner). Overall 1.05 : 1 (about 338 x 317 here). Three handles: the
         // outer two lean in and taper to a rounded end, the centre one is longer and tapers to a narrow tip; a top tab carries the logo.
@@ -86,16 +126,22 @@ internal static class ControllerArt
         ["genesis"] = MegaDrive(),
         ["sega32"] = MegaDrive(),
         ["segacd"] = MegaDrive(),
-        // The Master System control pad, photographed straight on (supplied by the project owner, 1024 x 640). Overall 2.4 : 1 (about 440 x 182
-        // here). A long black rectangle with small corners, a raised block along the top right, a square rocker D-pad inside a red-outlined panel at
-        // the left, the SEGA name in the middle and two round buttons, each on its own square panel, at the right (the left one is marked "1
-        // START", the right one "2"). Centre as % of width / height: rocker 23/50 (a rounded square 13% of the width across), button 1 at 66/54
-        // and button 2 at 85/54 (round, 6% across). The console's own Pause button is not on the pad: it is drawn as a small bar on the raised top
-        // block so it still has a place. The cable and the SEGA name are not drawn.
-        ["sms"] = Make([new(39.9, 79.3, 440.2, 181.9, 6)],
-            [new(76.6, 93.5, 145.7, 149.3, 8), new(93.5, 113, 113, 113, 26), new(308.7, 142.2, 66.5, 83.8, 4), new(383.1, 142.2, 66.5, 83.8, 4), new(268, 84, 200, 36, 4)], [],
-            [B("up", 131, 115.5, 38, 34), B("down", 131, 189.5, 38, 34), B("left", 96, 150.5, 34, 38), B("right", 170, 150.5, 34, 38)],
-            [C("b", 342.8, 193.1, 24), C("a", 417.2, 193.1, 24), B("start", 336, 100, 45, 13, Grey)]),
+        // The Master System control pad, photographed straight on (supplied by the project owner, 1024 x 638). The cable is left out. The outline is traced from the
+        // picture's pixels (the silhouette simplified to within 1.5 pixels): 844 x 352 in the picture, so 2.4 : 1 (about 443 x 185 here). A long black rectangle with small
+        // corners, a raised block along the top right, a square rocker D-pad inside a red-outlined panel at the left, the SEGA name in the middle and two round buttons,
+        // each on its own square panel, at the right (the left one is marked "1 START", the right one "2"). Centre as % of width / height: rocker 25/48 (four arms),
+        // button 1 at 66/62 and button 2 at 80/62. The console's own Pause button is not on the pad: it is drawn as a bar on the raised top block so it still has a place.
+        ["sms"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 84.4,78.1 L 473.4,78.1 L 477.1,79.2 L 479.2,80.8 L 481.3,85.5 L 481.3,255.6 L 478.7,259.3 L 472.9,262.4 L 386.3,261.9 " +
+            "L 369.5,260.8 L 57.1,261.4 L 43.4,259.8 L 40.8,257.2 L 39.2,251.4 L 39.8,85 L 43.4,80.2 L 46.1,79.2 Z",
+        ],
+        [new(71.5, 84.2, 154.9, 161.2, 8), new(93, 112.5, 115, 113.4, 50), new(308.3, 143, 68.2, 83, 4), new(383.9, 143, 68.2, 83, 4), new(236.9, 80, 243.1, 52.5, 8)], [],
+        [B("up", 131.9, 115.1, 36.8, 32.6), B("down", 131.9, 188.6, 36.8, 32.6), B("left", 95.2, 151.9, 36.8, 32.6), B("right", 168.6, 151.9, 36.8, 32.6)],
+        [C("b", 344, 192.8, 27.8),
+         C("a", 418, 192.8, 27.8),
+         B("start", 317.2, 95.2, 73.5, 20, Grey)]),
         // The Game Gear, photographed straight on (supplied by the project owner; a small, soft picture, so the edges are less sure than on the
         // larger photos). Overall 1.78 : 1 (about 456 x 257 here). A wide, low body with a gently curved top edge, rounded corners and a deeper
         // curve at the bottom corners. The screen sits in a black bezel that narrows towards the bottom; the D-pad is a round rocker at the left
@@ -542,12 +588,40 @@ internal static class ControllerArt
             [C("a", 394.2, 118.7, 26.7, Green), C("b", 344.8, 142.5, 16.2, Red), B("x", 430.9, 83.7, 26, 46, Grey), B("y", 357.6, 56.7, 46, 26, Grey),
              B("z", 368, 30, 32, 16, Blue), B("l", 80, 14, 40, 18, Grey), B("r", 404, 14, 40, 18, Grey), C("start", 260, 117.5, 10, Grey)]),
 
-        // The Wii Remote on the left, the pointer between, the Nunchuk on the right.
-        ["wii"] = Make([new(45, 15, 115, 310, 28), new(300, 35, 170, 260, 70)], [], [(385, 130, 28)],
-            DPad(102, 70), Stick("ls", 385, 130, 38), Stick("rs", 230, 120, 26),
-            [C("a", 102, 140, 22, Blue), C("minus", 70, 198, 11), C("home", 102, 198, 13), C("plus", 134, 198, 11),
-             C("one", 102, 255, 13), C("two", 102, 290, 13), B("b", 166, 110, 14, 80, Grey), C("shake", 230, 230, 12),
-             C("recenter", 230, 120, 10, Yellow), C("c", 385, 205, 18, Grey), B("z", 357, 240, 56, 22, Grey), C("nshake", 385, 278, 10)]),
+        // The Wii Remote (white) on the left, the pointer between, and the Nunchuk (red) on the right, each photographed from the front on white (supplied by the project
+        // owner: 1366 x 1366 and 1500 x 1500). The Nunchuk's cable and plug are left out. Each outline is traced from the picture's pixels (simplified to within 1.5
+        // pixels) and both are drawn at the same scale: the Remote 327 x 1297 in its picture, so 1 : 4 (about 78 x 311 here), the Nunchuk 392 x 1162, so 1 : 3 (about 94 x
+        // 279 here). The Remote has a cross D-pad near the top, the big A button, Minus, Home and Plus in a row, the speaker, and buttons 1 and 2 near the bottom; B is the
+        // trigger underneath and is drawn as a bar on the right edge. The Nunchuk has its stick near the top; C and Z are under its front tip and are drawn on the body.
+        // The pointer's four spots sit in the gap between the two.
+        ["wii"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 101.8,15.6 L 157.5,15.6 L 161.3,16.5 L 164.2,18 L 167.1,20.8 L 169,24.9 L 169.2,76.3 L 168,314.8 L 165.6,322.3 " +
+            "L 160.6,325.6 L 137.8,326.6 L 114.5,326.4 L 102.3,325.6 L 99.2,324.9 L 96.5,323.5 L 93.6,319.9 L 92.4,316.5 L 91,25.6 " +
+            "L 92.4,21.8 L 94.6,19.2 L 97.5,17 Z",
+            "M 380.6,31.2 L 392.6,31.6 L 401.4,33.8 L 405,35.5 L 410.1,38.8 L 417.5,46.3 L 422.8,54.7 L 428.1,68.1 L 430.7,80.4 " +
+            "L 432.2,95 L 431.9,116.1 L 428.6,152.6 L 422.6,195.8 L 413.4,248.4 L 407.9,273.3 L 404.1,286.8 L 399.5,295.9 L 396.4,300 " +
+            "L 391.6,304.8 L 391.1,308.4 L 389.9,309.8 L 374.6,309.8 L 373.8,309.1 L 373.1,304 L 368.3,299.2 L 363.8,291.6 " +
+            "L 359.2,277.2 L 353.9,251.5 L 345.5,192 L 340.7,151.6 L 338.3,117.1 L 338.6,96 L 340.2,79.6 L 343.6,64.8 L 347.7,54.7 " +
+            "L 352.7,46.5 L 359.9,39.1 L 364.5,36 L 369,33.8 L 375.5,31.9 Z",
+        ],
+        [new(102.9, 23.6, 14.4, 14.4, 7.2), new(117.5, 100.4, 25, 25, 12.5), new(354.5, 54.8, 62.4, 62.4, 31.2)], [(385.7, 86, 18)],
+        CrossDPad(130, 67.3, 13.4, 13.1),
+        Stick("ls", 385.7, 86, 21.6),
+        Stick("rs", 257.5, 125, 26, Yellow),
+        [C("a", 130, 112.9, 12),
+         C("minus", 108.9, 165.2, 6.7),
+         C("home", 130, 165.2, 6.7),
+         C("plus", 151.6, 165.2, 6.7),
+         C("one", 130, 245.6, 8.2),
+         C("two", 130.5, 272.7, 8.2),
+         B("b", 165.3, 62, 4.3, 48, Grey),
+         C("shake", 130, 203.6, 10.1),
+         C("c", 384.5, 157.5, 13.2, Grey),
+         B("z", 365.3, 184.5, 38.4, 13.2, Grey),
+         C("nshake", 384.5, 251.1, 9.1),
+         C("recenter", 257.5, 125, 10, Yellow)]),
 
         // The Nintendo DS Lite, photographed open from above on white (supplied by the project owner, 2000 x 2000). The outline is traced from the picture's pixels
         // (the silhouette, hinge included, simplified to within 2.5 pixels): 1175 x 1193 in the picture, so about 1 : 1 (about 329 x 334 here). The lid with the upper screen,
@@ -630,11 +704,31 @@ internal static class ControllerArt
          C("y", 330, 200.6, 18.6), C("b", 367.1, 180.3, 17.9), C("a", 410.1, 168.3, 18.6),
          C("l", 315.7, 157.6, 15.5), C("x", 351.5, 138.5, 14.3), C("r", 387.4, 127.7, 13.1)]);
 
-    // The Dreamcast pad: triggers on top, the D-pad above the analogue stick on the left, A B X Y on the right and a memory card slot in the middle.
-    private static Art Dreamcast() => Make([new(80, 95, 360, 165, 60), new(40, 170, 110, 130, 50), new(370, 170, 110, 130, 50)], [new(225, 175, 70, 70, 8)], [(165, 240, 28)],
-        DPad(115, 145), Stick("ls", 165, 240, 40),
-        [B("l2", 70, 60, 100, 26), B("r2", 350, 60, 100, 26), B("start", 238, 110, 44, 20, Grey),
-         C("x", 380, 150, 16), C("y", 348, 182, 16), C("a", 412, 182, 16), C("b", 380, 214, 16)]);
+    // The Dreamcast pad (white), drawn from a picture on a wood background (supplied by the project owner, 800 x 600). The cable is left out. The outline is traced from
+    // the picture's pixels (the silhouette simplified to within 1.5 pixels): 498 x 530 in the picture, so 0.94 : 1 (about 309 x 329 here). A round body with a rounded
+    // top where the memory card sits, two long legs that run down and out, and wings at the top corners. The analog stick is at the top left and the D-pad below it;
+    // A, B, X and Y are in a diamond at the right (Y top, X left, B right, A bottom) and Start is the small triangle at the bottom. The triggers are under the top
+    // corners and are drawn as bars on the wings. Centre as % of width / height: stick 30/37, D-pad 30/52, Y 72/34, X 66/41, B 78/41, A 72/49, Start 50/70.
+    private static Art Dreamcast() => MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 251,8.5 L 278.9,9.7 L 292.6,12.8 L 309.9,19.7 L 316.1,30.2 L 319.8,29.6 L 333.5,38.9 L 356.4,62.4 L 393,71.1 " +
+            "L 400.4,76.7 L 406.6,87.2 L 411.6,105.2 L 414.1,128.2 L 413.5,178.4 L 408.5,226.7 L 401.1,265.8 L 391.1,299.3 L 380,321.6 " +
+            "L 375,328.4 L 367,335.9 L 363.2,335.9 L 359.5,331.5 L 348.4,294.3 L 344,289.4 L 309.3,281.3 L 278.9,278.2 L 241.7,278.2 " +
+            "L 199.6,283.2 L 176,289.4 L 172.3,293.1 L 160.5,331.5 L 155.5,336.5 L 151.2,335.2 L 142.5,325.3 L 137.6,317.9 " +
+            "L 127.6,296.2 L 120.8,273.9 L 113.4,238.5 L 107.2,188.3 L 105.9,126.9 L 108.4,105.2 L 113.4,87.2 L 119.6,76.7 L 127,71.1 " +
+            "L 163.6,62.4 L 183.4,41.4 L 198.9,30.2 L 203.9,30.2 L 210.1,19.7 L 227.5,12.8 Z",
+        ],
+        [new(204.2, 13.1, 111.6, 168.6, 40), new(225.9, 75.1, 68.2, 62, 6), new(111.2, 89.4, 64.5, 64.5, 32.2)], [(143.4, 121.6, 22.5)],
+        CrossDPad(162, 185.5, 19.8, 19.5),
+        Stick("ls", 143.4, 121.6, 32.2),
+        [B("l2", 111.2, 63.4, 43.4, 8.7),
+         B("r2", 365.4, 63.4, 43.4, 8.7),
+         B("start", 244.5, 238.8, 31, 22.3, Grey),
+         C("x", 369.1, 115.4, 13.6),
+         C("y", 340.6, 141.5, 13.6),
+         C("a", 397, 141.5, 13.6),
+         C("b", 369.1, 171.2, 13.6)]);
 
     // The Jaguar pad: a wide slab with a D-pad, Pause and Option, three fire buttons and a keypad.
     private static Art Jaguar() => Make([new(40, 70, 440, 200, 28)], Keypad(), [],

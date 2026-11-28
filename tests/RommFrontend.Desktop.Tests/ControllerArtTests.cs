@@ -43,10 +43,11 @@ public sealed class ControllerArtTests
                     Avalonia.Rect bounds = Avalonia.Media.Geometry.Parse(outline).Bounds;
                     Assert.True(bounds.Left >= 0 && bounds.Top >= 0 && bounds.Right <= ControllerDiagram.DrawingWidth && bounds.Bottom <= ControllerDiagram.DrawingHeight, $"{platform}: outline {bounds}");
                 }
-                // The first outline is the whole silhouette (traced from the picture); every control sits within it.
-                Avalonia.Media.Geometry body = Avalonia.Media.Geometry.Parse(outlines[0]);
+                // The outlines are the silhouette traced from the picture (the Wii Remote and its Nunchuk have one each, with the pointer between
+                // them); every control sits within the area they cover together.
+                Avalonia.Rect body = outlines.Select(o => Avalonia.Media.Geometry.Parse(o).Bounds).Aggregate((a, b) => a.Union(b));
                 foreach (Spot spot in art.Spots)
-                    Assert.True(body.Bounds.Inflate(40).Contains(spot.Rect.Center), $"{platform}: {spot.Slot} is far outside the body");
+                    Assert.True(body.Inflate(40).Contains(spot.Rect.Center), $"{platform}: {spot.Slot} is far outside the body");
                 ControllerDiagram diagram = new(art);
                 Assert.Contains(diagram.Children, c => c is Avalonia.Controls.Shapes.Path);
             }
