@@ -277,20 +277,61 @@ internal static class ControllerArt
         ["vic-20"] = Joystick(console: false, twoFire: true), ["zxs"] = Joystick(console: false, twoFire: true), ["acpc"] = Joystick(console: false, twoFire: true),
         ["amiga"] = Joystick(console: false, twoFire: true),
 
-        // The CD32 pad: a wide grey pad with the D-pad on the left, four coloured buttons on the right, Rewind and Forward on the top corners and Play below.
-        ["amiga-cd32"] = Make([new(50, 100, 420, 170, 70)], [], [],
-            DPad(125, 185),
-            [C("x", 395, 150, 17, Yellow), C("y", 360, 185, 17, Green), C("a", 430, 185, 17, Blue), C("b", 395, 220, 17, Red),
-             B("l", 70, 76, 110, 22, Grey), B("r", 340, 76, 110, 22, Grey), B("start", 235, 232, 50, 18, Grey)]),
+        // The Amiga CD32 pad (dark grey), photographed from the front on white (supplied by the project owner, 500 x 226). The cable is left out. The outline is traced from the picture's
+        // pixels (the silhouette simplified to within 1.5 pixels): 485 x 212 in the picture, so 2.3 : 1 (about 437 x 191 here). A wide, shallow pad with a deep dip in the top edge between two
+        // raised ends, the Rewind and Forward bars on the tops of the ends. A round D-pad (four dots) at the left, four coloured buttons at the right (green top left, yellow top right, red
+        // bottom left, blue bottom right) and the long Play bar in the middle below the dip. Centre as % of width / height: D-pad 14/43, green 78/34, yellow 87/28, red 81/54, blue 90/50.
+        ["amiga-cd32"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 418.9,76 L 426.1,76.9 L 430.6,83.2 L 440.5,86.8 L 450.4,95.8 L 459.4,115.6 L 470.2,151.6 L 477.4,191.2 L 478.3,211 " +
+            "L 471.1,227.2 L 455.8,238 L 410.8,249.7 L 341.5,261.4 L 283.9,265.9 L 218.2,265 L 152.5,257.8 L 81.4,242.5 L 59.8,235.3 " +
+            "L 49.9,227.2 L 44.5,218.2 L 42.7,211.9 L 44.5,182.2 L 50.8,149.8 L 60.7,116.5 L 71.5,94 L 81.4,85.9 L 89.5,83.2 " +
+            "L 95.8,76.9 L 159.7,76.9 L 170.5,85.9 L 179.5,96.7 L 179.5,104.8 L 166.9,139 L 166.9,141.7 L 171.4,145.3 L 217.3,150.7 " +
+            "L 247.9,150.7 L 253.3,153.4 L 276.7,153.4 L 284.8,150.7 L 309.1,149.8 L 351.4,144.4 L 354.1,140.8 L 353.2,134.5 " +
+            "L 341.5,103.9 L 341.5,96.7 L 344.2,90.4 L 360.4,76.9 Z",
+        ],
+        [new(67.4, 125.9, 61.2, 61.2, 30.6)], [],
+        [C("up", 98, 134.9, 8.1), C("down", 98, 178.1, 8.1), C("left", 76.4, 156.5, 8.1), C("right", 119.6, 156.5, 8.1)],
+        [C("x", 428.3, 125.9, 15.3, Yellow),
+         C("y", 386, 137.6, 15.3, Green),
+         C("b", 398.6, 179, 15.3, Red),
+         C("a", 438.2, 169.1, 15.3, Blue),
+         B("l", 89, 74.6, 57.6, 10.8, Grey),
+         B("r", 357.2, 74.6, 57.6, 10.8, Grey),
+         B("start", 282.5, 204.2, 90, 14.4, Grey)]),
 
-        // The Intellivision controller: the disc on top (the D-pad and the left stick), the keypad below (the right stick picks 1 to 9 on it,
-        // and its presses are 5 and 0), the action buttons on the sides, a button for the top action across the top and a few small ones.
-        ["intellivision"] = Make([new(110, 12, 300, 316, 22)], [new(212, 52, 96, 96, 48), new(212, 196, 28, 28, 4), new(280, 196, 28, 28, 4), new(212, 264, 28, 28, 4), new(280, 264, 28, 28, 4)], [(260, 100, 52)],
-            DPad(260, 100), Stick("ls", 260, 100, 66),
-            [B("y", 200, 2, 120, 18, Grey), B("b", 116, 120, 34, 64, Red), B("a", 370, 120, 34, 64, Red), B("l", 116, 196, 34, 30, Grey), B("r", 370, 196, 34, 30, Grey),
-             C("x", 133, 262, 15, Grey), B("select", 114, 296, 50, 18, Grey), B("start", 356, 296, 50, 18, Grey),
-             B("rs_up", 246, 196, 28, 28), B("rs_left", 212, 230, 28, 28), B("r3", 246, 230, 28, 28), B("rs_right", 280, 230, 28, 28), B("rs_down", 246, 264, 28, 28),
-             B("l2", 212, 298, 28, 28, Grey), B("l3", 246, 298, 28, 28, Grey), B("r2", 280, 298, 28, 28, Grey)]),
+        // The Intellivision controller (dark grey), photographed upright from the front on white (supplied by the project owner, 1024 x 2000). The coiled cable and the shadow are left out.
+        // The outline is traced from the picture's pixels (the silhouette simplified to within 1.5 pixels): 744 x 1882 in the picture, so 1 : 2.5 (about 139 x 316 here). A tall slab with
+        // the 12-key keypad on top and the round disc at the bottom (the D-pad and the left stick). The right stick picks keypad keys 1 to 9 (up, left, right and down are 2, 4, 6 and 8,
+        // its press 5, with Clear, 0 and Enter on the bottom row); keys 1, 3, 7 and 9 are drawn but not mapped. The action buttons are the side tabs (two on each side; the left side is not
+        // seen from the front); the top action button is a bar across the top. Centre as % of width / height: keypad 50/45, disc 50/79.
+        ["intellivision"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 253.4,13.3 L 262.9,13.3 L 264.8,15.1 L 329.6,15.1 L 330.6,16 L 330.6,18.5 L 328.9,21.7 L 328.9,43.6 L 330.6,45.8 " +
+            "L 330.6,327.6 L 329.6,328.6 L 196.8,328.6 L 196.1,328 L 195.7,326.8 L 191.7,323 L 190,319.8 L 189.6,312.8 L 189.8,125.6 " +
+            "L 189.4,124.3 L 190.2,75.3 L 190,20 L 190.4,19 L 192.5,17.5 L 199.7,17.3 L 200.6,16.4 L 200.8,14.9 L 201.6,14.3 Z",
+        ],
+        [new(210.6, 67.4, 97.8, 130.2, 18), new(217.3, 226, 81.7, 81.7, 40.8), new(215.9, 72.7, 23.6, 23.6, 6), new(278.6, 72.7, 23.6, 23.6, 6), new(215.9, 134.5, 23.6, 23.6, 6), new(278.6, 134.5, 23.6, 23.6, 6)], [(258.1, 266.9, 34.8)],
+        [B("up", 250.5, 246, 15.2, 15.2), B("down", 250.5, 272.6, 15.2, 15.2), B("left", 237.2, 259.3, 15.2, 15.2), B("right", 263.8, 259.3, 15.2, 15.2)],
+        Stick("ls", 258.1, 266.9, 34.2),
+        [B("rs_up", 246.3, 72.7, 23.6, 23.6),
+         B("rs_left", 215.9, 103.5, 23.6, 23.6),
+         B("r3", 246.3, 103.5, 23.6, 23.6),
+         B("rs_right", 278.6, 103.5, 23.6, 23.6),
+         B("rs_down", 246.3, 134.5, 23.6, 23.6),
+         B("l2", 215.9, 165.8, 23.6, 23.6, Grey),
+         B("l3", 246.3, 165.8, 23.6, 23.6, Grey),
+         B("r2", 278.6, 165.8, 23.6, 23.6, Grey),
+         B("a", 326.7, 99.7, 4.2, 22.8, Red),
+         B("r", 326.7, 133, 4.2, 22.8, Grey),
+         B("b", 189.1, 99.7, 4.2, 22.8, Red),
+         B("l", 189.1, 133, 4.2, 22.8, Grey),
+         B("y", 225.8, 15.5, 68.4, 4.9, Grey),
+         C("x", 209.6, 244.1, 8, Grey),
+         B("select", 196.4, 308.7, 19, 9.5, Grey),
+         B("start", 304.6, 308.7, 19, 9.5, Grey)]),
 
         // The Vectrex controller: an analogue stick on the left and four buttons in a row.
         ["vectrex"] = Make([new(60, 80, 400, 190, 28)], [], [(150, 175, 54)],
@@ -473,11 +514,33 @@ internal static class ControllerArt
             [C("b", 265, 150, 20), C("a", 320, 150, 20), C("y", 375, 150, 20), C("x", 265, 205, 20), C("l", 320, 205, 20), C("r", 375, 205, 20),
              B("select", 415, 120, 50, 20, Grey), B("start", 415, 150, 50, 20, Grey)]),
 
-        // The 3DO pad: a D-pad, X and P in the middle, A B C on the right and the two shoulder buttons.
-        ["3do"] = Make([new(50, 100, 420, 150, 60)], [], [],
-            DPad(115, 180),
-            [C("select", 215, 175, 13, Grey), C("start", 255, 175, 13, Grey), C("b", 340, 210, 18), C("a", 385, 192, 18), C("y", 430, 174, 18),
-             B("l", 60, 76, 100, 22), B("r", 360, 76, 100, 22)]),
+        // The 3DO pad (black, Panasonic), photographed from above on a pale ground (supplied by the project owner, 750 x 350). The cable is left out. The outline is traced from the
+        // picture's pixels (the silhouette simplified to within 1.5 pixels): 733 x 331 in the picture, so 2.2 : 1 (about 440 x 199 here). Two big round lobes joined by a narrower waist that
+        // dips at the bottom, with two shoulder bumps on top. A cross D-pad in a round well on the left lobe, X (stop) and P (play / pause) as two small pills in the middle, and
+        // A, B and C as three round buttons climbing to the right on the right lobe. L and R are the shoulder bumps and are drawn as bars on them. Centre as % of width / height:
+        // D-pad 22/47, X 42/48, P 57/48, A 71/61, B 78/47, C 87/36.
+        ["3do"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 236.9,74.3 L 242.3,74.3 L 245.3,76.7 L 247.7,76.7 L 249.5,74.9 L 304.7,76.1 L 310.1,76.7 L 314.9,80.9 L 320.9,81.5 " +
+            "L 327.5,81.5 L 331.7,78.5 L 338.3,80.3 L 349.1,78.5 L 381.5,84.5 L 415.7,93.5 L 421.1,101.3 L 430.7,105.5 L 440.9,112.1 " +
+            "L 458.3,127.7 L 469.1,143.3 L 476.9,161.3 L 479.9,176.3 L 479.9,193.7 L 478.1,204.5 L 473.9,217.1 L 461.3,238.1 " +
+            "L 448.7,250.7 L 431.3,261.5 L 414.5,265.1 L 409.1,267.5 L 398.9,268.7 L 373.1,266.3 L 330.5,252.5 L 311.3,251.3 " +
+            "L 301.7,248.9 L 296.3,245.9 L 282.5,244.1 L 268.7,244.7 L 266.3,245.9 L 239.9,244.1 L 220.1,246.5 L 194.9,251.9 " +
+            "L 157.7,264.5 L 146.9,266.9 L 127.1,268.7 L 106.7,266.9 L 95.9,263.9 L 81.5,257.3 L 71.9,250.7 L 57.5,235.7 L 49.7,223.7 " +
+            "L 43.7,208.1 L 40.7,191.9 L 41.3,173.3 L 46.7,153.5 L 53.9,139.7 L 64.7,125.3 L 81.5,110.9 L 99.5,101.3 L 102.5,98.3 " +
+            "L 102.5,95.3 L 109.1,91.7 L 171.5,78.5 L 176.9,78.5 L 180.5,80.9 L 193.1,79.7 L 197.9,81.5 L 202.1,80.9 L 206.3,84.5 " +
+            "L 232.7,84.5 L 235.1,82.1 L 235.1,76.1 Z",
+        ],
+        [new(82.4, 116.6, 105.6, 105.6, 52.8)], [],
+        CrossDPad(135.2, 169.4, 24, 20.4),
+        [B("select", 213.8, 163.4, 26.4, 14.4, Grey),
+         B("start", 278.6, 164, 26.4, 14.4, Grey),
+         C("b", 354.2, 198.2, 18.6),
+         C("a", 388.4, 168.2, 18.6),
+         C("y", 427.4, 145.4, 19.8),
+         B("l", 102.2, 81.8, 78, 13.2),
+         B("r", 342.2, 81.8, 78, 13.2)]),
 
         // The Virtual Boy's pad: a D-pad on each side, A and B, and a trigger under each hand.
         ["virtualboy"] = Make([new(70, 95, 380, 170, 50)], [], [],
@@ -525,10 +588,21 @@ internal static class ControllerArt
          C("b", 421.9, 241.1, 17.2),
          B("start", 234.7, 254.2, 31.2, 12.5, Grey)]),
 
-        // The ColecoVision's controller: a stick on top, a keypad below and a side button on each side.
-        ["colecovision"] = Make([new(140, 40, 240, 270, 22), new(100, 80, 50, 150, 12), new(370, 80, 50, 150, 12)], [new(180, 200, 160, 90, 4)], [(260, 120, 34)],
-            DPad(260, 120),
-            [B("b", 108, 105, 36, 100, Red), B("a", 376, 105, 36, 100, Red)]),
+        // The ColecoVision controller (black), photographed upright from the front on grey (supplied by the project owner, 512 x 512). The coiled cable and the shadow are left out. The
+        // outline is traced from the picture's pixels (the silhouette simplified to within 1.5 pixels): 175 x 381 in the picture, so 1 : 2.2 (about 138 x 301 here). A tall slab with the
+        // knob (the stick) on a block at the top and the 12-key keypad below it. The two side buttons are not seen from the front; they are drawn as bars on the left and right edges. The
+        // knob is drawn as four arms. The keypad keys are drawn but not mapped.
+        ["colecovision"] = MakeOutlined(
+        [
+            // The whole silhouette, traced from the picture (see the platform-work skill).
+            "M 204.3,17.9 L 319.6,17.9 L 326,24.2 L 327.5,77.2 L 322,93 L 322,118.3 L 327.5,133.3 L 329.1,307.9 L 326.8,315.8 " +
+            "L 323.6,318.1 L 197.2,318.1 L 193.2,314.2 L 191.7,307.1 L 193.2,132.5 L 197.2,119 L 197.2,95.3 L 193.2,78.8 L 194,27.4 " +
+            "L 198.8,19.5 Z",
+        ],
+        [new(229.2, 16.7, 53.7, 53.7, 26.9), new(211, 162.1, 28.4, 25.3, 4), new(244.2, 162.1, 28.4, 25.3, 4), new(278.2, 162.1, 28.4, 25.3, 4), new(211, 197.6, 28.4, 25.3, 4), new(244.2, 197.6, 28.4, 25.3, 4), new(278.2, 197.6, 28.4, 25.3, 4), new(211, 234.8, 28.4, 25.3, 4), new(244.2, 234.8, 28.4, 25.3, 4), new(278.2, 234.8, 28.4, 25.3, 4), new(211, 271.9, 28.4, 25.3, 4), new(244.2, 271.9, 28.4, 25.3, 4), new(278.2, 271.9, 28.4, 25.3, 4)], [],
+        CrossDPad(256, 43.6, 20.5, 13.4),
+        [B("b", 192.9, 88.6, 7.9, 44.2, Red),
+         B("a", 319.2, 88.6, 7.9, 44.2, Red)]),
 
         // The black Saturn 3D Control Pad, photographed square-on from above (supplied by the project owner; roughly square-on, a little
         // wider on the right). Overall 0.97 : 1 (about 313 x 320 here). The main frame is a circle (the outline's upper half is that circle, and the
