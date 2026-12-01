@@ -453,6 +453,7 @@ public static class EmulatorCatalog
                 toml.Set("General", "controller_hotkeys", "false");
                 toml.Set("Display", "fullscreen", "true");
                 XeniaControls.Apply(ctx, toml);
+                XeniaLicense.Apply(toml, ctx.RomPath);   // an Xbox Live Arcade game starts unlicensed (a trial) without license_mask = 1
 
                 // Games only save with a signed-in profile: reuse one that exists, else make an offline one, and log it in.
                 string xuid = XeniaProfile.EnsureProfile(Path.Combine(ctx.InstallDir, "content"), XeniaProfile.SanitizeGamertag(ctx.PlayerName));
