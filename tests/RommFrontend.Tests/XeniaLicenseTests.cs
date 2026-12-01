@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Tests;
@@ -34,6 +35,55 @@ public sealed class XeniaLicenseTests : IDisposable
         IniFile missing = NewConfig();
         XeniaLicense.Apply(missing, Path.Combine(_root, "none.iso"));
         Assert.Null(missing.Get("Content", "license_mask"));
+    }
+
+    [Fact]
+    public void An_unpacked_arcade_game_is_found_by_its_folder_or_by_a_file_in_it()
+    {
+        string arcade = Path.Combine(_root, "Castlevania HD", "content");
+        Directory.CreateDirectory(arcade);
+        File.WriteAllText(Path.Combine(arcade, "default.xex"), "XEX2");
+        File.WriteAllText(Path.Combine(arcade, "arcadeinfo.XML"), "<ArcadeInfo />");
+        Assert.True(XeniaLicense.IsArcadeGame(arcade));
+        Assert.True(XeniaLicense.IsArcadeGame(Path.Combine(arcade, "default.xex")));
+
+        string disc = Path.Combine(_root, "Disc Game");
+        Directory.CreateDirectory(disc);
+        File.WriteAllText(Path.Combine(disc, "default.xex"), "XEX2");
+        Assert.False(XeniaLicense.IsArcadeGame(disc));
+        Assert.False(XeniaLicense.IsArcadeGame(Path.Combine(disc, "default.xex")));
+    }
+
+    [Fact]
+    public void A_ZIP_of_an_arcade_game_is_found_by_its_ArcadeInfo_file_or_its_package_and_a_ZIP_of_a_disc_game_is_not()
+    {
+        string unpacked = Path.Combine(_root, "unpacked.zip");
+        using (ZipArchive zip = ZipFile.Open(unpacked, ZipArchiveMode.Create))
+        {
+            zip.CreateEntry("default.xex");
+            zip.CreateEntry("Game/ArcadeInfo.xml");
+        }
+        Assert.True(XeniaLicense.IsArcadeGame(unpacked));
+
+        string packaged = Path.Combine(_root, "packaged.zip");
+        using (ZipArchive zip = ZipFile.Open(packaged, ZipArchiveMode.Create))
+        {
+            using (Stream s = zip.CreateEntry("ABCDEF").Open())
+            {
+                s.Write(StfsTestPackage.Build([new("a.bin", StfsTestPackage.Bytes(100, 1))], XeniaLicense.ArcadeContent));
+            }
+        }
+        Assert.True(XeniaLicense.IsArcadeGame(packaged));
+
+        string dlc = Path.Combine(_root, "dlc.zip");
+        using (ZipArchive zip = ZipFile.Open(dlc, ZipArchiveMode.Create))
+        {
+            using (Stream s = zip.CreateEntry("ABCDEF").Open())
+            {
+                s.Write(StfsTestPackage.Build([new("a.bin", StfsTestPackage.Bytes(100, 1))], 2));
+            }
+        }
+        Assert.False(XeniaLicense.IsArcadeGame(dlc));
     }
 
     [Fact]
