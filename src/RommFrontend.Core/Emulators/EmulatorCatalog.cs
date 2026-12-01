@@ -466,6 +466,9 @@ public static class EmulatorCatalog
             ClearSaves = EmulatorSaves.XeniaClear,
             CaptureSaves = EmulatorSaves.XeniaCapture,
             Prepare = (ctx, ct) => XeniaGameConfigs.EnsureAsync(Path.Combine(ctx.InstallDir, "config"), ct),
+            // Xenia reads a disc image, a default.xex or an arcade package: a ZIP is unpacked, and a playlist gives way to the default.xex beside it.
+            ResolveRomPath = XeniaGames.Resolve,
+            PrepareRom = XeniaGames.PrepareAsync,
             // Downloadable content from the server's dlc folder is unpacked into Xenia's content folder, after being checked (see XeniaDlc).
             InstallDlc = XeniaDlc.InstallAsync,
             LaunchEnvironment = XeniaControls.Environment,

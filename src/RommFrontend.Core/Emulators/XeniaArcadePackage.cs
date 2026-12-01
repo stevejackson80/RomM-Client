@@ -34,7 +34,8 @@ public static class XeniaArcadePackage
         return null;
     }
 
-    private static string? FromZip(string zipPath, string unpackTo, CancellationToken ct)
+    /// <summary>Copies the arcade package out of a ZIP into <paramref name="unpackTo"/> and returns its path, or null when the ZIP holds none.</summary>
+    public static string? FromZip(string zipPath, string unpackTo, CancellationToken ct)
     {
         using (ZipArchive zip = ZipFile.OpenRead(zipPath))
         {
