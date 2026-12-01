@@ -18,6 +18,9 @@ public static class RomFiles
     public static bool IsDlc(RommRomFile f) =>
         f.Category != null && f.Category.Equals("dlc", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>True when every file the server lists is in the dlc category, so it reports no game file (the game is among the "content").</summary>
+    public static bool HoldsOnlyDlc(RommRom rom) => rom.Files.Count > 0 && rom.Files.All(IsDlc);
+
     public static IReadOnlyList<RommRomFile> DlcFiles(RommRom rom) => rom.Files.Where(IsDlc).ToList();
 
     /// <summary>

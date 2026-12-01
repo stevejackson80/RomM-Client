@@ -112,6 +112,7 @@ public static class XeniaDlc
                 }
             }
             StfsHeaderInfo info = StfsPackage.ReadHeader(head)!;
+            if (info.ContentType == XeniaLicense.ArcadeContent) return;   // the game itself, kept in this folder: it is launched, not installed
             (string Folder, string Header) target = Target(contentRoot, info.TitleId, packageName);
             if (Directory.Exists(target.Folder) && File.Exists(target.Header)) { already++; return; }
 

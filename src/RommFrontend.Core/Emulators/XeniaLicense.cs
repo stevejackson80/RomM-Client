@@ -44,7 +44,8 @@ public static class XeniaLicense
         }
     }
 
-    private static bool IsArcadePackage(Stream stream)
+    /// <summary>True when the start of <paramref name="stream"/> is an arcade package's header.</summary>
+    public static bool IsArcadePackage(Stream stream)
     {
         byte[] start = new byte[StfsPackage.StartLength];
         int read = 0;
