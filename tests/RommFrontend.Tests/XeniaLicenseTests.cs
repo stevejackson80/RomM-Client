@@ -87,6 +87,23 @@ public sealed class XeniaLicenseTests : IDisposable
     }
 
     [Fact]
+    public void Pinball_FX2_gets_every_licence_and_other_arcade_games_get_1_and_a_disc_game_afterwards_puts_it_back()
+    {
+        string pinball = Path.Combine(_root, "pinball");
+        File.WriteAllBytes(pinball, StfsTestPackage.Build([new("a.bin", StfsTestPackage.Bytes(100, 1))], XeniaLicense.ArcadeContent, titleId: 0x58410A23));
+        IniFile toml = NewConfig();
+        XeniaLicense.Apply(toml, pinball);
+        Assert.Equal("-1", toml.Get("Content", "license_mask"));
+
+        XeniaLicense.Apply(toml, Package("other", XeniaLicense.ArcadeContent));   // another title: 1
+        Assert.Equal("1", toml.Get("Content", "license_mask"));
+
+        XeniaLicense.Apply(toml, pinball);
+        XeniaLicense.Apply(toml, Path.Combine(_root, "none.iso"));
+        Assert.Equal("0", toml.Get("Content", "license_mask"));
+    }
+
+    [Fact]
     public void A_disc_game_after_an_arcade_game_puts_license_mask_back_but_keeps_a_value_the_player_chose()
     {
         IniFile toml = NewConfig();
@@ -94,8 +111,8 @@ public sealed class XeniaLicenseTests : IDisposable
         XeniaLicense.Apply(toml, Path.Combine(_root, "none.iso"));
         Assert.Equal("0", toml.Get("Content", "license_mask"));
 
-        toml.Set("Content", "license_mask", "-1");
+        toml.Set("Content", "license_mask", "3");
         XeniaLicense.Apply(toml, Path.Combine(_root, "none.iso"));
-        Assert.Equal("-1", toml.Get("Content", "license_mask"));
+        Assert.Equal("3", toml.Get("Content", "license_mask"));
     }
 }
