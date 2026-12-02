@@ -33,7 +33,7 @@ public static class XeniaGames
             return Directory.Exists(folder) ? BootPath(folder) ?? romPath : romPath;
         }
         if (romPath.EndsWith(".m3u", StringComparison.OrdinalIgnoreCase) && Path.GetDirectoryName(romPath) is { Length: > 0 } dir
-            && FindXex(dir, SearchOption.AllDirectories) is { } xex)
+            && FindXex(dir) is { } xex)
             return xex;
         return romPath;
     }
@@ -43,7 +43,7 @@ public static class XeniaGames
     {
         try
         {
-            if (FindXex(folder, SearchOption.AllDirectories) is { } xex) return xex;
+            if (FindXex(folder) is { } xex) return xex;
             // A package is at least as long as its header, so smaller files are not opened.
             return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
                 .Where(p => new FileInfo(p).Length >= StfsPackage.StartLength).OrderBy(p => p.Length).FirstOrDefault(IsPackage);
@@ -64,8 +64,8 @@ public static class XeniaGames
     }
 
     // The shallowest file is the one with the shortest path.
-    private static string? FindXex(string folder, SearchOption depth) =>
-        Directory.EnumerateFiles(folder, "default.xex", new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive, RecurseSubdirectories = depth == SearchOption.AllDirectories })
+    private static string? FindXex(string folder) =>
+        Directory.EnumerateFiles(folder, "default.xex", new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive, RecurseSubdirectories = true })
             .OrderBy(p => p.Length).FirstOrDefault();
 
     /// <summary>

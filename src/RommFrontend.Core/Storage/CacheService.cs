@@ -199,7 +199,7 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     /// The game files that are new or different on the server since the game was downloaded (see <see cref="ContentCheck.GameChanges"/>).
     /// A game downloaded before changes were noted has nothing to compare with, so what the server lists now becomes the baseline.
     /// </summary>
-    public IReadOnlyList<ContentChange> GameChanges(RommRom rom)
+    public IReadOnlyList<ContentChange> GameChangesOrBaseline(RommRom rom)
     {
         if (!IsRomCached(rom) || rom.Files.Count == 0) return [];
         string note = Path.Combine(RomDirectory(rom), GameNoteFile);

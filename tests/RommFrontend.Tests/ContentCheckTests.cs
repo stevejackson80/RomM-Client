@@ -128,9 +128,9 @@ public sealed class ContentCheckTests : IDisposable
         Directory.CreateDirectory(cache.RomDirectory(rom));
         File.WriteAllText(Path.Combine(cache.RomDirectory(rom), ".complete"), "x");   // downloaded before this existed
 
-        Assert.Empty(cache.GameChanges(rom));                       // the baseline
+        Assert.Empty(cache.GameChangesOrBaseline(rom));                       // the baseline
         rom.Files[0].FileSizeBytes = 120;
-        ContentChange change = Assert.Single(cache.GameChanges(rom));
+        ContentChange change = Assert.Single(cache.GameChangesOrBaseline(rom));
         Assert.Equal("g.iso", change.Name);
 
         Assert.Null(cache.IgnoredChanges(rom));
@@ -175,7 +175,7 @@ public sealed class ContentCheckTests : IDisposable
                 await cache.EnsureRomAsync(rom, null, default);
 
                 Assert.True(cache.IsRomCached(rom));
-                Assert.Empty(cache.GameChanges(rom));
+                Assert.Empty(cache.GameChangesOrBaseline(rom));
                 // The server had no details for this game, so no note was made from the library's list (it can give the files differently).
                 Assert.False(File.Exists(Path.Combine(cache.RomDirectory(rom), ".gamefiles")));
             }
@@ -197,7 +197,7 @@ public sealed class ContentCheckTests : IDisposable
                 await cache.EnsureRomAsync(rom, null, default);
 
                 Assert.True(File.Exists(Path.Combine(cache.RomDirectory(rom), ".gamefiles")));
-                Assert.Empty(cache.GameChanges(rom));
+                Assert.Empty(cache.GameChangesOrBaseline(rom));
             }
         }
     }

@@ -472,7 +472,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     {
         if (!await cache.RefreshFileListAsync(rom, ChangeCheckTimeout, ct)) return null;
 
-        List<ContentChange> items = new(cache.GameChanges(rom));
+        List<ContentChange> items = new(cache.GameChangesOrBaseline(rom));
         if (SupportsDlc(req)) items.AddRange(cache.ExtraChanges(rom, req.Emulator.UpdatesWithDlc));
 
         Ps3UpdateStatus? ps3 = null;

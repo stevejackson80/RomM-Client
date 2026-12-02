@@ -36,7 +36,8 @@ public static class XeniaLicense
     private static bool HasArcadeInfo(string folder) =>
         Directory.EnumerateFiles(folder, ArcadeInfoFile, new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive }).Any();
 
-    private static bool IsArcadePackage(string path)
+    /// <summary>True when the file at <paramref name="path"/> is an arcade package, judged by its own header and nothing around it.</summary>
+    public static bool IsArcadePackage(string path)
     {
         using (FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
         {

@@ -72,4 +72,16 @@ public sealed class XeniaArcadeFolderTests : IDisposable
         Assert.Null(XeniaArcadePackage.Find(dlc, Path.Combine(_root, "game")));
         Assert.Null(XeniaArcadePackage.Find(Path.Combine(_root, "missing"), Path.Combine(_root, "game")));
     }
+
+    [Fact]
+    public void A_file_beside_an_ArcadeInfo_file_is_not_taken_for_the_game_only_the_package_is()
+    {
+        string dlc = Path.Combine(_root, "dlc");
+        Directory.CreateDirectory(dlc);
+        File.WriteAllText(Path.Combine(dlc, "ArcadeInfo.xml"), "<ArcadeInfo />");
+        File.WriteAllText(Path.Combine(dlc, "a_readme.txt"), "read me");                       // sorts before the package
+        File.WriteAllBytes(Path.Combine(dlc, "z_package"), StfsTestPackage.Build([new("a.bin", StfsTestPackage.Bytes(100, 1))], XeniaLicense.ArcadeContent));
+
+        Assert.Equal(Path.Combine(dlc, "z_package"), XeniaArcadePackage.Find(dlc, Path.Combine(_root, "game")));
+    }
 }

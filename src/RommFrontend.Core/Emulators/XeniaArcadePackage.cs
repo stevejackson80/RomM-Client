@@ -27,7 +27,7 @@ public static class XeniaArcadePackage
                 {
                     if (FromZip(path, unpackTo, ct) is { } unpacked) return unpacked;
                 }
-                else if (XeniaLicense.IsArcadeGame(path)) return path;
+                else if (XeniaLicense.IsArcadePackage(path)) return path;   // by its own header: a file beside an ArcadeInfo.xml is not the game for that
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { /* not readable: not the game */ }
         }
