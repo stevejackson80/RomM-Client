@@ -5,8 +5,8 @@ public sealed class DownloadPageWithBothTests : IDisposable
 {
     private readonly WebFactory _web = new("""
         [
-          {"tag_name":"v1.1.0-rc.1","name":"RomM Client v1.1.0-rc.1","draft":false,"prerelease":true,"published_at":"2026-12-01T10:00:00Z","assets":[{"name":"RommClient-Setup-1.1.0-rc.1.exe","size":1048576,"browser_download_url":"https://github.com/stevejackson80/RomM-Client/releases/download/v1.1.0-rc.1/rc.exe"}]},
-          {"tag_name":"v1.0.0","name":"RomM Client v1.0.0","draft":false,"prerelease":false,"published_at":"2026-11-20T10:00:00Z","assets":[{"name":"RommClient-Setup-1.0.0.exe","size":1048576,"browser_download_url":"https://github.com/stevejackson80/RomM-Client/releases/download/v1.0.0/stable.exe"}]}
+          {"tag_name":"v1.1.0-rc.1","name":"RomM Client v1.1.0-rc.1","draft":false,"prerelease":true,"published_at":"2026-12-01T10:00:00Z","assets":[{"name":"RommClient-Setup-1.1.0-rc.1.exe","size":1048576,"browser_download_url":"https://github.com/stevejackson80/RomM-Client/releases/download/v1.1.0-rc.1/RommClient-Setup-1.1.0-rc.1.exe"}]},
+          {"tag_name":"v1.0.0","name":"RomM Client v1.0.0","draft":false,"prerelease":false,"published_at":"2026-11-20T10:00:00Z","assets":[{"name":"RommClient-Setup-1.0.0.exe","size":1048576,"browser_download_url":"https://github.com/stevejackson80/RomM-Client/releases/download/v1.0.0/RommClient-Setup-1.0.0.exe"}]}
         ]
         """);
     private readonly HttpClient _http;
@@ -20,9 +20,9 @@ public sealed class DownloadPageWithBothTests : IDisposable
     {
         string html = await _http.GetStringAsync("/download");
         Assert.Contains("Latest release", html);
-        Assert.Contains("https://github.com/stevejackson80/RomM-Client/releases/download/v1.0.0/stable.exe", html);
+        Assert.Contains("https://github.com/stevejackson80/RomM-Client/releases/download/v1.0.0/RommClient-Setup-1.0.0.exe", html);
         Assert.Contains("Newer pre-release", html);
-        Assert.Contains("https://github.com/stevejackson80/RomM-Client/releases/download/v1.1.0-rc.1/rc.exe", html);
+        Assert.Contains("https://github.com/stevejackson80/RomM-Client/releases/download/v1.1.0-rc.1/RommClient-Setup-1.1.0-rc.1.exe", html);
         Assert.True(html.IndexOf("Latest release", StringComparison.Ordinal) < html.IndexOf("Newer pre-release", StringComparison.Ordinal));
     }
 

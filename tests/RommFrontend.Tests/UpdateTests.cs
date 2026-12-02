@@ -98,6 +98,19 @@ public sealed class UpdateTests : IDisposable
         Assert.Null(UpdateService.Newest(Feed(odd), "0.3.0", false));
     }
 
+    [Theory]
+    [InlineData("v0.5.0/other.exe")]                                   // another file of the same release
+    [InlineData("v0.5.0/..%2Fv0.4.0%2FRommClient-Setup-0.5.0.exe")]    // separators .NET leaves encoded
+    [InlineData("v0.5.0/RommClient-Setup-0.5.0.exe?x=1")]
+    public void An_address_that_is_not_exactly_the_files_own_is_not_taken(string path)
+    {
+        string good = Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe", "SHA256SUMS.txt"]);
+        string newer = Release("v0.5.0", assets: ["RommClient-Setup-0.5.0.exe", "SHA256SUMS.txt"])
+            .Replace(Downloads + "v0.5.0/RommClient-Setup-0.5.0.exe", Downloads + path);
+
+        Assert.Equal("0.4.0", UpdateService.Newest(Feed(newer, good), "0.3.0", false)!.Version);
+    }
+
     [Fact]
     public void A_release_that_points_at_another_releases_files_is_not_offered()
     {

@@ -60,10 +60,10 @@ public sealed class ReleaseFeed(HttpClient http, IMemoryCache cache, ILogger<Rel
                     {
                         string? name = Str(a, "name");
                         string? url = Str(a, "browser_download_url");
-                        if (name is null || url is null || DownloadOf(tag!, url) is not { } address) continue;
+                        if (name is null || url is null || !IsDownloadOf(tag!, name, url)) continue;
                         long size = a.TryGetProperty("size", out JsonElement s) && s.TryGetInt64(out long n) ? n : 0;
-                        if (name.StartsWith("RommClient-Setup-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) windows = new(name, address, size);
-                        else if (name.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase)) linux = new(name, address, size);
+                        if (name.StartsWith("RommClient-Setup-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) windows = new(name, url, size);
+                        else if (name.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase)) linux = new(name, url, size);
                     }
                 if (windows is null && linux is null) continue;   // nothing to download (yet)
 
@@ -83,14 +83,14 @@ public sealed class ReleaseFeed(HttpClient http, IMemoryCache cache, ILogger<Rel
     }
 
     /// <summary>
-    /// The address to link when it is a file of the named release in this repository, otherwise null, as the app also requires:
-    /// the list is a file on a branch, and a changed one must not send people elsewhere. Judged with any ".." already worked out.
+    /// Whether an address is exactly where this repository serves that file of that release, as the app also requires: the list is
+    /// a file on a branch, and a changed one must not send people elsewhere.
     /// </summary>
-    private static string? DownloadOf(string tag, string url) =>
-        tag.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-') &&
-        Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) &&
-        uri.AbsoluteUri.StartsWith($"https://github.com/{Repository}/releases/download/{tag}/", StringComparison.Ordinal)
-            ? uri.AbsoluteUri : null;
+    private static bool IsDownloadOf(string tag, string name, string url) =>
+        IsPlain(tag) && IsPlain(name) && url == $"https://github.com/{Repository}/releases/download/{tag}/{name}";
+
+    /// <summary>Letters, digits, dots, dashes and underscores: nothing an address would treat specially.</summary>
+    private static bool IsPlain(string text) => text.Length > 0 && text.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_');
 
     private static string? Str(JsonElement e, string name) => e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 }

@@ -56,7 +56,8 @@ from the old repository, which gets no new releases.
 `release-list` is protected against deletion and force-pushes by a ruleset of its own, since it decides what installed apps
 download. Anyone with write access can still add an ordinary commit to it, and the checksum is found through the same list. The app
 and the website therefore only take a release's own files in this repository: a changed list cannot send them elsewhere or to
-another release, though someone who can replace a release's files can still change both. Renaming or moving the repository would
+another release, though someone who can publish a release here, or replace one's files, still decides what is installed.
+A version tag may only have letters, digits, dots and dashes; the release workflow refuses any other. Renaming or moving the repository would
 make installed apps ignore every release, without an error, so don't without shipping the new name first.
 
 ## The old repository afterwards
@@ -79,4 +80,4 @@ make installed apps ignore every release, without an error, so don't without shi
 
 ## Not checked
 
-- No update has been installed from the new list, or through the old one since its addresses changed. The claim about download addresses comes from reading `UpdateService.cs` and `UpdateInstaller.cs`.
+- No update has been installed from the new list, or through the old one since its addresses changed. The claim that older apps accept any address comes from reading the code as it was up to 1.0.2-rc.1.
