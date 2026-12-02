@@ -51,8 +51,32 @@ public sealed class UpdateTests : IDisposable
         $$"""
         {"tag_name":"{{tag}}","name":"RomM Client {{tag}}","draft":{{(draft ? "true" : "false")}},"prerelease":{{(pre ? "true" : "false")}},
          "published_at":"2026-11-13T10:00:00Z","body":"## What's new\n- a thing",
-         "assets":[{{string.Join(",", assets.Select(a => $$"""{"name":"{{a}}","size":1048576,"browser_download_url":"https://example.test/{{tag}}/{{a}}"}"""))}}]}
+         "assets":[{{string.Join(",", assets.Select(a => $$"""{"name":"{{a}}","size":1048576,"browser_download_url":"{{Downloads}}{{tag}}/{{a}}"}"""))}}]}
         """;
+
+    /// <summary>Where this repository's release files are downloaded from.</summary>
+    private const string Downloads = "https://github.com/stevejackson80/RomM-Client/releases/download/";
+
+    [Theory]
+    [InlineData("https://example.test/")]
+    [InlineData("http://github.com/stevejackson80/RomM-Client/releases/download/")]                    // not encrypted
+    [InlineData("https://github.com/someone-else/RomM-Client/releases/download/")]
+    [InlineData("https://github.com.example.test/stevejackson80/RomM-Client/releases/download/")]
+    [InlineData("https://github.com@example.test/stevejackson80/RomM-Client/releases/download/")]
+    [InlineData("https://github.com/stevejackson80/RomM-Client/releases/download/../../../../someone-else/x/releases/download/")]
+    [InlineData("https://github.com/stevejackson80/RomM-Client/releases/download/%2e%2e/%2e%2e/%2e%2e/%2e%2e/someone-else/x/")]
+    public void A_release_whose_files_are_not_this_repositorys_downloads_is_not_offered(string elsewhere)
+    {
+        string good = Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe", "SHA256SUMS.txt"]);
+        string newer = Release("v0.5.0", assets: ["RommClient-Setup-0.5.0.exe", "SHA256SUMS.txt"]);
+
+        // Either address pointing elsewhere is enough: the installer's, or the checksums'.
+        foreach (string file in new[] { "v0.5.0/RommClient-Setup-0.5.0.exe", "v0.5.0/SHA256SUMS.txt" })
+        {
+            string json = Feed(newer.Replace(Downloads + file, elsewhere + file), good);
+            Assert.Equal("0.4.0", UpdateService.Newest(json, "0.3.0", false)!.Version);
+        }
+    }
 
     private static string Feed(params string[] releases) => "[" + string.Join(",", releases) + "]";
 
@@ -67,8 +91,8 @@ public sealed class UpdateTests : IDisposable
         UpdateInfo win = UpdateService.Newest(json, "0.3.0", linux: false)!;
         Assert.Equal("0.5.0", win.Version);
         Assert.Equal("RommClient-Setup-0.5.0.exe", win.AssetName);
-        Assert.Equal("https://example.test/v0.5.0/RommClient-Setup-0.5.0.exe", win.AssetUrl);
-        Assert.Equal("https://example.test/v0.5.0/SHA256SUMS.txt", win.ChecksumsUrl);
+        Assert.Equal(Downloads + "v0.5.0/RommClient-Setup-0.5.0.exe", win.AssetUrl);
+        Assert.Equal(Downloads + "v0.5.0/SHA256SUMS.txt", win.ChecksumsUrl);
         Assert.True(win.Prerelease);
         Assert.Equal(1048576, win.Size);
         Assert.Contains("a thing", win.Notes);
