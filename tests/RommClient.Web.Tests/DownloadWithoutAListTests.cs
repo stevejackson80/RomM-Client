@@ -12,7 +12,7 @@ public sealed class DownloadWithoutAListTests
             {
                 string html = await http.GetStringAsync("/download");
                 Assert.Contains("The newest version is on the releases page.", html);
-                Assert.Contains("https://github.com/stevejackson80/RomM-Client-Releases/releases", html);
+                Assert.Contains("https://github.com/stevejackson80/RomM-Client/releases", html);
             }
         }
     }

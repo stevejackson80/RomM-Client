@@ -4,14 +4,14 @@ using Microsoft.Extensions.Caching.Memory;
 namespace RommClient.Web.Services;
 
 /// <summary>
-/// Reads the list of releases the app itself reads to look for updates (a plain file in the public releases repository), so the
+/// Reads the list of releases the app itself reads to look for updates (a plain file on its own branch of the app's repository), so the
 /// download page always shows what is newest. The newest is found by version number, not by its place in the list, and the answer is
 /// kept for only a few minutes. If the list can't be read the last good answer is kept; with none, the page links to GitHub.
 /// </summary>
 public sealed class ReleaseFeed(HttpClient http, IMemoryCache cache, ILogger<ReleaseFeed> logger)
 {
-    public const string Repository = "stevejackson80/RomM-Client-Releases";
-    public static string ListUrl => $"https://raw.githubusercontent.com/{Repository}/main/releases.json";
+    public const string Repository = "stevejackson80/RomM-Client";
+    public static string ListUrl => $"https://raw.githubusercontent.com/{Repository}/release-list/releases.json";
     public static string ReleasesPage => $"https://github.com/{Repository}/releases";
 
     /// <summary>How long an answer is kept. GitHub's own cache of the list file adds up to five minutes to this.</summary>

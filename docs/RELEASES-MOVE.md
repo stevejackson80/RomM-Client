@@ -1,9 +1,9 @@
 # Moving releases off RomM-Client-Releases
 
-A plan. Step 1 is written; nothing after it. `RomM-Client-Releases` exists because this repository was private. It is public now, so the app and the
+A plan. Steps 1 to 3 are done; 4 and 5 are not. `RomM-Client-Releases` exists because this repository was private. It is public now, so the app and the
 website can read releases from here.
 
-## What depends on the old repository today
+## What depended on the old repository
 
 | What | Reads or writes |
 |---|---|
@@ -44,16 +44,17 @@ from the old repository, which gets no new releases.
    - The README's download link moves to this repository, since the old one gets no new releases from now on.
 2. **Check by hand**, before any app depends on it: run *Update list*, then compare both files. 1.0.1 and 1.0.2-rc.1 are already in both
    repositories with the same file names. Download one file from each new address without being signed in.
-3. **App and website** (a second pull request): `UpdateService.ReleasesRepo` and `ReleaseFeed.Repository` become
-   `stevejackson80/RomM-Client`, the list address uses `release-list`, and the links and tests follow. The app must also skip a release without `SHA256SUMS.txt`, with a test: its API fallback
-   lists unfinished releases, which the list file leaves out. (Creating releases as drafts until finished would do the same.) It must also refuse to install unless a matching
-   checksum is found; today the check is skipped when there is none.
+3. **App and website** (a second pull request, written): `UpdateService.ReleasesRepo` and `ReleaseFeed.Repository` become
+   `stevejackson80/RomM-Client`, the list address uses `release-list`, and the links and tests follow. The app also skips a release without `SHA256SUMS.txt`, with a test: its API fallback
+   lists unfinished releases, which the list file leaves out. (Creating releases as drafts until finished would do the same.) It also refuses to install unless a matching
+   checksum is found. Before step 3 the check was skipped when there was none.
 4. **Redeploy the website**, and check its Download page.
 5. **Release** a candidate. Check that an installed rc.1 (reading the old list) is offered it and installs it, and that the new version
    finds the next one from the new list.
 
-Before step 3, protect `release-list` against deletion and force-pushes (a ruleset of its own; check the workflow can still write),
-since it will decide what installed apps download.
+`release-list` is protected against deletion and force-pushes by a ruleset of its own, since it decides what installed apps
+download. Anyone with write access can still add an ordinary commit to it, and the checksum is found through the same list: it
+protects against a damaged download, not a changed list.
 
 ## The old repository afterwards
 
@@ -75,4 +76,4 @@ since it will decide what installed apps download.
 
 ## Not checked
 
-- Nothing here has been run. The claim about download addresses comes from reading `UpdateService.cs` and `UpdateInstaller.cs`.
+- No update has been installed from the new list, or through the old one since its addresses changed. The claim about download addresses comes from reading `UpdateService.cs` and `UpdateInstaller.cs`.
