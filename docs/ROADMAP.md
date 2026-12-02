@@ -50,8 +50,8 @@ certificate is no use: Windows does not trust it.
 1. **Is the source going public at all?** Everything in this section depends on it.
 2. **Which licence?** (MIT or Apache-2.0 are the simple choices; GPL-3.0 keeps changes open. RomM itself is AGPL-3.0; talking to it over its API
    does not make this program a derivative of it.) No commercial dual-licensing.
-3. **The commit email.** 240 commits are authored as `steve@ijacks.co.uk`, which becomes public with the history. Either accept that, or use the
-   GitHub no-reply address from now on (rewriting history is not needed and not advised).
+3. **The commit email.** Many commits carry a personal address, which is public with the history. Use the GitHub no-reply address from now on;
+   whether to rewrite the old history is the owner's decision.
 4. **The website pictures.** The screenshots in `src/RommClient.Web/wwwroot/img/screens` use real game covers. They are already on the public
    website, but publishing them as files in a public repository is a decision about other people's artwork.
 5. **The name.** "RomM Client" uses the name of the RomM project. SignPath checks the project's reputation and control; a short statement that
