@@ -93,25 +93,35 @@ internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<Cance
     private async Task InstallAsync(UpdateInfo update)
     {
         string file;
+        string folder = Path.Combine(services.Paths.Downloads, "update-" + update.Version);
+        CancellationToken cancel = default;
         try
         {
             using (ProgressDialog progress = ui.BeginProgress($"Downloading version {update.Version}"))
             {
+                cancel = progress.Token;
                 Progress<(long done, long? total)> report = new(x =>
                     progress.Report(("Downloading " + update.AssetName, x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
-                file = await UpdateInstaller.DownloadAsync(download ?? Http, update, Path.Combine(services.Paths.Downloads, "update-" + update.Version), report, progress.Token);
+                file = await UpdateInstaller.DownloadAsync(download ?? Http, update, folder, report, cancel);
             }
         }
-        catch (OperationCanceledException) { return; }
-        catch (HttpRequestException)
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { return; }
+        catch (InvalidDataException ex)
         {
-            // Also what a release being built again looks like for a while: its checksums are gone until it finishes.
+            await ui.ShowProblemAsync("Update failed", ex.Message);   // our own words, about the checksum
+            return;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or HttpIOException or OperationCanceledException)
+        {
+            // A cancel the player did not ask for is a time-out. A refusal is also what a release being built again looks like for a
+            // while: its checksums are gone until it finishes.
             await ui.ShowProblemAsync("Update failed", "The update couldn't be downloaded. Check your internet connection, or try again later.");
             return;
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            await ui.ShowProblemAsync("Update failed", ex.Message);
+            // A dropped connection can arrive as a plain IOException, so this cannot only blame the disk.
+            await ui.ShowProblemAsync("Update failed", "The update couldn't be downloaded. Check your internet connection, and that this folder has free space and can be written to:\n" + folder);
             return;
         }
 

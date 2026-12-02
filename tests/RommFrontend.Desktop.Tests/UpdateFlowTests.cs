@@ -154,6 +154,57 @@ public sealed class UpdateFlowTests
         Reset();
     });
 
+    [Theory]
+    [InlineData("dropped")]   // the connection goes part-way through
+    [InlineData("timeout")]   // looks like a cancel, but the player did not press it
+    [InlineData("denied")]    // the downloads folder cannot be written
+    public void A_download_that_fails_part_way_is_explained_without_the_raw_error(string how) => Headless.Run(() =>
+    {
+        Reset();
+        MainWindow w = Open();
+        Exception failure = how switch
+        {
+            "dropped" => new IOException("raw error text"),
+            "timeout" => new TaskCanceledException("raw error text"),
+            _ => new UnauthorizedAccessException("raw error text"),
+        };
+        using (HttpClient http = new(new FailingDownloadHandler(failure)))
+        {
+            UpdateFlow flow = new(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(Newer), download: http);
+            _ = flow.CheckAsync(askedByUser: false);
+            Settle();
+            Press(w, InputAction.Accept);   // "Download and install"
+            Settle();
+
+            string message = string.Join("\n", Texts(w));
+            Assert.Contains("Update failed", message);
+            Assert.Contains("The update couldn't be downloaded.", message);
+            Assert.DoesNotContain("raw error text", message);
+        }
+        Reset();
+    });
+
+    /// <summary>A web handler that gives the checksums, then fails while the installer is being read.</summary>
+    private sealed class FailingDownloadHandler(Exception failure) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = request.RequestUri!.AbsolutePath.EndsWith("SHA256SUMS.txt")
+                    ? new StringContent("abc123  RommClient-Setup-9.9.9.exe\n")
+                    : new StreamContent(new FailingStream(failure)),
+            });
+    }
+
+    /// <summary>A stream whose every read fails with the given error.</summary>
+    private sealed class FailingStream(Exception failure) : MemoryStream
+    {
+        public override int Read(byte[] buffer, int offset, int count) => throw failure;
+        public override int Read(Span<byte> buffer) => throw failure;
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => Task.FromException<int>(failure);
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => ValueTask.FromException<int>(failure);
+    }
+
     /// <summary>A web handler that says nothing is there.</summary>
     private sealed class NotFoundHandler : HttpMessageHandler
     {
