@@ -24,7 +24,7 @@ certificate is no use: Windows does not trust it.
 | An OSI-approved licence, with no commercial dual-licensing, for all components | **To do.** The repository has no licence file. Choose one (see the decisions below). Every dependency is permissive (Avalonia, SkiaSharp, NLayer, NVorbis, SharpCompress, MIT; the controller database and SDL3, zlib; the Inter font). |
 | No proprietary, non-open-source component | **Fine.** The emulators are downloaded when needed and are not shipped. |
 | The source is public | **Fine.** |
-| Built from source in a verifiable, automated way, with every job of the workflow on GitHub-hosted runners (SignPath's GitHub page says this for open-source projects) | **To do.** `release.yml` runs every job on the self-hosted runners. See "The build" below. |
+| Built from source in a verifiable, automated way, with every job of the workflow on GitHub-hosted runners (SignPath's GitHub page says this for open-source projects) | **Fine.** |
 | Binaries carry metadata: product name equal to the project name, and the version, in every build | **To do.** The `.csproj` files and `installer/windows/RommClient.iss` set no product, company or version resource. Cheap, and useful even unsigned. |
 | The project is released, maintained, and described on its download page | **Fine.** |
 | The team that signs owns the repository, with roles (author, reviewer, approver); multi-factor authentication on GitHub and SignPath; every release approved by hand | **To do.** For a solo project one person holds every role. Allowed in principle; acceptance is at SignPath's discretion, with no appeal. |
@@ -35,8 +35,8 @@ certificate is no use: Windows does not trust it.
 ### The build (the biggest piece of work)
 
 - Move the Windows installer build to a **GitHub-hosted Windows runner** (`windows-latest`): install Inno Setup there, publish the native AOT
-  build, build the installer. A public repository gets free hosted minutes, so cost should not be the reason for the self-hosted runners any more.
-- Put the **Linux AppImage in a separate workflow** (it is not signed), so that the signed workflow has no self-hosted job.
+  build, build the installer. A public repository gets free hosted minutes.
+- Put the **Linux AppImage in a separate workflow** (it is not signed), so that the signed workflow builds only what it signs.
 - In the signed workflow: upload the installer with `actions/upload-artifact`, submit it with `signpath/github-action-submit-signing-request`, wait,
   then publish the signed file. Turn on "Verify origin" on the signing policy.
 - **Signing the program inside the installer as well as the installer.** SignPath's pages give no ready recipe for an Inno Setup installer with an

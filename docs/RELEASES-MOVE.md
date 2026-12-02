@@ -46,10 +46,14 @@ from the old repository, which gets no new releases.
    repositories with the same file names. Download one file from each new address without being signed in.
 3. **App and website** (a second pull request): `UpdateService.ReleasesRepo` and `ReleaseFeed.Repository` become
    `stevejackson80/RomM-Client`, the list address uses `release-list`, and the links and tests follow. The app must also skip a release without `SHA256SUMS.txt`, with a test: its API fallback
-   lists unfinished releases, which the list file leaves out. (Creating releases as drafts until finished would do the same.)
+   lists unfinished releases, which the list file leaves out. (Creating releases as drafts until finished would do the same.) It must also refuse to install unless a matching
+   checksum is found; today the check is skipped when there is none.
 4. **Redeploy the website**, and check its Download page.
 5. **Release** a candidate. Check that an installed rc.1 (reading the old list) is offered it and installs it, and that the new version
    finds the next one from the new list.
+
+Before step 3, protect `release-list` against deletion and force-pushes (a ruleset of its own; check the workflow can still write),
+since it will decide what installed apps download.
 
 ## The old repository afterwards
 
@@ -67,7 +71,6 @@ from the old repository, which gets no new releases.
 
 - There is no licence file.
 - The history has not been checked for secrets or personal data.
-- Self-hosted runners should be removed.
 - GitHub pauses scheduled workflows in a public repository after 60 days without activity, which would stop the hourly list update.
 
 ## Not checked
