@@ -82,7 +82,7 @@ public static class XeniaLicense
     private static readonly Dictionary<uint, string> MaskByTitle = new() { [0x58410A23] = "-1" };
 
     /// <summary>The title ID of a game's package, or of its <c>default.xex</c>; null when it can't be read.</summary>
-    private static uint? TitleIdOf(string path)
+    public static uint? TitleIdOf(string path)
     {
         try
         {

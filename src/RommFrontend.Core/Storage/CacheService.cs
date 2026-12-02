@@ -91,7 +91,7 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     private async Task<string> EnsureArcadeGameInDlcAsync(RommRom rom, string dir, IProgress<(string, double)>? progress, CancellationToken ct)
     {
         Directory.CreateDirectory(dir);   // what is already downloaded is kept: a file of the right size is not fetched again
-        await EnsureDlcAsync(rom, progress, ct);
+        await EnsureDlcAsync(rom, progress, ct, includeUpdates: true);
         progress?.Report(("Extracting", double.NaN));
         string? package = await Task.Run(() => Emulators.XeniaArcadePackage.Find(DlcDirectory(rom), Path.Combine(dir, "game"), ct), ct);
         if (package is null)
@@ -107,18 +107,18 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     public string DlcDirectory(RommRom rom) => Path.Combine(RomDirectory(rom), "dlc");
 
     /// <summary>
-    /// Downloads the game's downloadable content that is not here yet, keeping the folders it was filed in. Nothing is fetched
+    /// Downloads the game's downloadable content (and, when asked, its updates) that is not here yet, keeping the folders it was filed in. Nothing is fetched
     /// when it all is. Returns the folder it is in, or null when the game has none.
     /// </summary>
-    public async Task<string?> EnsureDlcAsync(RommRom rom, IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
+    public async Task<string?> EnsureDlcAsync(RommRom rom, IProgress<(string stage, double fraction)>? progress, CancellationToken ct, bool includeUpdates = false)
     {
-        IReadOnlyList<RommRomFile> files = RomFiles.DlcFiles(rom);
+        IReadOnlyList<RommRomFile> files = RomFiles.ExtraFiles(rom, includeUpdates);
         if (files.Count == 0) return null;
         string root = DlcDirectory(rom);
         for (int i = 0; i < files.Count; i++)
         {
             RommRomFile file = files[i];
-            string relative = RomFiles.DlcRelativePath(file);
+            string relative = RomFiles.ExtraRelativePath(file);
             string target = Path.GetFullPath(Path.Combine(root, relative));
             if (!target.StartsWith(Path.GetFullPath(root) + Path.DirectorySeparatorChar, StringComparison.Ordinal)) continue;   // never outside the folder
             if (File.Exists(target) && new FileInfo(target).Length == file.FileSizeBytes) continue;

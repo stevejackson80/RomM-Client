@@ -447,9 +447,9 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     public async Task<DlcInstallResult?> EnsureDlcAsync(EmulatorRequirement req, RommRom rom, string romPath, CacheService cache,
         IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
     {
-        if (!SupportsDlc(req) || RomFiles.DlcFiles(rom).Count == 0) return null;
+        if (!SupportsDlc(req) || RomFiles.ExtraFiles(rom, req.Emulator.UpdatesWithDlc).Count == 0) return null;
         string exe = FindExe(req.Emulator) ?? throw new InvalidOperationException($"{req.Emulator.Name} is not installed.");
-        string? dir = await cache.EnsureDlcAsync(rom, progress, ct);
+        string? dir = await cache.EnsureDlcAsync(rom, progress, ct, req.Emulator.UpdatesWithDlc);
         if (dir is null) return null;
         progress?.Report(("Installing extra content", double.NaN));
         return await req.Emulator.InstallDlc!(BuildContext(req, exe, romPath, [], rom.Id), dir, ct);

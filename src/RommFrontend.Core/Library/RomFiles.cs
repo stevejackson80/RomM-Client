@@ -18,10 +18,17 @@ public static class RomFiles
     public static bool IsDlc(RommRomFile f) =>
         f.Category != null && f.Category.Equals("dlc", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>True when every file the server lists is in the dlc category, so it reports no game file (the game is among the "content").</summary>
-    public static bool HoldsOnlyDlc(RommRom rom) => rom.Files.Count > 0 && rom.Files.All(IsDlc);
+    /// <summary>True when every file the server lists is extra content (dlc or update), so it reports no game file (the game is among the "content").</summary>
+    public static bool HoldsOnlyDlc(RommRom rom) => rom.Files.Count > 0 && rom.Files.All(f => IsDlc(f) || IsUpdate(f));
 
     public static IReadOnlyList<RommRomFile> DlcFiles(RommRom rom) => rom.Files.Where(IsDlc).ToList();
+
+    /// <summary>The extra content files to fetch for an emulator: the downloadable content, and the game updates too for one that takes them with it.</summary>
+    public static IReadOnlyList<RommRomFile> ExtraFiles(RommRom rom, bool includeUpdates) =>
+        rom.Files.Where(f => IsDlc(f) || (includeUpdates && IsUpdate(f))).ToList();
+
+    /// <summary>Where an extra content file is kept in the game's extra content folder: an update goes in "update", away from the content of the same name.</summary>
+    public static string ExtraRelativePath(RommRomFile f) => IsUpdate(f) ? "update/" + DlcRelativePath(f) : DlcRelativePath(f);
 
     /// <summary>
     /// Where a downloadable-content file sits inside the game's dlc folder, so a pack's folders can be put back together:

@@ -9,19 +9,23 @@ namespace RommFrontend.Core.Emulators;
 /// from outside, so this does what its "Install Content" menu does: it unpacks the package into
 /// <c>content/0000000000000000/&lt;title&gt;/00000002/&lt;package name&gt;/</c> and writes a small header file beside it
 /// (<c>Headers/00000002/&lt;package name&gt;.header</c>). A package is checked first (see <see cref="StfsPackage.Verify"/>), must be
-/// downloadable content, and must be for this game; one that is not is left out, and the player is told once.
+/// downloadable content or a title update (content type 000B0000, which Xenia keeps the same way and some games, such as Pinball FX2, will not
+/// open their later tables without), and must be for this game; one that is not is left out, and the player is told once.
 /// </summary>
 public static class XeniaDlc
 {
     /// <summary>The "marketplace content" content type, which is what downloadable content is.</summary>
     public const uint MarketplaceContent = 2;
 
+    /// <summary>The "installed update" content type, which is what a title update is. It is kept like downloadable content, under its own type folder.</summary>
+    public const uint TitleUpdateContent = 0x000B0000;
+
     private const string CheckedFile = ".xenia-dlc-reported";
     private const int HeaderFileLength = 0x14C;
 
     /// <summary>The hook <see cref="EmulatorDefinition.InstallDlc"/> runs for Xenia.</summary>
     public static Task<DlcInstallResult?> InstallAsync(LaunchContext ctx, string dlcDir, CancellationToken ct) =>
-        Task.Run<DlcInstallResult?>(() => Install(Path.Combine(ctx.InstallDir, "content"), dlcDir, () => XboxDiscImage.TryReadTitleId(ctx.RomPath), ct), ct);
+        Task.Run<DlcInstallResult?>(() => Install(Path.Combine(ctx.InstallDir, "content"), dlcDir, () => XeniaLicense.TitleIdOf(ctx.RomPath), ct), ct);
 
     /// <summary>Installs what is in <paramref name="dlcDir"/>. <paramref name="gameTitleId"/> is asked for only when something is to be installed.</summary>
     public static DlcInstallResult Install(string contentRoot, string dlcDir, Func<uint?> gameTitleId, CancellationToken ct = default)
@@ -113,12 +117,12 @@ public static class XeniaDlc
             }
             StfsHeaderInfo info = StfsPackage.ReadHeader(head)!;
             if (info.ContentType == XeniaLicense.ArcadeContent) return;   // the game itself, kept in this folder: it is launched, not installed
-            (string Folder, string Header) target = Target(contentRoot, info.TitleId, packageName);
+            (string Folder, string Header) target = Target(contentRoot, info.TitleId, packageName, info.ContentType);
             if (Directory.Exists(target.Folder) && File.Exists(target.Header)) { already++; return; }
 
-            if (info.ContentType != MarketplaceContent)
+            if (info.ContentType is not (MarketplaceContent or TitleUpdateContent))
             {
-                Report(shownName, key, $"is not downloadable content (it is content type {info.ContentType:X8}; only downloadable content is installed)");
+                Report(shownName, key, $"is not downloadable content or a title update (it is content type {info.ContentType:X8}; only those are installed)");
                 return;
             }
             if (GameTitle() is { } game && game != info.TitleId)
@@ -171,12 +175,12 @@ public static class XeniaDlc
 
     private static string Describe(StfsHeaderInfo info) => info.TitleName.Length > 0 ? info.TitleName : "another game";
 
-    /// <summary>Where Xenia keeps an installed package and its header file. Downloadable content is shared by every profile, so it is under user 0.</summary>
-    public static (string Folder, string Header) Target(string contentRoot, uint titleId, string packageName)
+    /// <summary>Where Xenia keeps an installed package and its header file. Downloadable content and title updates are shared by every profile, so they are under user 0.</summary>
+    public static (string Folder, string Header) Target(string contentRoot, uint titleId, string packageName, uint contentType = MarketplaceContent)
     {
         string title = Path.Combine(contentRoot, "0000000000000000", titleId.ToString("X8"));
-        return (Path.Combine(title, MarketplaceContent.ToString("X8"), packageName),
-                Path.Combine(title, "Headers", MarketplaceContent.ToString("X8"), packageName + ".header"));
+        return (Path.Combine(title, contentType.ToString("X8"), packageName),
+                Path.Combine(title, "Headers", contentType.ToString("X8"), packageName + ".header"));
     }
 
     /// <summary>
