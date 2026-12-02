@@ -176,6 +176,66 @@ public sealed class ContentCheckTests : IDisposable
 
                 Assert.True(cache.IsRomCached(rom));
                 Assert.Empty(cache.GameChanges(rom));
+                // The server had no details for this game, so no note was made from the library's list (it can give the files differently).
+                Assert.False(File.Exists(Path.Combine(cache.RomDirectory(rom), ".gamefiles")));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_game_downloaded_with_its_details_records_them_as_the_baseline_for_the_check()
+    {
+        using (FakeRommServer server = new())
+        {
+            using (RommApiClient client = new(server.Url, "u", "p", false))
+            {
+                AppPaths paths = new(_root);
+                paths.EnsureCreated();
+                CacheService cache = new(paths, () => client);
+                RommRom rom = new() { Id = 173, PlatformId = 9, PlatformSlug = "xbox360", FsName = "Arcade Pinball" };
+
+                await cache.EnsureRomAsync(rom, null, default);
+
+                Assert.True(File.Exists(Path.Combine(cache.RomDirectory(rom), ".gamefiles")));
+                Assert.Empty(cache.GameChanges(rom));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_changed_game_is_downloaded_again_and_a_failed_download_puts_the_old_copy_back()
+    {
+        using (FakeRommServer server = new())
+        {
+            using (RommApiClient client = new(server.Url, "u", "p", false))
+            {
+                AppPaths paths = new(_root);
+                paths.EnsureCreated();
+                CacheService cache = new(paths, () => client);
+                string progress = Path.Combine(paths.Emulators, "xenia", "save.bin");   // saved progress is outside the cache
+                Directory.CreateDirectory(Path.GetDirectoryName(progress)!);
+                File.WriteAllText(progress, "PROGRESS");
+
+                RommRom rom = new() { Id = 11, PlatformId = 1, PlatformSlug = "psx", FsName = "single.chd" };
+                string path = await cache.EnsureRomAsync(rom, null, default);
+                File.WriteAllText(path, "OLD");
+                string again = await cache.ReplaceRomAsync(rom, null, default);
+                Assert.Equal("CHDDATA", File.ReadAllText(again));
+                Assert.False(Directory.Exists(cache.RomDirectory(rom) + ".old"));
+                Assert.Equal("PROGRESS", File.ReadAllText(progress));
+
+                RommRom gone = new() { Id = 4040, PlatformId = 1, PlatformSlug = "psx", FsName = "gone.chd" };   // the server has no such game
+                string dir = cache.RomDirectory(gone);
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(Path.Combine(dir, ".complete"), "x");
+                File.WriteAllText(Path.Combine(dir, ".launch"), "gone.chd");
+                File.WriteAllText(Path.Combine(dir, "gone.chd"), "KEEP");
+
+                await Assert.ThrowsAnyAsync<Exception>(() => cache.ReplaceRomAsync(gone, null, default));
+
+                Assert.True(cache.IsRomCached(gone));
+                Assert.Equal("KEEP", File.ReadAllText(Path.Combine(dir, "gone.chd")));
+                Assert.False(Directory.Exists(dir + ".old"));
             }
         }
     }

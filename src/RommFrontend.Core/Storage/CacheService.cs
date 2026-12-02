@@ -49,15 +49,18 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
             // The list endpoint omits per-file details. For games that live in a folder (maybe with a soundtrack
             // or manual beside them) we need them to download just the game, not the whole folder as one blob.
             // A game can sit wholly under the folder's dlc subfolder (an Xbox 360 arcade game), which makes the server report no files and no
-            // folder flags at all, and the files are what the later check for changes compares against, so the details are asked for always.
-            if (RomFiles.NeedsFileDetails(rom) || rom.Files.Count == 0)
+            // folder flags at all. The later check for changes compares against the files as the details give them, and the library's list
+            // can give them differently, so the details are asked for always and the note of the files is made only from them.
+            bool detailed = false;
+            progress?.Report(($"Checking {rom.Title}", double.NaN));
+            try
             {
-                progress?.Report(($"Checking {rom.Title}", double.NaN));
-                try { rom.Files = (await Client.GetRomAsync(rom.Id, ct)).Files; }
-                catch (Exception ex) when (ex is RommApiException or HttpRequestException) { /* fall back to the server's default package below */ }
+                rom.Files = (await Client.GetRomAsync(rom.Id, ct)).Files;
+                detailed = true;
             }
+            catch (Exception ex) when (ex is RommApiException or HttpRequestException) { /* fall back to the server's default package below */ }
             if (RomFiles.HoldsOnlyDlc(rom) && IsXbox360(rom))
-                return await EnsureArcadeGameInDlcAsync(rom, dir, progress, ct);
+                return await EnsureArcadeGameInDlcAsync(rom, dir, detailed, progress, ct);
             DownloadPlan plan = RomFiles.PlanDownload(rom);
 
             if (Directory.Exists(dir)) Directory.Delete(dir, true); // discard partial leftovers
@@ -79,7 +82,7 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
                 File.WriteAllText(Path.Combine(dir, LaunchMarker), AppPaths.Safe(plan.LocalName)); // exactly what to launch
             }
             File.WriteAllText(Path.Combine(dir, CompleteMarker), DateTimeOffset.UtcNow.ToString("O"));
-            WriteGameNote(rom, dir);
+            if (detailed) WriteGameNote(rom, dir);
         }
         return ResolveLaunchFile(rom, dir);
     }
@@ -91,7 +94,7 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     /// A game whose whole folder is filed as downloadable content (see <see cref="RomFiles.HoldsOnlyDlc"/>): the content is downloaded, as it
     /// would be anyway, and the game is the arcade package among it, taken out of its ZIP. That package is what is launched.
     /// </summary>
-    private async Task<string> EnsureArcadeGameInDlcAsync(RommRom rom, string dir, IProgress<(string, double)>? progress, CancellationToken ct)
+    private async Task<string> EnsureArcadeGameInDlcAsync(RommRom rom, string dir, bool detailed, IProgress<(string, double)>? progress, CancellationToken ct)
     {
         Directory.CreateDirectory(dir);   // what is already downloaded is kept: a file of the right size is not fetched again
         await EnsureDlcAsync(rom, progress, ct, includeUpdates: true);
@@ -101,7 +104,7 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
             throw new InvalidDataException($"{rom.Title} has no Xbox Live Arcade game among its files on the server. Check its folder in RomM.");
         File.WriteAllText(Path.Combine(dir, LaunchMarker), Path.GetRelativePath(dir, package));
         File.WriteAllText(Path.Combine(dir, CompleteMarker), DateTimeOffset.UtcNow.ToString("O"));
-        WriteGameNote(rom, dir);
+        if (detailed) WriteGameNote(rom, dir);
         return package;
     }
 
@@ -137,6 +140,30 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     }
 
     // ---------- what has changed on the server ----------
+
+    /// <summary>
+    /// Downloads the game again because its files are different on the server. The copy that is here is kept until the new one is in, and
+    /// put back if the download fails or is cancelled, so a game that worked still starts. Saved progress is not in the cache and is not touched.
+    /// </summary>
+    public async Task<string> ReplaceRomAsync(RommRom rom, IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
+    {
+        string dir = RomDirectory(rom);
+        string old = dir + ".old";
+        if (Directory.Exists(old)) Directory.Delete(old, true);
+        if (Directory.Exists(dir)) Directory.Move(dir, old);
+        try
+        {
+            string path = await EnsureRomAsync(rom, progress, ct);
+            if (Directory.Exists(old)) Directory.Delete(old, true);
+            return path;
+        }
+        catch
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            if (Directory.Exists(old)) Directory.Move(old, dir);
+            throw;
+        }
+    }
 
     private void WriteGameNote(RommRom rom, string dir)
     {

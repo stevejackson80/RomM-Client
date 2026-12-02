@@ -45,18 +45,7 @@ public static class XeniaLicense
     }
 
     /// <summary>True when the start of <paramref name="stream"/> is an arcade package's header.</summary>
-    public static bool IsArcadePackage(Stream stream)
-    {
-        byte[] start = new byte[StfsPackage.StartLength];
-        int read = 0;
-        while (read < start.Length)
-        {
-            int n = stream.Read(start, read, start.Length - read);
-            if (n <= 0) break;
-            read += n;
-        }
-        return read == start.Length && StfsPackage.ReadHeader(start) is { } info && info.ContentType == ArcadeContent;
-    }
+    public static bool IsArcadePackage(Stream stream) => StfsPackage.ReadHeader(stream) is { ContentType: ArcadeContent };
 
     private static bool ZipIsArcadeGame(string path)
     {
@@ -84,15 +73,7 @@ public static class XeniaLicense
             {
                 using (FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 {
-                    byte[] start = new byte[StfsPackage.StartLength];
-                    int read = 0;
-                    while (read < start.Length)
-                    {
-                        int n = stream.Read(start, read, start.Length - read);
-                        if (n <= 0) break;
-                        read += n;
-                    }
-                    if (read == start.Length && StfsPackage.ReadHeader(start) is { } info) return info.TitleId;
+                    if (StfsPackage.ReadHeader(stream) is { } info) return info.TitleId;
                 }
             }
             return XboxDiscImage.TryReadTitleId(path);
@@ -101,12 +82,11 @@ public static class XeniaLicense
     }
 
     /// <summary>
-    /// Sets <c>license_mask</c> to 1 when the game being launched is an Xbox Live Arcade game. For any other game a value this set earlier
-    /// is put back to 0, so a disc game does not keep it; a value the player chose (anything but 1) is left alone.
+    /// Sets <c>license_mask</c> to 1 when the game being launched is an Xbox Live Arcade game. For any other game it is left as it is: a 1
+    /// that is left behind gives a disc game a licence it never asks for, and resetting it could undo a 1 the player chose.
     /// </summary>
     public static void Apply(IniFile toml, string romPath)
     {
         if (IsArcadeGame(romPath)) toml.Set("Content", "license_mask", "1");
-        else if (toml.Get("Content", "license_mask")?.Trim() == "1") toml.Set("Content", "license_mask", "0");
     }
 }

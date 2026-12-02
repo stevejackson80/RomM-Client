@@ -79,4 +79,42 @@ public sealed class XeniaGamesTests : IDisposable
         Assert.True(File.Exists(iso));
         Assert.False(Directory.Exists(XeniaGames.ExtractedFolder(iso)));
     }
+
+    [Fact]
+    public void A_playlist_finds_a_default_xex_in_a_folder_below_it()
+    {
+        string content = Path.Combine(_root, "content");
+        Directory.CreateDirectory(Path.Combine(content, "Game"));
+        File.WriteAllText(Path.Combine(content, "Game.m3u"), "x");
+        File.WriteAllText(Path.Combine(content, "Game", "default.xex"), "XEX2");
+
+        Assert.Equal(Path.Combine(content, "Game", "default.xex"), XeniaGames.Resolve(Path.Combine(content, "Game.m3u")));
+    }
+
+    [Fact]
+    public async Task A_zip_with_nothing_xenia_can_start_is_kept_and_the_message_says_so()
+    {
+        string zip = Path.Combine(_root, "Notes.zip");
+        using (ZipArchive archive = ZipFile.Open(zip, ZipArchiveMode.Create))
+        {
+            using (StreamWriter w = new(archive.CreateEntry("readme.txt").Open())) { w.Write("nothing to start here"); }
+        }
+
+        InvalidDataException ex = await Assert.ThrowsAsync<InvalidDataException>(() => XeniaGames.PrepareAsync(Context(zip), null, default));
+
+        Assert.Contains("Notes.zip", ex.Message);
+        Assert.Contains("default.xex", ex.Message);
+        Assert.True(File.Exists(zip));                                           // not deleted
+        Assert.False(Directory.Exists(XeniaGames.ExtractedFolder(zip)));
+        Assert.False(Directory.Exists(XeniaGames.ExtractedFolder(zip) + ".partial"));
+    }
+
+    [Fact]
+    public void An_unpacked_folder_with_only_small_files_has_nothing_to_start()
+    {
+        string folder = Path.Combine(_root, "game");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "notes.txt"), "small");
+        Assert.Null(XeniaGames.BootPath(folder));
+    }
 }

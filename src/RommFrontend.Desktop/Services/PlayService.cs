@@ -231,22 +231,31 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
     /// </summary>
     private async Task<string> ApplyChangesAsync(EmulatorRequirement req, RommRom rom, string romPath, IReadOnlyList<string> bios, ContentChanges changes)
     {
-        string? problem = null;
+        List<string> problems = new();
         using (ProgressDialog progress = ui.BeginProgress(rom.Title))
         {
             if (changes.GameChanged)
             {
-                services.Cache.RemoveRom(rom);
-                romPath = await services.Cache.EnsureRomAsync(rom, progress, progress.Token);
-                await services.Emulators.PrepareRomAsync(req, romPath, bios, progress, progress.Token, rom.Id);
+                bool replaced = false;
+                try
+                {
+                    romPath = await services.Cache.ReplaceRomAsync(rom, progress, progress.Token);
+                    replaced = true;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // The copy that was here is put back, so the game still starts.
+                    problems.Add($"The new game files didn't download, so the game on this computer is used as it is. {ex.Message}");
+                }
+                if (replaced) await services.Emulators.PrepareRomAsync(req, romPath, bios, progress, progress.Token, rom.Id);
             }
             if (changes.Ps3 is { UpdateAvailable: true } status)
             {
                 try { await services.Emulators.InstallPs3UpdatesAsync(req, rom, romPath, status, services.Client, uploadToServer: false, progress, progress.Token); }
-                catch (Exception ex) when (ex is not OperationCanceledException) { problem = ex.Message; }
+                catch (Exception ex) when (ex is not OperationCanceledException) { problems.Add("The update didn't install. " + ex.Message); }
             }
         }
-        if (problem is not null) await ui.ShowProblemAsync("The update didn't install", problem, ProblemInfo.For(services, rom));
+        if (problems.Count > 0) await ui.ShowProblemAsync("Some new files weren't fetched", string.Join("\n\n", problems), ProblemInfo.For(services, rom));
         return romPath;
     }
 

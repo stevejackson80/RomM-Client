@@ -23,7 +23,7 @@ public static class XeniaGames
 
     /// <summary>
     /// What Xenia should be given for a game the cache hands over: the package or <c>default.xex</c> from an unpacked ZIP; the
-    /// <c>default.xex</c> beside a playlist; otherwise the path unchanged (a disc image, a package, or a ZIP not unpacked yet).
+    /// <c>default.xex</c> beside a playlist (or in a folder below it); otherwise the path unchanged (a disc image, a package, or a ZIP not unpacked yet).
     /// </summary>
     public static string Resolve(string romPath)
     {
@@ -33,7 +33,7 @@ public static class XeniaGames
             return Directory.Exists(folder) ? BootPath(folder) ?? romPath : romPath;
         }
         if (romPath.EndsWith(".m3u", StringComparison.OrdinalIgnoreCase) && Path.GetDirectoryName(romPath) is { Length: > 0 } dir
-            && FindXex(dir, SearchOption.TopDirectoryOnly) is { } xex)
+            && FindXex(dir, SearchOption.AllDirectories) is { } xex)
             return xex;
         return romPath;
     }
@@ -44,7 +44,9 @@ public static class XeniaGames
         try
         {
             if (FindXex(folder, SearchOption.AllDirectories) is { } xex) return xex;
-            return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).OrderBy(p => p.Length).FirstOrDefault(IsPackage);
+            // A package is at least as long as its header, so smaller files are not opened.
+            return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+                .Where(p => new FileInfo(p).Length >= StfsPackage.StartLength).OrderBy(p => p.Length).FirstOrDefault(IsPackage);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
@@ -82,6 +84,12 @@ public static class XeniaGames
             if (Directory.Exists(partial)) Directory.Delete(partial, true);
             if (Directory.Exists(target)) Directory.Delete(target, true);
             if (XeniaArcadePackage.FromZip(zip, partial, ct) is null) CacheService.ExtractArchive(zip, partial, ct);
+            if (BootPath(partial) is null)
+            {
+                // Nothing Xenia can start: say so, and keep the ZIP rather than leave a game that fails with only Xenia's own message.
+                Directory.Delete(partial, true);
+                throw new InvalidDataException($"{Path.GetFileName(zip)} has no default.xex or Xbox Live Arcade package in it, so Xenia can't start it. Check the game's files on the server.");
+            }
             Directory.Move(partial, target);
             File.Delete(zip);   // the game now lives in the unpacked folder; keeping both would double the space it takes
         }, ct);

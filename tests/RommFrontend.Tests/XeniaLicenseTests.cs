@@ -87,7 +87,7 @@ public sealed class XeniaLicenseTests : IDisposable
     }
 
     [Fact]
-    public void Every_arcade_game_gets_1_even_over_an_older_value_and_a_disc_game_afterwards_puts_it_back()
+    public void Every_arcade_game_gets_1_even_over_an_older_value()
     {
         string pinball = Path.Combine(_root, "pinball");
         File.WriteAllBytes(pinball, StfsTestPackage.Build([new("a.bin", StfsTestPackage.Bytes(100, 1))], XeniaLicense.ArcadeContent, titleId: 0x58410A23));
@@ -96,24 +96,29 @@ public sealed class XeniaLicenseTests : IDisposable
         XeniaLicense.Apply(toml, pinball);
         Assert.Equal("1", toml.Get("Content", "license_mask"));
 
+        toml.Set("Content", "license_mask", "0");
         XeniaLicense.Apply(toml, Package("other", XeniaLicense.ArcadeContent));
         Assert.Equal("1", toml.Get("Content", "license_mask"));
-
-        XeniaLicense.Apply(toml, pinball);
-        XeniaLicense.Apply(toml, Path.Combine(_root, "none.iso"));
-        Assert.Equal("0", toml.Get("Content", "license_mask"));
     }
 
     [Fact]
-    public void A_disc_game_after_an_arcade_game_puts_license_mask_back_but_keeps_a_value_the_player_chose()
+    public void A_game_that_is_not_an_arcade_game_leaves_whatever_the_player_set()
     {
         IniFile toml = NewConfig();
-        toml.Set("Content", "license_mask", "1");
-        XeniaLicense.Apply(toml, Path.Combine(_root, "none.iso"));
-        Assert.Equal("0", toml.Get("Content", "license_mask"));
+        foreach (string value in new[] { "0", "1", "3", "-1" })
+        {
+            toml.Set("Content", "license_mask", value);
+            XeniaLicense.Apply(toml, Path.Combine(_root, "none.iso"));
+            Assert.Equal(value, toml.Get("Content", "license_mask"));
+        }
+    }
 
-        toml.Set("Content", "license_mask", "3");
-        XeniaLicense.Apply(toml, Path.Combine(_root, "none.iso"));
-        Assert.Equal("3", toml.Get("Content", "license_mask"));
+    [Fact]
+    public void The_title_ID_is_read_from_a_package_and_is_unknown_for_a_missing_file()
+    {
+        string package = Path.Combine(_root, "pinball");
+        File.WriteAllBytes(package, StfsTestPackage.Build([new("a.bin", StfsTestPackage.Bytes(100, 1))], XeniaLicense.ArcadeContent, titleId: 0x58410A23));
+        Assert.Equal(0x58410A23u, XeniaLicense.TitleIdOf(package));
+        Assert.Null(XeniaLicense.TitleIdOf(Path.Combine(_root, "missing")));
     }
 }

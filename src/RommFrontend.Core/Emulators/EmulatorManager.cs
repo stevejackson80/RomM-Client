@@ -483,7 +483,11 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
                 ps3 = await CheckPs3UpdatesAsync(req, rom, romPath, ct, includeSony: false);
                 items.AddRange(ContentCheck.Ps3Changes(ps3));
             }
-            catch (InvalidOperationException) { /* the title ID could not be read: the Game updates menu says so when it is asked */ }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                /* the title ID could not be read, or the server did not answer: what was found for the game and its content still counts,
+                   and the Game updates menu says what is wrong when it is asked */
+            }
         }
         return new ContentChanges(items, ps3);
     }

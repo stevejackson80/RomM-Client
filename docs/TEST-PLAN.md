@@ -374,7 +374,7 @@ Needs an Xbox 360 game on the RomM server with a `dlc` folder holding ZIPs of DL
 - [ ] 14.7 A ZIP with a damaged package (change a byte inside it) is not installed; a message names the file and says it may be damaged, once. The game starts and the next start says nothing.
 - [ ] 14.8 DLC for another game in this game's `dlc` folder is left out with a message naming the game it belongs to.
 - [ ] 14.9 A title update (a package of type 000B0000) in the game's `update` folder on the server is installed on starting: it is under `content\0000000000000000\<title ID>\000B0000\<package name>` with a `.header` under `Headers\000B0000`. Pinball FX2: with its updates in, the extra tables (Aliens vs. Pinball, Bethesda) launch instead of "Content package ... is not available".
-- [ ] 14.10 An Xbox Live Arcade game starts as the full game (not a trial) as a package file, as a ZIP (unpacked once, the ZIP removed), as unpacked files (Castlevania HD: starts from `default.xex`, not the playlist), and when RomM files the game's package under `dlc` (Pinball FX2). `license_mask = 1` is in `xenia-canary.config.toml` for these, and a disc game afterwards puts it back to 0.
+- [ ] 14.10 An Xbox Live Arcade game starts as the full game (not a trial) as a package file, as a ZIP (unpacked once, the ZIP removed), as unpacked files (Castlevania HD: starts from `default.xex`, not the playlist), and when RomM files the game's package under `dlc` (Pinball FX2). `license_mask = 1` is in `xenia-canary.config.toml` for these; a disc game leaves whatever value is there.
 
 ### 14c. New files on the server
 

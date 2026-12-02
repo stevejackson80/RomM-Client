@@ -83,6 +83,13 @@ public sealed class StfsPackage
         return new StfsHeaderInfo(magic, ReadUInt32(start, 0x344), ReadUInt32(start, 0x360), Text(start.Slice(0x411, 0x80)), Text(start.Slice(0x1691, 0x80)), headerSize);
     }
 
+    /// <summary>What the next <see cref="StartLength"/> bytes of <paramref name="stream"/> say if they are a package's start, or null.</summary>
+    public static StfsHeaderInfo? ReadHeader(Stream stream)
+    {
+        byte[] start = new byte[StartLength];
+        return ReadFully(stream, start) < start.Length ? null : ReadHeader(start);
+    }
+
     private static string Text(ReadOnlySpan<byte> utf16BigEndian)
     {
         string text = Encoding.BigEndianUnicode.GetString(utf16BigEndian);
