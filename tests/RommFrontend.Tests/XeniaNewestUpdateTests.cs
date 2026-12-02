@@ -139,6 +139,51 @@ public sealed class XeniaNewestUpdateTests : IDisposable
     }
 
     [Fact]
+    public void An_older_update_without_a_header_is_set_aside_rather_than_deleted()
+    {
+        Server("TU1.zip", "TU_first", 0x101);
+        Install();
+        File.Delete(XeniaDlc.Target(Content, Game, "TU_first", XeniaDlc.TitleUpdateContent).Header);
+        File.Delete(Path.Combine(Dlc, "TU1.zip"));
+        Server("TU4.zip", Shared, 0x401);
+
+        Install();
+
+        Assert.False(Directory.Exists(Installed("TU_first")));
+        Assert.Equal(0x101u, XexPatchVersion.ReadFolder(Path.Combine(_root, XeniaDlc.ReplacedFolder, Game.ToString("X8"), "TU_first")));
+    }
+
+    [Fact]
+    public void An_update_that_does_not_say_its_version_beside_one_that_does_is_left_out_and_said_once()
+    {
+        Server("TU2.zip", Shared, 0x201);
+        File.WriteAllBytes(Path.Combine(Dlc, "tu_unknown"), StfsTestPackage.Build([new("patch.pxp", StfsTestPackage.Bytes(100, 3))], XeniaDlc.TitleUpdateContent));
+
+        DlcInstallResult first = Install();
+
+        Assert.Equal("tu_unknown", Assert.Single(first.Problems).File);
+        Assert.False(Directory.Exists(Installed("tu_unknown")));
+        Assert.Empty(Install().Problems);
+    }
+
+    [Fact]
+    public void An_older_update_that_is_in_use_is_kept_and_the_player_is_told()
+    {
+        if (!OperatingSystem.IsWindows()) return;   // only Windows refuses to move a folder with an open file
+        Server("TU2.zip", Shared, 0x201);
+        Install();
+        Server("TU4.zip", Shared, 0x401);
+
+        using (FileStream held = File.OpenRead(Path.Combine(Installed(Shared), "default.xexp")))
+        {
+            Assert.Contains("close Xenia", Assert.Single(Install().Problems).Reason);
+        }
+
+        Assert.Equal(1, Install().Installed);
+        Assert.Equal(0x401u, Version(Shared));
+    }
+
+    [Fact]
     public void A_newer_update_that_is_already_there_is_left_alone()
     {
         Server("TU4.zip", Shared, 0x401);

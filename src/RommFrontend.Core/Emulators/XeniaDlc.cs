@@ -23,6 +23,9 @@ public static class XeniaDlc
     public const uint TitleUpdateContent = 0x000B0000;
 
     private const string CheckedFile = ".xenia-dlc-reported";
+    /// <summary>The folder beside Xenia's content folder where title updates that were replaced are kept.</summary>
+    public const string ReplacedFolder = "replaced-title-updates";
+
     private const string VersionsFile = ".xenia-update-versions";
     private const int HeaderFileLength = 0x14C;
 
@@ -30,7 +33,7 @@ public static class XeniaDlc
     public static Task<DlcInstallResult?> InstallAsync(LaunchContext ctx, string dlcDir, CancellationToken ct) =>
         Task.Run<DlcInstallResult?>(() => Install(Path.Combine(ctx.InstallDir, "content"), dlcDir, () => XeniaLicense.TitleIdOf(ctx.RomPath), ct), ct);
 
-    /// <summary>Installs what is in <paramref name="dlcDir"/>. <paramref name="gameTitleId"/> is asked for only when something is to be installed.</summary>
+    /// <summary>Installs what is in <paramref name="dlcDir"/>. <paramref name="gameTitleId"/> is asked for only when there is content to install, or a title update to compare.</summary>
     public static DlcInstallResult Install(string contentRoot, string dlcDir, Func<uint?> gameTitleId, CancellationToken ct = default)
     {
         List<DlcProblem> problems = new();
@@ -101,7 +104,15 @@ public static class XeniaDlc
             catch (InvalidDataException) { Report(shown, $"{shown}|{size}|zip", "is not a ZIP file that can be read (it may be damaged)"); }
         }
 
-        foreach (IGrouping<uint, XeniaUpdatePackage> game in updates.GroupBy(u => u.Info.TitleId)) InstallNewestUpdate(game.Key, [.. game]);
+        foreach (IGrouping<uint, XeniaUpdatePackage> game in updates.GroupBy(u => u.Info.TitleId))
+        {
+            try { InstallNewestUpdate(game.Key, [.. game]); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Not noted as reported: it is worth saying again until it works.
+                problems.Add(new DlcProblem(game.First().ShownName, "couldn't be put in place of the update Xenia has; close Xenia and start the game again"));
+            }
+        }
         if (reportedNow) SaveReported(dlcDir, reported);
         return new DlcInstallResult(installed, already, problems);
 
@@ -143,11 +154,11 @@ public static class XeniaDlc
                 updates.Add(new XeniaUpdatePackage(packageName, key, shownName, info, copy));
                 return;
             }
-            if (Unpack(packageName, key, shownName, copy, (package, staging) => Place(package, staging, packageName))) installed++;
+            if (Unpack(packageName, key, shownName, copy, package => Place(package, packageName))) installed++;
         }
 
-        // Checks a package and unpacks it beside where it belongs, then hands it to use. False (and the player is told) if it is not sound.
-        bool Unpack(string packageName, string key, string shownName, Action<Stream> copy, Action<StfsPackage, string> use)
+        // Checks a package and hands it to use. False (and the player is told) if it is not sound.
+        bool Unpack(string packageName, string key, string shownName, Action<Stream> copy, Action<StfsPackage> use)
         {
             // Copy it to a file first: it is read in many places, and a ZIP's stream cannot be.
             string temp = Path.Combine(dlcDir, ".extracting-" + Guid.NewGuid().ToString("N"));
@@ -172,12 +183,9 @@ public static class XeniaDlc
                     IReadOnlyList<string> found = package.Verify(ct);
                     if (found.Count > 0) { Report(shownName, key, found[0]); return false; }
 
-                    string staging = Target(contentRoot, package.Info.TitleId, packageName, package.Info.ContentType).Folder + ".installing";
-                    if (Directory.Exists(staging)) Directory.Delete(staging, true);
                     try
                     {
-                        package.ExtractTo(staging, ct);
-                        use(package, staging);
+                        use(package);
                         return true;
                     }
                     catch (InvalidDataException ex)
@@ -185,21 +193,31 @@ public static class XeniaDlc
                         Report(shownName, key, "can't be unpacked: " + ex.Message.TrimEnd('.').ToLowerInvariant());
                         return false;
                     }
-                    finally { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
                 }
             }
             finally { try { File.Delete(temp); } catch (IOException) { } }
         }
 
-        // Moves an unpacked package to where Xenia keeps it and writes its header.
-        void Place(StfsPackage package, string staging, string packageName)
+        // Unpacks a checked package to where Xenia keeps it and writes its header. It is unpacked outside the folders Xenia lists, so
+        // that a run that is cut off leaves nothing there for it to apply.
+        void Place(StfsPackage package, string packageName)
         {
             (string Folder, string Header) target = Target(contentRoot, package.Info.TitleId, packageName, package.Info.ContentType);
-            Directory.CreateDirectory(Path.GetDirectoryName(target.Folder)!);
-            if (Directory.Exists(target.Folder)) Directory.Delete(target.Folder, true);
-            Directory.Move(staging, target.Folder);
-            Directory.CreateDirectory(Path.GetDirectoryName(target.Header)!);
-            File.WriteAllBytes(target.Header, HeaderFile(package.Info, packageName));
+            string staging = Path.Combine(contentRoot, ".installing-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                package.ExtractTo(staging, ct);
+                Directory.CreateDirectory(Path.GetDirectoryName(target.Folder)!);
+                if (Directory.Exists(target.Folder))
+                {
+                    if (package.Info.ContentType == TitleUpdateContent) SetAside(contentRoot, package.Info.TitleId, packageName);
+                    else Directory.Delete(target.Folder, true);
+                }
+                Directory.Move(staging, target.Folder);
+                Directory.CreateDirectory(Path.GetDirectoryName(target.Header)!);
+                File.WriteAllBytes(target.Header, HeaderFile(package.Info, packageName));
+            }
+            finally { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
         }
 
         // Which update is newest is only said by the patch inside it, so each is read once to find out, and the answer is noted.
@@ -214,7 +232,7 @@ public static class XeniaDlc
                 if (!versions.TryGetValue(noted, out uint version))
                 {
                     uint? read = null;
-                    if (!Unpack(update.Name, update.Key, update.ShownName, update.Copy, (package, _) => read = XexPatchVersion.Read(package))) continue;
+                    if (!Unpack(update.Name, update.Key, update.ShownName, update.Copy, package => read = XexPatchVersion.Read(package))) continue;
                     if (read is null) { unknown.Add(update); continue; }
                     version = versions[noted] = read.Value;
                 }
@@ -229,49 +247,66 @@ public static class XeniaDlc
                 {
                     (string Folder, string Header) there = Target(contentRoot, titleId, update.Name, TitleUpdateContent);
                     if (Directory.Exists(there.Folder) && File.Exists(there.Header)) already++;
-                    else if (Unpack(update.Name, update.Key, update.ShownName, update.Copy, (package, staging) => Place(package, staging, update.Name))) installed++;
+                    else if (Unpack(update.Name, update.Key, update.ShownName, update.Copy, package => Place(package, update.Name))) installed++;
                 }
                 return;
             }
 
+            foreach (XeniaUpdatePackage update in unknown)
+                Report(update.ShownName, update.Key, "doesn't say which version of the game it updates to, so another update is used");
+
             foreach ((XeniaUpdatePackage update, uint version) in known.OrderByDescending(k => k.Version))
             {
-                (string Name, uint Version)? have = InstalledUpdates(contentRoot, titleId).OrderByDescending(u => u.Version).Cast<(string, uint)?>().FirstOrDefault();
-                if (have is { } current && current.Version >= version) already++;
+                // One without its header does not count as installed, and is replaced.
+                (string Name, uint Version, bool HasHeader) have = InstalledUpdates(contentRoot, titleId).Where(u => u.HasHeader)
+                    .OrderByDescending(u => u.Version).FirstOrDefault();
+                if (have.Name is not null && have.Version >= version) already++;
                 else
                 {
                     if (!Unpack(update.Name, update.Key, update.ShownName, update.Copy,
-                            (package, staging) => Place(package, staging, update.Name))) continue;   // the next newest, then
-                    have = (update.Name, version);
+                            package => Place(package, update.Name))) continue;   // the next newest, then
+                    have = (update.Name, version, true);
                     installed++;
                 }
 
                 // Older ones, however they got there, would be applied instead if Xenia found them first.
-                foreach ((string name, uint older) in InstalledUpdates(contentRoot, titleId))
+                foreach ((string name, uint older, bool _) in InstalledUpdates(contentRoot, titleId))
                 {
-                    if (older >= have.Value.Version || string.Equals(name, have.Value.Name, StringComparison.OrdinalIgnoreCase)) continue;
-                    (string Folder, string Header) old = Target(contentRoot, titleId, name, TitleUpdateContent);
-                    File.Delete(old.Header);
-                    Directory.Delete(old.Folder, true);
+                    if (older < have.Version && !string.Equals(name, have.Name, StringComparison.OrdinalIgnoreCase))
+                        SetAside(contentRoot, titleId, name);
                 }
                 return;
             }
         }
     }
 
-    // The title updates Xenia has for a game whose version can be read. One that does not say is not listed, and so is never removed.
-    private static List<(string Name, uint Version)> InstalledUpdates(string contentRoot, uint titleId)
+    // Every title update Xenia would find for a game and whose version can be read: it lists every folder, with a header or not. One
+    // that does not say its version is not listed here, and so is never removed.
+    private static List<(string Name, uint Version, bool HasHeader)> InstalledUpdates(string contentRoot, uint titleId)
     {
-        List<(string Name, uint Version)> updates = new();
+        List<(string Name, uint Version, bool HasHeader)> updates = new();
         string root = Path.GetDirectoryName(Target(contentRoot, titleId, "any", TitleUpdateContent).Folder)!;
         if (!Directory.Exists(root)) return updates;
-        foreach (string folder in Directory.EnumerateDirectories(root))
+        foreach (string folder in Directory.GetDirectories(root))
         {
             string name = Path.GetFileName(folder);
-            if (File.Exists(Target(contentRoot, titleId, name, TitleUpdateContent).Header) && XexPatchVersion.ReadFolder(folder) is { } version)
-                updates.Add((name, version));
+            if (XexPatchVersion.ReadFolder(folder) is { } version)
+                updates.Add((name, version, File.Exists(Target(contentRoot, titleId, name, TitleUpdateContent).Header)));
         }
         return updates;
+    }
+
+    // Takes an update out of Xenia without losing it: it goes beside the content folder, in case it was one the player needs back (a patch
+    // is for one release of a game, and a higher version for another release would not apply). The folder goes first, so that if it
+    // is in use nothing has changed.
+    private static void SetAside(string contentRoot, uint titleId, string name)
+    {
+        (string Folder, string Header) there = Target(contentRoot, titleId, name, TitleUpdateContent);
+        string aside = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(contentRoot))!, ReplacedFolder, titleId.ToString("X8"), name);
+        Directory.CreateDirectory(Path.GetDirectoryName(aside)!);
+        if (Directory.Exists(aside)) Directory.Delete(aside, true);
+        Directory.Move(there.Folder, aside);
+        if (File.Exists(there.Header)) File.Move(there.Header, aside + ".header", true);
     }
 
     // These reopen the file, because an update is unpacked after every download has been looked at.

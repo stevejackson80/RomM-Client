@@ -14,15 +14,18 @@ public static class XexPatchVersion
     private const uint Magic = 0x58455832;            // "XEX2"
     private const uint DeltaPatchDescriptor = 0x5FF;
     private const int HeaderLimit = 0x10000;
+    private const string GamePatch = "default.xexp";  // the game's own; other patches (for its libraries) may be numbered differently
 
     /// <summary>
-    /// The highest version the patches at the top of an installed update bring their programs to, packed as the console does (so a
-    /// newer one is a larger number), or null if none says.
+    /// The version the patches at the top of an installed update bring the game to, packed as the console does (so a newer one is a
+    /// larger number): what <c>default.xexp</c> says, or without one the highest any patch says. Null if none says.
     /// </summary>
     public static uint? ReadFolder(string folder)
     {
         uint? newest = null;
-        foreach (string path in Directory.EnumerateFiles(folder).Where(p => IsPatch(p)))
+        string[] patches = [.. Directory.EnumerateFiles(folder).Where(p => IsPatch(p))];
+        string[] game = [.. patches.Where(p => IsGamePatch(Path.GetFileName(p)))];
+        foreach (string path in game.Length > 0 ? game : patches)
         {
             using (FileStream file = File.OpenRead(path))
             {
@@ -38,7 +41,9 @@ public static class XexPatchVersion
     public static uint? Read(StfsPackage package)
     {
         uint? newest = null;
-        foreach (StfsEntry entry in package.ReadEntries().Where(e => !e.IsDirectory && e.ParentIndex == 0xFFFF && IsPatch(e.Name)))
+        StfsEntry[] patches = [.. package.ReadEntries().Where(e => !e.IsDirectory && e.ParentIndex == 0xFFFF && IsPatch(e.Name))];
+        StfsEntry[] game = [.. patches.Where(p => IsGamePatch(p.Name))];
+        foreach (StfsEntry entry in game.Length > 0 ? game : patches)
         {
             using (MemoryStream file = new())
             {
@@ -50,6 +55,8 @@ public static class XexPatchVersion
     }
 
     private static bool IsPatch(string name) => name.EndsWith(".xexp", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsGamePatch(string name) => string.Equals(name, GamePatch, StringComparison.OrdinalIgnoreCase);
 
     private static uint? Newer(uint? a, uint? b) => a is null || b > a ? b ?? a : a;
 
