@@ -23,8 +23,8 @@ certificate is no use: Windows does not trust it.
 |---|---|
 | An OSI-approved licence, with no commercial dual-licensing, for all components | **To do.** The repository has no licence file. Choose one (see the decisions below). Every dependency is permissive (Avalonia, SkiaSharp, NLayer, NVorbis, SharpCompress, MIT; the controller database and SDL3, zlib; the Inter font). |
 | No proprietary, non-open-source component | **Fine.** The emulators are downloaded when needed and are not shipped. |
-| The source is public | **To do.** The repository is private (`RomM-Client-Releases` is public but holds only releases). |
-| Built from source in a verifiable, automated way, with every job of the workflow on GitHub-hosted runners (SignPath's GitHub page says this for open-source projects) | **Partly.** `release.yml` runs on GitHub-hosted runners; the repository is private. See "The build" below. |
+| The source is public | **Fine.** |
+| Built from source in a verifiable, automated way, with every job of the workflow on GitHub-hosted runners (SignPath's GitHub page says this for open-source projects) | **Fine.** |
 | Binaries carry metadata: product name equal to the project name, and the version, in every build | **To do.** The `.csproj` files and `installer/windows/RommClient.iss` set no product, company or version resource. Cheap, and useful even unsigned. |
 | The project is released, maintained, and described on its download page | **Fine.** |
 | The team that signs owns the repository, with roles (author, reviewer, approver); multi-factor authentication on GitHub and SignPath; every release approved by hand | **To do.** For a solo project one person holds every role. Allowed in principle; acceptance is at SignPath's discretion, with no appeal. |
@@ -42,7 +42,7 @@ certificate is no use: Windows does not trust it.
 - **Signing the program inside the installer as well as the installer.** SignPath's pages give no ready recipe for an Inno Setup installer with an
   inner `.exe`. The likely way is to sign the program before Inno Setup packs it, then sign the installer (two requests, or both files as separate
   entries in one request). To be worked out with SignPath's documentation or support.
-- Keep the release flow's checks (SHA-256 sums, the public releases repository, the update list). The app checks a download against the sums,
+- Keep the release flow's checks (SHA-256 sums, the update list). The app checks a download against the sums,
   so they must be made **after** signing, from the signed installer.
 
 ### Decisions to make first

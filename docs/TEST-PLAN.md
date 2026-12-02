@@ -256,12 +256,12 @@ Use the game that ran badly.
 
 You can only test the update flow once there is a release newer than the one installed. Plan:
 
-1. Install **v0.4.0** (the installer from the [releases page](https://github.com/stevejackson80/RomM-Client-Releases/releases)). Normal install.
+1. Install **v0.4.0** (the installer from the [releases page](https://github.com/stevejackson80/RomM-Client/releases)). Normal install.
 2. Publish **v0.5.0** (tag it from `main`; check the release workflow in GitHub Actions turns green).
 
 **The release itself**
 - [ ] 8.1 The workflow's three jobs pass (Windows installer, Linux AppImage, Publish release).
-- [ ] 8.2 The release appears in **both** repos with `RommClient-Setup-0.5.0.exe`, `RomM-Client-0.5.0-x86_64.AppImage`, `SHA256SUMS.txt`, with the same notes and pre-release flag. (The `RELEASES_TOKEN` secret must still be valid.)
+- [ ] 8.2 The release appears in the RomM-Client repository with `RommClient-Setup-0.5.0.exe`, `RomM-Client-0.5.0-x86_64.AppImage`, `SHA256SUMS.txt`, with its notes and pre-release flag.
 - [ ] 8.3 `SHA256SUMS.txt` matches the downloaded files (`Get-FileHash`).
 
 **Update check in v0.4.0**
@@ -276,7 +276,7 @@ You can only test the update flow once there is a release newer than the one ins
 - [ ] 8.10 **Download and install** (Normal install): progress shows the download, the app closes, the installer upgrades in place silently, and the **new version starts by itself**. About shows *Version 0.5.0*. Your settings, library and games are intact.
 - [ ] 8.11 Repeat from a **Portable** install of v0.4.0: it upgrades in the same folder, stays portable (no `installed.marker`), keeps its `data` folder.
 - [ ] 8.12 Tamper test (optional): edit the downloaded file's expected checksum is not possible from the UI, so instead block `github.com` mid-download and confirm "Update failed" appears and the app keeps working.
-- [ ] 8.13 After a release, `releases.json` exists in the RomM-Client-Releases repository (the *Update list* job in the release run, or run the *Update list* workflow by hand) and lists the recent releases. **Check for updates** then works without touching GitHub's API (a request to `https://api.github.com/rate_limit` before and after shows the same remaining count). If GitHub's limit has been used up and the file is missing, the message says GitHub is limiting checks and when to try again, not that the releases page could not be reached.
+- [ ] 8.13 After a release, `releases.json` on the `release-list` branch and in the RomM-Client-Releases repository both list it, with the other recent releases (the *Update list* job in the release run, or run the *Update list* workflow by hand; the `RELEASES_TOKEN` secret must still be valid). **Check for updates** then works without touching GitHub's API (a request to `https://api.github.com/rate_limit` before and after shows the same remaining count). If GitHub's limit has been used up and the file is missing, the message says GitHub is limiting checks and when to try again, not that the releases page could not be reached.
 
 ---
 

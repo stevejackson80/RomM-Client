@@ -55,8 +55,8 @@ request, QA runs and releases have no skill yet: follow "How we work" and "Build
 - A few tests depend on timing and have failed once on CI and passed on a re-run: `BackgroundSyncTests` (the sign test), `SoundtrackTests`,
   `DiscordPresenceTests` (status removal). Re-run a failed job before assuming a bug, but say so, and make the test deterministic if it fails again.
 - The website preview is `preview_start` with the `web` entry in `.claude/launch.json`. **Stop it before building** the website: it locks the program file.
-- CI and release run on GitHub-hosted runners (`windows-latest` and `ubuntu-24.04`). The repository is private, so their minutes count against
-  the account's allowance. The self-hosted runners are not in use (README, "The build machines").
+- CI and release run on GitHub-hosted runners (`windows-latest` and `ubuntu-24.04`). The repository is public, so their minutes cost nothing.
+  The self-hosted runners are not in use (README, "The build machines").
 
 ## Code standards
 

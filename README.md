@@ -11,7 +11,7 @@ and games, then downloads, caches and plays ROMs locally, installing and configu
 
 ## Installing
 
-Download the installer for your system from the [Releases](https://github.com/stevejackson80/RomM-Client-Releases/releases) page.
+Download the installer for your system from the [Releases](https://github.com/stevejackson80/RomM-Client/releases) page.
 
 **Windows (x64)**: run `RommClient-Setup-<version>.exe` and choose a type:
 
