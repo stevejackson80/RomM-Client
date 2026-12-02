@@ -13,7 +13,7 @@ namespace RommFrontend.Desktop.Tests;
 public sealed class UpdateFlowTests
 {
     private static readonly UpdateInfo Newer = new("9.9.9", "RomM Client v9.9.9", "## What's new\n- A shiny thing", new DateTimeOffset(2026, 11, 13, 10, 0, 0, TimeSpan.Zero),
-        true, "RommClient-Setup-9.9.9.exe", "https://example.test/x.exe", 16 * 1024 * 1024, null);
+        true, "RommClient-Setup-9.9.9.exe", "https://example.test/x.exe", 16 * 1024 * 1024, "https://example.test/SHA256SUMS.txt");
 
     private static MainWindow Open()
     {

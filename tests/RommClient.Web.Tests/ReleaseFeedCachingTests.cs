@@ -8,7 +8,7 @@ namespace RommClient.Web.Tests;
 public sealed class ReleaseFeedCachingTests
 {
     [Fact]
-    public void The_website_reads_the_same_list_as_the_app()
+    public void The_website_reads_the_list_on_the_release_list_branch()
     {
         Assert.Equal("https://raw.githubusercontent.com/stevejackson80/RomM-Client/release-list/releases.json", ReleaseFeed.ListUrl);
     }

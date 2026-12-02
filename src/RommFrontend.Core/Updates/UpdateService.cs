@@ -6,7 +6,8 @@ using System.Text.RegularExpressions;
 namespace RommFrontend.Core.Updates;
 
 /// <summary>
-/// Looks for a newer version of the app among the releases of its own public repository. Only the version, notes and download links are read; nothing about the user is sent.
+/// Looks for a newer version of the app among the releases of its own public repository. Only the version, notes and
+/// download links are read; nothing about the user is sent.
 /// </summary>
 public static class UpdateService
 {

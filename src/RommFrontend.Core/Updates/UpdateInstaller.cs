@@ -19,9 +19,6 @@ public static class UpdateInstaller
         return null;
     }
 
-    /// <summary>Said when a release gives nothing to check the download against.</summary>
-    private const string NoChecksum = "This release has no checksum for the download, so it was not installed. Try again later.";
-
     public static string Sha256Of(string path)
     {
         using (FileStream f = File.OpenRead(path))
@@ -32,11 +29,14 @@ public static class UpdateInstaller
 
     /// <summary>
     /// Downloads the package into <paramref name="folder"/> and returns its path. The release's checksums must name the file and
-    /// match it; otherwise the download is deleted (or never started) and this throws.
+    /// match it. With no checksum nothing is downloaded; a mismatch deletes the download. Either throws.
     /// </summary>
     public static async Task<string> DownloadAsync(HttpClient http, UpdateInfo update, string folder, IProgress<(long done, long? total)>? progress, CancellationToken ct)
     {
-        if (update.ChecksumsUrl is not { } sumsUrl) throw new InvalidDataException(NoChecksum);
+        // The checksum comes first, so nothing unverifiable is ever left where the player might run it by hand.
+        string sums = await http.GetStringAsync(update.ChecksumsUrl, ct);
+        string expected = ChecksumFor(sums, update.AssetName)
+            ?? throw new InvalidDataException("This release has no checksum for the download, so it was not installed. Try again later.");
 
         Directory.CreateDirectory(folder);
         string path = Path.Combine(folder, Path.GetFileName(update.AssetName));
@@ -46,12 +46,10 @@ public static class UpdateInstaller
             await HttpDownload.CopyToFileAsync(resp, path, progress, ct);
         }
 
-        string sums = await http.GetStringAsync(sumsUrl, ct);
-        string? expected = ChecksumFor(sums, update.AssetName);
-        if (expected is null || !Sha256Of(path).Equals(expected, StringComparison.OrdinalIgnoreCase))
+        if (!Sha256Of(path).Equals(expected, StringComparison.OrdinalIgnoreCase))
         {
             try { File.Delete(path); } catch { }
-            throw new InvalidDataException(expected is null ? NoChecksum : "The downloaded update does not match its published checksum, so it was not installed.");
+            throw new InvalidDataException("The downloaded update does not match its published checksum, so it was not installed.");
         }
         return path;
     }

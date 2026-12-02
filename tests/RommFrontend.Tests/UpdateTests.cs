@@ -218,7 +218,7 @@ public sealed class UpdateTests : IDisposable
 
     // ------------------------------------------------------------------ when it is offered
 
-    private static UpdateInfo Update(string version) => new(version, "n", "", default, true, "a", "u", 0, null);
+    private static UpdateInfo Update(string version) => new(version, "n", "", default, true, "a", "u", 0, "s");
 
     [Fact]
     public void At_start_up_an_ignored_version_is_not_offered_again_but_a_newer_one_is()
@@ -305,17 +305,29 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Theory]
-    [InlineData(null, "")]                                                   // the release has no checksum file
-    [InlineData("https://example.test/SHA256SUMS.txt", "")]                  // the file is empty
-    [InlineData("https://example.test/SHA256SUMS.txt", "abc123  other.exe\n")] // it does not name this download
-    public async Task A_download_with_no_checksum_to_check_it_against_is_refused_and_not_kept(string? sumsUrl, string sums)
+    [InlineData("")]                    // the checksum file is empty
+    [InlineData("abc123  other.exe\n")] // it does not name this download
+    public async Task A_download_with_no_checksum_to_check_it_against_is_refused_and_not_kept(string sums)
     {
         byte[] bytes = Encoding.UTF8.GetBytes("the update");
-        UpdateInfo update = new("0.4.0", "n", "", default, true, "RommClient-Setup-0.4.0.exe", "https://example.test/f.exe", bytes.Length, sumsUrl);
+        UpdateInfo update = new("0.4.0", "n", "", default, true, "RommClient-Setup-0.4.0.exe", "https://example.test/f.exe", bytes.Length, "https://example.test/SHA256SUMS.txt");
 
         using (HttpClient http = new(new Routes(bytes, sums)))
         {
             await Assert.ThrowsAsync<InvalidDataException>(() => UpdateInstaller.DownloadAsync(http, update, _dir, null, CancellationToken.None));
+        }
+        Assert.False(File.Exists(Path.Combine(_dir, "RommClient-Setup-0.4.0.exe")));
+    }
+
+    [Fact]
+    public async Task When_the_checksums_cannot_be_fetched_nothing_is_left_behind()
+    {
+        UpdateInfo update = new("0.4.0", "n", "", default, true, "RommClient-Setup-0.4.0.exe", "https://example.test/f.exe", 1, "https://example.test/SHA256SUMS.txt");
+        Routes2 handler = new(url => url == update.AssetUrl ? Ok("the update") : null);   // the checksums answer 404
+
+        using (HttpClient http = new(handler))
+        {
+            await Assert.ThrowsAsync<HttpRequestException>(() => UpdateInstaller.DownloadAsync(http, update, _dir, null, CancellationToken.None));
         }
         Assert.False(File.Exists(Path.Combine(_dir, "RommClient-Setup-0.4.0.exe")));
     }

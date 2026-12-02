@@ -5,7 +5,7 @@ using RommFrontend.Desktop.Views;
 namespace RommFrontend.Desktop.Services;
 
 /// <summary>
-/// The update check: asks the public releases repository whether a newer version exists, and when one does, shows what it
+/// The update check: asks the app's releases whether a newer version exists, and when one does, shows what it
 /// brings and lets the player install it now, be reminded later (at a start-up at least 6 hours on), or ignore that version.
 /// It runs at start-up in the background and from the menu ("Check for updates"), which always shows the newest version.
 /// </summary>
