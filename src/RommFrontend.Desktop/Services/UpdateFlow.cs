@@ -9,7 +9,7 @@ namespace RommFrontend.Desktop.Services;
 /// brings and lets the player install it now, be reminded later (at a start-up at least 6 hours on), or ignore that version.
 /// It runs at start-up in the background and from the menu ("Check for updates"), which always shows the newest version.
 /// </summary>
-internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<CancellationToken, Task<UpdateInfo?>>? check = null, Func<UpdateInfo, Task>? install = null)
+internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<CancellationToken, Task<UpdateInfo?>>? check = null, Func<UpdateInfo, Task>? install = null, HttpClient? download = null)
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(10) };
     private bool _busy;
@@ -99,11 +99,17 @@ internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<Cance
             {
                 Progress<(long done, long? total)> report = new(x =>
                     progress.Report(("Downloading " + update.AssetName, x.total is > 0 ? (double)x.done / x.total.Value : double.NaN)));
-                file = await UpdateInstaller.DownloadAsync(Http, update, Path.Combine(services.Paths.Downloads, "update-" + update.Version), report, progress.Token);
+                file = await UpdateInstaller.DownloadAsync(download ?? Http, update, Path.Combine(services.Paths.Downloads, "update-" + update.Version), report, progress.Token);
             }
         }
         catch (OperationCanceledException) { return; }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException)
+        catch (HttpRequestException)
+        {
+            // Also what a release being built again looks like for a while: its checksums are gone until it finishes.
+            await ui.ShowProblemAsync("Update failed", "The update couldn't be downloaded. Check your internet connection, or try again later.");
+            return;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException)
         {
             await ui.ShowProblemAsync("Update failed", ex.Message);
             return;

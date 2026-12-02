@@ -1,6 +1,6 @@
 # Moving releases off RomM-Client-Releases
 
-A plan. Steps 1 and 2 are done and step 3 is written; 4 and 5 are not. `RomM-Client-Releases` exists because this repository was private. It is public now, so the app and the
+A plan. Steps 1 to 3 are done; 4 and 5 are not. `RomM-Client-Releases` exists because this repository was private. It is public now, so the app and the
 website can read releases from here.
 
 ## What depended on the old repository
@@ -47,7 +47,7 @@ from the old repository, which gets no new releases.
 3. **App and website** (a second pull request): `UpdateService.ReleasesRepo` and `ReleaseFeed.Repository` become
    `stevejackson80/RomM-Client`, the list address uses `release-list`, and the links and tests follow. The app must also skip a release without `SHA256SUMS.txt`, with a test: its API fallback
    lists unfinished releases, which the list file leaves out. (Creating releases as drafts until finished would do the same.) It must also refuse to install unless a matching
-   checksum is found; (Before step 3 the check was skipped when there was none.)
+   checksum is found. Before step 3 the check was skipped when there was none.
 4. **Redeploy the website**, and check its Download page.
 5. **Release** a candidate. Check that an installed rc.1 (reading the old list) is offered it and installs it, and that the new version
    finds the next one from the new list.

@@ -135,6 +135,33 @@ public sealed class UpdateFlowTests
     });
 
     [Fact]
+    public void A_download_the_server_refuses_is_explained_without_the_raw_error() => Headless.Run(() =>
+    {
+        Reset();
+        MainWindow w = Open();
+        using (HttpClient http = new(new NotFoundHandler()))
+        {
+            UpdateFlow flow = new(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(Newer), download: http);
+            _ = flow.CheckAsync(askedByUser: false);
+            Settle();
+            Press(w, InputAction.Accept);   // "Download and install"
+
+            string message = string.Join("\n", Texts(w));
+            Assert.Contains("Update failed", message);
+            Assert.Contains("The update couldn't be downloaded.", message);
+            Assert.DoesNotContain("404", message);
+        }
+        Reset();
+    });
+
+    /// <summary>A web handler that says nothing is there.</summary>
+    private sealed class NotFoundHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+    }
+
+    [Fact]
     public void Asking_when_there_is_nothing_new_says_so_but_the_start_up_check_does_not() => Headless.Run(() =>
     {
         Reset();
