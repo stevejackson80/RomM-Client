@@ -30,7 +30,7 @@ public sealed class ServiceTests
         Assert.True(preview.Prerelease);
         Assert.Equal("RommClient-Setup-0.8.3.exe", preview.Windows!.Name);
         Assert.Equal("RomM-Client-0.8.3-x86_64.AppImage", preview.Linux!.Name);
-        Assert.Equal("https://github.com/stevejackson80/RomM-Client-Releases/releases/tag/v0.8.3", preview.Url);
+        Assert.Equal("https://github.com/stevejackson80/RomM-Client/releases/tag/v0.8.3", preview.Url);
         Assert.Same(preview, offer.Primary);
     }
 

@@ -1,9 +1,9 @@
 # Moving releases off RomM-Client-Releases
 
-A plan. Step 1 is written; nothing after it. `RomM-Client-Releases` exists because this repository was private. It is public now, so the app and the
+A plan. Steps 1 and 2 are done and step 3 is written; 4 and 5 are not. `RomM-Client-Releases` exists because this repository was private. It is public now, so the app and the
 website can read releases from here.
 
-## What depends on the old repository today
+## What depended on the old repository
 
 | What | Reads or writes |
 |---|---|

@@ -40,7 +40,7 @@ AppImage) left `installed.marker` beside the program; otherwise a `data` folder 
 
 ### Updates
 
-The app looks for a newer version in the [releases repository](https://github.com/stevejackson80/RomM-Client-Releases) when it
+The app looks for a newer version among this repository's [releases](https://github.com/stevejackson80/RomM-Client/releases) when it
 starts (in the background) and whenever you choose **About → Check for updates**. When one is available you see what it brings
 and can choose:
 
@@ -52,7 +52,7 @@ and can choose:
   version is offered as usual).
 
 The check only asks GitHub for the list of releases; nothing about you or your library is sent. It reads `releases.json`, a
-plain file the release workflow keeps in the releases repository, so it costs nothing against GitHub's API limit (60 requests an
+plain file the *Update list* workflow keeps on the `release-list` branch, so it costs nothing against GitHub's API limit (60 requests an
 hour per address for a program that isn't signed in, shared by everything on the same connection; a "not modified" answer still
 counts, so caching would not help). Only if that file is missing does it ask GitHub's API, and if GitHub is limiting requests
 then, the menu says so and when to try again, rather than blaming your connection. To switch the start-up check off, set
