@@ -34,8 +34,20 @@ public sealed class ServiceTests
         Assert.Same(preview, offer.Primary);
     }
 
+    [Theory]
+    [InlineData("https://example.test/RommClient-Setup-2.0.0.exe")]
+    [InlineData("https://github.com/someone-else/RomM-Client/releases/download/v2.0.0/RommClient-Setup-2.0.0.exe")]
+    [InlineData("https://github.com/stevejackson80/RomM-Client/releases/download/v1.0.0/RommClient-Setup-2.0.0.exe")]   // another release's file
+    [InlineData("https://github.com/stevejackson80/RomM-Client/releases/download/v2.0.0/../../../../someone-else/x/a.exe")]
+    public void A_file_that_is_not_among_that_releases_downloads_is_not_linked(string address)
+    {
+        string newer = Release("v2.0.0", pre: false).Replace("https://github.com/stevejackson80/RomM-Client/releases/download/v2.0.0/setup.exe", address);
+
+        Assert.Equal("1.0.0", ReleaseFeed.Parse(List(newer, Release("v1.0.0", pre: false)))!.Stable!.Version);
+    }
+
     private static string Release(string tag, bool pre, string published = "2026-11-14T10:00:00Z") =>
-        $$"""{"tag_name":"{{tag}}","name":"RomM Client {{tag}}","draft":false,"prerelease":{{(pre ? "true" : "false")}},"published_at":"{{published}}","assets":[{"name":"RommClient-Setup-{{tag.TrimStart('v')}}.exe","size":1048576,"browser_download_url":"https://example.test/{{tag}}.exe"}]}""";
+        $$"""{"tag_name":"{{tag}}","name":"RomM Client {{tag}}","draft":false,"prerelease":{{(pre ? "true" : "false")}},"published_at":"{{published}}","assets":[{"name":"RommClient-Setup-{{tag.TrimStart('v')}}.exe","size":1048576,"browser_download_url":"https://github.com/stevejackson80/RomM-Client/releases/download/{{tag}}/setup.exe"}]}""";
 
     private static string List(params string[] releases) => "[" + string.Join(",", releases) + "]";
 

@@ -28,7 +28,7 @@ public sealed class ReleaseFeedCachingTests
     }
 
     private static string One(string tag) =>
-        $$"""[{"tag_name":"{{tag}}","draft":false,"prerelease":true,"assets":[{"name":"RommClient-Setup-{{tag.TrimStart('v')}}.exe","browser_download_url":"https://x/a.exe"}]}]""";
+        $$"""[{"tag_name":"{{tag}}","draft":false,"prerelease":true,"assets":[{"name":"RommClient-Setup-{{tag.TrimStart('v')}}.exe","browser_download_url":"https://github.com/stevejackson80/RomM-Client/releases/download/{{tag}}/a.exe"}]}]""";
 
     [Fact]
     public async Task An_answer_is_reused_for_a_few_minutes_not_asked_for_on_every_page_view()

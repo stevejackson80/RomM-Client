@@ -15,7 +15,8 @@ website can read releases from here.
 
 ## The idea that keeps it small
 
-The app takes each download address from the list and does not require it to be in any particular repository. So the old repository
+Up to 1.0.2-rc.1 the app takes each download address from the list and does not require it to be in any particular repository
+(later versions require that release's own files in this repository). So the old repository
 needs **only an up-to-date `releases.json`** whose addresses point at this repository's release files. Releases no longer need to be
 copied there. One thing is given up: an installed app that cannot read that file asks GitHub's API for the old repository's releases,
 and would be told it is up to date.
@@ -54,8 +55,9 @@ from the old repository, which gets no new releases.
 
 `release-list` is protected against deletion and force-pushes by a ruleset of its own, since it decides what installed apps
 download. Anyone with write access can still add an ordinary commit to it, and the checksum is found through the same list. The app
-therefore only takes files from this repository's releases; a changed list cannot send it elsewhere, but someone who can replace a
-release's files can still change both.
+and the website therefore only take a release's own files in this repository: a changed list cannot send them elsewhere or to
+another release, though someone who can replace a release's files can still change both. Renaming or moving the repository would
+make installed apps ignore every release, without an error, so don't without shipping the new name first.
 
 ## The old repository afterwards
 

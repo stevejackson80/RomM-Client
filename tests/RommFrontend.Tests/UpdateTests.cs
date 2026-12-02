@@ -78,6 +78,16 @@ public sealed class UpdateTests : IDisposable
         }
     }
 
+    [Fact]
+    public void A_release_that_points_at_another_releases_files_is_not_offered()
+    {
+        // Otherwise a changed list could present an old build as a new version.
+        string old = Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe", "SHA256SUMS.txt"]);
+        string dressedUp = old.Replace("\"tag_name\":\"v0.4.0\"", "\"tag_name\":\"v9.9.9\"");
+
+        Assert.Equal("0.4.0", UpdateService.Newest(Feed(dressedUp, old), "0.3.0", false)!.Version);
+    }
+
     private static string Feed(params string[] releases) => "[" + string.Join(",", releases) + "]";
 
     [Fact]
