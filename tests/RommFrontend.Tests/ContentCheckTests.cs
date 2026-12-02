@@ -1,4 +1,3 @@
-using System.Reflection;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Emulators;
 using RommFrontend.Core.Library;
@@ -259,15 +258,28 @@ public sealed class ContentCheckTests : IDisposable
 
                 // A finished download stays listed until a background step takes it off, and on a Linux build machine the next request got
                 // there first. How soon that step runs can't be steered from here, so the finished entry is put in the list by hand.
-                FieldInfo field = typeof(CacheService).GetField("_inFlight", BindingFlags.Instance | BindingFlags.NonPublic)!;
-                Dictionary<string, Task<string>> inFlight = (Dictionary<string, Task<string>>)field.GetValue(cache)!;
-                inFlight["rom:11"] = Task.FromResult(Path.Combine(_root, "the-old-result"));
+                cache.InFlight["rom:11"] = Task.FromResult(Path.Combine(_root, "the-old-result"));
 
                 string path = await cache.EnsureRomAsync(rom, null, default);
 
                 Assert.True(File.Exists(path), "the finished download's old result was handed out and nothing was downloaded");
             }
         }
+    }
+
+    [Fact]
+    public void A_finished_download_is_taken_off_the_list_only_when_a_newer_one_has_not_taken_its_place()
+    {
+        CacheService cache = new(new AppPaths(_root), () => null);
+        Task<string> finished = Task.FromResult("old");
+        Task<string> running = new TaskCompletionSource<string>().Task;
+        cache.InFlight["rom:11"] = running;
+
+        cache.Forget("rom:11", finished);                       // the old one's late clean-up
+        Assert.Same(running, cache.InFlight["rom:11"]);          // the newer download is still shared
+
+        cache.Forget("rom:11", running);
+        Assert.Empty(cache.InFlight);
     }
 
     [Fact]

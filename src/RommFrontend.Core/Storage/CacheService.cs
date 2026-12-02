@@ -17,8 +17,10 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     private static readonly string[] NotAGameExtensions = [".pdf", ".txt", ".nfo", ".jpg", ".jpeg", ".png", ".md", ".html", ".htm", ".xml"];
     private static readonly string[] LaunchPreference = [".m3u", ".cue", ".gdi", ".chd", ".iso", ".cso", ".rvz", ".gcm", ".wbfs", ".nsp", ".xci"];
     private static readonly TimeSpan UnreachableMemory = TimeSpan.FromMinutes(5);
-    private readonly Dictionary<string, Task<string>> _inFlight = new();
     private DateTime _unreachableAtUtc = DateTime.MinValue;
+
+    /// <summary>Downloads that are running, or finished and not yet taken off, by what is being fetched. Only touched under its own lock.</summary>
+    internal Dictionary<string, Task<string>> InFlight { get; } = new();
 
     private RommApiClient Client => clientFactory() ?? throw new RommApiException("Not connected to a RomM server.");
 
@@ -32,16 +34,25 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     /// <summary>Returns the path to pass to the emulator, downloading first if not cached.</summary>
     public Task<string> EnsureRomAsync(RommRom rom, IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
     {
-        lock (_inFlight)
+        lock (InFlight)
         {
             string key = "rom:" + rom.Id;
             // Only a download that is still running is shared. A finished one stays listed until the step below has run, and handing that
             // out would download nothing: ReplaceRomAsync then found no new copy, and a failed or cancelled try would be repeated as is.
-            if (_inFlight.TryGetValue(key, out Task<string>? running) && !running.IsCompleted) return running;
+            if (InFlight.TryGetValue(key, out Task<string>? running) && !running.IsCompleted) return running;
             Task<string> task = EnsureRomCoreAsync(rom, progress, ct);
-            _inFlight[key] = task;
-            task.ContinueWith(_ => { lock (_inFlight) { if (_inFlight.TryGetValue(key, out Task<string>? listed) && listed == task) _inFlight.Remove(key); } }, TaskScheduler.Default);
+            InFlight[key] = task;
+            task.ContinueWith(_ => Forget(key, task), TaskScheduler.Default);
             return task;
+        }
+    }
+
+    /// <summary>Takes a finished download off the list, unless a newer one has taken its place there.</summary>
+    internal void Forget(string key, Task<string> task)
+    {
+        lock (InFlight)
+        {
+            if (InFlight.TryGetValue(key, out Task<string>? listed) && listed == task) InFlight.Remove(key);
         }
     }
 
