@@ -20,7 +20,11 @@ public sealed class XeniaNewestUpdateTests : IDisposable
     public void Dispose() { try { Directory.Delete(_root, true); } catch (IOException) { } }
 
     /// <summary>An update package whose default.xexp says it brings the game to <paramref name="version"/>.</summary>
-    private static byte[] Update(uint version)
+    private static byte[] Update(uint version) => Package(new StfsTestPackage.File("default.xexp", Patch(version)));
+
+    private static byte[] Package(params StfsTestPackage.File[] files) => StfsTestPackage.Build(files, XeniaDlc.TitleUpdateContent);
+
+    private static byte[] Patch(uint version)
     {
         byte[] xexp = new byte[0x200];
         BinaryPrimitives.WriteUInt32BigEndian(xexp, 0x58455832);
@@ -28,7 +32,7 @@ public sealed class XeniaNewestUpdateTests : IDisposable
         BinaryPrimitives.WriteUInt32BigEndian(xexp.AsSpan(0x18), 0x5FF);
         BinaryPrimitives.WriteUInt32BigEndian(xexp.AsSpan(0x1C), 0x100);
         BinaryPrimitives.WriteUInt32BigEndian(xexp.AsSpan(0x104), version);
-        return StfsTestPackage.Build([new("default.xexp", xexp)], XeniaDlc.TitleUpdateContent);
+        return xexp;
     }
 
     private void Server(string zipName, string packageName, uint version)
@@ -169,6 +173,9 @@ public sealed class XeniaNewestUpdateTests : IDisposable
         Assert.Equal("tu_unknown", Assert.Single(first.Problems).File);
         Assert.False(Directory.Exists(Installed("tu_unknown")));
         Assert.Empty(Install().Problems);
+        File.Delete(Path.Combine(Dlc, "TU2.zip"));
+        Assert.Equal(1, Install().Installed);                 // still a candidate once nothing else says its version
+        Assert.True(Directory.Exists(Installed("tu_unknown")));
     }
 
     [Fact]
@@ -181,11 +188,31 @@ public sealed class XeniaNewestUpdateTests : IDisposable
 
         using (FileStream held = File.OpenRead(Path.Combine(Installed(Shared), "default.xexp")))
         {
-            Assert.Contains("Close Xenia", Assert.Single(Install().Problems).Reason);
+            DlcInstallResult blocked = Install();
+            Assert.True(Assert.Single(blocked.Problems).Local);
+            Assert.Contains("Close Xenia", blocked.ProblemText());
+            Assert.DoesNotContain("RomM server", blocked.ProblemText());
         }
 
         Assert.Equal(1, Install().Installed);
         Assert.Equal(0x401u, Version(Shared));
+    }
+
+    [Theory]
+    [InlineData("default.xexp", 0x201u)]   // the game's own patch decides, whatever its libraries' patches say
+    [InlineData("other.xexp", 0x901u)]     // without one, the highest
+    public void The_version_is_read_the_same_from_a_package_and_once_installed(string first, uint expected)
+    {
+        byte[] bytes = Package(new(first, Patch(0x201)), new("library.xexp", Patch(0x901)), new("small.xexp", Patch(0x101)));
+        using (MemoryStream stream = new(bytes))
+        {
+            Assert.Equal(expected, XexPatchVersion.Read(StfsPackage.Open(stream, out string? _)!));
+        }
+        File.WriteAllBytes(Path.Combine(Dlc, Shared), bytes);
+
+        Install();
+
+        Assert.Equal(expected, Version(Shared));
     }
 
     [Fact]

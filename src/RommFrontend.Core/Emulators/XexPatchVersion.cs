@@ -47,9 +47,9 @@ public static class XexPatchVersion
         {
             using (MemoryStream file = new())
             {
-                package.CopyFile(entry, file);
-                // The same limit as for a file on disk, so that an update reads the same before and after it is installed.
-                newest = Newer(newest, Parse(file.ToArray().AsSpan(0, (int)Math.Min(file.Length, HeaderLimit))));
+                // Only the start is copied: the header is there, and it is read the same way once the update is installed.
+                package.CopyFile(entry with { Length = Math.Min(entry.Length, HeaderLimit) }, file);
+                newest = Newer(newest, Parse(file.ToArray()));
             }
         }
         return newest;

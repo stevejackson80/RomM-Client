@@ -105,14 +105,14 @@ public static class XeniaDlc
             catch (InvalidDataException) { Report(shown, $"{shown}|{size}|zip", "is not a ZIP file that can be read (it may be damaged)"); }
         }
 
+        // What is being changed in Xenia, so that a failure there can be said about the right file. Not noted as reported: it is
+        // worth saying again until it works.
+        DlcProblem? atRisk = null;
         foreach (IGrouping<uint, XeniaUpdatePackage> game in updates.GroupBy(u => u.Info.TitleId))
         {
+            atRisk = new DlcProblem(game.First().ShownName, "couldn't be installed. Close Xenia, check there's free space, then start the game again", Local: true);
             try { InstallNewestUpdate(game.Key, [.. game]); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // Not noted as reported: it is worth saying again until it works.
-                problems.Add(new DlcProblem(game.First().ShownName, "couldn't be set up in Xenia. Close Xenia, check there's free space, then start the game again"));
-            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { problems.Add(atRisk); }
         }
         if (reportedNow) SaveReported(dlcDir, reported);
         return new DlcInstallResult(installed, already, problems);
@@ -241,7 +241,7 @@ public static class XeniaDlc
             }
             SaveVersions(dlcDir, versions);
 
-            // When none of them says its version there is nothing to compare, so each is installed under its own name and nothing is removed.
+            // When none of them says its version there is nothing to compare, so each name is installed once and nothing is removed.
             if (known.Count == 0)
             {
                 foreach (XeniaUpdatePackage update in unknown)
@@ -253,11 +253,9 @@ public static class XeniaDlc
                 return;
             }
 
-            foreach (XeniaUpdatePackage update in unknown)
-                Report(update.ShownName, update.Key, "doesn't say which version of the game it updates to, so it was left out");
-
             foreach ((XeniaUpdatePackage update, uint version) in known.OrderByDescending(k => k.Version))
             {
+                atRisk = new DlcProblem(update.ShownName, "couldn't be installed. Close Xenia, check there's free space, then start the game again", Local: true);
                 (string Name, uint Version) have = InstalledUpdates(contentRoot, titleId).OrderByDescending(u => u.Version).FirstOrDefault();
                 if (have.Name is not null && have.Version >= version) already++;
                 else
@@ -272,8 +270,16 @@ public static class XeniaDlc
                 foreach ((string name, uint older) in InstalledUpdates(contentRoot, titleId))
                 {
                     if (older < have.Version && !string.Equals(name, have.Name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        atRisk = new DlcProblem(name, "is an older update that couldn't be removed from Xenia. Close Xenia, then start the game again", Local: true);
                         SetAside(contentRoot, titleId, name);
+                    }
                 }
+
+                // Said only now that another update is in place, and noted apart from the file itself: it must stay a candidate,
+                // for when the server no longer has one that does say.
+                foreach (XeniaUpdatePackage other in unknown.Where(u => !Directory.Exists(Target(contentRoot, titleId, u.Name, TitleUpdateContent).Folder)))
+                    Report(other.ShownName, other.Key + "|unversioned", "doesn't say which version of the game it updates to, so it was left out");
                 return;
             }
         }
