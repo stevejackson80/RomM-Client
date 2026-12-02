@@ -332,6 +332,23 @@ public sealed class UpdateTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_dir, "RommClient-Setup-0.4.0.exe")));
     }
 
+    [Fact]
+    public async Task A_download_only_takes_the_installers_name_once_it_has_been_checked()
+    {
+        UpdateInfo update = new("0.4.0", "n", "", default, true, "RommClient-Setup-0.4.0.exe", "https://example.test/f.exe", 1, "https://example.test/SHA256SUMS.txt");
+        string runnable = Path.Combine(_dir, update.AssetName);
+        File.WriteAllText(runnable, "checked earlier");
+
+        Routes handler = new(Encoding.UTF8.GetBytes("not what was published"), new string('0', 64) + "  RommClient-Setup-0.4.0.exe\n");
+        using (HttpClient http = new(handler))
+        {
+            await Assert.ThrowsAsync<InvalidDataException>(() => UpdateInstaller.DownloadAsync(http, update, _dir, null, CancellationToken.None));
+        }
+
+        Assert.Equal("checked earlier", File.ReadAllText(runnable));   // never overwritten by the unchecked bytes
+        Assert.Equal([runnable], Directory.GetFiles(_dir));             // and nothing else is left behind
+    }
+
     /// <summary>A web handler that answers the file and its checksum list the test needs.</summary>
     private sealed class Routes(byte[] file, string sums) : HttpMessageHandler
     {

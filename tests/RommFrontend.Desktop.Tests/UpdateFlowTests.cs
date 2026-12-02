@@ -164,9 +164,9 @@ public sealed class UpdateFlowTests
         MainWindow w = Open();
         Exception failure = how switch
         {
-            "dropped" => new IOException("raw error text"),
-            "timeout" => new TaskCanceledException("raw error text"),
-            _ => new UnauthorizedAccessException("raw error text"),
+            "dropped" => new IOException($"raw error text ({how})"),
+            "timeout" => new TaskCanceledException($"raw error text ({how})"),
+            _ => new UnauthorizedAccessException($"raw error text ({how})"),
         };
         using (HttpClient http = new(new FailingDownloadHandler(failure)))
         {
@@ -180,11 +180,51 @@ public sealed class UpdateFlowTests
             Assert.Contains("Update failed", message);
             Assert.Contains("The update couldn't be downloaded.", message);
             Assert.DoesNotContain("raw error text", message);
-            // The cause is still there for an error report, which attaches what the app has been doing.
-            Assert.Contains(Fixture.Services.Activity.Recent(), line => line.Contains("raw error text"));
+            // The cause is still there for an error report, which attaches what the app has been doing. The log is shared by every
+            // test, so each case looks for its own words.
+            Assert.Contains(Fixture.Services.Activity.Recent(), line => line.Contains($"Update download: {failure.GetType().Name}: raw error text ({how})"));
         }
         Reset();
     });
+
+    [Fact]
+    public void An_update_that_cannot_be_installed_is_explained_without_the_raw_error() => Headless.Run(() =>
+    {
+        Reset();
+        MainWindow w = Open();
+        byte[] installer = System.Text.Encoding.UTF8.GetBytes("the update");
+        string sums = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(installer)) + "  RommClient-Setup-9.9.9.exe\n";
+        using (HttpClient http = new(new GoodDownloadHandler(installer, sums)))
+        {
+            UpdateFlow flow = new(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(Newer), download: http,
+                apply: _ => throw new System.ComponentModel.Win32Exception("raw install text"));
+            _ = flow.CheckAsync(askedByUser: false);
+            Settle();
+            Press(w, InputAction.Accept);   // "Download and install"
+            for (int tries = 0; tries < 200 && !Texts(w).Contains("Update failed"); tries++)
+            {
+                Thread.Sleep(10);
+                Settle();
+            }
+
+            string message = string.Join("\n", Texts(w));
+            Assert.Contains("The update couldn't be installed.", message);
+            Assert.Contains("RommClient-Setup-9.9.9.exe", message);   // where the download was kept
+            Assert.DoesNotContain("raw install text", message);
+            Assert.Contains(Fixture.Services.Activity.Recent(), line => line.Contains("Update install: Win32Exception: raw install text"));
+        }
+        Reset();
+    });
+
+    /// <summary>A web handler that gives an installer and checksums that match it.</summary>
+    private sealed class GoodDownloadHandler(byte[] installer, string sums) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = request.RequestUri!.AbsolutePath.EndsWith("SHA256SUMS.txt") ? new StringContent(sums) : new ByteArrayContent(installer),
+            });
+    }
 
     [Theory]
     [InlineData(false)]   // the cancel arrives as a cancel

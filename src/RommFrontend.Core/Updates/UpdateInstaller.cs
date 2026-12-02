@@ -29,27 +29,34 @@ public static class UpdateInstaller
 
     /// <summary>
     /// Downloads the package into <paramref name="folder"/> and returns its path. The release's checksums must name the file and
-    /// match it. With no checksum nothing is downloaded; a mismatch deletes the download. Either throws.
+    /// match it. With no checksum nothing is downloaded; a mismatch deletes the download. Either throws. The file only gets the installer's name
+    /// once it has been checked.
     /// </summary>
     public static async Task<string> DownloadAsync(HttpClient http, UpdateInfo update, string folder, IProgress<(long done, long? total)>? progress, CancellationToken ct)
     {
         // The checksum comes first, so nothing unverifiable is ever left where the player might run it by hand.
         string sums = await http.GetStringAsync(update.ChecksumsUrl, ct);
         string expected = ChecksumFor(sums, update.AssetName)
-            ?? throw new InvalidDataException("This release has no checksum for the download, so it was not installed. Try again later.");
+            ?? throw new InvalidDataException("This release has no checksum for the download, so it wasn't installed. Try again later.");
 
         Directory.CreateDirectory(folder);
         string path = Path.Combine(folder, Path.GetFileName(update.AssetName));
+        string unchecked_ = path + ".unverified";   // a name nobody can run by accident, until the bytes are checked
         using (HttpResponseMessage resp = await http.GetAsync(update.AssetUrl, HttpCompletionOption.ResponseHeadersRead, ct))
         {
             resp.EnsureSuccessStatusCode();
-            await HttpDownload.CopyToFileAsync(resp, path, progress, ct);
+            await HttpDownload.CopyToFileAsync(resp, unchecked_, progress, ct);
         }
 
-        if (!Sha256Of(path).Equals(expected, StringComparison.OrdinalIgnoreCase))
+        try
         {
-            try { File.Delete(path); } catch { }
-            throw new InvalidDataException("The downloaded update does not match its published checksum, so it was not installed.");
+            if (!Sha256Of(unchecked_).Equals(expected, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("The downloaded update doesn't match its published checksum, so it wasn't installed.");
+            File.Move(unchecked_, path, overwrite: true);
+        }
+        finally
+        {
+            try { File.Delete(unchecked_); } catch { }   // already gone when it was moved
         }
         return path;
     }

@@ -9,7 +9,8 @@ namespace RommFrontend.Desktop.Services;
 /// brings and lets the player install it now, be reminded later (at a start-up at least 6 hours on), or ignore that version.
 /// It runs at start-up in the background and from the menu ("Check for updates"), which always shows the newest version.
 /// </summary>
-internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<CancellationToken, Task<UpdateInfo?>>? check = null, Func<UpdateInfo, Task>? install = null, HttpClient? download = null)
+internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<CancellationToken, Task<UpdateInfo?>>? check = null, Func<UpdateInfo, Task>? install = null, HttpClient? download = null,
+    Func<string, UpdateInstaller.Outcome>? apply = null)
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(10) };
     private bool _busy;
@@ -128,7 +129,7 @@ internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<Cance
 
         try
         {
-            UpdateInstaller.Outcome outcome = UpdateInstaller.Apply(file, IsLinux, AppContext.BaseDirectory, Environment.GetEnvironmentVariable("APPIMAGE"));
+            UpdateInstaller.Outcome outcome = apply is not null ? apply(file) : UpdateInstaller.Apply(file, IsLinux, AppContext.BaseDirectory, Environment.GetEnvironmentVariable("APPIMAGE"));
             if (outcome == UpdateInstaller.Outcome.SavedForManualInstall)
             {
                 await ui.ChoiceAsync("Update downloaded", $"This copy can't update itself. The new version was saved as:\n{file}", "OK");
@@ -138,7 +139,8 @@ internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<Cance
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
-            await ui.ShowProblemAsync("Update failed", ex.Message + $"\n\nThe download is kept at:\n{file}");
+            services.Activity.Add($"Update install: {ex.GetType().Name}: {ex.Message}");
+            await ui.ShowProblemAsync("Update failed", $"The update couldn't be installed. You can run it yourself from:\n{file}");
         }
     }
 }
