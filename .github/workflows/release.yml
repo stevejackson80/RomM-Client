@@ -46,7 +46,8 @@ jobs:
           if ! gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --title "RomM Client $VERSION" --generate-notes --prerelease
           fi
-          # A build run again replaces the installers one at a time. Without its old checksums the release is left off the list the app
+          # A release built again replaces the installers one at a time (each build job removes the old checksums too, for when only
+          # that job is run again). Without its old checksums the release is left off the list the app
           # reads until the new ones are added at the end.
           if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx 'SHA256SUMS.txt'; then
             gh release delete-asset "$VERSION" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --yes
@@ -141,6 +142,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Not there on a first build, which is fine.
+          if (@(gh release view $env:VERSION --repo $env:GITHUB_REPOSITORY --json assets --jq '.assets[].name') -contains 'SHA256SUMS.txt') {
+            gh release delete-asset $env:VERSION SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --yes
+            if ($LASTEXITCODE -ne 0) { throw "Removing the old checksums failed ($LASTEXITCODE)" }
+          }
           foreach ($file in Get-ChildItem installer-out -Filter *.exe) {
             gh release upload $env:VERSION $file.FullName --clobber --repo $env:GITHUB_REPOSITORY
             if ($LASTEXITCODE -ne 0) { throw "Adding $($file.Name) to the release failed ($LASTEXITCODE)" }
@@ -203,6 +209,8 @@ jobs:
             echo "::error::The GitHub CLI (gh) is not installed on this runner. Install it (https://cli.github.com) and re-run this job."
             exit 1
           fi
+          # Not there on a first build, which is fine.
+          gh release delete-asset "$VERSION" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --yes 2>/dev/null || true
           gh release upload "$VERSION" installer-out/*.AppImage --clobber --repo "$GITHUB_REPOSITORY"
 
       - uses: actions/upload-artifact@v7

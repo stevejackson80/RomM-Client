@@ -45,7 +45,8 @@ from the old repository, which gets no new releases.
 2. **Check by hand**, before any app depends on it: run *Update list*, then compare both files. 1.0.1 and 1.0.2-rc.1 are already in both
    repositories with the same file names. Download one file from each new address without being signed in.
 3. **App and website** (a second pull request): `UpdateService.ReleasesRepo` and `ReleaseFeed.Repository` become
-   `stevejackson80/RomM-Client`, the list address uses `release-list`, and the links and tests follow.
+   `stevejackson80/RomM-Client`, the list address uses `release-list`, and the links and tests follow. The app must also skip a release without `SHA256SUMS.txt`, with a test: its API fallback
+   lists unfinished releases, which the list file leaves out. (Creating releases as drafts until finished would do the same.)
 4. **Redeploy the website**, and check its Download page.
 5. **Release** a candidate. Check that an installed rc.1 (reading the old list) is offered it and installs it, and that the new version
    finds the next one from the new list.

@@ -53,7 +53,7 @@ jobs:
           # Only what the app reads: for each release its tag, title, notes, date, pre-release flag and files. A release is made before
           # its installers are built, so only finished ones are listed: those with the checksums, which are added last. Drafts never are.
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" --jq '[.[] | select((.draft | not) and any(.assets[]; .name == "SHA256SUMS.txt")) | {tag_name, name, body, draft, prerelease, published_at, assets: [.assets[] | {name, browser_download_url, size}]}]' > releases.json
-          COUNT="$(grep -o '"tag_name"' releases.json | wc -l)"
+          COUNT="$({ grep -o '"tag_name"' releases.json || true; } | wc -l)"
           echo "releases listed: $COUNT"
           if [ "$COUNT" = "0" ]; then
             echo "::error::There are no finished releases, so the list was not written."
@@ -77,6 +77,9 @@ jobs:
             gh api "${args[@]}" --jq '.commit.html_url'
           }
 
+          # The old repository first: it is the one installed apps read, so a problem with the branch here must not hold it back.
+          if [ -n "$RELEASES_TOKEN" ]; then GH_TOKEN="$RELEASES_TOKEN" put_list "$OLD_REPO" main; fi
+
           # The first time, make the branch with no history of its own and only the list in it.
           if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$LIST_BRANCH" >/dev/null 2>&1; then
             blob="$(gh api "repos/$GITHUB_REPOSITORY/git/blobs" -F content=@content.b64 -f encoding=base64 --jq .sha)"
@@ -91,4 +94,3 @@ jobs:
             echo "::error::The secret RELEASES_TOKEN is not set, so the list in $OLD_REPO was not written. Older versions of the app read it."
             exit 1
           fi
-          GH_TOKEN="$RELEASES_TOKEN" put_list "$OLD_REPO" main
