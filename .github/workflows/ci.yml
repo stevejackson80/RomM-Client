@@ -27,7 +27,7 @@ env:
 jobs:
   changes:
     name: What changed
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -84,7 +84,7 @@ jobs:
     name: Client build and test
     needs: changes
     if: needs.changes.outputs.client == 'true'
-    runs-on: [self-hosted, Windows, X64]
+    runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -167,7 +167,7 @@ jobs:
     name: Website build and test
     needs: changes
     if: needs.changes.outputs.web == 'true'
-    runs-on: [self-hosted, Windows, X64]
+    runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -249,7 +249,7 @@ jobs:
     name: Client test on Linux
     needs: changes
     if: needs.changes.outputs.client == 'true'
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -280,18 +280,18 @@ jobs:
     name: Native build (${{ matrix.name }})
     needs: changes
     if: needs.changes.outputs.client == 'true'
-    runs-on: ${{ fromJSON(matrix.runner) }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: Windows
-            runner: '["self-hosted", "Windows", "X64"]'
+            runner: windows-latest
             rid: win-x64
             exe: AotSmoke.exe
           - name: Linux
-            runner: '["self-hosted", "Linux", "X64"]'
+            runner: ubuntu-24.04
             rid: linux-x64
             exe: AotSmoke
     steps:
@@ -311,7 +311,7 @@ jobs:
         with:
           global-json-file: global.json
 
-      # Native compilation finds the C++ tools through vswhere, which a self-hosted Windows runner may not have on its PATH.
+      # Native compilation finds the C++ tools through vswhere, which a Windows runner may not have on its PATH.
       - name: Find the Visual Studio tools (Windows)
         if: runner.os == 'Windows'
         shell: powershell
