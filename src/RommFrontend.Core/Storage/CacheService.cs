@@ -35,10 +35,12 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
         lock (_inFlight)
         {
             string key = "rom:" + rom.Id;
-            if (_inFlight.TryGetValue(key, out Task<string>? running)) return running;
+            // Only a download that is still running is shared. A finished one stays listed until the step below has run, and handing that
+            // out would download nothing: ReplaceRomAsync then found no new copy, and a failed or cancelled try would be repeated as is.
+            if (_inFlight.TryGetValue(key, out Task<string>? running) && !running.IsCompleted) return running;
             Task<string> task = EnsureRomCoreAsync(rom, progress, ct);
             _inFlight[key] = task;
-            task.ContinueWith(_ => { lock (_inFlight) _inFlight.Remove(key); }, TaskScheduler.Default);
+            task.ContinueWith(_ => { lock (_inFlight) { if (_inFlight.TryGetValue(key, out Task<string>? listed) && listed == task) _inFlight.Remove(key); } }, TaskScheduler.Default);
             return task;
         }
     }

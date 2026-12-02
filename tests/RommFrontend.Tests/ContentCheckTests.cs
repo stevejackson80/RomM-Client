@@ -1,3 +1,4 @@
+using System.Reflection;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Emulators;
 using RommFrontend.Core.Library;
@@ -240,6 +241,31 @@ public sealed class ContentCheckTests : IDisposable
                 Assert.True(cache.IsRomCached(gone));
                 Assert.Equal("KEEP", File.ReadAllText(Path.Combine(dir, "gone.chd")));
                 Assert.False(Directory.Exists(dir + ".old"));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_download_asked_for_straight_after_another_finished_really_downloads_and_is_not_handed_the_old_result()
+    {
+        using (FakeRommServer server = new())
+        {
+            using (RommApiClient client = new(server.Url, "u", "p", false))
+            {
+                AppPaths paths = new(_root);
+                paths.EnsureCreated();
+                CacheService cache = new(paths, () => client);
+                RommRom rom = new() { Id = 11, PlatformId = 1, PlatformSlug = "psx", FsName = "single.chd" };
+
+                // A finished download stays listed until a background step takes it off, and on a Linux build machine the next request got
+                // there first. How soon that step runs can't be steered from here, so the finished entry is put in the list by hand.
+                FieldInfo field = typeof(CacheService).GetField("_inFlight", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                Dictionary<string, Task<string>> inFlight = (Dictionary<string, Task<string>>)field.GetValue(cache)!;
+                inFlight["rom:11"] = Task.FromResult(Path.Combine(_root, "the-old-result"));
+
+                string path = await cache.EnsureRomAsync(rom, null, default);
+
+                Assert.True(File.Exists(path), "the finished download's old result was handed out and nothing was downloaded");
             }
         }
     }
