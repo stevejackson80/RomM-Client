@@ -29,7 +29,7 @@ jobs:
   # releases repository (where the app looks for updates) at the end, once everything has been built and checked.
   prepare:
     name: Create the release
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
@@ -50,7 +50,7 @@ jobs:
   windows:
     name: Windows installer
     needs: prepare
-    runs-on: [self-hosted, Windows, X64]
+    runs-on: windows-latest
     timeout-minutes: 30
     permissions:
       contents: write
@@ -151,10 +151,12 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # Linux jobs are on 24.04, not ubuntu-latest: a native build needs at least the glibc of the system it was built on, so a newer
+  # image would shut out older systems (and the bundled SDL3 library needs 2.38 or newer, so nothing older either).
   linux:
     name: Linux AppImage
     needs: prepare
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: write
@@ -213,7 +215,7 @@ jobs:
     name: Publish release
     needs: [prepare, windows, linux]
     if: github.event_name == 'push'
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write

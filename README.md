@@ -368,9 +368,8 @@ beside the app in `src/RommClient.*`. Local development runs the site and the AP
 
 ## Continuous integration
 
-GitHub Actions (`.github/workflows`), run on this repository's self-hosted runners (labels `self-hosted` + `Windows` or `Linux`
-+ `X64`). The Windows runner needs Visual Studio's C++ tools (native builds), Windows PowerShell 5.1 and Inno Setup 6 (installer);
-the Linux runner needs clang, zlib headers and the GitHub CLI (`gh`):
+GitHub Actions (`.github/workflows`), run on GitHub's own runners: `windows-latest`, and `ubuntu-24.04` for Linux (kept there so that
+the AppImage still runs on older systems):
 
 - **CI** (`ci.yml`): on pushes to `main` and every pull request it first lists the files the change touched
   (`.github/scripts/changed-areas.sh`, which has its own test) and checks only what they affect. Documents and the installer scripts run
@@ -391,7 +390,8 @@ the Linux runner needs clang, zlib headers and the GitHub CLI (`gh`):
 
 ### The build machines
 
-CI and releases run on two virtual machines on an Unraid server, one for each system, each with up to four runners (more than one lets
+Not in use: the workflows were moved back to GitHub's runners. This is how to set up our own again (the Runner check workflow only
+works with them). CI and releases then run on two virtual machines on an Unraid server, one for each system, each with up to four runners (more than one lets
 builds overlap; a native AOT build uses a few GB of memory, so size the machine for the number of runners you start).
 
 | | Linux | Windows |
