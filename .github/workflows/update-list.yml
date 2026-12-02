@@ -53,29 +53,33 @@ jobs:
           # Only what the app reads: for each release its tag, title, notes, date, pre-release flag and files. A release is made before
           # its installers are built, so only finished ones are listed: those with the checksums, which are added last. Drafts never are.
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" --jq '[.[] | select((.draft | not) and any(.assets[]; .name == "SHA256SUMS.txt")) | {tag_name, name, body, draft, prerelease, published_at, assets: [.assets[] | {name, browser_download_url, size}]}]' > releases.json
-          COUNT="$(grep -c '"tag_name"' releases.json || true)"
+          COUNT="$(grep -o '"tag_name"' releases.json | wc -l)"
           echo "releases listed: $COUNT"
           if [ "$COUNT" = "0" ]; then
             echo "::error::There are no finished releases, so the list was not written."
             exit 1
           fi
 
+          # Sent from a file: as an argument it would be refused once the list passed about 96 KB.
+          base64 -w0 releases.json > content.b64
+
           # put_list <repository> <branch>: nothing to do when it is already up to date (the API would otherwise make an empty commit).
           put_list() {
             local repo="$1" branch="$2" current
-            current="$(gh api "repos/$repo/contents/releases.json?ref=$branch" --jq .sha 2>/dev/null || true)"
+            # A missing file prints the error to standard output, so a failure must clear the answer.
+            current="$(gh api "repos/$repo/contents/releases.json?ref=$branch" --jq .sha 2>/dev/null)" || current=""
             if [ -n "$current" ] && [ "$(git hash-object releases.json)" = "$current" ]; then
               echo "$repo ($branch): already up to date."
               return 0
             fi
-            local args=(-X PUT "repos/$repo/contents/releases.json" -f message="Update the release list" -f content="$(base64 -w0 releases.json)" -f branch="$branch")
+            local args=(-X PUT "repos/$repo/contents/releases.json" -f message="Update the release list" -F content=@content.b64 -f branch="$branch")
             if [ -n "$current" ]; then args+=(-f sha="$current"); fi
             gh api "${args[@]}" --jq '.commit.html_url'
           }
 
           # The first time, make the branch with no history of its own and only the list in it.
           if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$LIST_BRANCH" >/dev/null 2>&1; then
-            blob="$(gh api "repos/$GITHUB_REPOSITORY/git/blobs" -f content="$(base64 -w0 releases.json)" -f encoding=base64 --jq .sha)"
+            blob="$(gh api "repos/$GITHUB_REPOSITORY/git/blobs" -F content=@content.b64 -f encoding=base64 --jq .sha)"
             tree="$(gh api "repos/$GITHUB_REPOSITORY/git/trees" -f "tree[][path]=releases.json" -f "tree[][mode]=100644" -f "tree[][type]=blob" -f "tree[][sha]=$blob" --jq .sha)"
             commit="$(gh api "repos/$GITHUB_REPOSITORY/git/commits" -f message="Start the release list" -f tree="$tree" --jq .sha)"
             gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$LIST_BRANCH" -f sha="$commit" >/dev/null

@@ -46,6 +46,11 @@ jobs:
           if ! gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --title "RomM Client $VERSION" --generate-notes --prerelease
           fi
+          # A build run again replaces the installers one at a time. Without its old checksums the release is left off the list the app
+          # reads until the new ones are added at the end.
+          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx 'SHA256SUMS.txt'; then
+            gh release delete-asset "$VERSION" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --yes
+          fi
 
   windows:
     name: Windows installer

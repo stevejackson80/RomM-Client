@@ -17,7 +17,8 @@ website can read releases from here.
 
 The app takes each download address from the list and does not require it to be in any particular repository. So the old repository
 needs **only an up-to-date `releases.json`** whose addresses point at this repository's release files. Releases no longer need to be
-copied there.
+copied there. One thing is given up: an installed app that cannot read that file asks GitHub's API for the old repository's releases,
+and would be told it is up to date.
 
 ## Where the new list lives
 
@@ -29,6 +30,9 @@ A plain file is kept because GitHub's API allows 60 requests an hour per address
 commits there outside a pull request.
 
 ## Steps
+
+**Cut no release between merging step 1 and finishing step 4.** The website still builds its release-notes and "all releases" links
+from the old repository, which gets no new releases.
 
 1. **Workflows** (one pull request).
    - `update-list.yml` builds the list from this repository's releases and writes it to `release-list`, using the workflow's own token
@@ -62,7 +66,8 @@ commits there outside a pull request.
 
 - There is no licence file.
 - The history has not been checked for secrets or personal data.
-- Self-hosted runners should be removed: a public repository can send them work from other people's forks.
+- Self-hosted runners should be removed.
+- GitHub pauses scheduled workflows in a public repository after 60 days without activity, which would stop the hourly list update.
 
 ## Not checked
 
