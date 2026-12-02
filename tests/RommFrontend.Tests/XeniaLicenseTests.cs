@@ -87,15 +87,16 @@ public sealed class XeniaLicenseTests : IDisposable
     }
 
     [Fact]
-    public void Pinball_FX2_gets_every_licence_and_other_arcade_games_get_1_and_a_disc_game_afterwards_puts_it_back()
+    public void Every_arcade_game_gets_1_even_over_an_older_value_and_a_disc_game_afterwards_puts_it_back()
     {
         string pinball = Path.Combine(_root, "pinball");
         File.WriteAllBytes(pinball, StfsTestPackage.Build([new("a.bin", StfsTestPackage.Bytes(100, 1))], XeniaLicense.ArcadeContent, titleId: 0x58410A23));
         IniFile toml = NewConfig();
+        toml.Set("Content", "license_mask", "-1");   // left by an earlier try
         XeniaLicense.Apply(toml, pinball);
-        Assert.Equal("-1", toml.Get("Content", "license_mask"));
+        Assert.Equal("1", toml.Get("Content", "license_mask"));
 
-        XeniaLicense.Apply(toml, Package("other", XeniaLicense.ArcadeContent));   // another title: 1
+        XeniaLicense.Apply(toml, Package("other", XeniaLicense.ArcadeContent));
         Assert.Equal("1", toml.Get("Content", "license_mask"));
 
         XeniaLicense.Apply(toml, pinball);
