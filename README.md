@@ -257,23 +257,6 @@ folder so they are there next time. That adds files to your library: RomM moves 
 to hold them, and the upload needs a RomM account (or API key) allowed to add files. A separate sign-in is used for the upload only;
 the app's normal sign-in does not ask for that permission. Nothing is uploaded unless you choose it.
 
-### New files on the server
-
-When you start a game you downloaded earlier, the app asks the RomM server what it holds for that game now (it waits three seconds at most,
-and with no answer the game just starts, and it does not try again for five minutes so that playing offline stays quick). If something is new or a different size from what this computer has, you are asked
-**Download**, **Ignore** or **Cancel**, with the files listed: the game's own files, updates and extra content. Only what the game's emulator
-can use counts: the game's files for every platform, downloadable content for PSP and Xbox 360, `update` files for Xbox 360, and for the
-PS3 the updates on your server that RPCS3 does not have yet (Sony is not asked at start-up; **Game updates** in Options still does that).
-
-- **Download** fetches them. If the game's own files are different the downloaded copy is replaced (saved progress is kept, and so is any
-  extra content already downloaded; if the new download fails the old copy is put back); PS3 updates are installed in RPCS3 one after the
-  other.
-- **Ignore** starts the game as it is and does not ask again until the server changes further.
-- **Cancel** does not start the game.
-
-A game downloaded before this check existed has no record of its game files, so what the server lists the first time becomes the starting
-point; its extra content is compared with what is on this computer straight away.
-
 ## Known issues
 
 ### Laggy or stuck analogue sticks and triggers while Steam is running (PlayStation controllers on Windows)

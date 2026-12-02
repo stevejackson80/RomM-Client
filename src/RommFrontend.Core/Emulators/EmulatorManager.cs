@@ -442,56 +442,17 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     /// <summary>
     /// Downloads the game's downloadable content (if the server has any and the emulator can use it) and puts it where the
     /// emulator looks. Content that is already here is not fetched again. Does nothing for a game or emulator without any. Returns what
-    /// was done, including content that was left out because it was not right (null when there was nothing to do). With
-    /// <paramref name="fetchMissing"/> false nothing is downloaded: only what is already here is installed (the player chose to leave
-    /// what is new on the server).
+    /// was done, including content that was left out because it was not right (null when there was nothing to do).
     /// </summary>
     public async Task<DlcInstallResult?> EnsureDlcAsync(EmulatorRequirement req, RommRom rom, string romPath, CacheService cache,
-        IProgress<(string stage, double fraction)>? progress, CancellationToken ct, bool fetchMissing = true)
+        IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
     {
         if (!SupportsDlc(req) || RomFiles.ExtraFiles(rom, req.Emulator.UpdatesWithDlc).Count == 0) return null;
         string exe = FindExe(req.Emulator) ?? throw new InvalidOperationException($"{req.Emulator.Name} is not installed.");
-        string? dir = await cache.EnsureDlcAsync(rom, progress, ct, req.Emulator.UpdatesWithDlc, fetchMissing);
+        string? dir = await cache.EnsureDlcAsync(rom, progress, ct, req.Emulator.UpdatesWithDlc);
         if (dir is null) return null;
         progress?.Report(("Installing extra content", double.NaN));
         return await req.Emulator.InstallDlc!(BuildContext(req, exe, romPath, [], rom.Id), dir, ct);
-    }
-
-    // ---------- what has changed on the server ----------
-
-    /// <summary>How long the check for changes waits for the server before the game just starts.</summary>
-    public static readonly TimeSpan ChangeCheckTimeout = TimeSpan.FromSeconds(3);
-
-    /// <summary>
-    /// For a game that was downloaded earlier: asks the server what it holds for the game now and lists what is new or different from what
-    /// is here, for what this emulator can use: the game's files; downloadable content (and updates, for Xenia); the updates on the server
-    /// that RPCS3 does not have. Sony is not asked. Null when the server could not be reached in time, so the game just starts.
-    /// The game must be ready (see <see cref="PrepareRomAsync"/>), since a PlayStation 3 game's title ID is read from it.
-    /// </summary>
-    public async Task<ContentChanges?> CheckContentAsync(EmulatorRequirement req, RommRom rom, string romPath, CacheService cache, CancellationToken ct)
-    {
-        if (!await cache.RefreshFileListAsync(rom, ChangeCheckTimeout, ct)) return null;
-
-        List<ContentChange> items = new(cache.GameChangesOrBaseline(rom));
-        if (SupportsDlc(req)) items.AddRange(cache.ExtraChanges(rom, req.Emulator.UpdatesWithDlc));
-
-        Ps3UpdateStatus? ps3 = null;
-        if (req.Emulator.Id == "rpcs3" && RomFiles.UpdateFiles(rom).Count > 0)
-        {
-            try
-            {
-                ps3 = await CheckPs3UpdatesAsync(req, rom, romPath, ct, includeSony: false);
-                items.AddRange(ContentCheck.Ps3Changes(ps3));
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                /* the title ID could not be read, or the server did not answer: what was found for the game and its content still counts,
-                   and the Game updates menu says what is wrong when it is asked */
-            }
-        }
-        // A game made from its extra content has no game files of its own: a change to any of that content changes the game.
-        if (cache.MadeFromExtras(rom)) items = items.Select(i => i with { Group = ContentGroup.Game }).ToList();
-        return new ContentChanges(items, ps3);
     }
 
     // ---------- PlayStation 3 game updates ----------
@@ -501,10 +462,9 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     /// <summary>
     /// Finds the updates a PlayStation 3 game can have, from Sony and from the RomM server (see <see cref="Ps3Updates.Merge"/>),
     /// and compares them with what RPCS3 has installed. The game must be downloaded and ready (see <see cref="PrepareRomAsync"/>)
-    /// so that its title ID can be read. If Sony can't be reached the updates the server holds are still offered. With
-    /// <paramref name="includeSony"/> false Sony is not asked at all (the start-up check looks at the RomM server only).
+    /// so that its title ID can be read. If Sony can't be reached the updates the server holds are still offered.
     /// </summary>
-    public async Task<Ps3UpdateStatus> CheckPs3UpdatesAsync(EmulatorRequirement req, RommRom rom, string romPath, CancellationToken ct, bool includeSony = true)
+    public async Task<Ps3UpdateStatus> CheckPs3UpdatesAsync(EmulatorRequirement req, RommRom rom, string romPath, CancellationToken ct)
     {
         string exe = FindExe(req.Emulator) ?? throw new InvalidOperationException($"{req.Emulator.Name} is not installed.");
         LaunchContext ctx = BuildContext(req, exe, romPath, [], rom.Id);
@@ -512,12 +472,9 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
             ?? throw new InvalidOperationException("This game's title ID could not be read, so its updates can't be looked up.");
 
         List<RommRomFile> onServer = RomFiles.UpdateFiles(rom).Where(f => Ps3Updates.VersionFromFileName(f.FileName) is not null).ToList();
-        List<Ps3Patch> fromSony = [];
-        if (includeSony)
-        {
-            try { fromSony = await Ps3Updates.QueryAsync(SonyHttp.Value, titleId, ct); }
-            catch (RommApiException) when (onServer.Count > 0) { fromSony = []; }   // the server's copies will do
-        }
+        List<Ps3Patch> fromSony;
+        try { fromSony = await Ps3Updates.QueryAsync(SonyHttp.Value, titleId, ct); }
+        catch (RommApiException) when (onServer.Count > 0) { fromSony = []; }   // the server's copies will do
 
         List<Ps3Patch> patches = Ps3Updates.Merge(fromSony, onServer);
         return new Ps3UpdateStatus(titleId, Ps3Updates.InstalledVersion(ctx.InstallDir, titleId, Rpcs3Games.AppVersion(ctx.RomPath)), patches);
