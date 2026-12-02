@@ -113,6 +113,9 @@ public sealed class XeniaNewestUpdateTests : IDisposable
         Assert.Equal(2, result.Installed);
         Assert.True(Directory.Exists(Installed("tu_a")));
         Assert.True(Directory.Exists(Installed("tu_b")));
+        // That they don't say is noted, so the next start doesn't unpack them to ask again.
+        Assert.Equal(2, File.ReadAllLines(Path.Combine(Dlc, ".xenia-update-versions")).Count(l => l.StartsWith("-|", StringComparison.Ordinal)));
+        Assert.Equal(2, Install().AlreadyThere);
     }
 
     [Fact]
@@ -139,18 +142,20 @@ public sealed class XeniaNewestUpdateTests : IDisposable
     }
 
     [Fact]
-    public void An_older_update_without_a_header_is_set_aside_rather_than_deleted()
+    public void Updates_replaced_under_the_same_name_are_all_kept()
     {
-        Server("TU1.zip", "TU_first", 0x101);
-        Install();
-        File.Delete(XeniaDlc.Target(Content, Game, "TU_first", XeniaDlc.TitleUpdateContent).Header);
-        File.Delete(Path.Combine(Dlc, "TU1.zip"));
-        Server("TU4.zip", Shared, 0x401);
+        foreach (uint version in new uint[] { 0x201, 0x301, 0x401 })
+        {
+            File.Delete(Path.Combine(Dlc, "TU.zip"));
+            Server("TU.zip", Shared, version);
+            File.SetLastWriteTimeUtc(Path.Combine(Dlc, "TU.zip"), new DateTime(2020, 1, 1).AddDays(version));
+            Install();
+        }
 
-        Install();
-
-        Assert.False(Directory.Exists(Installed("TU_first")));
-        Assert.Equal(0x101u, XexPatchVersion.ReadFolder(Path.Combine(_root, XeniaDlc.ReplacedFolder, Game.ToString("X8"), "TU_first")));
+        string kept = Path.Combine(_root, XeniaDlc.ReplacedFolder, Game.ToString("X8"), Shared);
+        Assert.Equal(0x401u, Version(Shared));
+        Assert.Equal(0x201u, XexPatchVersion.ReadFolder(kept));
+        Assert.Equal(0x301u, XexPatchVersion.ReadFolder(kept + "_2"));
     }
 
     [Fact]
@@ -176,7 +181,7 @@ public sealed class XeniaNewestUpdateTests : IDisposable
 
         using (FileStream held = File.OpenRead(Path.Combine(Installed(Shared), "default.xexp")))
         {
-            Assert.Contains("close Xenia", Assert.Single(Install().Problems).Reason);
+            Assert.Contains("Close Xenia", Assert.Single(Install().Problems).Reason);
         }
 
         Assert.Equal(1, Install().Installed);

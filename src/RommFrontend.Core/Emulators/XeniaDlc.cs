@@ -41,6 +41,7 @@ public static class XeniaDlc
         int installed = 0;
         int already = 0;
         if (!Directory.Exists(dlcDir)) return new DlcInstallResult(0, 0, problems);
+        RemoveHalfInstalled(contentRoot);
 
         HashSet<string> reported = LoadReported(dlcDir);
         bool reportedNow = false;
@@ -110,7 +111,7 @@ public static class XeniaDlc
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // Not noted as reported: it is worth saying again until it works.
-                problems.Add(new DlcProblem(game.First().ShownName, "couldn't be put in place of the update Xenia has; close Xenia and start the game again"));
+                problems.Add(new DlcProblem(game.First().ShownName, "couldn't be set up in Xenia. Close Xenia, check there's free space, then start the game again"));
             }
         }
         if (reportedNow) SaveReported(dlcDir, reported);
@@ -223,20 +224,20 @@ public static class XeniaDlc
         // Which update is newest is only said by the patch inside it, so each is read once to find out, and the answer is noted.
         void InstallNewestUpdate(uint titleId, List<XeniaUpdatePackage> found)
         {
-            Dictionary<string, uint> versions = LoadVersions(dlcDir);
+            Dictionary<string, uint?> versions = LoadVersions(dlcDir);
             List<(XeniaUpdatePackage Update, uint Version)> known = new();
             List<XeniaUpdatePackage> unknown = new();
             foreach (XeniaUpdatePackage update in found)
             {
                 string noted = $"{update.Key}|{File.GetLastWriteTimeUtc(Path.Combine(dlcDir, update.ShownName)).Ticks}";
-                if (!versions.TryGetValue(noted, out uint version))
+                if (!versions.TryGetValue(noted, out uint? version))
                 {
                     uint? read = null;
                     if (!Unpack(update.Name, update.Key, update.ShownName, update.Copy, package => read = XexPatchVersion.Read(package))) continue;
-                    if (read is null) { unknown.Add(update); continue; }
-                    version = versions[noted] = read.Value;
+                    version = versions[noted] = read;    // "doesn't say" is noted too, so it isn't unpacked at every start
                 }
-                known.Add((update, version));
+                if (version is { } said) known.Add((update, said));
+                else unknown.Add(update);
             }
             SaveVersions(dlcDir, versions);
 
@@ -253,24 +254,22 @@ public static class XeniaDlc
             }
 
             foreach (XeniaUpdatePackage update in unknown)
-                Report(update.ShownName, update.Key, "doesn't say which version of the game it updates to, so another update is used");
+                Report(update.ShownName, update.Key, "doesn't say which version of the game it updates to, so it was left out");
 
             foreach ((XeniaUpdatePackage update, uint version) in known.OrderByDescending(k => k.Version))
             {
-                // One without its header does not count as installed, and is replaced.
-                (string Name, uint Version, bool HasHeader) have = InstalledUpdates(contentRoot, titleId).Where(u => u.HasHeader)
-                    .OrderByDescending(u => u.Version).FirstOrDefault();
+                (string Name, uint Version) have = InstalledUpdates(contentRoot, titleId).OrderByDescending(u => u.Version).FirstOrDefault();
                 if (have.Name is not null && have.Version >= version) already++;
                 else
                 {
                     if (!Unpack(update.Name, update.Key, update.ShownName, update.Copy,
                             package => Place(package, update.Name))) continue;   // the next newest, then
-                    have = (update.Name, version, true);
+                    have = (update.Name, version);
                     installed++;
                 }
 
                 // Older ones, however they got there, would be applied instead if Xenia found them first.
-                foreach ((string name, uint older, bool _) in InstalledUpdates(contentRoot, titleId))
+                foreach ((string name, uint older) in InstalledUpdates(contentRoot, titleId))
                 {
                     if (older < have.Version && !string.Equals(name, have.Name, StringComparison.OrdinalIgnoreCase))
                         SetAside(contentRoot, titleId, name);
@@ -280,20 +279,32 @@ public static class XeniaDlc
         }
     }
 
-    // Every title update Xenia would find for a game and whose version can be read: it lists every folder, with a header or not. One
-    // that does not say its version is not listed here, and so is never removed.
-    private static List<(string Name, uint Version, bool HasHeader)> InstalledUpdates(string contentRoot, uint titleId)
+    // The title updates Xenia would find for a game and whose version can be read. Xenia skips a folder without its header file
+    // (ContentManager::ListContent drops a package that is not valid, and a folder's is read from that file), so those are not
+    // listed. Nor is one that does not say its version, which is therefore never removed.
+    private static List<(string Name, uint Version)> InstalledUpdates(string contentRoot, uint titleId)
     {
-        List<(string Name, uint Version, bool HasHeader)> updates = new();
+        List<(string Name, uint Version)> updates = new();
         string root = Path.GetDirectoryName(Target(contentRoot, titleId, "any", TitleUpdateContent).Folder)!;
         if (!Directory.Exists(root)) return updates;
         foreach (string folder in Directory.GetDirectories(root))
         {
             string name = Path.GetFileName(folder);
-            if (XexPatchVersion.ReadFolder(folder) is { } version)
-                updates.Add((name, version, File.Exists(Target(contentRoot, titleId, name, TitleUpdateContent).Header)));
+            if (File.Exists(Target(contentRoot, titleId, name, TitleUpdateContent).Header) && XexPatchVersion.ReadFolder(folder) is { } version)
+                updates.Add((name, version));
         }
         return updates;
+    }
+
+    // What a run that was cut off while unpacking left behind.
+    private static void RemoveHalfInstalled(string contentRoot)
+    {
+        if (!Directory.Exists(contentRoot)) return;
+        foreach (string folder in Directory.GetDirectories(contentRoot, ".installing-*"))
+        {
+            try { Directory.Delete(folder, true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* tried again next time */ }
+        }
     }
 
     // Takes an update out of Xenia without losing it: it goes beside the content folder, in case it was one the player needs back (a patch
@@ -304,7 +315,9 @@ public static class XeniaDlc
         (string Folder, string Header) there = Target(contentRoot, titleId, name, TitleUpdateContent);
         string aside = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(contentRoot))!, ReplacedFolder, titleId.ToString("X8"), name);
         Directory.CreateDirectory(Path.GetDirectoryName(aside)!);
-        if (Directory.Exists(aside)) Directory.Delete(aside, true);
+        // Updates often share a name, so an earlier copy kept under this one is not written over.
+        string first = aside;
+        for (int copy = 2; Directory.Exists(aside) || File.Exists(aside + ".header"); copy++) aside = $"{first}_{copy}";
         Directory.Move(there.Folder, aside);
         if (File.Exists(there.Header)) File.Move(there.Header, aside + ".header", true);
     }
@@ -381,9 +394,9 @@ public static class XeniaDlc
     }
 
     // One line for each title update looked at: the version its patch brings the game to, then what identifies the copy.
-    private static Dictionary<string, uint> LoadVersions(string dlcDir)
+    private static Dictionary<string, uint?> LoadVersions(string dlcDir)
     {
-        Dictionary<string, uint> versions = new(StringComparer.Ordinal);
+        Dictionary<string, uint?> versions = new(StringComparer.Ordinal);
         string path = Path.Combine(dlcDir, VersionsFile);
         try
         {
@@ -391,16 +404,18 @@ public static class XeniaDlc
             foreach (string line in File.ReadAllLines(path))
             {
                 string[] parts = line.Split('|', 2);
-                if (parts.Length == 2 && uint.TryParse(parts[0], out uint version)) versions[parts[1]] = version;
+                if (parts.Length != 2) continue;
+                if (parts[0] == "-") versions[parts[1]] = null;
+                else if (uint.TryParse(parts[0], out uint version)) versions[parts[1]] = version;
             }
         }
         catch (IOException) { /* they are looked at again */ }
         return versions;
     }
 
-    private static void SaveVersions(string dlcDir, Dictionary<string, uint> versions)
+    private static void SaveVersions(string dlcDir, Dictionary<string, uint?> versions)
     {
-        try { File.WriteAllLines(Path.Combine(dlcDir, VersionsFile), versions.Select(v => $"{v.Value}|{v.Key}").OrderBy(x => x, StringComparer.Ordinal)); }
+        try { File.WriteAllLines(Path.Combine(dlcDir, VersionsFile), versions.Select(v => $"{v.Value?.ToString() ?? "-"}|{v.Key}").OrderBy(x => x, StringComparer.Ordinal)); }
         catch (IOException) { /* they are looked at again next time, which is harmless */ }
     }
 
