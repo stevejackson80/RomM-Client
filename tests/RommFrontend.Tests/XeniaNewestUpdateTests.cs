@@ -156,7 +156,7 @@ public sealed class XeniaNewestUpdateTests : IDisposable
             Install();
         }
 
-        string kept = Path.Combine(_root, XeniaDlc.ReplacedFolder, Game.ToString("X8"), Shared);
+        string kept = Path.Combine(Content, XeniaDlc.ReplacedFolder, Game.ToString("X8"), Shared);
         Assert.Equal(0x401u, Version(Shared));
         Assert.Equal(0x201u, XexPatchVersion.ReadFolder(kept));
         Assert.Equal(0x301u, XexPatchVersion.ReadFolder(kept + "_2"));
@@ -174,7 +174,10 @@ public sealed class XeniaNewestUpdateTests : IDisposable
         Assert.False(Directory.Exists(Installed("tu_unknown")));
         Assert.Empty(Install().Problems);
         File.Delete(Path.Combine(Dlc, "TU2.zip"));
-        Assert.Equal(1, Install().Installed);                 // still a candidate once nothing else says its version
+        Assert.Equal(0, Install().Installed);                 // never beside one that does say: Xenia could apply either
+        Assert.False(Directory.Exists(Installed("tu_unknown")));
+        Directory.Delete(Installed(Shared), true);
+        Assert.Equal(1, Install().Installed);                 // still a candidate once Xenia has none that says
         Assert.True(Directory.Exists(Installed("tu_unknown")));
     }
 

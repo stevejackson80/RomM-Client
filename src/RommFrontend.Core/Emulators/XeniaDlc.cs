@@ -23,7 +23,11 @@ public static class XeniaDlc
     public const uint TitleUpdateContent = 0x000B0000;
 
     private const string CheckedFile = ".xenia-dlc-reported";
-    /// <summary>The folder beside Xenia's content folder where title updates that were replaced are kept.</summary>
+
+    /// <summary>
+    /// The folder in Xenia's content folder where title updates that were replaced are kept. It is inside, so that moving one there
+    /// stays on one drive when the content folder is a link to another; Xenia only looks in the folders named for a user.
+    /// </summary>
     public const string ReplacedFolder = "replaced-title-updates";
 
     private const string VersionsFile = ".xenia-update-versions";
@@ -209,14 +213,23 @@ public static class XeniaDlc
             {
                 package.ExtractTo(staging, ct);
                 Directory.CreateDirectory(Path.GetDirectoryName(target.Folder)!);
+                string? aside = null;
                 if (Directory.Exists(target.Folder))
                 {
-                    if (package.Info.ContentType == TitleUpdateContent) SetAside(contentRoot, package.Info.TitleId, packageName);
+                    if (package.Info.ContentType == TitleUpdateContent) aside = SetAside(contentRoot, package.Info.TitleId, packageName);
                     else Directory.Delete(target.Folder, true);
                 }
-                Directory.Move(staging, target.Folder);
-                Directory.CreateDirectory(Path.GetDirectoryName(target.Header)!);
-                File.WriteAllBytes(target.Header, HeaderFile(package.Info, packageName));
+                try
+                {
+                    Directory.Move(staging, target.Folder);
+                    Directory.CreateDirectory(Path.GetDirectoryName(target.Header)!);
+                    File.WriteAllBytes(target.Header, HeaderFile(package.Info, packageName));
+                }
+                catch when (aside is not null)
+                {
+                    PutBack(aside, target);    // better the older update than none
+                    throw;
+                }
             }
             finally { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
         }
@@ -240,6 +253,20 @@ public static class XeniaDlc
                 else unknown.Add(update);
             }
             SaveVersions(dlcDir, versions);
+
+            // Said once, and noted apart from the file itself: it must stay a candidate, for when nothing else says its version.
+            void LeftOut()
+            {
+                foreach (XeniaUpdatePackage other in unknown.Where(u => !Directory.Exists(Target(contentRoot, titleId, u.Name, TitleUpdateContent).Folder)))
+                    Report(other.ShownName, other.Key + "|unversioned", "doesn't say which version of the game it updates to, so it was left out");
+            }
+
+            // Xenia has one that does say: another beside it could be the one it applies.
+            if (known.Count == 0 && InstalledUpdates(contentRoot, titleId).Count > 0)
+            {
+                LeftOut();
+                return;
+            }
 
             // When none of them says its version there is nothing to compare, so each name is installed once and nothing is removed.
             if (known.Count == 0)
@@ -276,10 +303,7 @@ public static class XeniaDlc
                     }
                 }
 
-                // Said only now that another update is in place, and noted apart from the file itself: it must stay a candidate,
-                // for when the server no longer has one that does say.
-                foreach (XeniaUpdatePackage other in unknown.Where(u => !Directory.Exists(Target(contentRoot, titleId, u.Name, TitleUpdateContent).Folder)))
-                    Report(other.ShownName, other.Key + "|unversioned", "doesn't say which version of the game it updates to, so it was left out");
+                LeftOut();    // only now that another update is in place
                 return;
             }
         }
@@ -313,19 +337,36 @@ public static class XeniaDlc
         }
     }
 
-    // Takes an update out of Xenia without losing it: it goes beside the content folder, in case it was one the player needs back (a patch
-    // is for one release of a game, and a higher version for another release would not apply). The folder goes first, so that if it
-    // is in use nothing has changed.
-    private static void SetAside(string contentRoot, uint titleId, string name)
+    // Takes an update out of Xenia without losing it, and says where it went: it may be one the player needs back (a patch is for one
+    // release of a game, and a higher version for another release would not apply). The folder goes first, so that if it is in use
+    // nothing has changed.
+    private static string SetAside(string contentRoot, uint titleId, string name)
     {
         (string Folder, string Header) there = Target(contentRoot, titleId, name, TitleUpdateContent);
-        string aside = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(contentRoot))!, ReplacedFolder, titleId.ToString("X8"), name);
+        string aside = Path.Combine(contentRoot, ReplacedFolder, titleId.ToString("X8"), name);
         Directory.CreateDirectory(Path.GetDirectoryName(aside)!);
         // Updates often share a name, so an earlier copy kept under this one is not written over.
         string first = aside;
         for (int copy = 2; Directory.Exists(aside) || File.Exists(aside + ".header"); copy++) aside = $"{first}_{copy}";
         Directory.Move(there.Folder, aside);
         if (File.Exists(there.Header)) File.Move(there.Header, aside + ".header", true);
+        return aside;
+    }
+
+    // Undoes SetAside after what was to replace it could not be put there. A failure here is left for the first one to report.
+    private static void PutBack(string aside, (string Folder, string Header) there)
+    {
+        try
+        {
+            if (Directory.Exists(there.Folder)) Directory.Delete(there.Folder, true);
+            Directory.Move(aside, there.Folder);
+            if (File.Exists(aside + ".header"))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(there.Header)!);
+                File.Move(aside + ".header", there.Header, true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* it is still in the replaced folder */ }
     }
 
     // These reopen the file, because an update is unpacked after every download has been looked at.
