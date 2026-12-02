@@ -44,7 +44,7 @@ public sealed class XeniaNewestUpdateTests : IDisposable
 
     private string Installed(string packageName) => XeniaDlc.Target(Content, Game, packageName, XeniaDlc.TitleUpdateContent).Folder;
 
-    private uint? Version(string packageName) => XexPatchVersion.Read(Path.Combine(Installed(packageName), "default.xexp"));
+    private uint? Version(string packageName) => XexPatchVersion.ReadFolder(Installed(packageName));
 
     private DlcInstallResult Install() => XeniaDlc.Install(Content, Dlc, () => Game);
 
@@ -89,7 +89,57 @@ public sealed class XeniaNewestUpdateTests : IDisposable
     }
 
     [Fact]
-    public void A_newer_update_the_player_installed_in_Xenia_is_left_alone()
+    public void An_older_update_the_server_no_longer_has_is_removed_when_a_newer_one_goes_in()
+    {
+        Server("TU1.zip", "TU_first", 0x101);
+        Install();
+        File.Delete(Path.Combine(Dlc, "TU1.zip"));
+        Server("TU4.zip", Shared, 0x401);
+
+        Install();
+
+        Assert.False(Directory.Exists(Installed("TU_first")));
+        Assert.Equal(0x401u, Version(Shared));
+    }
+
+    [Fact]
+    public void Updates_that_do_not_say_their_version_are_all_installed_and_none_is_removed()
+    {
+        foreach (string name in new[] { "tu_a", "tu_b" })
+            File.WriteAllBytes(Path.Combine(Dlc, name), StfsTestPackage.Build([new("patch.pxp", StfsTestPackage.Bytes(100, 3))], XeniaDlc.TitleUpdateContent));
+
+        DlcInstallResult result = Install();
+
+        Assert.Equal(2, result.Installed);
+        Assert.True(Directory.Exists(Installed("tu_a")));
+        Assert.True(Directory.Exists(Installed("tu_b")));
+    }
+
+    [Fact]
+    public void A_ZIP_that_is_damaged_partway_through_is_reported_and_the_other_updates_still_install()
+    {
+        Server("TU2.zip", Shared, 0x201);
+        string damaged = Path.Combine(Dlc, "TU4.zip");
+        using (ZipArchive zip = ZipFile.Open(damaged, ZipArchiveMode.Create))
+        {
+            using (Stream entry = zip.CreateEntry(Shared, CompressionLevel.Optimal).Open())
+            {
+                entry.Write(StfsTestPackage.Build([new("big.bin", System.Security.Cryptography.RandomNumberGenerator.GetBytes(200_000))], XeniaDlc.TitleUpdateContent));
+            }
+        }
+        byte[] bytes = File.ReadAllBytes(damaged);
+        bytes.AsSpan(bytes.Length / 2, 4000).Fill(0xFF);   // well past the header, inside the compressed data
+        File.WriteAllBytes(damaged, bytes);
+
+        DlcInstallResult result = Install();
+
+        Assert.Equal(1, result.Installed);
+        Assert.Equal("TU4.zip", Assert.Single(result.Problems).File);
+        Assert.Equal(0x201u, Version(Shared));
+    }
+
+    [Fact]
+    public void A_newer_update_that_is_already_there_is_left_alone()
     {
         Server("TU4.zip", Shared, 0x401);
         Install();

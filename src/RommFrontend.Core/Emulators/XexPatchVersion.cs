@@ -3,32 +3,55 @@ using System.Buffers.Binary;
 namespace RommFrontend.Core.Emulators;
 
 /// <summary>
-/// Reads which version of a game an Xbox 360 title update brings it to, from the <c>default.xexp</c> inside the update. The package
-/// itself does not say: Pinball FX2's updates 2, 3 and 4 have the same file name and the same version in their package headers.
+/// Reads which version of a game an Xbox 360 title update brings it to, from the patch files (<c>*.xexp</c>) inside the update. The package
+/// header does not say: Pinball FX2's updates 2, 3 and 4 have the same file name and the same version there.
 /// </summary>
 public static class XexPatchVersion
 {
     // A XEX2 header: the magic, a count of optional headers at 0x14, then (key, value) pairs from 0x18. Key 0x5FF is the "delta patch
     // descriptor", whose value is where in the file it is: its size, then the version it brings the game to, then the one it starts from.
-    // Checked against Pinball FX2's four updates (0.0.0.1 to 0.0.1.1 ... 0.0.4.1, which is what Xenia's log reports when it applies one).
+    // Checked against Pinball FX2's four updates (0.0.0.1 to 0.0.1.1 ... 0.0.4.1; Xenia's log reports the same when it applies one).
     private const uint Magic = 0x58455832;            // "XEX2"
     private const uint DeltaPatchDescriptor = 0x5FF;
     private const int HeaderLimit = 0x10000;
 
     /// <summary>
-    /// The version <paramref name="xexpPath"/> patches the game to, packed as the console does (so a newer one is a larger number),
-    /// or null if the file is missing or does not say.
+    /// The highest version the patches at the top of an installed update bring their programs to, packed as the console does (so a
+    /// newer one is a larger number), or null if none says.
     /// </summary>
-    public static uint? Read(string xexpPath)
+    public static uint? ReadFolder(string folder)
     {
-        if (!File.Exists(xexpPath)) return null;
-        using (FileStream file = File.OpenRead(xexpPath))
+        uint? newest = null;
+        foreach (string path in Directory.EnumerateFiles(folder).Where(p => IsPatch(p)))
         {
-            byte[] start = new byte[(int)Math.Min(file.Length, HeaderLimit)];
-            file.ReadExactly(start);
-            return Parse(start);
+            using (FileStream file = File.OpenRead(path))
+            {
+                byte[] start = new byte[(int)Math.Min(file.Length, HeaderLimit)];
+                file.ReadExactly(start);
+                newest = Newer(newest, Parse(start));
+            }
         }
+        return newest;
     }
+
+    /// <summary>The same for an update still in its package, which must have passed <see cref="StfsPackage.Verify"/>.</summary>
+    public static uint? Read(StfsPackage package)
+    {
+        uint? newest = null;
+        foreach (StfsEntry entry in package.ReadEntries().Where(e => !e.IsDirectory && e.ParentIndex == 0xFFFF && IsPatch(e.Name)))
+        {
+            using (MemoryStream file = new())
+            {
+                package.CopyFile(entry, file);
+                newest = Newer(newest, Parse(file.ToArray()));
+            }
+        }
+        return newest;
+    }
+
+    private static bool IsPatch(string name) => name.EndsWith(".xexp", StringComparison.OrdinalIgnoreCase);
+
+    private static uint? Newer(uint? a, uint? b) => a is null || b > a ? b ?? a : a;
 
     private static uint? Parse(ReadOnlySpan<byte> start)
     {

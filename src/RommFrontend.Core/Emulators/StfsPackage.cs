@@ -328,12 +328,13 @@ public sealed class StfsPackage
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             using (FileStream output = File.Create(path))
             {
-                WriteFile(entry, output, ct);
+                CopyFile(entry, output, ct);
             }
         }
     }
 
-    private void WriteFile(StfsEntry entry, Stream output, CancellationToken ct)
+    /// <summary>Writes one of <see cref="ReadEntries"/>'s files to a stream. Throws <see cref="InvalidDataException"/> if its blocks are not sound.</summary>
+    public void CopyFile(StfsEntry entry, Stream output, CancellationToken ct = default)
     {
         long remaining = entry.Length;
         if (remaining == 0) return;

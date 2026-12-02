@@ -11,7 +11,8 @@ namespace RommFrontend.Core.Emulators;
 /// (<c>Headers/00000002/&lt;package name&gt;.header</c>). A package is checked first (see <see cref="StfsPackage.Verify"/>), must be
 /// downloadable content or a title update (content type 000B0000, which Xenia keeps the same way and some games, such as Pinball FX2, will not
 /// open their later tables without), and must be for this game; one that is not is left out, and the player is told once. Of several title
-/// updates only the newest is installed, because Xenia applies just the first one it finds.
+/// updates only the newest is kept: Xenia applies just the first one it finds (<c>KernelState::ApplyTitleUpdate</c> takes
+/// <c>title_updates.front()</c>, in Xenia Canary's <c>src/xenia/kernel/kernel_state.cc</c>), and each update patches the original game.
 /// </summary>
 public static class XeniaDlc
 {
@@ -23,7 +24,6 @@ public static class XeniaDlc
 
     private const string CheckedFile = ".xenia-dlc-reported";
     private const string VersionsFile = ".xenia-update-versions";
-    private const string PatchFile = "default.xexp";
     private const int HeaderFileLength = 0x14C;
 
     /// <summary>The hook <see cref="EmulatorDefinition.InstallDlc"/> runs for Xenia.</summary>
@@ -101,7 +101,7 @@ public static class XeniaDlc
             catch (InvalidDataException) { Report(shown, $"{shown}|{size}|zip", "is not a ZIP file that can be read (it may be damaged)"); }
         }
 
-        if (updates.Count > 0) InstallNewestUpdate();
+        foreach (IGrouping<uint, XeniaUpdatePackage> game in updates.GroupBy(u => u.Info.TitleId)) InstallNewestUpdate(game.Key, [.. game]);
         if (reportedNow) SaveReported(dlcDir, reported);
         return new DlcInstallResult(installed, already, problems);
 
@@ -153,9 +153,17 @@ public static class XeniaDlc
             string temp = Path.Combine(dlcDir, ".extracting-" + Guid.NewGuid().ToString("N"));
             try
             {
-                using (FileStream output = File.Create(temp))
+                try
                 {
-                    copy(output);
+                    using (FileStream output = File.Create(temp))
+                    {
+                        copy(output);
+                    }
+                }
+                catch (InvalidDataException)
+                {
+                    Report(shownName, key, "can't be unpacked (it may be damaged)");
+                    return false;
                 }
                 using (FileStream file = File.OpenRead(temp))
                 {
@@ -194,56 +202,76 @@ public static class XeniaDlc
             File.WriteAllBytes(target.Header, HeaderFile(package.Info, packageName));
         }
 
-        // Which update is newest is only said by the patch inside it, so each is unpacked once to find out, and the answer is noted.
-        // One that does not say counts as the oldest. Older ones under the names the server's updates go by are taken out of Xenia, so
-        // that none of them is applied instead; an update the player installed under another name is left alone.
-        void InstallNewestUpdate()
+        // Which update is newest is only said by the patch inside it, so each is read once to find out, and the answer is noted.
+        void InstallNewestUpdate(uint titleId, List<XeniaUpdatePackage> found)
         {
             Dictionary<string, uint> versions = LoadVersions(dlcDir);
             List<(XeniaUpdatePackage Update, uint Version)> known = new();
-            foreach (XeniaUpdatePackage update in updates)
+            List<XeniaUpdatePackage> unknown = new();
+            foreach (XeniaUpdatePackage update in found)
             {
-                if (!versions.TryGetValue(update.Key, out uint version))
+                string noted = $"{update.Key}|{File.GetLastWriteTimeUtc(Path.Combine(dlcDir, update.ShownName)).Ticks}";
+                if (!versions.TryGetValue(noted, out uint version))
                 {
-                    if (!Unpack(update.Name, update.Key, update.ShownName, update.Copy,
-                            (_, staging) => version = XexPatchVersion.Read(Path.Combine(staging, PatchFile)) ?? 0)) continue;
-                    versions[update.Key] = version;
+                    uint? read = null;
+                    if (!Unpack(update.Name, update.Key, update.ShownName, update.Copy, (package, _) => read = XexPatchVersion.Read(package))) continue;
+                    if (read is null) { unknown.Add(update); continue; }
+                    version = versions[noted] = read.Value;
                 }
                 known.Add((update, version));
             }
             SaveVersions(dlcDir, versions);
 
-            string[] names = [.. known.Select(k => k.Update.Name).Distinct(StringComparer.OrdinalIgnoreCase)];
+            // When none of them says its version there is nothing to compare, so each is installed under its own name and nothing is removed.
+            if (known.Count == 0)
+            {
+                foreach (XeniaUpdatePackage update in unknown)
+                {
+                    (string Folder, string Header) there = Target(contentRoot, titleId, update.Name, TitleUpdateContent);
+                    if (Directory.Exists(there.Folder) && File.Exists(there.Header)) already++;
+                    else if (Unpack(update.Name, update.Key, update.ShownName, update.Copy, (package, staging) => Place(package, staging, update.Name))) installed++;
+                }
+                return;
+            }
+
             foreach ((XeniaUpdatePackage update, uint version) in known.OrderByDescending(k => k.Version))
             {
-                string? keep = null;
-                uint have = 0;
-                foreach (string name in names)    // the newest of them that Xenia already has
-                {
-                    (string Folder, string Header) there = Target(contentRoot, update.Info.TitleId, name, TitleUpdateContent);
-                    if (!Directory.Exists(there.Folder) || !File.Exists(there.Header)) continue;
-                    uint found = XexPatchVersion.Read(Path.Combine(there.Folder, PatchFile)) ?? 0;
-                    if (keep is null || found > have) { keep = name; have = found; }
-                }
-
-                if (keep is not null && have >= version) already++;
+                (string Name, uint Version)? have = InstalledUpdates(contentRoot, titleId).OrderByDescending(u => u.Version).Cast<(string, uint)?>().FirstOrDefault();
+                if (have is { } current && current.Version >= version) already++;
                 else
                 {
                     if (!Unpack(update.Name, update.Key, update.ShownName, update.Copy,
                             (package, staging) => Place(package, staging, update.Name))) continue;   // the next newest, then
-                    keep = update.Name;
+                    have = (update.Name, version);
                     installed++;
                 }
 
-                foreach (string name in names.Where(n => !string.Equals(n, keep, StringComparison.OrdinalIgnoreCase)))
+                // Older ones, however they got there, would be applied instead if Xenia found them first.
+                foreach ((string name, uint older) in InstalledUpdates(contentRoot, titleId))
                 {
-                    (string Folder, string Header) old = Target(contentRoot, update.Info.TitleId, name, TitleUpdateContent);
-                    if (File.Exists(old.Header)) File.Delete(old.Header);
-                    if (Directory.Exists(old.Folder)) Directory.Delete(old.Folder, true);
+                    if (older >= have.Value.Version || string.Equals(name, have.Value.Name, StringComparison.OrdinalIgnoreCase)) continue;
+                    (string Folder, string Header) old = Target(contentRoot, titleId, name, TitleUpdateContent);
+                    File.Delete(old.Header);
+                    Directory.Delete(old.Folder, true);
                 }
                 return;
             }
         }
+    }
+
+    // The title updates Xenia has for a game whose version can be read. One that does not say is not listed, and so is never removed.
+    private static List<(string Name, uint Version)> InstalledUpdates(string contentRoot, uint titleId)
+    {
+        List<(string Name, uint Version)> updates = new();
+        string root = Path.GetDirectoryName(Target(contentRoot, titleId, "any", TitleUpdateContent).Folder)!;
+        if (!Directory.Exists(root)) return updates;
+        foreach (string folder in Directory.EnumerateDirectories(root))
+        {
+            string name = Path.GetFileName(folder);
+            if (File.Exists(Target(contentRoot, titleId, name, TitleUpdateContent).Header) && XexPatchVersion.ReadFolder(folder) is { } version)
+                updates.Add((name, version));
+        }
+        return updates;
     }
 
     // These reopen the file, because an update is unpacked after every download has been looked at.
