@@ -91,7 +91,8 @@ public static class XeniaDlc
                             }
                             packages++;
                             string inside = entry.FullName;
-                            Handle(entry.Name, entry.Length, $"{shown}|{inside}|{size}", shown, () => entry.Open(), output => CopyEntry(path, inside, output));
+                            int index = zip.Entries.IndexOf(entry);
+                            Handle(entry.Name, entry.Length, $"{shown}|{inside}|{size}", shown, () => entry.Open(), output => CopyEntry(path, index, output));
                         }
                         if (packages == 0) Report(shown, $"{shown}|{size}|none", "has no Xbox 360 content package in it");
                     }
@@ -159,11 +160,11 @@ public static class XeniaDlc
                 updates.Add(new XeniaUpdatePackage(packageName, key, shownName, info, copy));
                 return;
             }
-            if (Unpack(packageName, key, shownName, copy, package => Place(package, packageName))) installed++;
+            if (Unpack(packageName, key, shownName, info, copy, package => Place(package, packageName))) installed++;
         }
 
         // Checks a package and hands it to use. False (and the player is told) if it is not sound.
-        bool Unpack(string packageName, string key, string shownName, Action<Stream> copy, Action<StfsPackage> use)
+        bool Unpack(string packageName, string key, string shownName, StfsHeaderInfo expected, Action<Stream> copy, Action<StfsPackage> use)
         {
             // Copy it to a file first: it is read in many places, and a ZIP's stream cannot be.
             string temp = Path.Combine(dlcDir, ".extracting-" + Guid.NewGuid().ToString("N"));
@@ -185,6 +186,12 @@ public static class XeniaDlc
                 {
                     StfsPackage? package = StfsPackage.Open(file, out string? openProblem);
                     if (package is null) { Report(shownName, key, openProblem ?? "is not an Xbox 360 package"); return false; }
+                    // Where it goes was decided from the header read first, so the two must agree.
+                    if (package.Info.TitleId != expected.TitleId || package.Info.ContentType != expected.ContentType)
+                    {
+                        Report(shownName, key, "changed while it was being installed");
+                        return false;
+                    }
                     IReadOnlyList<string> found = package.Verify(ct);
                     if (found.Count > 0) { Report(shownName, key, found[0]); return false; }
 
@@ -246,7 +253,7 @@ public static class XeniaDlc
                 if (!versions.TryGetValue(noted, out uint? version))
                 {
                     uint? read = null;
-                    if (!Unpack(update.Name, update.Key, update.ShownName, update.Copy, package => read = XexPatchVersion.Read(package))) continue;
+                    if (!Unpack(update.Name, update.Key, update.ShownName, update.Info, update.Copy, package => read = XexPatchVersion.Read(package))) continue;
                     version = versions[noted] = read;    // "doesn't say" is noted too, so it isn't unpacked at every start
                 }
                 if (version is { } said) known.Add((update, said));
@@ -275,7 +282,7 @@ public static class XeniaDlc
                 {
                     (string Folder, string Header) there = Target(contentRoot, titleId, update.Name, TitleUpdateContent);
                     if (Directory.Exists(there.Folder) && File.Exists(there.Header)) already++;
-                    else if (Unpack(update.Name, update.Key, update.ShownName, update.Copy, package => Place(package, update.Name))) installed++;
+                    else if (Unpack(update.Name, update.Key, update.ShownName, update.Info, update.Copy, package => Place(package, update.Name))) installed++;
                 }
                 return;
             }
@@ -287,7 +294,7 @@ public static class XeniaDlc
                 if (have.Name is not null && have.Version >= version) already++;
                 else
                 {
-                    if (!Unpack(update.Name, update.Key, update.ShownName, update.Copy,
+                    if (!Unpack(update.Name, update.Key, update.ShownName, update.Info, update.Copy,
                             package => Place(package, update.Name))) continue;   // the next newest, then
                     have = (update.Name, version);
                     installed++;
@@ -369,12 +376,13 @@ public static class XeniaDlc
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* it is still in the replaced folder */ }
     }
 
-    // These reopen the file, because an update is unpacked after every download has been looked at.
-    private static void CopyEntry(string zipPath, string entryName, Stream output)
+    // These reopen the file, because an update is unpacked after every download has been looked at. A ZIP's entry is found again by
+    // its place in the list, not its name: two can have one name, and the one copied must be the one that was checked.
+    private static void CopyEntry(string zipPath, int index, Stream output)
     {
         using (ZipArchive zip = ZipFile.OpenRead(zipPath))
         {
-            using (Stream input = zip.GetEntry(entryName)!.Open())
+            using (Stream input = zip.Entries[index].Open())
             {
                 input.CopyTo(output);
             }
@@ -425,7 +433,7 @@ public static class XeniaDlc
     }
 
     private static bool SafeName(string name) =>
-        name.Length is > 0 and <= 0x38 && name is not ("." or "..") && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+        name.Length is > 0 and <= 0x38 && name[^1] is not ('.' or ' ') && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
         && name.All(c => c < 128);
 
     private static int ReadFully(Stream s, byte[] buffer)

@@ -219,6 +219,47 @@ public sealed class XeniaNewestUpdateTests : IDisposable
     }
 
     [Fact]
+    public void Of_two_entries_with_one_name_the_one_that_was_checked_is_the_one_installed()
+    {
+        using (ZipArchive zip = ZipFile.Open(Path.Combine(Dlc, "two.zip"), ZipArchiveMode.Create))
+        {
+            foreach (byte[] bytes in new[]
+            {
+                StfsTestPackage.Build([new("a.bin", StfsTestPackage.Bytes(100, 1))], XeniaLicense.ArcadeContent, titleId: 0x11111111),
+                StfsTestPackage.Build([new("b.bin", StfsTestPackage.Bytes(100, 2))]),
+            })
+            {
+                using (Stream entry = zip.CreateEntry("pack").Open())
+                {
+                    entry.Write(bytes);
+                }
+            }
+        }
+
+        DlcInstallResult result = Install();
+
+        Assert.Equal(1, result.Installed);
+        Assert.True(File.Exists(Path.Combine(XeniaDlc.Target(Content, Game, "pack").Folder, "b.bin")));
+        Assert.False(Directory.Exists(Path.Combine(Content, "0000000000000000", "11111111")));
+    }
+
+    [Theory]
+    [InlineData("...")]
+    [InlineData("pack.")]
+    [InlineData("pack ")]
+    public void A_package_name_ending_in_a_dot_or_a_space_is_refused(string name)
+    {
+        Server("TU1.zip", Shared, 0x101);
+        Install();
+        Server("bad.zip", name, 0x901);
+
+        DlcInstallResult result = Install();
+
+        Assert.Contains("can't be used", Assert.Single(result.Problems).Reason);
+        Assert.Equal(0x101u, Version(Shared));
+    }
+
+    [Fact]
     public void A_newer_update_that_is_already_there_is_left_alone()
     {
         Server("TU4.zip", Shared, 0x401);
