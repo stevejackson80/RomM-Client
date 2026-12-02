@@ -57,6 +57,26 @@ public sealed class ContentChangesDialogTests
     }
 
     [Fact]
+    public void The_buttons_mean_download_ignore_and_cancel_and_dismissing_the_dialog_is_a_cancel()
+    {
+        Assert.Equal(ChangesChoice.Download, PlayService.ChoiceFor(0));
+        Assert.Equal(ChangesChoice.Ignore, PlayService.ChoiceFor(1));
+        Assert.Equal(ChangesChoice.Cancel, PlayService.ChoiceFor(2));
+        Assert.Equal(ChangesChoice.Cancel, PlayService.ChoiceFor(-1));
+    }
+
+    [Fact]
+    public void A_failure_is_told_in_the_apps_own_words_or_a_fixed_sentence_never_a_raw_exception()
+    {
+        Assert.Equal("The server said no.", PlayService.ReasonFor(new RommApiException("The server said no."), "Failed."));
+        Assert.Equal("Nothing to install.", PlayService.ReasonFor(new InvalidOperationException("Nothing to install."), "Failed."));
+
+        string other = PlayService.ReasonFor(new NullReferenceException("Object reference not set to an instance of an object."), "Something went wrong while installing.");
+        Assert.StartsWith("Something went wrong while installing.", other);
+        Assert.DoesNotContain("Object reference", other);
+    }
+
+    [Fact]
     public void The_dialog_offers_download_ignore_and_cancel_and_back_answers_no() => Headless.Run(() =>
     {
         MainWindow w = new(Fixture.Services, new SoundtrackPlayer(Fixture.Services, () => new FakeAudioOutput())) { Width = 1440, Height = 900 };

@@ -245,19 +245,28 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     // The copy that was here is put back, so the game still starts.
-                    problems.Add($"The new game files didn't download, so the game on this computer is used as it is. {ex.Message}");
+                    problems.Add($"The new game files didn't download, so the game on this computer is used as it is. {ReasonFor(ex, "Something went wrong while downloading.")}");
                 }
                 if (replaced) await services.Emulators.PrepareRomAsync(req, romPath, bios, progress, progress.Token, rom.Id);
             }
             if (changes.Ps3 is { UpdateAvailable: true } status)
             {
                 try { await services.Emulators.InstallPs3UpdatesAsync(req, rom, romPath, status, services.Client, uploadToServer: false, progress, progress.Token); }
-                catch (Exception ex) when (ex is not OperationCanceledException) { problems.Add("The update didn't install. " + ex.Message); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { problems.Add("The update didn't install. " + ReasonFor(ex, "Something went wrong while installing.")); }
             }
         }
         if (problems.Count > 0) await ui.ShowProblemAsync("Some new files weren't fetched", string.Join("\n\n", problems), ProblemInfo.For(services, rom));
         return romPath;
     }
+
+    /// <summary>The answer the dialog's button index stands for. Dismissing it (Back, -1) is a Cancel, so a stray key never starts a download.</summary>
+    internal static ChangesChoice ChoiceFor(int pick) => pick switch { 0 => ChangesChoice.Download, 1 => ChangesChoice.Ignore, _ => ChangesChoice.Cancel };
+
+    /// <summary>Plain words for why a step failed: our own messages are written for the player, anything else gets a fixed sentence naming the step.</summary>
+    internal static string ReasonFor(Exception ex, string whatFailed) =>
+        ex is RommApiException or InvalidDataException or InvalidOperationException or IOException && ex.Message.Length > 0
+            ? ex.Message
+            : $"{whatFailed} Check the connection to your RomM server and try again.";
 
     /// <summary>The question put to the player when a game has new or different files on the server.</summary>
     internal static string ChangesText(RommRom rom, ContentChanges changes)
@@ -345,9 +354,9 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                 if (services.Cache.IgnoredChanges(rom) == changes.Key) fetchNew = false;
                 else
                 {
-                    int pick = await ui.ChoiceAsync("New files on the server", ChangesText(rom, changes), 0, ["Download", "Ignore", "Cancel"]);
-                    if (pick is < 0 or 2) return;
-                    if (pick == 1) { services.Cache.IgnoreChanges(rom, changes.Key); fetchNew = false; }
+                    ChangesChoice choice = ChoiceFor(await ui.ChoiceAsync("New files on the server", ChangesText(rom, changes), 0, ["Download", "Ignore", "Cancel"]));
+                    if (choice == ChangesChoice.Cancel) return;
+                    if (choice == ChangesChoice.Ignore) { services.Cache.IgnoreChanges(rom, changes.Key); fetchNew = false; }
                     else romPath = await ApplyChangesAsync(req, rom, romPath, bios, changes);
                 }
             }

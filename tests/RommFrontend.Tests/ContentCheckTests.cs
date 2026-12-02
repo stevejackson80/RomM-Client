@@ -219,8 +219,12 @@ public sealed class ContentCheckTests : IDisposable
                 RommRom rom = new() { Id = 11, PlatformId = 1, PlatformSlug = "psx", FsName = "single.chd" };
                 string path = await cache.EnsureRomAsync(rom, null, default);
                 File.WriteAllText(path, "OLD");
+                string extra = Path.Combine(cache.DlcDirectory(rom), "Pack.zip");   // extra content already downloaded
+                Directory.CreateDirectory(cache.DlcDirectory(rom));
+                File.WriteAllText(extra, "DLC");
                 string again = await cache.ReplaceRomAsync(rom, null, default);
                 Assert.Equal("CHDDATA", File.ReadAllText(again));
+                Assert.Equal("DLC", File.ReadAllText(extra));                     // not fetched again for a changed game file
                 Assert.False(Directory.Exists(cache.RomDirectory(rom) + ".old"));
                 Assert.Equal("PROGRESS", File.ReadAllText(progress));
 

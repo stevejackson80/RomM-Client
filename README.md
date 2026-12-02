@@ -265,8 +265,9 @@ and with no answer the game just starts). If something is new or a different siz
 can use counts: the game's files for every platform, downloadable content for PSP and Xbox 360, `update` files for Xbox 360, and for the
 PS3 the updates on your server that RPCS3 does not have yet (Sony is not asked at start-up; **Game updates** in Options still does that).
 
-- **Download** fetches them. If the game's own files are different the downloaded copy is replaced (saved progress is kept); PS3 updates
-  are installed in RPCS3 one after the other.
+- **Download** fetches them. If the game's own files are different the downloaded copy is replaced (saved progress is kept, and so is any
+  extra content already downloaded; if the new download fails the old copy is put back); PS3 updates are installed in RPCS3 one after the
+  other.
 - **Ignore** starts the game as it is and does not ask again until the server changes further.
 - **Cancel** does not start the game.
 

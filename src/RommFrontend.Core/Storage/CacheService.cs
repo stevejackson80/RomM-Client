@@ -58,7 +58,10 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
                 rom.Files = (await Client.GetRomAsync(rom.Id, ct)).Files;
                 detailed = true;
             }
-            catch (Exception ex) when (ex is RommApiException or HttpRequestException) { /* fall back to the server's default package below */ }
+            catch (Exception ex) when (ex is RommApiException or HttpRequestException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+            {
+                /* fall back to the server's default package below (a timeout is not the player cancelling) */
+            }
             if (RomFiles.HoldsOnlyDlc(rom) && IsXbox360(rom))
                 return await EnsureArcadeGameInDlcAsync(rom, dir, detailed, progress, ct);
             DownloadPlan plan = RomFiles.PlanDownload(rom);
@@ -154,6 +157,10 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
         try
         {
             string path = await EnsureRomAsync(rom, progress, ct);
+            // The extra content (dlc and updates) is not part of the game's own files: what was downloaded is kept, so a changed game file
+            // does not fetch gigabytes of it again.
+            string oldExtra = Path.Combine(old, "dlc");
+            if (Directory.Exists(oldExtra) && !Directory.Exists(DlcDirectory(rom))) Directory.Move(oldExtra, DlcDirectory(rom));
             if (Directory.Exists(old)) Directory.Delete(old, true);
             return path;
         }

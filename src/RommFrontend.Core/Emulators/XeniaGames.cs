@@ -63,6 +63,7 @@ public static class XeniaGames
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
+    // The shallowest file is the one with the shortest path.
     private static string? FindXex(string folder, SearchOption depth) =>
         Directory.EnumerateFiles(folder, "default.xex", new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive, RecurseSubdirectories = depth == SearchOption.AllDirectories })
             .OrderBy(p => p.Length).FirstOrDefault();
