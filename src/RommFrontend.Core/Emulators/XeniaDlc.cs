@@ -10,7 +10,8 @@ namespace RommFrontend.Core.Emulators;
 /// <c>content/0000000000000000/&lt;title&gt;/00000002/&lt;package name&gt;/</c> and writes a small header file beside it
 /// (<c>Headers/00000002/&lt;package name&gt;.header</c>). A package is checked first (see <see cref="StfsPackage.Verify"/>), must be
 /// downloadable content or a title update (content type 000B0000, which Xenia keeps the same way and some games, such as Pinball FX2, will not
-/// open their later tables without), and must be for this game; one that is not is left out, and the player is told once.
+/// open their later tables without), and must be for this game; one that is not is left out, and the player is told once. Of several title
+/// updates only the newest is installed, because Xenia applies just the first one it finds.
 /// </summary>
 public static class XeniaDlc
 {
@@ -21,6 +22,8 @@ public static class XeniaDlc
     public const uint TitleUpdateContent = 0x000B0000;
 
     private const string CheckedFile = ".xenia-dlc-reported";
+    private const string VersionsFile = ".xenia-update-versions";
+    private const string PatchFile = "default.xexp";
     private const int HeaderFileLength = 0x14C;
 
     /// <summary>The hook <see cref="EmulatorDefinition.InstallDlc"/> runs for Xenia.</summary>
@@ -31,6 +34,7 @@ public static class XeniaDlc
     public static DlcInstallResult Install(string contentRoot, string dlcDir, Func<uint?> gameTitleId, CancellationToken ct = default)
     {
         List<DlcProblem> problems = new();
+        List<XeniaUpdatePackage> updates = new();
         int installed = 0;
         int already = 0;
         if (!Directory.Exists(dlcDir)) return new DlcInstallResult(0, 0, problems);
@@ -78,7 +82,8 @@ public static class XeniaDlc
                                 if (ReadFully(peek, start) < start.Length || StfsPackage.ReadHeader(start) is null) continue;
                             }
                             packages++;
-                            Handle(entry.Name, entry.Length, $"{shown}|{entry.FullName}|{size}", shown, () => entry.Open());
+                            string inside = entry.FullName;
+                            Handle(entry.Name, entry.Length, $"{shown}|{inside}|{size}", shown, () => entry.Open(), output => CopyEntry(path, inside, output));
                         }
                         if (packages == 0) Report(shown, $"{shown}|{size}|none", "has no Xbox 360 content package in it");
                     }
@@ -89,17 +94,18 @@ public static class XeniaDlc
                     {
                         byte[] start = new byte[StfsPackage.StartLength];
                         if (ReadFully(peek, start) < start.Length || StfsPackage.ReadHeader(start) is null) continue;   // not content: ignored
-                        Handle(name, size, $"{shown}|{size}", shown, () => File.OpenRead(path));
+                        Handle(name, size, $"{shown}|{size}", shown, () => File.OpenRead(path), output => CopyFile(path, output));
                     }
                 }
             }
             catch (InvalidDataException) { Report(shown, $"{shown}|{size}|zip", "is not a ZIP file that can be read (it may be damaged)"); }
         }
 
+        if (updates.Count > 0) InstallNewestUpdate();
         if (reportedNow) SaveReported(dlcDir, reported);
         return new DlcInstallResult(installed, already, problems);
 
-        void Handle(string packageName, long packageSize, string key, string shownName, Func<Stream> open)
+        void Handle(string packageName, long packageSize, string key, string shownName, Func<Stream> open, Action<Stream> copy)
         {
             ct.ThrowIfCancellationRequested();
             if (reported.Contains(key)) return;
@@ -118,7 +124,8 @@ public static class XeniaDlc
             StfsHeaderInfo info = StfsPackage.ReadHeader(head)!;
             if (info.ContentType == XeniaLicense.ArcadeContent) return;   // the game itself, kept in this folder: it is launched, not installed
             (string Folder, string Header) target = Target(contentRoot, info.TitleId, packageName, info.ContentType);
-            if (Directory.Exists(target.Folder) && File.Exists(target.Header)) { already++; return; }
+            // A title update that is there may be an older one under the same name, so those are compared further down.
+            if (info.ContentType != TitleUpdateContent && Directory.Exists(target.Folder) && File.Exists(target.Header)) { already++; return; }
 
             if (info.ContentType is not (MarketplaceContent or TitleUpdateContent))
             {
@@ -131,45 +138,131 @@ public static class XeniaDlc
                 return;
             }
 
+            if (info.ContentType == TitleUpdateContent)
+            {
+                updates.Add(new XeniaUpdatePackage(packageName, key, shownName, info, copy));
+                return;
+            }
+            if (Unpack(packageName, key, shownName, copy, (package, staging) => Place(package, staging, packageName))) installed++;
+        }
+
+        // Checks a package and unpacks it beside where it belongs, then hands it to use. False (and the player is told) if it is not sound.
+        bool Unpack(string packageName, string key, string shownName, Action<Stream> copy, Action<StfsPackage, string> use)
+        {
             // Copy it to a file first: it is read in many places, and a ZIP's stream cannot be.
             string temp = Path.Combine(dlcDir, ".extracting-" + Guid.NewGuid().ToString("N"));
             try
             {
-                using (Stream input = open())
+                using (FileStream output = File.Create(temp))
                 {
-                    using (FileStream output = File.Create(temp))
-                    {
-                        input.CopyTo(output);
-                    }
+                    copy(output);
                 }
                 using (FileStream file = File.OpenRead(temp))
                 {
                     StfsPackage? package = StfsPackage.Open(file, out string? openProblem);
-                    if (package is null) { Report(shownName, key, openProblem ?? "is not an Xbox 360 package"); return; }
+                    if (package is null) { Report(shownName, key, openProblem ?? "is not an Xbox 360 package"); return false; }
                     IReadOnlyList<string> found = package.Verify(ct);
-                    if (found.Count > 0) { Report(shownName, key, found[0]); return; }
+                    if (found.Count > 0) { Report(shownName, key, found[0]); return false; }
 
-                    string staging = target.Folder + ".installing";
+                    string staging = Target(contentRoot, package.Info.TitleId, packageName, package.Info.ContentType).Folder + ".installing";
                     if (Directory.Exists(staging)) Directory.Delete(staging, true);
                     try
                     {
                         package.ExtractTo(staging, ct);
-                        Directory.CreateDirectory(Path.GetDirectoryName(target.Folder)!);
-                        if (Directory.Exists(target.Folder)) Directory.Delete(target.Folder, true);
-                        Directory.Move(staging, target.Folder);
+                        use(package, staging);
+                        return true;
                     }
                     catch (InvalidDataException ex)
                     {
-                        if (Directory.Exists(staging)) Directory.Delete(staging, true);
                         Report(shownName, key, "can't be unpacked: " + ex.Message.TrimEnd('.').ToLowerInvariant());
-                        return;
+                        return false;
                     }
-                    Directory.CreateDirectory(Path.GetDirectoryName(target.Header)!);
-                    File.WriteAllBytes(target.Header, HeaderFile(package.Info, packageName));
-                    installed++;
+                    finally { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
                 }
             }
             finally { try { File.Delete(temp); } catch (IOException) { } }
+        }
+
+        // Moves an unpacked package to where Xenia keeps it and writes its header.
+        void Place(StfsPackage package, string staging, string packageName)
+        {
+            (string Folder, string Header) target = Target(contentRoot, package.Info.TitleId, packageName, package.Info.ContentType);
+            Directory.CreateDirectory(Path.GetDirectoryName(target.Folder)!);
+            if (Directory.Exists(target.Folder)) Directory.Delete(target.Folder, true);
+            Directory.Move(staging, target.Folder);
+            Directory.CreateDirectory(Path.GetDirectoryName(target.Header)!);
+            File.WriteAllBytes(target.Header, HeaderFile(package.Info, packageName));
+        }
+
+        // Which update is newest is only said by the patch inside it, so each is unpacked once to find out, and the answer is noted.
+        // One that does not say counts as the oldest. Older ones under the names the server's updates go by are taken out of Xenia, so
+        // that none of them is applied instead; an update the player installed under another name is left alone.
+        void InstallNewestUpdate()
+        {
+            Dictionary<string, uint> versions = LoadVersions(dlcDir);
+            List<(XeniaUpdatePackage Update, uint Version)> known = new();
+            foreach (XeniaUpdatePackage update in updates)
+            {
+                if (!versions.TryGetValue(update.Key, out uint version))
+                {
+                    if (!Unpack(update.Name, update.Key, update.ShownName, update.Copy,
+                            (_, staging) => version = XexPatchVersion.Read(Path.Combine(staging, PatchFile)) ?? 0)) continue;
+                    versions[update.Key] = version;
+                }
+                known.Add((update, version));
+            }
+            SaveVersions(dlcDir, versions);
+
+            string[] names = [.. known.Select(k => k.Update.Name).Distinct(StringComparer.OrdinalIgnoreCase)];
+            foreach ((XeniaUpdatePackage update, uint version) in known.OrderByDescending(k => k.Version))
+            {
+                string? keep = null;
+                uint have = 0;
+                foreach (string name in names)    // the newest of them that Xenia already has
+                {
+                    (string Folder, string Header) there = Target(contentRoot, update.Info.TitleId, name, TitleUpdateContent);
+                    if (!Directory.Exists(there.Folder) || !File.Exists(there.Header)) continue;
+                    uint found = XexPatchVersion.Read(Path.Combine(there.Folder, PatchFile)) ?? 0;
+                    if (keep is null || found > have) { keep = name; have = found; }
+                }
+
+                if (keep is not null && have >= version) already++;
+                else
+                {
+                    if (!Unpack(update.Name, update.Key, update.ShownName, update.Copy,
+                            (package, staging) => Place(package, staging, update.Name))) continue;   // the next newest, then
+                    keep = update.Name;
+                    installed++;
+                }
+
+                foreach (string name in names.Where(n => !string.Equals(n, keep, StringComparison.OrdinalIgnoreCase)))
+                {
+                    (string Folder, string Header) old = Target(contentRoot, update.Info.TitleId, name, TitleUpdateContent);
+                    if (File.Exists(old.Header)) File.Delete(old.Header);
+                    if (Directory.Exists(old.Folder)) Directory.Delete(old.Folder, true);
+                }
+                return;
+            }
+        }
+    }
+
+    // These reopen the file, because an update is unpacked after every download has been looked at.
+    private static void CopyEntry(string zipPath, string entryName, Stream output)
+    {
+        using (ZipArchive zip = ZipFile.OpenRead(zipPath))
+        {
+            using (Stream input = zip.GetEntry(entryName)!.Open())
+            {
+                input.CopyTo(output);
+            }
+        }
+    }
+
+    private static void CopyFile(string path, Stream output)
+    {
+        using (FileStream input = File.OpenRead(path))
+        {
+            input.CopyTo(output);
         }
     }
 
@@ -222,6 +315,30 @@ public static class XeniaDlc
             total += n;
         }
         return total;
+    }
+
+    // One line for each title update looked at: the version its patch brings the game to, then what identifies the copy.
+    private static Dictionary<string, uint> LoadVersions(string dlcDir)
+    {
+        Dictionary<string, uint> versions = new(StringComparer.Ordinal);
+        string path = Path.Combine(dlcDir, VersionsFile);
+        try
+        {
+            if (!File.Exists(path)) return versions;
+            foreach (string line in File.ReadAllLines(path))
+            {
+                string[] parts = line.Split('|', 2);
+                if (parts.Length == 2 && uint.TryParse(parts[0], out uint version)) versions[parts[1]] = version;
+            }
+        }
+        catch (IOException) { /* they are looked at again */ }
+        return versions;
+    }
+
+    private static void SaveVersions(string dlcDir, Dictionary<string, uint> versions)
+    {
+        try { File.WriteAllLines(Path.Combine(dlcDir, VersionsFile), versions.Select(v => $"{v.Value}|{v.Key}").OrderBy(x => x, StringComparer.Ordinal)); }
+        catch (IOException) { /* they are looked at again next time, which is harmless */ }
     }
 
     // The pieces the player has already been told about, so a file that stays wrong on the server is not reported at every launch.

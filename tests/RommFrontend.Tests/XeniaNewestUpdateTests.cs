@@ -1,0 +1,119 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using RommFrontend.Core.Emulators;
+
+namespace RommFrontend.Tests;
+
+/// <summary>Tests that, of several title updates kept with a game, the newest is the one Xenia gets.</summary>
+public sealed class XeniaNewestUpdateTests : IDisposable
+{
+    private const uint Game = 0x4D5307D1;
+    private const string Shared = "tu00000001_00000000";
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-xenia-newest-" + Guid.NewGuid().ToString("N"));
+
+    public XeniaNewestUpdateTests() => Directory.CreateDirectory(Dlc);
+
+    private string Dlc => Path.Combine(_root, "dlc");
+
+    private string Content => Path.Combine(_root, "content");
+
+    public void Dispose() { try { Directory.Delete(_root, true); } catch (IOException) { } }
+
+    /// <summary>An update package whose default.xexp says it brings the game to <paramref name="version"/>.</summary>
+    private static byte[] Update(uint version)
+    {
+        byte[] xexp = new byte[0x200];
+        BinaryPrimitives.WriteUInt32BigEndian(xexp, 0x58455832);
+        BinaryPrimitives.WriteUInt32BigEndian(xexp.AsSpan(0x14), 1);
+        BinaryPrimitives.WriteUInt32BigEndian(xexp.AsSpan(0x18), 0x5FF);
+        BinaryPrimitives.WriteUInt32BigEndian(xexp.AsSpan(0x1C), 0x100);
+        BinaryPrimitives.WriteUInt32BigEndian(xexp.AsSpan(0x104), version);
+        return StfsTestPackage.Build([new("default.xexp", xexp)], XeniaDlc.TitleUpdateContent);
+    }
+
+    private void Server(string zipName, string packageName, uint version)
+    {
+        using (ZipArchive zip = ZipFile.Open(Path.Combine(Dlc, zipName), ZipArchiveMode.Create))
+        {
+            using (Stream entry = zip.CreateEntry(packageName).Open())
+            {
+                entry.Write(Update(version));
+            }
+        }
+    }
+
+    private string Installed(string packageName) => XeniaDlc.Target(Content, Game, packageName, XeniaDlc.TitleUpdateContent).Folder;
+
+    private uint? Version(string packageName) => XexPatchVersion.Read(Path.Combine(Installed(packageName), "default.xexp"));
+
+    private DlcInstallResult Install() => XeniaDlc.Install(Content, Dlc, () => Game);
+
+    [Fact]
+    public void Of_updates_that_share_a_package_name_only_the_newest_is_installed_and_only_once()
+    {
+        Server("TU1.zip", "TU_first", 0x101);
+        Server("TU2.zip", Shared, 0x201);
+        Server("TU3.zip", Shared, 0x401);
+        Server("TU4.zip", Shared, 0x301);   // the file names don't say which is newest
+
+        DlcInstallResult first = Install();
+
+        Assert.Equal(1, first.Installed);
+        Assert.Empty(first.Problems);
+        Assert.Equal(0x401u, Version(Shared));
+        Assert.False(Directory.Exists(Installed("TU_first")));
+
+        DlcInstallResult again = Install();
+        Assert.Equal(0, again.Installed);
+        Assert.Equal(1, again.AlreadyThere);
+    }
+
+    [Fact]
+    public void Older_updates_installed_before_are_replaced_by_the_newest()
+    {
+        Server("TU1.zip", "TU_first", 0x101);
+        Install();
+        File.Move(Path.Combine(Dlc, "TU1.zip"), Path.Combine(_root, "aside"));
+        Server("TU2.zip", Shared, 0x201);
+        Install();
+        File.Move(Path.Combine(_root, "aside"), Path.Combine(Dlc, "TU1.zip"));
+        Assert.Equal(0x201u, Version(Shared));
+        Server("TU4.zip", Shared, 0x401);
+
+        DlcInstallResult result = Install();
+
+        Assert.Equal(1, result.Installed);
+        Assert.Equal(0x401u, Version(Shared));
+        Assert.False(Directory.Exists(Installed("TU_first")));
+        Assert.False(File.Exists(XeniaDlc.Target(Content, Game, "TU_first", XeniaDlc.TitleUpdateContent).Header));
+    }
+
+    [Fact]
+    public void A_newer_update_the_player_installed_in_Xenia_is_left_alone()
+    {
+        Server("TU4.zip", Shared, 0x401);
+        Install();
+        File.Delete(Path.Combine(Dlc, "TU4.zip"));
+        Server("TU2.zip", Shared, 0x201);
+
+        DlcInstallResult result = Install();
+
+        Assert.Equal(0, result.Installed);
+        Assert.Equal(0x401u, Version(Shared));
+    }
+
+    [Fact]
+    public void A_damaged_newest_update_is_reported_and_the_next_newest_is_installed()
+    {
+        Server("TU2.zip", Shared, 0x201);
+        byte[] damaged = Update(0x401);
+        damaged[^1] ^= 0xFF;
+        File.WriteAllBytes(Path.Combine(Dlc, "TU_damaged"), damaged);
+
+        DlcInstallResult result = Install();
+
+        Assert.Equal(1, result.Installed);
+        Assert.Single(result.Problems);
+        Assert.Equal(0x201u, Version(Shared));
+    }
+}
