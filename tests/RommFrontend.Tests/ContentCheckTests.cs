@@ -243,4 +243,61 @@ public sealed class ContentCheckTests : IDisposable
             }
         }
     }
+
+    [Fact]
+    public async Task A_server_that_did_not_answer_is_not_waited_for_again_for_a_few_minutes_but_a_missing_game_does_not_count()
+    {
+        using (FakeRommServer server = new())
+        {
+            using (RommApiClient client = new(server.Url, "u", "p", false))
+            {
+                AppPaths paths = new(_root);
+                paths.EnsureCreated();
+                RommApiClient? current = null;                      // not connected: the server is out of reach
+                CacheService cache = new(paths, () => current);
+                DateTime start = new(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+                RommRom rom = new() { Id = 173, PlatformId = 9, PlatformSlug = "xbox360", FsName = "Arcade Pinball" };
+
+                Assert.False(await cache.RefreshFileListAsync(rom, TimeSpan.FromSeconds(3), default, start));
+                current = client;                                    // it is back, but this start does not wait to find out
+                Assert.False(await cache.RefreshFileListAsync(rom, TimeSpan.FromSeconds(3), default, start.AddMinutes(1)));
+                Assert.True(await cache.RefreshFileListAsync(rom, TimeSpan.FromSeconds(3), default, start.AddMinutes(10)));
+
+                CacheService other = new(paths, () => client);       // a game the server does not have says nothing about the server
+                Assert.False(await other.RefreshFileListAsync(new RommRom { Id = 4040 }, TimeSpan.FromSeconds(3), default, start));
+                Assert.True(await other.RefreshFileListAsync(rom, TimeSpan.FromSeconds(3), default, start));
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_game_made_from_its_extra_content_is_downloaded_again_without_fetching_that_content_again_and_a_change_to_it_is_a_game_change()
+    {
+        using (FakeRommServer server = new())
+        {
+            using (RommApiClient client = new(server.Url, "u", "p", false))
+            {
+                AppPaths paths = new(_root);
+                paths.EnsureCreated();
+                CacheService cache = new(paths, () => client);
+                EmulatorManager manager = new(paths, new AppSettings());
+                EmulatorRequirement xenia = new(EmulatorCatalog.ById("xenia")!, "xbox360", null, true);
+                RommRom rom = new() { Id = 173, PlatformId = 9, PlatformSlug = "xbox360", FsName = "Arcade Pinball" };
+
+                string path = await cache.EnsureRomAsync(rom, null, default);
+                Assert.True(cache.MadeFromExtras(rom));
+                Assert.Equal(1, server.ContentRequests);
+                Assert.True((await manager.CheckContentAsync(xenia, rom, path, cache, default))!.IsEmpty);
+
+                string again = await cache.ReplaceRomAsync(rom, null, default);
+                Assert.True(XeniaLicense.IsArcadeGame(again));
+                Assert.Equal(1, server.ContentRequests);             // the content that was there was kept, not fetched again
+
+                File.WriteAllText(Path.Combine(cache.DlcDirectory(rom), "Game.zip"), "cut short");   // as if the server's copy had changed
+                ContentChanges changes = (await manager.CheckContentAsync(xenia, rom, again, cache, default))!;
+                Assert.True(changes.GameChanged);
+                Assert.Equal("Game.zip", Assert.Single(changes.Items).Name);
+            }
+        }
+    }
 }

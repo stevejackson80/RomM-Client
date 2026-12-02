@@ -259,8 +259,8 @@ the app's normal sign-in does not ask for that permission. Nothing is uploaded u
 
 ### New files on the server
 
-When you start a game you downloaded earlier, the app asks the RomM server what it holds for that game now (it waits five seconds at most,
-and with no answer the game just starts). If something is new or a different size from what this computer has, you are asked
+When you start a game you downloaded earlier, the app asks the RomM server what it holds for that game now (it waits three seconds at most,
+and with no answer the game just starts, and it does not try again for five minutes so that playing offline stays quick). If something is new or a different size from what this computer has, you are asked
 **Download**, **Ignore** or **Cancel**, with the files listed: the game's own files, updates and extra content. Only what the game's emulator
 can use counts: the game's files for every platform, downloadable content for PSP and Xbox 360, `update` files for Xbox 360, and for the
 PS3 the updates on your server that RPCS3 does not have yet (Sony is not asked at start-up; **Game updates** in Options still does that).

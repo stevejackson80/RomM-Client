@@ -19,6 +19,9 @@ public static class XeniaGames
     /// <summary>Where a ZIP's contents are unpacked: a folder next to the ZIP, which goes when the game is removed from the cache.</summary>
     public static string ExtractedFolder(string zipPath) => Path.Combine(Path.GetDirectoryName(zipPath)!, ExtractedName);
 
+    private static string NothingToStart(string zipName) =>
+        $"{zipName} has no default.xex or Xbox Live Arcade package in it, so Xenia can't start it. Check the game's files on the server.";
+
     private static bool IsZip(string path) => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
@@ -76,6 +79,9 @@ public static class XeniaGames
     {
         // ctx.RomPath is already resolved; a ZIP that still shows up here has not been unpacked.
         string zip = ctx.RomPath;
+        // Unpacked earlier, but nothing in it can be started (only possible if its files were changed by hand): say so, as for a ZIP.
+        if (IsZip(zip) && !File.Exists(zip) && Directory.Exists(ExtractedFolder(zip)) && BootPath(ExtractedFolder(zip)) is null)
+            throw new InvalidDataException(NothingToStart(Path.GetFileName(zip)));
         if (!IsZip(zip) || !File.Exists(zip)) return Task.CompletedTask;
         return Task.Run(() =>
         {
@@ -89,7 +95,7 @@ public static class XeniaGames
             {
                 // Nothing Xenia can start: say so, and keep the ZIP rather than leave a game that fails with only Xenia's own message.
                 Directory.Delete(partial, true);
-                throw new InvalidDataException($"{Path.GetFileName(zip)} has no default.xex or Xbox Live Arcade package in it, so Xenia can't start it. Check the game's files on the server.");
+                throw new InvalidDataException(NothingToStart(Path.GetFileName(zip)));
             }
             Directory.Move(partial, target);
             File.Delete(zip);   // the game now lives in the unpacked folder; keeping both would double the space it takes

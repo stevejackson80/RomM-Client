@@ -117,4 +117,17 @@ public sealed class XeniaGamesTests : IDisposable
         File.WriteAllText(Path.Combine(folder, "notes.txt"), "small");
         Assert.Null(XeniaGames.BootPath(folder));
     }
+
+    [Fact]
+    public async Task A_game_folder_left_with_nothing_to_start_and_no_zip_says_so_instead_of_leaving_xenia_to_fail()
+    {
+        string zip = Path.Combine(_root, "Gone.zip");                            // already unpacked and removed
+        Directory.CreateDirectory(XeniaGames.ExtractedFolder(zip));
+        File.WriteAllText(Path.Combine(XeniaGames.ExtractedFolder(zip), "notes.txt"), "small");
+
+        InvalidDataException ex = await Assert.ThrowsAsync<InvalidDataException>(() => XeniaGames.PrepareAsync(Context(zip), null, default));
+
+        Assert.Contains("Gone.zip", ex.Message);
+        Assert.Contains("default.xex", ex.Message);
+    }
 }

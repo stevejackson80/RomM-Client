@@ -385,7 +385,7 @@ Needs a game that is already downloaded. Add a file to its folder on the RomM se
 - [ ] 14.13 **Ignore** starts the game without fetching it; starting again asks nothing; adding one more file to the server asks again.
 - [ ] 14.14 **Cancel** (or Esc) does not start the game; starting again asks again.
 - [ ] 14.15 Replacing the game's own file on the server with one of another size, then **Download**: the game is downloaded again and starts; saved progress is still there.
-- [ ] 14.16 With the RomM server switched off or the network unplugged the game starts after at most a few seconds with no question.
+- [ ] 14.16 With the RomM server switched off or the network unplugged the game starts after at most a few seconds with no question, and starting another game within five minutes does not wait at all.
 - [ ] 14.17 A game with nothing new starts as before with no question, on every platform (try a RetroArch game and a PSP game).
 
 ## 15. Feedback and reports

@@ -460,7 +460,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     // ---------- what has changed on the server ----------
 
     /// <summary>How long the check for changes waits for the server before the game just starts.</summary>
-    public static readonly TimeSpan ChangeCheckTimeout = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan ChangeCheckTimeout = TimeSpan.FromSeconds(3);
 
     /// <summary>
     /// For a game that was downloaded earlier: asks the server what it holds for the game now and lists what is new or different from what
@@ -489,6 +489,8 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
                    and the Game updates menu says what is wrong when it is asked */
             }
         }
+        // A game made from its extra content has no game files of its own: a change to any of that content changes the game.
+        if (cache.MadeFromExtras(rom)) items = items.Select(i => i with { Group = ContentGroup.Game }).ToList();
         return new ContentChanges(items, ps3);
     }
 
