@@ -56,9 +56,9 @@ public static class UpdateService
                     {
                         string? name = Str(a, "name");
                         string? url = Str(a, "browser_download_url");
-                        if (name is null || url is null || !IsDownloadOf(tag, url)) continue;
-                        if (IsPackageFor(linux, name)) { assetName = name; assetUrl = url; size = a.TryGetProperty("size", out JsonElement s) && s.TryGetInt64(out long n) ? n : 0; }
-                        else if (name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase)) sums = url;
+                        if (name is null || url is null || DownloadOf(tag, url) is not { } address) continue;
+                        if (IsPackageFor(linux, name)) { assetName = name; assetUrl = address; size = a.TryGetProperty("size", out JsonElement s) && s.TryGetInt64(out long n) ? n : 0; }
+                        else if (name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase)) sums = address;
                     }
                 if (assetName is null || assetUrl is null || sums is null) continue;
 
@@ -72,14 +72,15 @@ public static class UpdateService
     }
 
     /// <summary>
-    /// Whether an address is a file of the named release in this repository. The list is a file on a branch, and the checksums are found
-    /// through it too, so without this a changed list could have the app run a file from anywhere, or an old release presented
-    /// as a new one. Judged on the address as it
-    /// will be requested, with any ".." already worked out.
+    /// The address to request when it is a file of the named release in this repository, otherwise null. The list is a file on a
+    /// branch and the checksums are found through it too, so without this a changed list could have the app run a file from
+    /// anywhere, or an old release presented as a new one. Judged, and returned, with any ".." already worked out.
     /// </summary>
-    private static bool IsDownloadOf(string? tag, string url) =>
+    private static string? DownloadOf(string? tag, string url) =>
+        tag is not null && tag.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-') &&
         Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) &&
-        uri.AbsoluteUri.StartsWith($"https://github.com/{ReleasesRepo}/releases/download/{tag}/", StringComparison.OrdinalIgnoreCase);
+        uri.AbsoluteUri.StartsWith($"https://github.com/{ReleasesRepo}/releases/download/{tag}/", StringComparison.Ordinal)
+            ? uri.AbsoluteUri : null;
 
     private static string? Str(JsonElement e, string name) => e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
     private static bool Bool(JsonElement e, string name) => e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.True;

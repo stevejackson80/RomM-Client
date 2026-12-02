@@ -63,8 +63,6 @@ public sealed class UpdateTests : IDisposable
     [InlineData("https://github.com/someone-else/RomM-Client/releases/download/")]
     [InlineData("https://github.com.example.test/stevejackson80/RomM-Client/releases/download/")]
     [InlineData("https://github.com@example.test/stevejackson80/RomM-Client/releases/download/")]
-    [InlineData("https://github.com/stevejackson80/RomM-Client/releases/download/../../../../someone-else/x/releases/download/")]
-    [InlineData("https://github.com/stevejackson80/RomM-Client/releases/download/%2e%2e/%2e%2e/%2e%2e/%2e%2e/someone-else/x/")]
     public void A_release_whose_files_are_not_this_repositorys_downloads_is_not_offered(string elsewhere)
     {
         string good = Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe", "SHA256SUMS.txt"]);
@@ -76,6 +74,28 @@ public sealed class UpdateTests : IDisposable
             string json = Feed(newer.Replace(Downloads + file, elsewhere + file), good);
             Assert.Equal("0.4.0", UpdateService.Newest(json, "0.3.0", false)!.Version);
         }
+    }
+
+    [Theory]
+    [InlineData("v0.5.0/../../../../../someone-else/x/")]          // starts with the right text, ends somewhere else
+    [InlineData("v0.5.0/%2e%2e/%2e%2e/%2e%2e/%2e%2e/%2e%2e/someone-else/x/")]
+    [InlineData("v0.5.0/../v0.4.0/")]
+    public void An_address_that_climbs_out_of_its_release_is_not_taken(string path)
+    {
+        string good = Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe", "SHA256SUMS.txt"]);
+        string newer = Release("v0.5.0", assets: ["RommClient-Setup-0.5.0.exe", "SHA256SUMS.txt"])
+            .Replace(Downloads + "v0.5.0/RommClient", Downloads + path + "RommClient");
+
+        Assert.Equal("0.4.0", UpdateService.Newest(Feed(newer, good), "0.3.0", false)!.Version);
+    }
+
+    [Fact]
+    public void A_tag_that_is_more_than_a_plain_version_name_is_not_offered()
+    {
+        // The tag becomes part of the address a file must have, so it may not carry separators of its own.
+        string odd = Release("v0.5.0+a/b", assets: ["RommClient-Setup-0.5.0.exe", "SHA256SUMS.txt"]);
+
+        Assert.Null(UpdateService.Newest(Feed(odd), "0.3.0", false));
     }
 
     [Fact]

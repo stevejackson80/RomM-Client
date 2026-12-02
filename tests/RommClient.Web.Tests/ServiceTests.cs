@@ -46,6 +46,12 @@ public sealed class ServiceTests
         Assert.Equal("1.0.0", ReleaseFeed.Parse(List(newer, Release("v1.0.0", pre: false)))!.Stable!.Version);
     }
 
+    [Fact]
+    public void A_tag_that_is_more_than_a_plain_version_name_is_not_listed()
+    {
+        Assert.Null(ReleaseFeed.Parse(List(Release("v2.0.0+a/b", pre: false))));
+    }
+
     private static string Release(string tag, bool pre, string published = "2026-11-14T10:00:00Z") =>
         $$"""{"tag_name":"{{tag}}","name":"RomM Client {{tag}}","draft":false,"prerelease":{{(pre ? "true" : "false")}},"published_at":"{{published}}","assets":[{"name":"RommClient-Setup-{{tag.TrimStart('v')}}.exe","size":1048576,"browser_download_url":"https://github.com/stevejackson80/RomM-Client/releases/download/{{tag}}/setup.exe"}]}""";
 
