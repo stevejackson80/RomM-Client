@@ -57,6 +57,7 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 - [x] The website says plainly that Linux has had far less testing (the controller setup only on Windows) on the Download, Getting started and Features pages, and the README does too.
 - [x] The Features page covers the controller screen and test, emulator updates, background sync and the problem report wizard, with new pictures.
 
+- [x] Xenia: `license_mask` is set to 1 for Xbox Live Arcade games and otherwise left as it is, so a disc game started after an arcade game still has 1 (harmless for a disc game, and it never undoes a value the player chose).
 - [x] Emulator updates: a check at start-up (background, weekly), on the Emulators page and in a platform's manager page, a screen to update several at once, RetroArch cores included; the emulators' own update boxes are off.
 
 - [x] Cemu (Wii U): server keys, the pad profile (SDL by Cemu's own GUID, XInput as fallback), sound, rumble, Discord off and extra options (#112); played with an 8BitDo and a DualShock 4.

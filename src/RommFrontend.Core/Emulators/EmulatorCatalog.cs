@@ -453,6 +453,8 @@ public static class EmulatorCatalog
                 toml.Set("General", "controller_hotkeys", "false");
                 toml.Set("Display", "fullscreen", "true");
                 XeniaControls.Apply(ctx, toml);
+                // An Xbox Live Arcade game starts unlicensed (a trial) without license_mask = 1.
+                XeniaLicense.Apply(toml, ctx.RomPath);
 
                 // Games only save with a signed-in profile: reuse one that exists, else make an offline one, and log it in.
                 string xuid = XeniaProfile.EnsureProfile(Path.Combine(ctx.InstallDir, "content"), XeniaProfile.SanitizeGamertag(ctx.PlayerName));
@@ -465,8 +467,12 @@ public static class EmulatorCatalog
             ClearSaves = EmulatorSaves.XeniaClear,
             CaptureSaves = EmulatorSaves.XeniaCapture,
             Prepare = (ctx, ct) => XeniaGameConfigs.EnsureAsync(Path.Combine(ctx.InstallDir, "config"), ct),
-            // Downloadable content from the server's dlc folder is unpacked into Xenia's content folder, after being checked (see XeniaDlc).
+            // Xenia reads a disc image, a default.xex or an arcade package: a ZIP is unpacked, and a playlist gives way to the default.xex beside it.
+            ResolveRomPath = XeniaGames.Resolve,
+            PrepareRom = XeniaGames.PrepareAsync,
+            // Downloadable content from the server's dlc folder, and title updates from its update folder, are unpacked into Xenia's content folder, after being checked (see XeniaDlc).
             InstallDlc = XeniaDlc.InstallAsync,
+            UpdatesWithDlc = true,   // a title update is installed the same way, from the game's update folder on the server
             LaunchEnvironment = XeniaControls.Environment,
             BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen=true",
         },

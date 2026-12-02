@@ -86,6 +86,11 @@ public sealed class EmulatorDefinition
     /// what it did, including pieces it left out because they were not right (see <see cref="DlcInstallResult"/>), or null.
     /// </summary>
     public Func<LaunchContext, string, CancellationToken, Task<DlcInstallResult?>>? InstallDlc { get; init; }
+    /// <summary>
+    /// True when <see cref="InstallDlc"/> also takes the game's updates (the files in the server folder's update subfolder), fetched into the same
+    /// folder under "update". It sorts them out from the files themselves (Xenia keeps a title update the way it keeps downloadable content).
+    /// </summary>
+    public bool UpdatesWithDlc { get; init; }
     /// <summary>Extra environment variables for the emulator process (e.g. to switch off a driver that hangs on some machines).</summary>
     public IReadOnlyDictionary<string, string>? Environment { get; init; }
     /// <summary>Environment variables that depend on the launch (for example SDL's rewritten mapping for the pad in use).</summary>

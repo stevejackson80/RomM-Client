@@ -231,6 +231,15 @@ menu does: it unpacks the package into Xenia's `content` folder and writes the h
 (its header, its size and every block against the hashes in the package), and it must be downloadable content for the game being
 started (the game's title ID is read from its `default.xex`). A package that fails is not installed; the app says which one and why,
 once, and the game still starts. Microsoft's signature can't be checked, so a package that was altered and re-hashed would pass.
+
+Xbox 360 **title updates** go in the game's `update` folder, as the package files (or ZIPs of them). They are checked and installed the same way,
+into Xenia's `000B0000` folder. Some games need one before their extra content will open: Pinball FX2's extra tables are refused ("Content
+package ... is not available") until its updates are installed.
+
+**Xbox Live Arcade games** can be kept as one package file, a ZIP, or unpacked files (a folder with `default.xex` and `ArcadeInfo.xml`). A ZIP is
+unpacked once next to where it was downloaded, and the app sets Xenia's `license_mask` to 1 so the game does not start as a trial. A game
+that RomM files wholly under `dlc` (the game's own package among the extra packs) is found by its package type. Xenia can only start a
+disc image, a `default.xex` or an arcade package, so a playlist beside a `default.xex` is replaced by the `default.xex`.
 Other emulators do not use extra content from the server yet.
 
 ### Game updates (PlayStation 3)

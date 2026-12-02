@@ -46,12 +46,16 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
         {
             // The list endpoint omits per-file details. For games that live in a folder (maybe with a soundtrack
             // or manual beside them) we need them to download just the game, not the whole folder as one blob.
-            if (RomFiles.NeedsFileDetails(rom))
+            // An Xbox 360 arcade game can sit wholly under the folder's dlc subfolder, which makes the server report no files and no
+            // folder flags at all, so the details are asked for there too.
+            if (RomFiles.NeedsFileDetails(rom) || (rom.Files.Count == 0 && IsXbox360(rom)))
             {
                 progress?.Report(($"Checking {rom.Title}", double.NaN));
                 try { rom.Files = (await Client.GetRomAsync(rom.Id, ct)).Files; }
                 catch (RommApiException) { /* fall back to the server's default package below */ }
             }
+            if (RomFiles.HoldsOnlyDlc(rom) && IsXbox360(rom))
+                return await EnsureArcadeGameInDlcAsync(rom, dir, progress, ct);
             DownloadPlan plan = RomFiles.PlanDownload(rom);
 
             if (Directory.Exists(dir)) Directory.Delete(dir, true); // discard partial leftovers
@@ -77,24 +81,44 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
         return ResolveLaunchFile(rom, dir);
     }
 
+    private static bool IsXbox360(RommRom rom) =>
+        rom.PlatformSlug is { } slug && Emulators.PlatformCatalog.Canonical(slug) == "xbox360";
+
+    /// <summary>
+    /// A game whose whole folder is filed as downloadable content (see <see cref="RomFiles.HoldsOnlyDlc"/>): the content is downloaded, as it
+    /// would be anyway, and the game is the arcade package among it, taken out of its ZIP. That package is what is launched.
+    /// </summary>
+    private async Task<string> EnsureArcadeGameInDlcAsync(RommRom rom, string dir, IProgress<(string, double)>? progress, CancellationToken ct)
+    {
+        Directory.CreateDirectory(dir);   // what is already downloaded is kept: a file of the right size is not fetched again
+        await EnsureDlcAsync(rom, progress, ct, includeUpdates: true);
+        progress?.Report(("Extracting", double.NaN));
+        string? package = await Task.Run(() => Emulators.XeniaArcadePackage.Find(DlcDirectory(rom), Path.Combine(dir, "game"), ct), ct);
+        if (package is null)
+            throw new InvalidDataException($"{rom.Title} has no Xbox Live Arcade game among its files on the server. Check its folder in RomM.");
+        File.WriteAllText(Path.Combine(dir, LaunchMarker), Path.GetRelativePath(dir, package));
+        File.WriteAllText(Path.Combine(dir, CompleteMarker), DateTimeOffset.UtcNow.ToString("O"));
+        return package;
+    }
+
     // ---------- downloadable content ----------
 
     /// <summary>Where a game's downloadable content is kept (it goes when the game is removed from the cache).</summary>
     public string DlcDirectory(RommRom rom) => Path.Combine(RomDirectory(rom), "dlc");
 
     /// <summary>
-    /// Downloads the game's downloadable content that is not here yet, keeping the folders it was filed in. Nothing is fetched
+    /// Downloads the game's downloadable content (and, when asked, its updates) that is not here yet, keeping the folders it was filed in. Nothing is fetched
     /// when it all is. Returns the folder it is in, or null when the game has none.
     /// </summary>
-    public async Task<string?> EnsureDlcAsync(RommRom rom, IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
+    public async Task<string?> EnsureDlcAsync(RommRom rom, IProgress<(string stage, double fraction)>? progress, CancellationToken ct, bool includeUpdates = false)
     {
-        IReadOnlyList<RommRomFile> files = RomFiles.DlcFiles(rom);
+        IReadOnlyList<RommRomFile> files = RomFiles.ExtraFiles(rom, includeUpdates);
         if (files.Count == 0) return null;
         string root = DlcDirectory(rom);
         for (int i = 0; i < files.Count; i++)
         {
             RommRomFile file = files[i];
-            string relative = RomFiles.DlcRelativePath(file);
+            string relative = RomFiles.ExtraRelativePath(file);
             string target = Path.GetFullPath(Path.Combine(root, relative));
             if (!target.StartsWith(Path.GetFullPath(root) + Path.DirectorySeparatorChar, StringComparison.Ordinal)) continue;   // never outside the folder
             if (File.Exists(target) && new FileInfo(target).Length == file.FileSizeBytes) continue;
