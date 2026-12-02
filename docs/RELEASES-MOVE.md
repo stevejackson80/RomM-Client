@@ -1,0 +1,68 @@
+# Moving releases off RomM-Client-Releases
+
+A plan, not yet carried out. `RomM-Client-Releases` exists because this repository was private. It is public now, so the app and the
+website can read releases from here.
+
+## What depends on the old repository today
+
+| What | Reads or writes |
+|---|---|
+| Installed apps (up to 1.0.2-rc.1) | `releases.json` on its `main` branch, and the GitHub API for it if that file cannot be read |
+| The website's Download page (`ReleaseFeed.cs`) | The same file, and links to its releases page |
+| `release.yml`, "Publish the release" | Copies each release to it, using the `RELEASES_TOKEN` secret |
+| `update-list.yml` | Writes its `releases.json`, using the same secret |
+| `README.md`, `docs/TEST-PLAN.md`, `docs/WEBSITE.md`, `docs/ROADMAP.md`, tests | Links and names |
+
+## The idea that keeps it small
+
+The app takes each download address from the list and does not require it to be in any particular repository. So the old repository
+needs **only an up-to-date `releases.json`** whose addresses point at this repository's release files. Releases no longer need to be
+copied there.
+
+## Where the new list lives
+
+A branch of its own, `release-list`, holding only `releases.json`:
+
+`https://raw.githubusercontent.com/stevejackson80/RomM-Client/release-list/releases.json`
+
+A plain file is kept because GitHub's API allows 60 requests an hour per address without a login. It is not on `main`, so that nothing
+commits there outside a pull request.
+
+## Steps
+
+1. **Workflows** (one pull request).
+   - `update-list.yml` builds the list from this repository's releases and writes it to `release-list`, using the workflow's own token
+     (`contents: write`).
+   - It also writes the same file to the old repository, still using `RELEASES_TOKEN`.
+   - **Only finished releases are listed: those with `SHA256SUMS.txt`.** Here a release is created before its installers are built, so
+     without this a half-built or failed release could be offered. The old repository only ever received finished ones.
+   - `release.yml` stops copying releases to the old repository.
+2. **Check by hand**, before any app depends on it: run *Update list*, then compare both files. 1.0.1 and 1.0.2-rc.1 are already in both
+   repositories with the same file names. Download one file from each new address without being signed in.
+3. **App and website** (a second pull request): `UpdateService.ReleasesRepo` and `ReleaseFeed.Repository` become
+   `stevejackson80/RomM-Client`, the list address uses `release-list`, and the links and tests follow.
+4. **Redeploy the website**, and check its Download page.
+5. **Release** a candidate. Check that an installed rc.1 (reading the old list) is offered it and installs it, and that the new version
+   finds the next one from the new list.
+
+## The old repository afterwards
+
+- **Do not delete it.** Anyone still on an older version reads its list, and people may have bookmarked its release files.
+- Keep its releases that exist now. Say in its README that new ones are in this repository.
+- Writing its list can stop once older versions no longer matter. It can then be archived: its files stay readable, and older apps
+  stop being told about newer versions. That is the owner's decision.
+
+## To decide
+
+- Whether to give the old repository a final date, or keep its list up to date indefinitely (it costs one workflow step and a token
+  that has to be renewed before it expires).
+
+## Related, since the repository became public
+
+- There is no licence file.
+- The history has not been checked for secrets or personal data.
+- Self-hosted runners should be removed: a public repository can send them work from other people's forks.
+
+## Not checked
+
+- Nothing here has been run. The claim about download addresses comes from reading `UpdateService.cs` and `UpdateInstaller.cs`.
