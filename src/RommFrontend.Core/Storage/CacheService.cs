@@ -106,6 +106,7 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
         await EnsureDlcAsync(rom, progress, ct, includeUpdates: true);
         progress?.Report(("Extracting", double.NaN));
         string? package = await Task.Run(() => Emulators.XeniaArcadePackage.Find(DlcDirectory(rom), Path.Combine(dir, "game"), ct), ct);
+        // Nothing is marked complete, so the next start looks again; the files already here are kept, so only this message is repeated.
         if (package is null)
             throw new InvalidDataException($"{rom.Title} has no Xbox Live Arcade game among its files on the server. Check its folder in RomM.");
         File.WriteAllText(Path.Combine(dir, LaunchMarker), Path.GetRelativePath(dir, package));
@@ -211,7 +212,7 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
                 rom.Files = (await Client.GetRomAsync(rom.Id, cap.Token)).Files;
                 return true;
             }
-            catch (Exception ex) when (!ct.IsCancellationRequested && ex is RommApiException or HttpRequestException or OperationCanceledException)
+            catch (Exception ex) when (!ct.IsCancellationRequested && (ex is RommApiException or HttpRequestException or OperationCanceledException))
             {
                 // Out of reach (no connection, or too slow) is remembered; an answer with an error code (a game it does not have) is not.
                 if (ex is not RommApiException { StatusCode: not null }) _unreachableAtUtc = now;
