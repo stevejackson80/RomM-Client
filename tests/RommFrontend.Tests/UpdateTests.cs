@@ -100,7 +100,7 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
-    public async Task Asking_the_releases_repository_uses_its_public_feed()
+    public async Task Asking_for_an_update_reads_the_list_file()
     {
         FakeHandler handler = new(NewerFeed);
         using (HttpClient http = new(handler))

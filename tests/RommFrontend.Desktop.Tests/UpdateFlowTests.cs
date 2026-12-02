@@ -180,9 +180,45 @@ public sealed class UpdateFlowTests
             Assert.Contains("Update failed", message);
             Assert.Contains("The update couldn't be downloaded.", message);
             Assert.DoesNotContain("raw error text", message);
+            // The cause is still there for an error report, which attaches what the app has been doing.
+            Assert.Contains(Fixture.Services.Activity.Recent(), line => line.Contains("raw error text"));
         }
         Reset();
     });
+
+    [Theory]
+    [InlineData(false)]   // the cancel arrives as a cancel
+    [InlineData(true)]    // or as the connection being torn down
+    public void Cancelling_the_download_says_nothing(bool asBrokenConnection) => Headless.Run(() =>
+    {
+        Reset();
+        MainWindow w = Open();
+        using (HttpClient http = new(new WaitingHandler(asBrokenConnection)))
+        {
+            UpdateFlow flow = new(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(Newer), download: http);
+            _ = flow.CheckAsync(askedByUser: false);
+            Settle();
+            Press(w, InputAction.Accept);   // "Download and install"
+            Assert.Contains("Downloading version 9.9.9", Texts(w));
+
+            Press(w, InputAction.Back);
+            Settle();
+            Assert.DoesNotContain("Update failed", Texts(w));
+            Assert.DoesNotContain("Downloading version 9.9.9", Texts(w));
+        }
+        Reset();
+    });
+
+    /// <summary>A web handler that never answers, until the request is cancelled.</summary>
+    private sealed class WaitingHandler(bool asBrokenConnection) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            try { await Task.Delay(Timeout.Infinite, cancellationToken); }
+            catch (OperationCanceledException) when (asBrokenConnection) { throw new IOException("torn down"); }
+            throw new InvalidOperationException("The wait only ends by being cancelled.");
+        }
+    }
 
     /// <summary>A web handler that gives the checksums, then fails while the installer is being read.</summary>
     private sealed class FailingDownloadHandler(Exception failure) : HttpMessageHandler

@@ -53,7 +53,8 @@ from the old repository, which gets no new releases.
    finds the next one from the new list.
 
 `release-list` is protected against deletion and force-pushes by a ruleset of its own, since it decides what installed apps
-download.
+download. Anyone with write access can still add an ordinary commit to it, and the checksum is found through the same list: it
+protects against a damaged download, not a changed list.
 
 ## The old repository afterwards
 

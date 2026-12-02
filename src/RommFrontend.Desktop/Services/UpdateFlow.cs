@@ -105,23 +105,24 @@ internal sealed class UpdateFlow(AppServices services, MainWindow ui, Func<Cance
                 file = await UpdateInstaller.DownloadAsync(download ?? Http, update, folder, report, cancel);
             }
         }
-        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { return; }
+        // The player's cancel can also surface as the connection or the file being torn down.
+        catch (Exception) when (cancel.IsCancellationRequested) { return; }
         catch (InvalidDataException ex)
         {
             await ui.ShowProblemAsync("Update failed", ex.Message);   // our own words, about the checksum
             return;
         }
-        catch (Exception ex) when (ex is HttpRequestException or HttpIOException or OperationCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or OperationCanceledException)
         {
+            // The screen says what to do; the cause goes in the activity log, which an error report attaches.
+            services.Activity.Add($"Update download: {ex.GetType().Name}: {ex.Message}");
+
             // A cancel the player did not ask for is a time-out. A refusal is also what a release being built again looks like for a
-            // while: its checksums are gone until it finishes.
-            await ui.ShowProblemAsync("Update failed", "The update couldn't be downloaded. Check your internet connection, or try again later.");
-            return;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // A dropped connection can arrive as a plain IOException, so this cannot only blame the disk.
-            await ui.ShowProblemAsync("Update failed", "The update couldn't be downloaded. Check your internet connection, and that this folder has free space and can be written to:\n" + folder);
+            // while: its checksums are gone until it finishes. A dropped connection can arrive as a plain IOException, so that
+            // message cannot only blame the disk.
+            await ui.ShowProblemAsync("Update failed", ex is HttpRequestException or HttpIOException or OperationCanceledException
+                ? "The update couldn't be downloaded. Check your internet connection, or try again later."
+                : "The update couldn't be downloaded. Check your internet connection, and that this folder has free space and can be written to:\n" + folder);
             return;
         }
 
