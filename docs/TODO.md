@@ -57,6 +57,7 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 - [x] The website says plainly that Linux has had far less testing (the controller setup only on Windows) on the Download, Getting started and Features pages, and the README does too.
 - [x] The Features page covers the controller screen and test, emulator updates, background sync and the problem report wizard, with new pictures.
 
+- [x] New files on the server: starting a game that was downloaded earlier asks the server what it holds now and offers Download, Ignore or Cancel for new or different game files, downloadable content, Xbox 360 title updates and the PS3 updates on the server. Not covered: the "Download game" menu, files removed from the server, and Sony's PS3 updates at start-up.
 - [x] Emulator updates: a check at start-up (background, weekly), on the Emulators page and in a platform's manager page, a screen to update several at once, RetroArch cores included; the emulators' own update boxes are off.
 
 - [x] Cemu (Wii U): server keys, the pad profile (SDL by Cemu's own GUID, XInput as fallback), sound, rumble, Discord off and extra options (#112); played with an 8BitDo and a DualShock 4.

@@ -2,6 +2,7 @@ using RommFrontend.Core;
 using RommFrontend.Desktop.Views;
 using RommFrontend.Core.Api;
 using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Library;
 using RommFrontend.Core.Saves;
 using RommFrontend.Core.Stats;
 using System.Diagnostics;
@@ -215,6 +216,58 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
         await ui.ChoiceAsync("Controls", Core.Controllers.ControllerModes.FirstLaunchText(req.Emulator.Name, platform.Title), "OK");
     }
 
+    /// <summary>Looks for new or different files on the server for a game downloaded earlier. Never stops a game from starting: null when it can't be done.</summary>
+    private async Task<ContentChanges?> CheckForChangesAsync(EmulatorRequirement req, RommRom rom, string romPath, ProgressDialog progress)
+    {
+        progress.Report(($"Checking {rom.Title}", double.NaN));
+        try { return await services.Emulators.CheckContentAsync(req, rom, romPath, services.Cache, progress.Token); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return null; }
+    }
+
+    /// <summary>
+    /// Does what "Download" promises for the changes: the game is downloaded again if its own files are different (saved progress is kept),
+    /// and the PlayStation 3 updates the server holds are installed. New extra content is fetched after this, as it always is. Returns the
+    /// game's path (new if it was downloaded again).
+    /// </summary>
+    private async Task<string> ApplyChangesAsync(EmulatorRequirement req, RommRom rom, string romPath, IReadOnlyList<string> bios, ContentChanges changes)
+    {
+        string? problem = null;
+        using (ProgressDialog progress = ui.BeginProgress(rom.Title))
+        {
+            if (changes.GameChanged)
+            {
+                services.Cache.RemoveRom(rom);
+                romPath = await services.Cache.EnsureRomAsync(rom, progress, progress.Token);
+                await services.Emulators.PrepareRomAsync(req, romPath, bios, progress, progress.Token, rom.Id);
+            }
+            if (changes.Ps3 is { UpdateAvailable: true } status)
+            {
+                try { await services.Emulators.InstallPs3UpdatesAsync(req, rom, romPath, status, services.Client, uploadToServer: false, progress, progress.Token); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { problem = ex.Message; }
+            }
+        }
+        if (problem is not null) await ui.ShowProblemAsync("The update didn't install", problem, ProblemInfo.For(services, rom));
+        return romPath;
+    }
+
+    /// <summary>The question put to the player when a game has new or different files on the server.</summary>
+    internal static string ChangesText(RommRom rom, ContentChanges changes)
+    {
+        System.Text.StringBuilder text = new($"The RomM server has files for {rom.Title} that are new or different from the ones on this computer:\n");
+        foreach ((ContentGroup group, string heading) in new[] { (ContentGroup.Game, "Game files"), (ContentGroup.Update, "Updates"), (ContentGroup.Extra, "Extra content") })
+        {
+            List<ContentChange> items = changes.Items.Where(i => i.Group == group).ToList();
+            if (items.Count == 0) continue;
+            text.Append($"\n{heading}:\n");
+            foreach (ContentChange item in items.Take(6)) text.Append($"•  {item.Name} ({(item.IsNew ? "new" : "changed")}, {Ui.Format.Bytes(item.Bytes)})\n");
+            if (items.Count > 6) text.Append($"•  and {items.Count - 6} more\n");
+        }
+        text.Append($"\nDownload them now ({Ui.Format.Bytes(changes.Bytes)})?");
+        if (changes.GameChanged) text.Append(" The game itself is different, so it downloads again. Saved progress is kept.");
+        text.Append(" Ignore starts the game as it is, and you are asked again only when the server changes.");
+        return text.ToString();
+    }
+
     public async Task PlayAsync(RommRom rom)
     {
         RommPlatform? platform = services.Library.Current?.Platforms.FirstOrDefault(p => p.Id == rom.PlatformId);
@@ -257,6 +310,8 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
             string romPath;
             IReadOnlyList<string> bios;
             string? dlcProblems = null;   // extra content that was not installed because it was not right, to tell the player about
+            bool wasCached = services.Cache.IsRomCached(rom);
+            ContentChanges? changes = null;
             using (ProgressDialog prep = ui.BeginProgress(rom.Title))
             {
                 bios = await services.Cache.EnsureFirmwareAsync(platform, prep, prep.Token);
@@ -270,9 +325,29 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                 romPath = await services.Cache.EnsureRomAsync(rom, prep, prep.Token);
                 // e.g. a 3DS game Azahar would refuse as "encrypted" is made acceptable here, with progress shown
                 await services.Emulators.PrepareRomAsync(req, romPath, bios, prep, prep.Token, rom.Id);
+                // A game downloaded earlier may have new or different files on the server by now (more downloadable content, an update).
+                if (wasCached) changes = await CheckForChangesAsync(req, rom, romPath, prep);
+            }
+
+            // What is new on the server is fetched only if the player says so, once per set of changes.
+            bool fetchNew = true;
+            if (changes is { IsEmpty: false })
+            {
+                if (services.Cache.IgnoredChanges(rom) == changes.Key) fetchNew = false;
+                else
+                {
+                    int pick = await ui.ChoiceAsync("New files on the server", ChangesText(rom, changes), 0, ["Download", "Ignore", "Cancel"]);
+                    if (pick is < 0 or 2) return;
+                    if (pick == 1) { services.Cache.IgnoreChanges(rom, changes.Key); fetchNew = false; }
+                    else romPath = await ApplyChangesAsync(req, rom, romPath, bios, changes);
+                }
+            }
+
+            using (ProgressDialog prep = ui.BeginProgress(rom.Title))
+            {
                 // Downloadable content kept with the game on the server, for emulators that can use it. A bonus: if it can't be
                 // fetched now (offline), the game still starts and it is tried again next time.
-                try { dlcProblems = (await services.Emulators.EnsureDlcAsync(req, rom, romPath, services.Cache, prep, prep.Token))?.ProblemText(); }
+                try { dlcProblems = (await services.Emulators.EnsureDlcAsync(req, rom, romPath, services.Cache, prep, prep.Token, fetchNew))?.ProblemText(); }
                 catch (Exception ex) when (ex is not OperationCanceledException) { }
             }
             if (dlcProblems is not null) await ui.ChoiceAsync("Some extra content was not installed", dlcProblems, "OK");

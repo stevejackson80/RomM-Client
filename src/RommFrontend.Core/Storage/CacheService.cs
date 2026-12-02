@@ -12,6 +12,8 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
 {
     private const string CompleteMarker = ".complete";
     private const string LaunchMarker = ".launch";
+    private const string GameNoteFile = ".gamefiles";
+    private const string IgnoredFile = ".ignored";
     private static readonly string[] NotAGameExtensions = [".pdf", ".txt", ".nfo", ".jpg", ".jpeg", ".png", ".md", ".html", ".htm", ".xml"];
     private static readonly string[] LaunchPreference = [".m3u", ".cue", ".gdi", ".chd", ".iso", ".cso", ".rvz", ".gcm", ".wbfs", ".nsp", ".xci"];
     private readonly Dictionary<string, Task<string>> _inFlight = new();
@@ -46,13 +48,13 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
         {
             // The list endpoint omits per-file details. For games that live in a folder (maybe with a soundtrack
             // or manual beside them) we need them to download just the game, not the whole folder as one blob.
-            // An Xbox 360 arcade game can sit wholly under the folder's dlc subfolder, which makes the server report no files and no
-            // folder flags at all, so the details are asked for there too.
-            if (RomFiles.NeedsFileDetails(rom) || (rom.Files.Count == 0 && IsXbox360(rom)))
+            // A game can sit wholly under the folder's dlc subfolder (an Xbox 360 arcade game), which makes the server report no files and no
+            // folder flags at all, and the files are what the later check for changes compares against, so the details are asked for always.
+            if (RomFiles.NeedsFileDetails(rom) || rom.Files.Count == 0)
             {
                 progress?.Report(($"Checking {rom.Title}", double.NaN));
                 try { rom.Files = (await Client.GetRomAsync(rom.Id, ct)).Files; }
-                catch (RommApiException) { /* fall back to the server's default package below */ }
+                catch (Exception ex) when (ex is RommApiException or HttpRequestException) { /* fall back to the server's default package below */ }
             }
             if (RomFiles.HoldsOnlyDlc(rom) && IsXbox360(rom))
                 return await EnsureArcadeGameInDlcAsync(rom, dir, progress, ct);
@@ -77,6 +79,7 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
                 File.WriteAllText(Path.Combine(dir, LaunchMarker), AppPaths.Safe(plan.LocalName)); // exactly what to launch
             }
             File.WriteAllText(Path.Combine(dir, CompleteMarker), DateTimeOffset.UtcNow.ToString("O"));
+            WriteGameNote(rom, dir);
         }
         return ResolveLaunchFile(rom, dir);
     }
@@ -98,6 +101,7 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
             throw new InvalidDataException($"{rom.Title} has no Xbox Live Arcade game among its files on the server. Check its folder in RomM.");
         File.WriteAllText(Path.Combine(dir, LaunchMarker), Path.GetRelativePath(dir, package));
         File.WriteAllText(Path.Combine(dir, CompleteMarker), DateTimeOffset.UtcNow.ToString("O"));
+        WriteGameNote(rom, dir);
         return package;
     }
 
@@ -110,11 +114,13 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     /// Downloads the game's downloadable content (and, when asked, its updates) that is not here yet, keeping the folders it was filed in. Nothing is fetched
     /// when it all is. Returns the folder it is in, or null when the game has none.
     /// </summary>
-    public async Task<string?> EnsureDlcAsync(RommRom rom, IProgress<(string stage, double fraction)>? progress, CancellationToken ct, bool includeUpdates = false)
+    public async Task<string?> EnsureDlcAsync(RommRom rom, IProgress<(string stage, double fraction)>? progress, CancellationToken ct, bool includeUpdates = false,
+        bool fetchMissing = true)
     {
         IReadOnlyList<RommRomFile> files = RomFiles.ExtraFiles(rom, includeUpdates);
         if (files.Count == 0) return null;
         string root = DlcDirectory(rom);
+        if (!fetchMissing) return Directory.Exists(root) ? root : null;   // the player chose to leave what is new on the server: use what is here
         for (int i = 0; i < files.Count; i++)
         {
             RommRomFile file = files[i];
@@ -128,6 +134,60 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
             await Client.DownloadAsync(Client.RomContentPath(rom.Id, file.FileName, [file.Id]), target, p, ct);
         }
         return root;
+    }
+
+    // ---------- what has changed on the server ----------
+
+    private void WriteGameNote(RommRom rom, string dir)
+    {
+        if (rom.Files.Count > 0) File.WriteAllText(Path.Combine(dir, GameNoteFile), ContentCheck.GameNote(rom));
+    }
+
+    /// <summary>
+    /// Asks the server for the game's current file list (the library's list leaves it out) and puts it in <paramref name="rom"/>. Gives up after
+    /// <paramref name="timeout"/> so a slow or unreachable server never holds up starting a game. Returns false when it could not be had.
+    /// </summary>
+    public async Task<bool> RefreshFileListAsync(RommRom rom, TimeSpan timeout, CancellationToken ct)
+    {
+        using (CancellationTokenSource cap = CancellationTokenSource.CreateLinkedTokenSource(ct))
+        {
+            cap.CancelAfter(timeout);
+            try
+            {
+                rom.Files = (await Client.GetRomAsync(rom.Id, cap.Token)).Files;
+                return true;
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested && ex is RommApiException or HttpRequestException or OperationCanceledException) { return false; }
+        }
+    }
+
+    /// <summary>
+    /// The game files that are new or different on the server since the game was downloaded (see <see cref="ContentCheck.GameChanges"/>).
+    /// A game downloaded before changes were noted has nothing to compare with, so what the server lists now becomes the baseline.
+    /// </summary>
+    public IReadOnlyList<ContentChange> GameChanges(RommRom rom)
+    {
+        if (!IsRomCached(rom) || rom.Files.Count == 0) return [];
+        string note = Path.Combine(RomDirectory(rom), GameNoteFile);
+        if (!File.Exists(note)) { WriteGameNote(rom, RomDirectory(rom)); return []; }
+        return ContentCheck.GameChanges(rom, File.ReadAllText(note));
+    }
+
+    /// <summary>The extra files (downloadable content, and updates when asked) that are new or different on the server since they were downloaded.</summary>
+    public IReadOnlyList<ContentChange> ExtraChanges(RommRom rom, bool includeUpdates) =>
+        ContentCheck.ExtraChanges(RomFiles.ExtraFiles(rom, includeUpdates), DlcDirectory(rom));
+
+    /// <summary>What the player chose to leave alone last time (see <see cref="ContentChanges.Key"/>), or null.</summary>
+    public string? IgnoredChanges(RommRom rom)
+    {
+        string file = Path.Combine(RomDirectory(rom), IgnoredFile);
+        return File.Exists(file) ? File.ReadAllText(file) : null;
+    }
+
+    /// <summary>Remembers that the player chose to leave these changes alone, so they are not asked about again until the server changes further.</summary>
+    public void IgnoreChanges(RommRom rom, string key)
+    {
+        if (Directory.Exists(RomDirectory(rom))) File.WriteAllText(Path.Combine(RomDirectory(rom), IgnoredFile), key);
     }
 
     // ---------- soundtrack / audio ----------
