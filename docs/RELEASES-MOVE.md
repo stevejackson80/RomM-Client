@@ -1,6 +1,6 @@
 # Moving releases off RomM-Client-Releases
 
-A plan, not yet carried out. `RomM-Client-Releases` exists because this repository was private. It is public now, so the app and the
+A plan. Step 1 is written; nothing after it. `RomM-Client-Releases` exists because this repository was private. It is public now, so the app and the
 website can read releases from here.
 
 ## What depends on the old repository today
@@ -37,6 +37,7 @@ commits there outside a pull request.
    - **Only finished releases are listed: those with `SHA256SUMS.txt`.** Here a release is created before its installers are built, so
      without this a half-built or failed release could be offered. The old repository only ever received finished ones.
    - `release.yml` stops copying releases to the old repository.
+   - The README's download link moves to this repository, since the old one gets no new releases from now on.
 2. **Check by hand**, before any app depends on it: run *Update list*, then compare both files. 1.0.1 and 1.0.2-rc.1 are already in both
    repositories with the same file names. Download one file from each new address without being signed in.
 3. **App and website** (a second pull request): `UpdateService.ReleasesRepo` and `ReleaseFeed.Repository` become

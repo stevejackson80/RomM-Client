@@ -25,8 +25,8 @@ env:
 
 jobs:
   # Makes the pre-release the installers are added to (if you wrote one yourself it is left alone, keeping your notes). It is created
-  # before the builds so that both can add to it; a failed build leaves it without files here, and it only reaches the public
-  # releases repository (where the app looks for updates) at the end, once everything has been built and checked.
+  # before the builds so that both can add to it; the app is only told of it once it has its checksums, which are added at the end,
+  # when everything has been built and checked (see update-list.yml).
   prepare:
     name: Create the release
     runs-on: [self-hosted, Linux, X64]
@@ -233,36 +233,18 @@ jobs:
       - name: Checksums
         run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
 
-      # Adds the checksums to the release here, then copies the release to the public releases repository, which is where the app
-      # looks for updates. Writing to another repository needs a token of its own: the repository secret RELEASES_TOKEN (a
-      # fine-grained token with "Contents: read and write" on RomM-Client-Releases only).
+      # The checksums are what marks a release as finished: the list the app reads leaves out any without them.
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          RELEASES_REPO: stevejackson80/RomM-Client-Releases
-        run: |
-          gh release upload "$VERSION" dist/SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
-          if [ -z "$RELEASES_TOKEN" ]; then
-            echo "::error::The secret RELEASES_TOKEN is not set, so the release was not copied to $RELEASES_REPO. Add it and re-run this job."
-            exit 1
-          fi
-          # The copy is made to look the same as the release here: its title, notes and pre-release flag.
-          gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
-          TITLE="$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json name --jq .name)"
-          TITLE="${TITLE:-RomM Client $VERSION}"
-          PRE=()
-          [ "$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)" = "true" ] && PRE=(--prerelease)
-          if GH_TOKEN="$RELEASES_TOKEN" gh release view "$VERSION" --repo "$RELEASES_REPO" >/dev/null 2>&1; then
-            GH_TOKEN="$RELEASES_TOKEN" gh release upload "$VERSION" dist/* --clobber --repo "$RELEASES_REPO"
-          else
-            GH_TOKEN="$RELEASES_TOKEN" gh release create "$VERSION" dist/* --repo "$RELEASES_REPO" --title "$TITLE" --notes-file notes.md "${PRE[@]}"
-          fi
+        run: gh release upload "$VERSION" dist/SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
 
-  # Refreshes the list the app reads to look for updates (releases.json in the releases repository); see update-list.yml.
+  # Refreshes the list the app reads to look for updates (releases.json); see update-list.yml.
   update-list:
     name: Update list
     needs: release
     if: github.event_name == 'push'
+    permissions:
+      contents: write
     uses: ./.github/workflows/update-list.yml
     secrets: inherit
