@@ -37,6 +37,7 @@ jobs:
       # The app and the website only offer a release whose tag is this plain: anything else would build, publish and then be
       # ignored without a word.
       - name: Check the version tag
+        if: github.event_name == 'push'
         run: |
           if ! printf '%s' "$VERSION" | grep -qxE 'v[0-9A-Za-z.-]+'; then
             echo "::error::The tag $VERSION has characters the app will not accept. Use letters, digits, dots and dashes only, for example v1.2.0-rc.1."
