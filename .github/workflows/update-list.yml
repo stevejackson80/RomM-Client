@@ -4,14 +4,14 @@ name: Update list
 # gives them. The app reads it to look for updates, which costs nothing against GitHub's API limit (60 requests an hour per
 # address for a program that isn't signed in, shared by everything on the same connection).
 #
-# It runs after every release (see release.yml), every hour (so a release that is edited by hand, for example by changing whether it is
-# a pre-release, reaches the website and the app within the hour), and can be run by hand from the Actions tab. It uses the repository secret
+# It runs after every release (see release.yml), once a day (so a release that is edited by hand, for example by changing whether it is
+# a pre-release, reaches the website and the app within a day; hourly runs cost too many Actions minutes), and can be run by hand from the Actions tab. It uses the repository secret
 # RELEASES_TOKEN, the same fine-grained token the release uses ("Contents: read and write" on RomM-Client-Releases only).
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: '23 * * * *'
+    - cron: '23 6 * * *'
   workflow_call:
     secrets:
       RELEASES_TOKEN:
@@ -20,7 +20,7 @@ on:
 jobs:
   update-list:
     name: Write releases.json
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Write the list to the releases repository

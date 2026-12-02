@@ -86,7 +86,7 @@ The tests check that every picture, script and stylesheet a page points at exist
 
 ## The Download page
 
-It reads `releases.json` (kept in the releases repository by the *Update list* workflow: after every release, every hour, or by hand) and
+It reads `releases.json` (kept in the releases repository by the *Update list* workflow: after every release, once a day, or by hand) and
 offers **the latest normal release** and **a newer pre-release** if there is one newer than that release; with no normal release yet it
 offers just the newest pre-release. The newest is found by **version number** (semantic versioning: `1.0.0` is newer than `1.0.0-rc.2`,
 which is newer than `1.0.0-rc.1`, and `0.10.0` is newer than `0.9.0`), never by its place in the list, and whether a release is a
