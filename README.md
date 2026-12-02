@@ -234,7 +234,12 @@ once, and the game still starts. Microsoft's signature can't be checked, so a pa
 
 Xbox 360 **title updates** go in the game's `update` folder, as the package files (or ZIPs of them). They are checked and installed the same way,
 into Xenia's `000B0000` folder. Some games need one before their extra content will open: Pinball FX2's extra tables are refused ("Content
-package ... is not available") until its updates are installed.
+package ... is not available") until its updates are installed. Xenia applies one update, so of several only the newest is installed
+(the version is read from the patch inside, not the file name). Older ones in Xenia, put there by the app or by hand, are moved to
+`replaced-title-updates` in Xenia's `content` folder. A newer one already in Xenia is kept, even if the server now has only an older one. Keep only
+the updates for your own release (region and disc revision) of a game in its `update` folder: a patch for another release does not apply.
+If the wrong one got installed, delete its folder under `content\0000000000000000\<title ID>\000B0000` and its file in the game's
+downloaded `dlc\update` folder (taking it off the server does not remove either), then start the game again.
 
 **Xbox Live Arcade games** can be kept as one package file, a ZIP, or unpacked files (a folder with `default.xex` and `ArcadeInfo.xml`). A ZIP is
 unpacked once next to where it was downloaded, and the app sets Xenia's `license_mask` to 1 so the game does not start as a trial. A game
