@@ -202,7 +202,12 @@ public sealed class UpdateFlowTests
             Assert.Contains("Downloading version 9.9.9", Texts(w));
 
             Press(w, InputAction.Back);
-            Settle();
+            // The request ends on another thread; wait for the window to hear of it.
+            for (int tries = 0; tries < 200 && Texts(w).Contains("Downloading version 9.9.9"); tries++)
+            {
+                Thread.Sleep(10);
+                Settle();
+            }
             Assert.DoesNotContain("Update failed", Texts(w));
             Assert.DoesNotContain("Downloading version 9.9.9", Texts(w));
         }
