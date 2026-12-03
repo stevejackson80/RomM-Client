@@ -15,7 +15,8 @@ website can read releases from here.
 
 ## The idea that keeps it small
 
-The app takes each download address from the list and does not require it to be in any particular repository. So the old repository
+Up to 1.0.2-rc.1 the app takes each download address from the list and does not require it to be in any particular repository
+(later versions require that release's own files in this repository). So the old repository
 needs **only an up-to-date `releases.json`** whose addresses point at this repository's release files. Releases no longer need to be
 copied there. One thing is given up: an installed app that cannot read that file asks GitHub's API for the old repository's releases,
 and would be told it is up to date.
@@ -53,8 +54,11 @@ from the old repository, which gets no new releases.
    finds the next one from the new list.
 
 `release-list` is protected against deletion and force-pushes by a ruleset of its own, since it decides what installed apps
-download. Anyone with write access can still add an ordinary commit to it, and the checksum is found through the same list: it
-protects against a damaged download, not a changed list.
+download. Anyone with write access can still add an ordinary commit to it, and the checksum is found through the same list. The app
+and the website therefore only take a release's own files in this repository: a changed list cannot send them elsewhere or to
+another release, though someone who can publish a release here, or replace one's files, still decides what is installed.
+A version tag may only have letters, digits, dots and dashes; the release workflow refuses any other. Renaming or moving the repository would
+make installed apps ignore every release, without an error, so don't without shipping the new name first.
 
 ## The old repository afterwards
 
@@ -76,4 +80,4 @@ protects against a damaged download, not a changed list.
 
 ## Not checked
 
-- No update has been installed from the new list, or through the old one since its addresses changed. The claim about download addresses comes from reading `UpdateService.cs` and `UpdateInstaller.cs`.
+- No update has been installed from the new list, or through the old one since its addresses changed. The claim that older apps accept any address comes from reading the code as it was up to 1.0.2-rc.1.

@@ -31,7 +31,8 @@ public static class UpdateService
 
     /// <summary>
     /// Picks the newest published release that is newer than <paramref name="current"/> and has a package for this system and
-    /// checksums to check it against. A release is created before its installers are built, and gets its checksums last.
+    /// checksums to check it against, both among that release's downloads here.
+    /// A release is created before its installers are built, and gets its checksums last.
     /// </summary>
     public static UpdateInfo? Newest(string json, string current, bool linux)
     {
@@ -55,7 +56,7 @@ public static class UpdateService
                     {
                         string? name = Str(a, "name");
                         string? url = Str(a, "browser_download_url");
-                        if (name is null || url is null) continue;
+                        if (name is null || url is null || !IsDownloadOf(tag, name, url)) continue;
                         if (IsPackageFor(linux, name)) { assetName = name; assetUrl = url; size = a.TryGetProperty("size", out JsonElement s) && s.TryGetInt64(out long n) ? n : 0; }
                         else if (name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase)) sums = url;
                     }
@@ -69,6 +70,20 @@ public static class UpdateService
             return best;
         }
     }
+
+    /// <summary>
+    /// Whether an address is exactly where this repository serves that file of that release. The list is a file on a branch and
+    /// the checksums are found through it too, so without this a changed list could have the app run a file from anywhere, or an
+    /// old release presented as a new one. The whole address is compared, so there is nothing in it to interpret.
+    /// </summary>
+    private static bool IsDownloadOf(string? tag, string name, string url) =>
+        IsPlain(tag) && IsPlain(name) && url == $"https://github.com/{ReleasesRepo}/releases/download/{tag}/{name}";
+
+    /// <summary>
+    /// Letters, digits, dots, dashes and underscores: nothing an address would treat specially. The release workflow refuses a
+    /// version tag outside letters, digits, dots and dashes, so a release is never silently left out.
+    /// </summary>
+    private static bool IsPlain(string? text) => !string.IsNullOrEmpty(text) && text.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_');
 
     private static string? Str(JsonElement e, string name) => e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
     private static bool Bool(JsonElement e, string name) => e.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.True;

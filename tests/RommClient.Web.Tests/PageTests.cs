@@ -37,8 +37,8 @@ public sealed class PageTests : IDisposable
     {
         string html = await Page("/download");
         Assert.Contains("0.8.3", html);
-        Assert.Contains("https://example.test/RommClient-Setup-0.8.3.exe", html);
-        Assert.Contains("https://example.test/RomM-Client-0.8.3-x86_64.AppImage", html);
+        Assert.Contains("https://github.com/stevejackson80/RomM-Client/releases/download/v0.8.3/RommClient-Setup-0.8.3.exe", html);
+        Assert.Contains("https://github.com/stevejackson80/RomM-Client/releases/download/v0.8.3/RomM-Client-0.8.3-x86_64.AppImage", html);
         Assert.DoesNotContain("draft.exe", html);                // a draft is never offered
         Assert.DoesNotContain("0.9.0", html);
         Assert.Contains("15.9 MB", html);
