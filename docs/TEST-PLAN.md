@@ -382,6 +382,7 @@ Needs an Xbox 360 game on the RomM server with a `dlc` folder holding ZIPs of DL
 Needs a game that is already downloaded. Add a file to its folder on the RomM server (a new pack in `dlc`, an update in `update`, or a different game file), rescan in RomM, and sync the library.
 
 - [ ] 14.11 Starting the game shows **New files on the server** with the new file under its heading (Game files, Updates or Extra content), its size and the total. Download, Ignore and Cancel are the buttons.
+- [ ] 14.11a The packs of a game that checks their licence (Pinball FX2's tables) are unlocked, both freshly installed and installed by 1.0.2-rc.1.1 or earlier and then started again.
 - [ ] 14.12 **Download** fetches the file and starts the game (Xbox 360: a new pack or title update is installed as in 14.5 and 14.9; PS3: a newer update on the server is installed in RPCS3). Starting again asks nothing.
 - [ ] 14.13 **Ignore** starts the game without fetching it; starting again asks nothing; adding one more file to the server asks again.
 - [ ] 14.14 **Cancel** (or Esc) does not start the game; starting again asks again.

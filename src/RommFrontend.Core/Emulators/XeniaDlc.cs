@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 
@@ -32,6 +33,7 @@ public static class XeniaDlc
 
     private const string VersionsFile = ".xenia-update-versions";
     private const int HeaderFileLength = 0x14C;
+    private const int LicenseOffset = 0x148;
 
     /// <summary>The hook <see cref="EmulatorDefinition.InstallDlc"/> runs for Xenia.</summary>
     public static Task<DlcInstallResult?> InstallAsync(LaunchContext ctx, string dlcDir, CancellationToken ct) =>
@@ -142,7 +144,12 @@ public static class XeniaDlc
             if (info.ContentType == XeniaLicense.ArcadeContent) return;   // the game itself, kept in this folder: it is launched, not installed
             (string Folder, string Header) target = Target(contentRoot, info.TitleId, packageName, info.ContentType);
             // A title update that is there may be an older one under the same name, so those are compared further down.
-            if (info.ContentType != TitleUpdateContent && Directory.Exists(target.Folder) && File.Exists(target.Header)) { already++; return; }
+            if (info.ContentType != TitleUpdateContent && Directory.Exists(target.Folder) && File.Exists(target.Header))
+            {
+                AddMissingLicense(target.Header, info);
+                already++;
+                return;
+            }
 
             if (info.ContentType is not (MarketplaceContent or TitleUpdateContent))
             {
@@ -421,7 +428,31 @@ public static class XeniaDlc
         byte[] file = Encoding.ASCII.GetBytes(packageName);
         Array.Copy(file, 0, bytes, 0x108, Math.Min(file.Length, 0x38));
         WriteBigEndian(bytes, 0x140, info.TitleId);
+        // The licence is the one number Xenia reads here without swapping its bytes (LoadPackageLicenseMask, build 02d2cb5cc). With
+        // none, a game that opens the content is told it isn't owned: the license_mask setting of 1 doesn't count there.
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(LicenseOffset), info.LicenseMask);
         return bytes;
+    }
+
+    // Versions up to 1.0.2-rc.1.1 left the licence empty. Only a header of the size the app writes, with nothing there, is touched.
+    private static void AddMissingLicense(string header, StfsHeaderInfo info)
+    {
+        if (info.LicenseMask == 0) return;
+        try
+        {
+            using (FileStream file = new(header, FileMode.Open, FileAccess.ReadWrite))
+            {
+                byte[] current = new byte[4];
+                if (file.Length != HeaderFileLength) return;
+                file.Position = LicenseOffset;
+                file.ReadExactly(current);
+                if (BinaryPrimitives.ReadUInt32LittleEndian(current) != 0) return;
+                BinaryPrimitives.WriteUInt32LittleEndian(current, info.LicenseMask);
+                file.Position = LicenseOffset;
+                file.Write(current);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // in use: it is tried again next start
     }
 
     private static void WriteBigEndian(byte[] b, int offset, uint value)
