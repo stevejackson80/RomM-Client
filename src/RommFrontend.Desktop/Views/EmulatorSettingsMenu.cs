@@ -76,8 +76,12 @@ internal sealed class EmulatorSettingsMenu(AppServices services, MainWindow host
 
     // ------------------------------------------------------------------ the screens
 
-    private IReadOnlyList<ResolvedOption> Resolve(EmulatorDefinition emulator, string platformSlug, int romId) =>
-        EmulatorOptionPolicy.Resolve(services.Settings, emulator, services.Emulators.Host, platformSlug, romId);
+    private IReadOnlyList<ResolvedOption> Resolve(EmulatorDefinition emulator, string platformSlug, int romId)
+    {
+        HashSet<string> offered = services.Emulators.OptionsFor(emulator).Select(o => o.Id).ToHashSet();
+        return EmulatorOptionPolicy.Resolve(services.Settings, emulator, services.Emulators.Host, platformSlug, romId)
+            .Where(r => offered.Contains(r.Option.Id)).ToList();
+    }
 
     /// <summary>The value for the "Emulator options" row, or null when the emulator has no options to offer.</summary>
     public string? OptionsRowValue(EmulatorDefinition emulator, string platformSlug, int romId) =>

@@ -80,7 +80,17 @@ public sealed class StfsPackage
         uint headerSize = ReadUInt32(start, 0x340);
         if (headerSize < MinimumHeader || headerSize > 0x100000) return null;
         // The display name is 0x80 bytes of UTF-16 (big-endian), the first of the languages; the title name is 0x80 more at 0x1691.
-        return new StfsHeaderInfo(magic, ReadUInt32(start, 0x344), ReadUInt32(start, 0x360), Text(start.Slice(0x411, 0x80)), Text(start.Slice(0x1691, 0x80)), headerSize);
+        return new StfsHeaderInfo(magic, ReadUInt32(start, 0x344), ReadUInt32(start, 0x360), Text(start.Slice(0x411, 0x80)), Text(start.Slice(0x1691, 0x80)), headerSize, Licenses(start));
+    }
+
+    // 16 licences of 16 bytes from 0x22C: who it is for (8), the licence bits (4) and flags (4). All the bits together, whatever
+    // the flags say. Xenia build 02d2cb5cc counts only entries with flags, but two real Pinball FX2 packs (Captain America and the
+    // Classic Collection) have none, and would stay locked; newer Xenia source ignores the flags too (ComputePackageLicenseMask).
+    private static uint Licenses(ReadOnlySpan<byte> start)
+    {
+        uint mask = 0;
+        for (int i = 0; i < 16; i++) mask |= ReadUInt32(start, 0x22C + i * 0x10 + 8);
+        return mask;
     }
 
     /// <summary>What the next <see cref="StartLength"/> bytes of <paramref name="stream"/> say if they are a package's start, or null.</summary>

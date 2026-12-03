@@ -286,7 +286,7 @@ You can only test the update flow once there is a release newer than the one ins
 - [ ] 9.1 Download the AppImage, `chmod +x`, run it: starts, data lands in `~/.local/share/RomM-Client`, nothing is written inside the AppImage.
 - [ ] 9.2 In-app update from AppImage v0.5.0 to a later one replaces the file and restarts.
 - [ ] 9.3 Playing dialog: the emulator opens in front of the app (the window manager does this on Linux; confirm on your desktop environment, X11 and Wayland).
-- [ ] 9.4 **Xenia Canary on Linux**: installs from the `.tar.xz`, runs from its own folder (needs Vulkan), saves sync.
+- [ ] 9.4 **Xenia Canary on Linux**: installs from the AppImage and runs (needs Vulkan), keeps `content` and its config in its own install folder (nothing new under `~/.local/share/Xenia`), saves sync. An install from before the AppImage keeps its saves.
 - [ ] 9.5 **melonDS on a PlayStation pad** (Linux button numbers are a guess): note which buttons are wrong.
 - [ ] 9.6 **Cemu** saves sync and the "Getting started" window is skipped.
 - [ ] 9.7 Emulator choice and options: same checks as sections 3 and 4 (settings files live under `~/.local/share/RomM-Client/emulators/<id>/…`).
@@ -370,12 +370,14 @@ Needs a PSP game folder on the RomM server with a `dlc` subfolder holding the pa
 
 Needs an Xbox 360 game on the RomM server with a `dlc` folder holding ZIPs of DLC packages (Project Gotham Racing 3's four packs were used). Rescan the library in RomM after moving files.
 
-- [ ] 14.5 Starting the game downloads the packs and installs them: each is under `content\0000000000000000\<title ID>\00000002\<package name>` in Xenia's folder with a `.header` file under `Headers\00000002`. In the game the extra cars and tracks are there.
+- [ ] 14.5 Starting the game downloads the packs and installs them. With a current Xenia each is the package file at `content\0000000000000000\<title ID>\00000002\<package name>` in Xenia's folder, with no header file; with one built before 24 August 2026, a folder of that name with a `.header` file under `Headers\00000002`. In the game the extra cars and tracks are there.
 - [ ] 14.6 Starting again installs nothing and shows no message.
 - [ ] 14.7 A ZIP with a damaged package (change a byte inside it) is not installed; a message names the file and says it may be damaged, once. The game starts and the next start says nothing.
 - [ ] 14.8 DLC for another game in this game's `dlc` folder is left out with a message naming the game it belongs to.
 - [ ] 14.9 A title update (a package of type 000B0000) in the game's `update` folder on the server is installed on starting: it is under `content\0000000000000000\<title ID>\000B0000\<package name>` with a `.header` under `Headers\000B0000`. Pinball FX2: with its updates in, the extra tables (Aliens vs. Pinball, Bethesda) launch instead of "Content package ... is not available". With several updates there (some sharing a package name), only the newest is under `000B0000`, an older one installed before is moved to `content\replaced-title-updates`, and `xenia.log` reports the newest version (Pinball FX2: `new version: 0.0.4.1`).
 - [ ] 14.10 An Xbox Live Arcade game starts as the full game (not a trial) as a package file, as a ZIP (unpacked once, the ZIP removed), as unpacked files (Castlevania HD: starts from `default.xex`, not the playlist), and when RomM files the game's package under `dlc` (Pinball FX2). `license_mask = 1` is in `xenia-canary.config.toml` for these; a disc game leaves whatever value is there.
+- [ ] 14.10a The packs of a game that checks their licence (Pinball FX2's tables) are unlocked: freshly installed; installed by 1.0.2-rc.1.1 or earlier and then started again (Windows, both before and after updating Xenia).
+- [ ] 14.10b Windows, current Xenia: with every Xenia option set to something other than its default (including *Display resolution* and *Game language*), a game still starts.
 
 ### 14c. New files on the server
 
