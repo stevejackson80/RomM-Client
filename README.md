@@ -230,9 +230,9 @@ by its content ID, with or without the folders it came in). Xenia can only insta
 menu does: it unpacks the package into Xenia's `content` folder and writes the header file beside it. Before that, every package is checked
 (its header, its size and every block against the hashes in the package), and it must be downloadable content for the game being
 started (the game's title ID is read from its `default.xex`). A package that fails is not installed; the app says which one and why,
-once, and the game still starts. The header file carries the pack's licence, without which a game treats it
-as not owned; packs installed by 1.0.2-rc.1.1 or earlier get theirs the next time the game is started. Microsoft's
-signature can't be checked, so a package that was altered and re-hashed would pass.
+once, and the game still starts. The header file carries the pack's licence, without which a game treats it as not owned. Packs
+installed by 1.0.2-rc.1.1 or earlier get theirs the next time the game is started, if they are still in its `dlc` folder here.
+Microsoft's signature can't be checked, so a package that was altered and re-hashed would pass.
 
 Xbox 360 **title updates** go in the game's `update` folder, as the package files (or ZIPs of them). They are checked and installed the same way,
 into Xenia's `000B0000` folder. Some games need one before their extra content will open: Pinball FX2's extra tables are refused ("Content

@@ -368,7 +368,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                 try { dlcProblems = (await services.Emulators.EnsureDlcAsync(req, rom, romPath, services.Cache, prep, prep.Token, fetchNew))?.ProblemText(); }
                 catch (Exception ex) when (ex is not OperationCanceledException) { }
             }
-            if (dlcProblems is not null) await ui.ChoiceAsync("Some extra content was not installed", dlcProblems, "OK");
+            if (dlcProblems is not null) await ui.ChoiceAsync("Problem with extra content", dlcProblems, "OK");
 
             // Bring this game's saved progress up to date from the server (asks the player when it differs from this computer's).
             IReadOnlyList<SaveItem> saveItems = services.Emulators.SaveItemsFor(req, romPath, rom.Id, rom.FsNameNoExt);

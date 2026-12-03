@@ -148,7 +148,10 @@ public static class XeniaDlc
             {
                 // Not noted as reported: it is worth saying again until it works.
                 if (!AddMissingLicense(target.Header, info, packageName))
-                    problems.Add(new DlcProblem(shownName, $"couldn't be unlocked. Close Xenia, check {Path.GetFileName(target.Header)} isn't read-only, then start the game again", Local: true));
+                {
+                    string reason = $"couldn't be unlocked. Close Xenia, check {Path.GetFileName(target.Header)} isn't read-only, then start the game again";
+                    if (!problems.Any(p => p.Reason == reason)) problems.Add(new DlcProblem(shownName, reason, Local: true));   // a pack kept twice
+                }
                 already++;
                 return;
             }
@@ -449,12 +452,20 @@ public static class XeniaDlc
             if (new FileInfo(header).Length != unlicensed.Length || !File.ReadAllBytes(header).AsSpan().SequenceEqual(unlicensed)) return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }   // looked at again next start
+        // Written beside it and swapped in, so a write that is cut off can't leave a short header, which would never be repaired.
+        string beside = header + ".new";
         try
         {
-            File.WriteAllBytes(header, HeaderFile(info, packageName));
+            if ((File.GetAttributes(header) & FileAttributes.ReadOnly) != 0) return false;   // a rename would replace it on Linux
+            File.WriteAllBytes(beside, HeaderFile(info, packageName));
+            File.Move(beside, header, overwrite: true);
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            try { File.Delete(beside); } catch (Exception inner) when (inner is IOException or UnauthorizedAccessException) { }
+            return false;
+        }
     }
 
     private static void WriteBigEndian(byte[] b, int offset, uint value)

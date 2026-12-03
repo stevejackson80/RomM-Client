@@ -81,6 +81,23 @@ public sealed class XeniaDlcLicenceTests : IDisposable
     }
 
     [Fact]
+    public void A_pack_kept_twice_is_complained_about_once_and_nothing_is_left_beside_the_header()
+    {
+        AddPack(0xF);
+        Install();
+        SetLicence(0);
+        Directory.CreateDirectory(Path.Combine(Dlc, "copy"));
+        File.Copy(Path.Combine(Dlc, Package), Path.Combine(Dlc, "copy", Package));
+        File.SetAttributes(Header, FileAttributes.ReadOnly);
+        try
+        {
+            Assert.Single(Install().Problems);
+            Assert.Equal(Header, Assert.Single(Directory.GetFiles(Path.GetDirectoryName(Header)!)));
+        }
+        finally { File.SetAttributes(Header, FileAttributes.Normal); }
+    }
+
+    [Fact]
     public void A_read_only_header_that_needs_nothing_is_not_complained_about()
     {
         AddPack(0xF);
