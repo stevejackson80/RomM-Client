@@ -1,5 +1,6 @@
 using System.Text;
 using RommFrontend.Core.Emulators;
+using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Tests;
 
@@ -69,6 +70,8 @@ public sealed class XeniaWholePackageTests : IDisposable
     [InlineData("canary_experimental@60622f44f on Dec  2 2026", true)]
     [InlineData("canary_experimental@0123456 on Jan  5 2027", true)]
     [InlineData("canary_experimental@9369464 on Feb 13 2026", false)]
+    [InlineData("canary_experimental@9090088 on Aug 23 2026", false)]
+    [InlineData("canary_experimental@b11458e on Aug 24 2026", true)]
     [InlineData("a program that names no build", false)]
     public void The_build_date_inside_Xenia_says_which_way_it_reads_packs(string text, bool whole)
     {
@@ -93,7 +96,7 @@ public sealed class XeniaWholePackageTests : IDisposable
             XeniaBuild.FitArguments("--internal_display_resolution=16 --user_language=3", currentBuild: false));
 
     [Fact]
-    public void Every_xenia_option_choice_is_one_a_current_build_accepts()
+    public void No_xenia_option_choice_passes_a_current_build_a_dropped_switch()
     {
         foreach (EmulatorOption option in EmulatorOptionCatalog.Xenia)
             foreach (OptionChoice choice in option.Choices)
@@ -102,6 +105,50 @@ public sealed class XeniaWholePackageTests : IDisposable
                 Assert.DoesNotContain("--user_language", fitted);
                 Assert.DoesNotContain("--internal_display_resolution", fitted);
             }
+    }
+
+    [Theory]
+    [InlineData("canary_experimental@0000001 on May 18 2026", false)]
+    [InlineData("canary_experimental@99ea6da on May 19 2026", true)]
+    [InlineData("a program that names no build", false)]
+    public void The_build_date_says_which_switches_Xenia_takes(string text, bool changed) =>
+        Assert.Equal(changed, XeniaBuild.HasChangedSwitches(Program(text)));
+
+    [Fact]
+    public void A_switch_written_with_a_space_is_left_off_too() =>
+        Assert.Equal("--vsync=false", XeniaBuild.FitArguments("--user_language 3 --vsync=false", currentBuild: true));
+
+    [Fact]
+    public async Task Starting_a_pack_install_asks_the_installed_Xenia_how_it_reads_packs()
+    {
+        LaunchContext ctx = Context(Program("canary_experimental@60622f44f on Dec  2 2026"));
+        File.WriteAllBytes(Path.Combine(_root, "game.xex"), []);
+
+        DlcInstallResult? result = await XeniaDlc.InstallAsync(ctx, Dlc, CancellationToken.None);
+
+        Assert.Equal(1, result!.Installed);
+        AssertWhole();
+    }
+
+    [Fact]
+    public void Xenias_options_are_fitted_to_the_installed_build()
+    {
+        LaunchContext current = Context(Program("canary_experimental@60622f44f on Dec  2 2026"));
+
+        Assert.Equal("--vsync=false", EmulatorCatalog.ById("xenia")!.FitOptions!(current, "--user_language=1 --vsync=false"));
+    }
+
+    private LaunchContext Context(string exe) => new()
+    {
+        RomPath = Path.Combine(_root, "game.xex"), InstallDir = _root, ExePath = exe, PlatformSlug = "xbox360",
+        BiosFiles = [], Paths = new AppPaths(_root),
+    };
+
+    private string Program(string text)
+    {
+        string exe = Path.Combine(_root, "xenia_canary.exe");
+        File.WriteAllBytes(exe, [.. new byte[500], .. Encoding.ASCII.GetBytes(text + ")\0"), .. new byte[500]]);
+        return exe;
     }
 
     [Fact]

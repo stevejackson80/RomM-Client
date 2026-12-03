@@ -62,25 +62,34 @@ public sealed class LinuxEmulatorTests : IDisposable
     }
 
     [Fact]
-    public void Xenia_on_linux_is_the_plain_canary_binary_that_keeps_its_data_beside_itself()
+    public void Xenia_on_linux_is_the_current_appimage_told_to_keep_its_data_in_the_install()
     {
         EmulatorDefinition xenia = EmulatorCatalog.ById("xenia")!;
-        Assert.Equal("xenia_canary", xenia.ExeNameFor(EmulatorHost.Linux));
-        Assert.Null(xenia.Linux!.AppImage);        // a bare binary in a tar.xz, not an AppImage
-        Assert.Null(xenia.Linux.DataLinks);        // portable.txt keeps config and content in its own folder
+        Assert.Equal("AppRun", xenia.ExeNameFor(EmulatorHost.Linux));
+        Assert.NotNull(xenia.Linux!.AppImage);
+        Assert.Equal("xenia-canary/xenia-canary", ((GitHubAsset)xenia.Linux.Source).Repo);
         Regex pattern = new(((GitHubAsset)xenia.Linux.Source).AssetPattern);
-        Assert.Matches(pattern, "xenia_canary_linux.tar_.xz");      // the names the releases really use
-        Assert.Matches(pattern, "xenia_canary_linux.tar.xz");
-        Assert.Matches(pattern, "xenia_canary_linux.tar.gz");
-        Assert.DoesNotMatch(pattern, "xenia_canary_windows_.zip");
-        Assert.Equal("xenia-canary/xenia-canary", ((GitHubAsset)xenia.Source).Repo);   // Windows takes the current builds
+        Assert.Matches(pattern, "xenia_canary_linux.AppImage");
+        Assert.DoesNotMatch(pattern, "xenia_canary_windows.7z");
+        Assert.Equal("xenia-canary/xenia-canary", ((GitHubAsset)xenia.Source).Repo);
         Assert.Matches(((GitHubAsset)xenia.Source).AssetPattern, "xenia_canary_windows.7z");
+
+        // Without APPDIR the AppImage's program keeps everything under ~/.local/share/Xenia (tried with build 60622f4); with
+        // APPIMAGE inherited from this app's own AppImage it would use that file's folder.
+        LaunchContext ctx = new()
+        {
+            RomPath = "game.xex", InstallDir = "/somewhere/xenia", ExePath = "/somewhere/xenia/AppRun", PlatformSlug = "xbox360",
+            BiosFiles = [], Paths = new AppPaths(Path.GetTempPath()), Host = EmulatorHost.Linux,
+        };
+        IReadOnlyDictionary<string, string> environment = xenia.LaunchEnvironment!(ctx)!;
+        Assert.Equal("/somewhere/xenia", environment["APPDIR"]);
+        Assert.Equal("", environment["APPIMAGE"]);
     }
 
     [Fact]
     public void Every_standalone_linux_build_is_an_unpacked_appimage_that_keeps_its_data_in_the_install()
     {
-        foreach (EmulatorDefinition? e in EmulatorCatalog.Standalone.Where(e => e.Linux is not null && e.Id != "xenia"))
+        foreach (EmulatorDefinition? e in EmulatorCatalog.Standalone.Where(e => e.Linux is not null && e.Id != "xenia"))   // Xenia needs no folders redirected
         {
             Assert.Equal("AppRun", e.ExeNameFor(EmulatorHost.Linux));
             Assert.NotNull(e.Linux!.AppImage);

@@ -12,9 +12,11 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 ## Next release
 
 - [ ] Pinball FX2 (Xbox 360, Xenia Canary 02d2cb5cc) hangs after leaving a table, while saving. `xenia.log` repeats the list of the game's two saves (Statistics, Local Highscores) without end. It also hangs with the packs unlocked by Xenia's own `--license_mask=-1`, so it doesn't depend on the headers the app writes. Moving `LocalData.sav` (and its header) away let one save finish; the next hung again. Cause unknown; build 60622f4 (December 2026) hangs the same way.
-- [ ] Xenia on Linux still downloads the March 2026 build from `xenia-canary-releases`. The current builds are an AppImage: try it on Linux (where it looks for `portable.txt` and `content`) before moving.
+- [ ] Xenia on Linux now takes the current AppImage. Tried under WSL only as far as where it keeps its files: play a game, save, and update an existing install on a real Linux machine. Its source also writes a desktop entry on Linux (`InstallDesktopEntry`); check where it lands.
 - [ ] *Game language* isn't passed to current Xenia builds (Windows): they dropped `--user_language`, refuse to start with a switch they don't know, and keep the language in `xconfig.settings`. Write it there, or hide the option for them.
-- [ ] Xbox 360 saves synced from a current Xenia build have a larger header file that the March 2026 build (Linux) can't read. Try a save moved from Windows to Linux.
+- [ ] Xbox 360 saves synced between a current Xenia and a March 2026 one: the current build writes a larger save header that the older one may not read. Try it both ways.
+- [ ] Say in the next release notes: Xenia now comes from a different source and needs updating from the Emulators page, *Game language* no longer applies, and add-on packs are reinstalled as files.
+- [ ] Xenia publishes several builds a day and the app takes the newest: consider pinning a tried one.
 - [ ] **The update notes do not draw Markdown tables.** In the app's update dialog (`UpdateNotes.Blocks`) the *Supported emulators* table of the 1.0.1 notes shows as plain lines (the header row and every row joined with dashes, no columns). Draw a table as a grid, or write the table in the release notes as a list instead, and look at the dialog with the real notes (`docs/RELEASE-NOTES-<version>.md`) before the next release.
 
 ## Known gaps (from `docs/CONTROLLERS.md`)

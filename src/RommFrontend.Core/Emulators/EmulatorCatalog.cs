@@ -437,13 +437,12 @@ public static class EmulatorCatalog
             // Like Xenia Manager, it also fetches the community per-game settings; Xenia applies them by title ID.
             Id = "xenia", Name = "Xenia Canary (Xbox 360)", ApproxSize = "~5 MB",
             Options = EmulatorOptionCatalog.Xenia,
-            // Windows builds are published here; xenia-canary-releases stopped at March 2026. Linux still takes its last build
-            // there: the new Linux package is an AppImage, which hasn't been tried.
+            // Builds are published here; xenia-canary-releases stopped at March 2026.
             Source = new GitHubAsset("xenia-canary/xenia-canary", @"^xenia_canary_windows.*\.7z$"),
             ExeName = "xenia_canary.exe",
-            // The Linux package is a bare "xenia_canary" binary in a .tar.xz (older releases used .tar.gz). Like the Windows build it
-            // keeps its config and data beside itself when "portable.txt" is there, so it needs no folder redirection.
-            Linux = new LinuxBuild(new GitHubAsset("xenia-canary/xenia-canary-releases", @"^xenia_canary_linux.*\.tar.*\.(xz|gz)$"), "xenia_canary", ApproxSize: "~5 MB"),
+            // The Linux package is an AppImage, unpacked at install like the others. "portable.txt" in the install folder keeps its
+            // config and content there, but only when APPDIR names that folder (see LaunchEnvironment).
+            Linux = new LinuxBuild(new GitHubAsset("xenia-canary/xenia-canary", @"^xenia_canary_linux.*\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~17 MB"),
             Platforms = ["xbox360"],
             Resume = ResumeSupport.No("Xenia has no save states, so there is nothing to resume from."),
             Configure = ctx =>
@@ -474,9 +473,20 @@ public static class EmulatorCatalog
             PrepareRom = XeniaGames.PrepareAsync,
             // Downloadable content from the server's dlc folder, and title updates from its update folder, are unpacked into Xenia's content folder, after being checked (see XeniaDlc).
             InstallDlc = XeniaDlc.InstallAsync,
-            FitOptions = (ctx, chosen) => chosen.Length == 0 ? chosen : XeniaBuild.FitArguments(chosen, XeniaBuild.ReadsPackageFiles(ctx.ExePath)),
+            FitOptions = (ctx, chosen) => chosen.Length == 0 ? chosen : XeniaBuild.FitArguments(chosen, XeniaBuild.HasChangedSwitches(ctx.ExePath)),
             UpdatesWithDlc = true,   // a title update is installed the same way, from the game's update folder on the server
-            LaunchEnvironment = XeniaControls.Environment,
+            // The pad mapping, and on Linux where Xenia is. AppRun is a link to usr/bin/xenia_canary, which looks for portable.txt
+            // beside itself unless APPDIR holds it (tried with build 60622f4: without, it used ~/.local/share/Xenia). APPIMAGE is
+            // emptied: one inherited from this app's own AppImage would send it to that file's folder (filesystem_posix.cc, GetExecutableFolder).
+            LaunchEnvironment = ctx =>
+            {
+                IReadOnlyDictionary<string, string>? pad = XeniaControls.Environment(ctx);
+                if (!ctx.Host.IsLinux) return pad;
+                Dictionary<string, string> environment = pad is null ? new() : new(pad);
+                environment["APPDIR"] = ctx.InstallDir;
+                environment["APPIMAGE"] = "";
+                return environment;
+            },
             BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen=true",
         },
         new()

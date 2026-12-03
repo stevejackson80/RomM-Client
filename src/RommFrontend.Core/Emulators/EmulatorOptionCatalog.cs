@@ -126,7 +126,7 @@ public static class EmulatorOptionCatalog
         EmulatorOption.Switch("vibration", "Controller vibration", "Shakes the controller when the game asks it to.", "--vibration=true", "--vibration=false", defaultValue: "on"),
         EmulatorOption.Switch("teamninja", "Fix missing characters (Team Ninja games)", "Fixes games from Team Ninja (such as Ninja Gaiden) whose character models do not appear.",
             "--clear_memory_page_state=true", "--clear_memory_page_state=false", defaultValue: "off"),
-        new("language", "Game language", "The language the game is started in, for games that offer it. Not available with current Windows builds of Xenia.",
+        new("language", "Game language", "The language the game is started in, for games that offer it. Not available with current builds of Xenia.",
         [
             C("en", "English", "--user_language=1"),
             C("ja", "Japanese", "--user_language=2"),

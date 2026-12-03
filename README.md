@@ -150,9 +150,9 @@ in `settings.json` as `"DiscordApplicationId"`.
 ## Emulators
 
 On Linux, RetroArch (with its cores) is used for the retro consoles, and these standalone emulators are installed as their
-official AppImages (unpacked once, no FUSE needed): DuckStation, PCSX2, PPSSPP, melonDS, Azahar, Cemu, xemu, Dolphin and RPCS3. Xenia
-Canary (Xbox 360) uses its own Linux build, a single binary downloaded from its releases. Each keeps all its settings and data
-inside its own install folder, so nothing is written to your home folder.
+official AppImages (unpacked once, no FUSE needed): DuckStation, PCSX2, PPSSPP, melonDS, Azahar, Cemu, xemu, Dolphin, RPCS3 and Xenia
+Canary (Xbox 360). Each keeps all its settings and data inside its own install folder, so nothing is written to your home folder
+(whether Xenia also adds a menu entry there is untried).
 
 | Platforms | Emulator |
 |---|---|
@@ -229,11 +229,10 @@ WipEout's) to `PSP/SAVEDATA`. A pack that is already there is left alone. A game
 by its content ID, with or without the folders it came in). Xenia can only install content from its own menu, so the app does what that
 menu does. Before that, every package is checked (its header, its size and every block against the hashes in the package), and it must be
 downloadable content for the game being started (the game's title ID is read from its `default.xex`). A package that fails is not installed;
-the app says which one and why, once, and the game still starts. How a pack is installed depends on the Xenia you have. Current builds
-(Windows) read the package file itself, so it is copied into Xenia's `content` folder; a pack unpacked by an earlier version is replaced
-the next time the game is started, if it is still in its `dlc` folder here. Builds up to March 2026 (still what Linux downloads) need it
-unpacked, with a header file beside it carrying its licence, without which a game treats it as not owned. A save made with a current build
-may not load in a March one, so syncing Xbox 360 saves from Windows to Linux is untried.
+the app says which one and why, once, and the game still starts. How a pack is installed depends on the Xenia you have. Current builds read
+the package file itself, so it is copied into Xenia's `content` folder; a pack unpacked by an earlier version is replaced the next time the
+game is started, if it is still in its `dlc` folder here. Builds before 24 August 2026 need it unpacked, with a header file beside it carrying
+its licence, without which a game treats it as not owned. Moving saves between a current Xenia and an older one is untried.
 Microsoft's signature can't be checked, so a package that was altered and re-hashed would pass.
 
 Xbox 360 **title updates** go in the game's `update` folder, as the package files (or ZIPs of them). They are checked and installed the same way,
@@ -308,7 +307,7 @@ point; its extra content is compared with what is on this computer straight away
 
 ## Known limits
 
-- On Linux the emulators need a working graphics driver (OpenGL or Vulkan); Xenia Canary needs Vulkan. Its Linux build is older than the Windows one (March 2026) and has had less testing here.
+- On Linux the emulators need a working graphics driver (OpenGL or Vulkan); Xenia Canary needs Vulkan. Its Linux build has had less testing here than the Windows one.
 - Emulator config is written only for the keys needed to launch fullscreen with BIOS found; it does not map controllers.
 - Emulator versions are resolved at install time ("latest"); upstream packaging changes can break the catalog entry.
 
@@ -531,7 +530,7 @@ wrote. Some are command-line switches; others are values the app writes into the
 | Emulator | Options |
 |---|---|
 | Dolphin | Internal resolution, aspect ratio, widescreen hack, anisotropic filtering, shader compilation, vertical sync, dual core, emulated CPU speed, graphics backend, show frame rate |
-| Xenia Canary | Render resolution, display resolution, anti-aliasing, scaling and sharpening (FSR / CAS), vertical sync, frame rate limit, controller input (SDL / XInput / automatic), stick dead zone, vibration, a fix for missing Team Ninja characters, game language (not with current Windows builds) |
+| Xenia Canary | Render resolution, display resolution, anti-aliasing, scaling and sharpening (FSR / CAS), vertical sync, frame rate limit, controller input (SDL / XInput / automatic), stick dead zone, vibration, a fix for missing Team Ninja characters, game language (not with current builds) |
 | PCSX2 | Fast boot; file: internal resolution, aspect ratio, widescreen patches, progressive-scan patches |
 | DuckStation | Fast boot; file: internal resolution, PGXP geometry correction, widescreen hack, vertical sync |
 | Azahar (3DS) | File: graphics API (OpenGL / Vulkan), sound emulation, sound output, sound stretching, keep sound at full speed, separate-thread drawing, accurate shader maths, internal resolution, vertical sync, whole-number scaling, background shader building, speed limit, swap the screens |

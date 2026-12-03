@@ -7,9 +7,10 @@ namespace RommFrontend.Core.Emulators;
 /// <summary>
 /// Downloadable content for Xbox 360 games in Xenia Canary. RomM keeps it in the game's dlc folder, usually as ZIP files each holding a
 /// package (an STFS file named by its content ID, in folders such as 4D5307D1/00000002). Xenia has no way to be told about a package
-/// from outside, so this does what its "Install Content" menu does: it unpacks the package into
-/// <c>content/0000000000000000/&lt;title&gt;/00000002/&lt;package name&gt;/</c> and writes a small header file beside it
-/// (<c>Headers/00000002/&lt;package name&gt;.header</c>). A package is checked first (see <see cref="StfsPackage.Verify"/>), must be
+/// from outside, so this does what its "Install Content" menu does, into <c>content/0000000000000000/&lt;title&gt;/00000002/&lt;package name&gt;</c>:
+/// for a current build (see <see cref="XeniaBuild"/>) that is the package file itself; for an older one, and for title updates, it is
+/// a folder of the unpacked files with a small header file beside it (<c>Headers/00000002/&lt;package name&gt;.header</c>).
+/// A package is checked first (see <see cref="StfsPackage.Verify"/>), must be
 /// downloadable content or a title update (content type 000B0000, which Xenia keeps the same way and some games, such as Pinball FX2, will not
 /// open their later tables without), and must be for this game; one that is not is left out, and the player is told once. Of several title
 /// updates only the newest is kept: Xenia applies just the first one it finds (<c>KernelState::ApplyTitleUpdate</c> takes
@@ -184,15 +185,14 @@ public static class XeniaDlc
                 updates.Add(new XeniaUpdatePackage(packageName, key, shownName, info, copy));
                 return;
             }
-            Action<StfsPackage, Stream> put = asFile
-                ? (_, file) => PlaceFile(file, info, packageName)
-                : (package, _) => Place(package, packageName);
-            if (!asFile)
+            try
             {
-                if (Unpack(packageName, key, shownName, info, copy, put)) installed++;
-                return;
+                if (Unpack(packageName, key, shownName, info, copy, (package, file) =>
+                    {
+                        if (asFile) PlaceFile(file, info, packageName);
+                        else Place(package, packageName);
+                    })) installed++;
             }
-            try { if (Unpack(packageName, key, shownName, info, copy, put)) installed++; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 problems.Add(new DlcProblem(shownName, "couldn't be installed. Close Xenia, check there's free space, then start the game again", Local: true));
