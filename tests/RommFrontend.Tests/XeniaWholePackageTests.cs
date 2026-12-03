@@ -176,7 +176,9 @@ public sealed class XeniaWholePackageTests : IDisposable
 
     private string Program(string text)
     {
-        string exe = Path.Combine(_root, "xenia_canary.exe");
+        // A file of its own each time: the date read is remembered by path, write time and size, and two builds written within
+        // the same clock tick have all three alike.
+        string exe = Path.Combine(_root, $"xenia_canary-{Guid.NewGuid():N}.exe");
         File.WriteAllBytes(exe, [.. new byte[500], .. Encoding.ASCII.GetBytes(text + ")\0"), .. new byte[500]]);
         return exe;
     }
