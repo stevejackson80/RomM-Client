@@ -147,7 +147,7 @@ public static class XeniaDlc
             if (info.ContentType != TitleUpdateContent && Directory.Exists(target.Folder) && File.Exists(target.Header))
             {
                 // Not noted as reported: it is worth saying again until it works.
-                if (!AddMissingLicense(target.Header, info))
+                if (!AddMissingLicense(target.Header, info, packageName))
                     problems.Add(new DlcProblem(shownName, $"couldn't be unlocked. Close Xenia, check {Path.GetFileName(target.Header)} isn't read-only, then start the game again", Local: true));
                 already++;
                 return;
@@ -420,8 +420,8 @@ public static class XeniaDlc
     /// The header file Xenia writes beside an installed package (332 bytes, as written by its Install Content): a 1, the content type, the
     /// display name in UTF-16 (big-endian) from byte 8, the package's file name in ASCII from byte 0x108, and the title ID at 0x140.
     /// The package's licence is at 0x148, little-endian unlike the rest: Xenia build 02d2cb5cc reads it as the computer stores
-    /// numbers, and a game treats a pack with none as not owned (the
-    /// license_mask setting of 1 doesn't count there; LoadPackageLicenseMask).
+    /// numbers, and a game treats a pack with none as not owned, whatever the license_mask setting of 1 says
+    /// (LoadPackageLicenseMask).
     /// </summary>
     public static byte[] HeaderFile(StfsHeaderInfo info, string packageName)
     {
@@ -437,28 +437,24 @@ public static class XeniaDlc
         return bytes;
     }
 
-    // False when the licence is missing and can't be written. Versions up to 1.0.2-rc.1.1 left the licence empty. Only a header of the size the app writes, with nothing there, is touched.
-    // The licence is taken from the package's start without checking the whole file: only an empty one is filled, and checking would
-    // mean reading every installed pack again at each start.
-    private static bool AddMissingLicense(string header, StfsHeaderInfo info)
+    // Versions up to 1.0.2-rc.1.1 left the licence empty. Only a header that is exactly what they wrote is replaced; any other, or
+    // one that can't be read, is left alone. The licence is taken from the package's start without checking the whole file, which
+    // would mean reading every installed pack again at each start. False when a licence is missing and can't be written.
+    private static bool AddMissingLicense(string header, StfsHeaderInfo info, string packageName)
     {
         if (info.LicenseMask == 0) return true;
+        byte[] unlicensed = HeaderFile(info with { LicenseMask = 0 }, packageName);
         try
         {
-            using (FileStream file = new(header, FileMode.Open, FileAccess.ReadWrite))
-            {
-                byte[] current = new byte[4];
-                if (file.Length != HeaderFileLength) return true;
-                file.Position = LicenseOffset;
-                file.ReadExactly(current);
-                if (BinaryPrimitives.ReadUInt32LittleEndian(current) != 0) return true;
-                BinaryPrimitives.WriteUInt32LittleEndian(current, info.LicenseMask);
-                file.Position = LicenseOffset;
-                file.Write(current);
-                return true;
-            }
+            if (new FileInfo(header).Length != unlicensed.Length || !File.ReadAllBytes(header).AsSpan().SequenceEqual(unlicensed)) return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }   // tried again next start
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }   // looked at again next start
+        try
+        {
+            File.WriteAllBytes(header, HeaderFile(info, packageName));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
     private static void WriteBigEndian(byte[] b, int offset, uint value)

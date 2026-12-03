@@ -81,6 +81,31 @@ public sealed class XeniaDlcLicenceTests : IDisposable
     }
 
     [Fact]
+    public void A_read_only_header_that_needs_nothing_is_not_complained_about()
+    {
+        AddPack(0xF);
+        Install();
+        File.SetAttributes(Header, FileAttributes.ReadOnly);
+        try { Assert.Empty(Install().Problems); }
+        finally { File.SetAttributes(Header, FileAttributes.Normal); }
+    }
+
+    [Fact]
+    public void An_unlicensed_header_that_differs_from_what_the_app_wrote_is_left_alone()
+    {
+        AddPack(0xF);
+        Install();
+        SetLicence(0);
+        byte[] edited = File.ReadAllBytes(Header);
+        edited[0x130] = 0x7F;   // something the app never writes there
+        File.WriteAllBytes(Header, edited);
+
+        Install();
+
+        Assert.Equal(edited, File.ReadAllBytes(Header));
+    }
+
+    [Fact]
     public void A_header_that_already_has_a_licence_or_is_another_size_is_left_alone()
     {
         AddPack(0xF);
