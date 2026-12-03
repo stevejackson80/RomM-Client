@@ -83,8 +83,9 @@ public sealed class StfsPackage
         return new StfsHeaderInfo(magic, ReadUInt32(start, 0x344), ReadUInt32(start, 0x360), Text(start.Slice(0x411, 0x80)), Text(start.Slice(0x1691, 0x80)), headerSize, Licenses(start));
     }
 
-    // 16 licences of 16 bytes from 0x22C, the licence bits at 8 in each. All of them together, as Xenia works out the mask of a
-    // package it reads itself (ComputePackageLicenseMask).
+    // 16 licences of 16 bytes from 0x22C: who it is for (8), the licence bits (4) and flags (4). All the bits together, whatever
+    // the flags say. Xenia build 02d2cb5cc counts only entries with flags, but two real Pinball FX2 packs (Captain America and the
+    // Classic Collection) have none, and would stay locked; newer Xenia source ignores the flags too (ComputePackageLicenseMask).
     private static uint Licenses(ReadOnlySpan<byte> start)
     {
         uint mask = 0;

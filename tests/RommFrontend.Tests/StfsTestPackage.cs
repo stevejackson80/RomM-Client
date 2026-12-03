@@ -119,7 +119,7 @@ internal static class StfsTestPackage
         SHA1.HashData(groups > 1 ? level1 : level0[0]).CopyTo(header, 0x381);
         Be32(header, 0x395, (uint)total);
         Be32(header, 0x399, 0);
-        // Up to 16 licences of 16 bytes: who it is for (all ones: anyone), the licence bits and flags.
+        // Up to 16 licences of 16 bytes: who it is for (all ones: anyone), the licence bits, and flags left at zero.
         for (int i = 0; i < (licences?.Count ?? 0); i++)
         {
             header.AsSpan(0x22C + i * 0x10, 8).Fill(0xFF);

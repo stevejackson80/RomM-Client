@@ -1,4 +1,4 @@
-﻿using System.Buffers.Binary;
+using System.Buffers.Binary;
 using RommFrontend.Core.Emulators;
 
 namespace RommFrontend.Tests;
@@ -69,7 +69,7 @@ public sealed class XeniaDlcLicenceTests : IDisposable
         Install();
         Assert.Equal(1u, Licence());
 
-        byte[] xenias = File.ReadAllBytes(Header)[..0x148];   // Xenia's own headers have no licence field
+        byte[] xenias = File.ReadAllBytes(Header)[..0x148];   // a header Xenia writes when a game creates content has no licence
         File.WriteAllBytes(Header, xenias);
         Install();
         Assert.Equal(xenias, File.ReadAllBytes(Header));

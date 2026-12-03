@@ -376,13 +376,13 @@ Needs an Xbox 360 game on the RomM server with a `dlc` folder holding ZIPs of DL
 - [ ] 14.8 DLC for another game in this game's `dlc` folder is left out with a message naming the game it belongs to.
 - [ ] 14.9 A title update (a package of type 000B0000) in the game's `update` folder on the server is installed on starting: it is under `content\0000000000000000\<title ID>\000B0000\<package name>` with a `.header` under `Headers\000B0000`. Pinball FX2: with its updates in, the extra tables (Aliens vs. Pinball, Bethesda) launch instead of "Content package ... is not available". With several updates there (some sharing a package name), only the newest is under `000B0000`, an older one installed before is moved to `content\replaced-title-updates`, and `xenia.log` reports the newest version (Pinball FX2: `new version: 0.0.4.1`).
 - [ ] 14.10 An Xbox Live Arcade game starts as the full game (not a trial) as a package file, as a ZIP (unpacked once, the ZIP removed), as unpacked files (Castlevania HD: starts from `default.xex`, not the playlist), and when RomM files the game's package under `dlc` (Pinball FX2). `license_mask = 1` is in `xenia-canary.config.toml` for these; a disc game leaves whatever value is there.
+- [ ] 14.10a The packs of a game that checks their licence (Pinball FX2's tables) are unlocked, both freshly installed and installed by 1.0.2-rc.1.1 or earlier and then started again.
 
 ### 14c. New files on the server
 
 Needs a game that is already downloaded. Add a file to its folder on the RomM server (a new pack in `dlc`, an update in `update`, or a different game file), rescan in RomM, and sync the library.
 
 - [ ] 14.11 Starting the game shows **New files on the server** with the new file under its heading (Game files, Updates or Extra content), its size and the total. Download, Ignore and Cancel are the buttons.
-- [ ] 14.11a The packs of a game that checks their licence (Pinball FX2's tables) are unlocked, both freshly installed and installed by 1.0.2-rc.1.1 or earlier and then started again.
 - [ ] 14.12 **Download** fetches the file and starts the game (Xbox 360: a new pack or title update is installed as in 14.5 and 14.9; PS3: a newer update on the server is installed in RPCS3). Starting again asks nothing.
 - [ ] 14.13 **Ignore** starts the game without fetching it; starting again asks nothing; adding one more file to the server asks again.
 - [ ] 14.14 **Cancel** (or Esc) does not start the game; starting again asks again.

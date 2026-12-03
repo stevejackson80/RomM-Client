@@ -417,6 +417,8 @@ public static class XeniaDlc
     /// <summary>
     /// The header file Xenia writes beside an installed package (332 bytes, as written by its Install Content): a 1, the content type, the
     /// display name in UTF-16 (big-endian) from byte 8, the package's file name in ASCII from byte 0x108, and the title ID at 0x140.
+    /// The package's licence is at 0x148, little-endian unlike the rest: Xenia build 02d2cb5cc reads it as the computer stores
+    /// numbers, and a game treats a pack with none as not owned.
     /// </summary>
     public static byte[] HeaderFile(StfsHeaderInfo info, string packageName)
     {
