@@ -437,6 +437,8 @@ public static class XeniaDlc
     }
 
     // Versions up to 1.0.2-rc.1.1 left the licence empty. Only a header of the size the app writes, with nothing there, is touched.
+    // The licence is taken from the package's start without checking the whole file: only an empty one is filled, and checking would
+    // mean reading every installed pack again at each start.
     private static void AddMissingLicense(string header, StfsHeaderInfo info)
     {
         if (info.LicenseMask == 0) return;

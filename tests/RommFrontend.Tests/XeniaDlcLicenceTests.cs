@@ -38,6 +38,7 @@ public sealed class XeniaDlcLicenceTests : IDisposable
     [InlineData(new uint[] { 0xFFFFFFFF, 1 }, 0xFFFFFFFFu)]
     [InlineData(new uint[] { 0x100, 1 }, 0x101u)]
     [InlineData(new uint[0], 0u)]
+    [InlineData(new uint[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x20 }, 0x20u)]   // the last of the 16 places
     public void An_installed_packs_header_carries_the_licences_of_its_package(uint[] licences, uint expected)
     {
         AddPack(licences);
