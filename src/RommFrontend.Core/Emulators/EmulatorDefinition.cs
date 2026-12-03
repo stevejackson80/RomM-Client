@@ -86,6 +86,8 @@ public sealed class EmulatorDefinition
     /// what it did, including pieces it left out because they were not right (see <see cref="DlcInstallResult"/>), or null.
     /// </summary>
     public Func<LaunchContext, string, CancellationToken, Task<DlcInstallResult?>>? InstallDlc { get; init; }
+    /// <summary>Changes the player's option switches into ones the installed build accepts; null when they are passed as they are.</summary>
+    public Func<LaunchContext, string, string>? FitOptions { get; init; }
     /// <summary>
     /// True when <see cref="InstallDlc"/> also takes the game's updates (the files in the server folder's update subfolder), fetched into the same
     /// folder under "update". It sorts them out from the files themselves (Xenia keeps a title update the way it keeps downloadable content).

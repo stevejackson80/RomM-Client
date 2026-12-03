@@ -706,7 +706,9 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         // The player's settings (chosen options, then text arguments) go first: several emulators take the game as the last
         // argument (or after "--"), so anything placed after it would be taken for part of the game.
         string args = e.BuildArguments(ctx);
-        if (EmulatorOptionPolicy.BuildArguments(settings, e, ctx.Host, ctx.PlatformSlug, ctx.RomId) is { Length: > 0 } extra) args = extra + " " + args;
+        string chosen = EmulatorOptionPolicy.BuildArguments(settings, e, ctx.Host, ctx.PlatformSlug, ctx.RomId);
+        if (e.FitOptions is not null) chosen = e.FitOptions(ctx, chosen);
+        if (chosen.Length > 0) args = chosen + " " + args;
 
         ProcessStartInfo psi = new(exe, args) { WorkingDirectory = ctx.InstallDir, UseShellExecute = false };
         // Emulators that read pads through SDL (RetroArch, RPCS3, Dolphin...) would, for Xbox-style pads, otherwise hear them only

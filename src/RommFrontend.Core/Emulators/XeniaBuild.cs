@@ -1,10 +1,11 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace RommFrontend.Core.Emulators;
 
-/// <summary>Which Xenia Canary is installed, as far as the app needs to know: how it reads installed downloadable content.</summary>
-public static class XeniaBuild
+/// <summary>Which Xenia Canary is installed, as far as the app needs to know: how it reads installed content, and which switches it takes.</summary>
+public static partial class XeniaBuild
 {
     // The last build in xenia-canary/xenia-canary-releases (02d2cb5). It only lists unpacked folders. Builds from
     // xenia-canary/xenia-canary read the package file itself, and lose the licence of a folder after opening it once
@@ -38,4 +39,32 @@ public static class XeniaBuild
         }
         return false;
     }
+
+    /// <summary>
+    /// The player's option switches as the installed build takes them. A current build refuses to start with one it doesn't know,
+    /// and no longer has --user_language (the language is in its xconfig.settings) or --internal_display_resolution, whose sizes it
+    /// takes as a custom width and height instead (graphics_system.cc, read at 60622f44).
+    /// </summary>
+    public static string FitArguments(string arguments, bool currentBuild)
+    {
+        if (!currentBuild) return arguments;
+        string fitted = DisplayResolution().Replace(arguments, match => match.Groups[1].Value switch
+        {
+            "0" => Size(640, 480),
+            "8" => Size(1280, 720),
+            "16" => Size(1920, 1080),
+            _ => "",
+        });
+        fitted = Language().Replace(fitted, "");
+        return fitted.Trim();
+    }
+
+    private static string Size(int width, int height) =>
+        $"--custom_internal_display_resolution_x={width} --custom_internal_display_resolution_y={height}";
+
+    [GeneratedRegex(@"--internal_display_resolution=(\d+)")]
+    private static partial Regex DisplayResolution();
+
+    [GeneratedRegex(@"--user_(language|country)=\S*\s*")]
+    private static partial Regex Language();
 }

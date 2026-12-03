@@ -232,7 +232,8 @@ downloadable content for the game being started (the game's title ID is read fro
 the app says which one and why, once, and the game still starts. How a pack is installed depends on the Xenia you have. Current builds
 (Windows) read the package file itself, so it is copied into Xenia's `content` folder; a pack unpacked by an earlier version is replaced
 the next time the game is started, if it is still in its `dlc` folder here. Builds up to March 2026 (still what Linux downloads) need it
-unpacked, with a header file beside it carrying its licence, without which a game treats it as not owned.
+unpacked, with a header file beside it carrying its licence, without which a game treats it as not owned. A save made with a current build
+may not load in a March one, so syncing Xbox 360 saves from Windows to Linux is untried.
 Microsoft's signature can't be checked, so a package that was altered and re-hashed would pass.
 
 Xbox 360 **title updates** go in the game's `update` folder, as the package files (or ZIPs of them). They are checked and installed the same way,
@@ -530,7 +531,7 @@ wrote. Some are command-line switches; others are values the app writes into the
 | Emulator | Options |
 |---|---|
 | Dolphin | Internal resolution, aspect ratio, widescreen hack, anisotropic filtering, shader compilation, vertical sync, dual core, emulated CPU speed, graphics backend, show frame rate |
-| Xenia Canary | Render resolution, display resolution, anti-aliasing, scaling and sharpening (FSR / CAS), vertical sync, frame rate limit, controller input (SDL / XInput / automatic), stick dead zone, vibration, a fix for missing Team Ninja characters, game language |
+| Xenia Canary | Render resolution, display resolution, anti-aliasing, scaling and sharpening (FSR / CAS), vertical sync, frame rate limit, controller input (SDL / XInput / automatic), stick dead zone, vibration, a fix for missing Team Ninja characters, game language (not with current Windows builds) |
 | PCSX2 | Fast boot; file: internal resolution, aspect ratio, widescreen patches, progressive-scan patches |
 | DuckStation | Fast boot; file: internal resolution, PGXP geometry correction, widescreen hack, vertical sync |
 | Azahar (3DS) | File: graphics API (OpenGL / Vulkan), sound emulation, sound output, sound stretching, keep sound at full speed, separate-thread drawing, accurate shader maths, internal resolution, vertical sync, whole-number scaling, background shader building, speed limit, swap the screens |

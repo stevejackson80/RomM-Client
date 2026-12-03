@@ -474,6 +474,7 @@ public static class EmulatorCatalog
             PrepareRom = XeniaGames.PrepareAsync,
             // Downloadable content from the server's dlc folder, and title updates from its update folder, are unpacked into Xenia's content folder, after being checked (see XeniaDlc).
             InstallDlc = XeniaDlc.InstallAsync,
+            FitOptions = (ctx, chosen) => chosen.Length == 0 ? chosen : XeniaBuild.FitArguments(chosen, XeniaBuild.ReadsPackageFiles(ctx.ExePath)),
             UpdatesWithDlc = true,   // a title update is installed the same way, from the game's update folder on the server
             LaunchEnvironment = XeniaControls.Environment,
             BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen=true",

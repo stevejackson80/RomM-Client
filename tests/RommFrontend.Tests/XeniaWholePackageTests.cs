@@ -78,6 +78,32 @@ public sealed class XeniaWholePackageTests : IDisposable
         Assert.Equal(whole, XeniaBuild.ReadsPackageFiles(exe));
     }
 
+    [Theory]
+    [InlineData("--internal_display_resolution=0", "--custom_internal_display_resolution_x=640 --custom_internal_display_resolution_y=480")]
+    [InlineData("--internal_display_resolution=8", "--custom_internal_display_resolution_x=1280 --custom_internal_display_resolution_y=720")]
+    [InlineData("--internal_display_resolution=16", "--custom_internal_display_resolution_x=1920 --custom_internal_display_resolution_y=1080")]
+    [InlineData("--user_language=1", "")]
+    [InlineData("--vsync=false --user_language=12 --hid=sdl", "--vsync=false --hid=sdl")]
+    public void A_current_Xenia_is_not_given_switches_it_refuses_to_start_with(string chosen, string given) =>
+        Assert.Equal(given, XeniaBuild.FitArguments(chosen, currentBuild: true));
+
+    [Fact]
+    public void An_older_Xenia_gets_the_switches_as_chosen() =>
+        Assert.Equal("--internal_display_resolution=16 --user_language=3",
+            XeniaBuild.FitArguments("--internal_display_resolution=16 --user_language=3", currentBuild: false));
+
+    [Fact]
+    public void Every_xenia_option_choice_is_one_a_current_build_accepts()
+    {
+        foreach (EmulatorOption option in EmulatorOptionCatalog.Xenia)
+            foreach (OptionChoice choice in option.Choices)
+            {
+                string fitted = XeniaBuild.FitArguments(choice.Arguments, currentBuild: true);
+                Assert.DoesNotContain("--user_language", fitted);
+                Assert.DoesNotContain("--internal_display_resolution", fitted);
+            }
+    }
+
     [Fact]
     public void A_missing_program_counts_as_an_older_Xenia() =>
         Assert.False(XeniaBuild.ReadsPackageFiles(Path.Combine(_root, "nothing.exe")));
