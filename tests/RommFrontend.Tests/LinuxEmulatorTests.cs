@@ -74,16 +74,19 @@ public sealed class LinuxEmulatorTests : IDisposable
         Assert.Equal("xenia-canary/xenia-canary", ((GitHubAsset)xenia.Source).Repo);
         Assert.Matches(((GitHubAsset)xenia.Source).AssetPattern, "xenia_canary_windows.7z");
 
-        // Without APPDIR the AppImage's program keeps everything under ~/.local/share/Xenia (tried with build 60622f4); with
-        // APPIMAGE inherited from this app's own AppImage it would use that file's folder.
+        // Told outright where to keep its files: from APPDIR alone it falls back to ~/.local/share/Xenia when a parent of the
+        // install is a link.
         LaunchContext ctx = new()
         {
-            RomPath = "game.xex", InstallDir = "/somewhere/xenia", ExePath = "/somewhere/xenia/AppRun", PlatformSlug = "xbox360",
+            RomPath = "game.xex", InstallDir = "/some where/xenia", ExePath = "/some where/xenia/AppRun", PlatformSlug = "xbox360",
             BiosFiles = [], Paths = new AppPaths(Path.GetTempPath()), Host = EmulatorHost.Linux,
         };
-        IReadOnlyDictionary<string, string> environment = xenia.LaunchEnvironment!(ctx)!;
-        Assert.Equal("/somewhere/xenia", environment["APPDIR"]);
-        Assert.Equal("", environment["APPIMAGE"]);
+        Assert.Contains("--storage_root=\"/some where/xenia\"", xenia.BuildArguments(ctx));
+        Assert.DoesNotContain("--storage_root", xenia.BuildArguments(new LaunchContext
+        {
+            RomPath = "game.xex", InstallDir = "C:/xenia", ExePath = "C:/xenia/xenia_canary.exe", PlatformSlug = "xbox360",
+            BiosFiles = [], Paths = new AppPaths(Path.GetTempPath()), Host = EmulatorHost.Windows,
+        }));
     }
 
     [Fact]

@@ -23,7 +23,7 @@ file is written) but has not been tried in the emulator.
 | **DuckStation** | PlayStation | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4, Windows) |
 | **PCSX2** | PlayStation 2 | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4, Windows) |
 | **Azahar** | 3DS | buttons, D-pad, triggers (ZL/ZR) | one direction of a stick (a whole stick can be swapped) | yes (8BitDo, DualShock 4, Windows) |
-| **Xenia Canary** | Xbox 360 | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4, Windows) |
+| **Xenia Canary** | Xbox 360 | buttons, D-pad, triggers, both sticks | nothing | March 2026 build only (8BitDo, DualShock 4, Windows); current builds untried |
 | **Cemu** | Wii U | buttons, D-pad, triggers, both sticks, rumble | nothing | yes (8BitDo, DualShock 4, Windows) |
 
 ## Who sets the controller up

@@ -364,7 +364,7 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     public static void ExtractArchive(string archive, string destination, CancellationToken ct = default, Func<string, bool>? include = null)
     {
         Directory.CreateDirectory(destination);
-        // A .tar.xz (Xenia's Linux package) is a tar wrapped in XZ, which the archive reader can't open directly: unwrap it first.
+        // A .tar.xz is a tar wrapped in XZ, which the archive reader can't open directly: unwrap it first.
         if (IsXz(archive))
         {
             string tar = archive + ".tar";

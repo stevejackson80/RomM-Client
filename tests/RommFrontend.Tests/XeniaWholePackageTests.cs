@@ -72,7 +72,7 @@ public sealed class XeniaWholePackageTests : IDisposable
     [InlineData("canary_experimental@9369464 on Feb 13 2026", false)]
     [InlineData("canary_experimental@9090088 on Aug 23 2026", false)]
     [InlineData("canary_experimental@b11458e on Aug 24 2026", true)]
-    [InlineData("a program that names no build", false)]
+    [InlineData("a program that names no build", true)]
     public void The_build_date_inside_Xenia_says_which_way_it_reads_packs(string text, bool whole)
     {
         string exe = Path.Combine(_root, "xenia_canary.exe");
@@ -110,9 +110,39 @@ public sealed class XeniaWholePackageTests : IDisposable
     [Theory]
     [InlineData("canary_experimental@0000001 on May 18 2026", false)]
     [InlineData("canary_experimental@99ea6da on May 19 2026", true)]
-    [InlineData("a program that names no build", false)]
+    [InlineData("a program that names no build", true)]
     public void The_build_date_says_which_switches_Xenia_takes(string text, bool changed) =>
         Assert.Equal(changed, XeniaBuild.HasChangedSwitches(Program(text)));
+
+    [Fact]
+    public void A_language_switch_with_no_value_does_not_take_the_next_switch_with_it() =>
+        Assert.Equal("--vsync=false", XeniaBuild.FitArguments("--user_language --vsync=false", currentBuild: true));
+
+    [Fact]
+    public void Game_language_is_offered_only_for_a_Xenia_that_takes_it()
+    {
+        EmulatorDefinition xenia = EmulatorCatalog.ById("xenia")!;
+
+        Assert.True(xenia.LacksOption!(null, "language"));   // not installed: what gets installed is current
+        Assert.True(xenia.LacksOption(Program("canary_experimental@60622f44f on Dec  2 2026"), "language"));
+        Assert.False(xenia.LacksOption(Program("canary_experimental@02d2cb5cc on Mar 24 2026"), "language"));
+        Assert.False(xenia.LacksOption(null, "vsync"));
+    }
+
+    [Fact]
+    public void A_pack_that_cannot_be_put_in_place_is_reported_every_time_and_leaves_nothing_half_done()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetDirectoryName(Installed))!);
+        File.WriteAllText(Path.GetDirectoryName(Installed)!, "a file where the content folder should be");
+
+        for (int start = 0; start < 2; start++)
+        {
+            DlcInstallResult result = Install(whole: true);
+            Assert.Equal(0, result.Installed);
+            Assert.True(Assert.Single(result.Problems).Local);
+        }
+        Assert.Empty(Directory.GetFileSystemEntries(Content, ".installing-*"));
+    }
 
     [Fact]
     public void A_switch_written_with_a_space_is_left_off_too() =>

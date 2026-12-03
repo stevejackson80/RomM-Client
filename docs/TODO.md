@@ -12,8 +12,8 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 ## Next release
 
 - [ ] Pinball FX2 (Xbox 360, Xenia Canary 02d2cb5cc) hangs after leaving a table, while saving. `xenia.log` repeats the list of the game's two saves (Statistics, Local Highscores) without end. It also hangs with the packs unlocked by Xenia's own `--license_mask=-1`, so it doesn't depend on the headers the app writes. Moving `LocalData.sav` (and its header) away let one save finish; the next hung again. Cause unknown; build 60622f4 (December 2026) hangs the same way.
-- [ ] Xenia on Linux now takes the current AppImage. Tried under WSL only as far as where it keeps its files: play a game, save, and update an existing install on a real Linux machine. Check that no desktop entry appears in the home folder. An existing install shows as not installed until the next game start downloads the AppImage, so that start needs to be online.
-- [ ] *Game language* isn't passed to current Xenia builds (Windows): they dropped `--user_language`, refuse to start with a switch they don't know, and keep the language in `xconfig.settings`. Write it there, or hide the option for them.
+- [ ] Xenia on Linux now takes the current AppImage. Tried under WSL only as far as where it keeps its files: play a game, save, and update an existing install on a real Linux machine. Check that no desktop entry appears in the home folder. An existing install keeps playing and is offered the AppImage as an update.
+- [ ] *Game language* is hidden for current Xenia builds (Windows and Linux): they dropped `--user_language` and keep the language in `xconfig.settings`. Writing it there would bring the option back.
 - [ ] Xbox 360 saves synced between a current Xenia and a March 2026 one: the current build writes a larger save header that the older one may not read. Try it both ways.
 - [ ] Say in the next release notes: Xenia now comes from a different source and needs updating from the Emulators page, *Game language* no longer applies, and add-on packs are reinstalled as files.
 - [ ] Xenia publishes several builds a day and the app takes the newest: consider pinning a tried one.

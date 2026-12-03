@@ -35,8 +35,23 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         if (File.Exists(direct)) return direct;
         // Hidden folders and links are skipped: the private XDG folders (see PrepareLinuxData) link back into the install.
         EnumerationOptions options = new() { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint };
-        return Directory.EnumerateFiles(dir, name, options).FirstOrDefault();
+        return Directory.EnumerateFiles(dir, name, options).FirstOrDefault() ?? FindOldExe(e);
     }
+
+    // The program of an earlier packaging, which keeps working until an update has put the current one in.
+    private string? FindOldExe(EmulatorDefinition e)
+    {
+        if (!Host.IsLinux || e.Linux is not { OldDataFolder: { } folder, OldExeName: { } name }) return null;
+        string old = Path.GetFullPath(Path.Combine(InstallDir(e), folder, name));
+        return File.Exists(old) ? old : null;
+    }
+
+    /// <summary>The options to offer for an emulator: those the installed build has a use for.</summary>
+    public IReadOnlyList<EmulatorOption> OptionsFor(EmulatorDefinition e) =>
+        e.LacksOption is not { } lacks ? e.Options : e.Options.Where(o => !lacks(FindExe(e), o.Id)).ToList();
+
+    // Tests stand in for running a downloaded AppImage, which only Linux can do.
+    internal Func<string, string, Task>? UnpackOverride { get; set; }
 
     private string? CorePath(EmulatorDefinition e, string? core) =>
         core is null ? null : Path.Combine(InstallDir(e), "cores", core + "." + Host.LibraryExtension);
@@ -100,11 +115,9 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         {
             progress?.Report(($"Locating {e.Name}…", double.NaN));
             LatestBuild latest = await e.SourceFor(Host).ResolveBuildAsync(Http, ct);
-            // Only once the new build has been found, so that being offline leaves the old install as it was.
-            if (Host.IsLinux && e.Linux is { OldDataFolder: { } oldFolder }) MoveOldData(dir, oldFolder, e.ExeName);
             await DownloadAndExtractAsync(latest.Url, latest.FileName, dir, $"Downloading {e.Name}", progress, ct);
             if (Host.IsLinux && e.Linux?.AppImage is { } image)
-                await UnpackAppImageAsync(dir, image, progress, ct);
+                await UnpackAsync(e, dir, image, progress, ct);
             if (FindExe(e) is not { } installed)
                 throw new InvalidOperationException($"{e.Name} was installed but {e.ExeNameFor(Host)} was not found in the package.");
             MakeExecutable(installed);
@@ -258,6 +271,14 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
             finally { Volatile.Write(ref reporting, false); }
         }
     }
+    // Unpacks, and only then moves an earlier packaging's data: a download or unpack that fails leaves the old install working.
+    private async Task UnpackAsync(EmulatorDefinition e, string dir, string image, IProgress<(string, double)>? progress, CancellationToken ct, bool merge = false)
+    {
+        if (UnpackOverride is { } unpack) await unpack(dir, image);
+        else await UnpackAppImageAsync(dir, image, progress, ct, merge);
+        if (e.Linux is { OldDataFolder: { } folder, OldExeName: { } program }) MoveOldData(dir, folder, program);
+    }
+
     /// <summary>
     /// Brings what an earlier packaging of an emulator kept in a folder of its install (saves, settings) up to the install folder,
     /// where the current one looks. Its old program is left behind, and nothing already in the install folder is replaced.

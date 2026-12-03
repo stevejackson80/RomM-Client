@@ -529,7 +529,7 @@ wrote. Some are command-line switches; others are values the app writes into the
 | Emulator | Options |
 |---|---|
 | Dolphin | Internal resolution, aspect ratio, widescreen hack, anisotropic filtering, shader compilation, vertical sync, dual core, emulated CPU speed, graphics backend, show frame rate |
-| Xenia Canary | Render resolution, display resolution, anti-aliasing, scaling and sharpening (FSR / CAS), vertical sync, frame rate limit, controller input (SDL / XInput / automatic), stick dead zone, vibration, a fix for missing Team Ninja characters, game language (not with current builds) |
+| Xenia Canary | Render resolution, display resolution, anti-aliasing, scaling and sharpening (FSR / CAS), vertical sync, frame rate limit, controller input (SDL / XInput / automatic), stick dead zone, vibration, a fix for missing Team Ninja characters, game language (builds before 19 May 2026 only) |
 | PCSX2 | Fast boot; file: internal resolution, aspect ratio, widescreen patches, progressive-scan patches |
 | DuckStation | Fast boot; file: internal resolution, PGXP geometry correction, widescreen hack, vertical sync |
 | Azahar (3DS) | File: graphics API (OpenGL / Vulkan), sound emulation, sound output, sound stretching, keep sound at full speed, separate-thread drawing, accurate shader maths, internal resolution, vertical sync, whole-number scaling, background shader building, speed limit, swap the screens |

@@ -18,13 +18,14 @@ public static partial class XeniaBuild
     // A program is some 20 MB and is asked about more than once at each start, so the date found in it is kept.
     private static readonly ConcurrentDictionary<(string Path, DateTime Written, long Length), DateTime?> Dates = new();
 
-    /// <summary>Whether the program at <paramref name="exePath"/> takes a pack as its package file; one whose date can't be read doesn't.</summary>
+    /// <summary>Whether the program at <paramref name="exePath"/> takes a pack as its package file; one that names no date is taken to.</summary>
     public static bool ReadsPackageFiles(string exePath) => BuiltOn(exePath) >= FirstPackageBuild;
 
     /// <summary>Whether the program at <paramref name="exePath"/> is one that dropped some option switches (see <see cref="FitArguments"/>).</summary>
     public static bool HasChangedSwitches(string exePath) => BuiltOn(exePath) >= FirstXConfigBuild;
 
-    // The build date a program names ("canary_experimental@60622f44f on Dec  2 2026"), or null.
+    // The build date a program names ("canary_experimental@60622f44f on Dec  2 2026"), or null when there is no program to read.
+    // One that names none counts as newest: what the app installs is current, so a changed marker is likelier than an old build.
     private static DateTime? BuiltOn(string exePath)
     {
         try
@@ -33,7 +34,7 @@ public static partial class XeniaBuild
             if (!file.Exists) return null;
             // Linux's AppRun is a link to the program: its own date and size don't change with it.
             if (file.ResolveLinkTarget(returnFinalTarget: true) is FileInfo target) file = target;
-            return Dates.GetOrAdd((file.FullName, file.LastWriteTimeUtc, file.Length), key => FindDate(File.ReadAllBytes(key.Path)));
+            return Dates.GetOrAdd((file.FullName, file.LastWriteTimeUtc, file.Length), key => FindDate(File.ReadAllBytes(key.Path)) ?? DateTime.MaxValue);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
@@ -78,6 +79,6 @@ public static partial class XeniaBuild
     [GeneratedRegex(@"--internal_display_resolution[= ](\d+)")]
     private static partial Regex DisplayResolution();
 
-    [GeneratedRegex(@"--user_(language|country)[= ]\S*\s*")]
+    [GeneratedRegex(@"--user_(language|country)(?:[= ](?!--)\S+)?\s*")]
     private static partial Regex Language();
 }

@@ -440,10 +440,9 @@ public static class EmulatorCatalog
             // Builds are published here; xenia-canary-releases stopped at March 2026.
             Source = new GitHubAsset("xenia-canary/xenia-canary", @"^xenia_canary_windows.*\.7z$"),
             ExeName = "xenia_canary.exe",
-            // The Linux package is an AppImage, unpacked at install like the others. "portable.txt" in the install folder keeps its
-            // config and content there, but only when APPDIR names that folder (see LaunchEnvironment).
+            // The Linux package is an AppImage, unpacked at install like the others (see BuildArguments for where it keeps its files).
             Linux = new LinuxBuild(new GitHubAsset("xenia-canary/xenia-canary", @"^xenia_canary_linux.*\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~17 MB",
-                OldDataFolder: "build/bin/Linux/Release"),   // where the tar.xz package used up to 1.0.2-rc.1.1 unpacked to
+                OldDataFolder: "build/bin/Linux/Release", OldExeName: "xenia_canary"),   // where the tar.xz package used up to 1.0.2-rc.1.1 unpacked to
             Platforms = ["xbox360"],
             Resume = ResumeSupport.No("Xenia has no save states, so there is nothing to resume from."),
             Configure = ctx =>
@@ -476,21 +475,13 @@ public static class EmulatorCatalog
             PrepareRom = XeniaGames.PrepareAsync,
             // Downloadable content from the server's dlc folder, and title updates from its update folder, are unpacked into Xenia's content folder, after being checked (see XeniaDlc).
             InstallDlc = XeniaDlc.InstallAsync,
+            // A current build keeps the language in its own settings file and refuses the switch.
+            LacksOption = (exe, option) => option == "language" && (exe is null || XeniaBuild.HasChangedSwitches(exe)),
             FitOptions = (ctx, chosen) => chosen.Length == 0 ? chosen : XeniaBuild.FitArguments(chosen, XeniaBuild.HasChangedSwitches(ctx.ExePath)),
             UpdatesWithDlc = true,   // a title update is installed the same way, from the game's update folder on the server
-            // The pad mapping, and on Linux where Xenia is. AppRun is a link to usr/bin/xenia_canary, which looks for portable.txt
-            // beside itself unless APPDIR holds it (tried with build 60622f4: without, it used ~/.local/share/Xenia). APPIMAGE is
-            // emptied: one inherited from this app's own AppImage would send it to that file's folder (filesystem_posix.cc, GetExecutableFolder).
-            LaunchEnvironment = ctx =>
-            {
-                IReadOnlyDictionary<string, string>? pad = XeniaControls.Environment(ctx);
-                if (!ctx.Host.IsLinux) return pad;
-                Dictionary<string, string> environment = pad is null ? new() : new(pad);
-                environment["APPDIR"] = ctx.InstallDir;
-                environment["APPIMAGE"] = "";
-                return environment;
-            },
-            BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen=true",
+            LaunchEnvironment = XeniaControls.Environment,
+            // On Linux it is told where to keep its files (portable.txt and APPDIR don't do it when a parent of the install is a link).
+            BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen=true" + (ctx.Host.IsLinux ? $" --storage_root={Q(ctx.InstallDir)}" : ""),
         },
         new()
         {
