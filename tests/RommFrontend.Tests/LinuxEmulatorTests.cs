@@ -73,7 +73,8 @@ public sealed class LinuxEmulatorTests : IDisposable
         Assert.Matches(pattern, "xenia_canary_linux.tar.xz");
         Assert.Matches(pattern, "xenia_canary_linux.tar.gz");
         Assert.DoesNotMatch(pattern, "xenia_canary_windows_.zip");
-        Assert.Matches(((GitHubAsset)xenia.Source).AssetPattern, "xenia_canary_windows_.zip");
+        Assert.Equal("xenia-canary/xenia-canary", ((GitHubAsset)xenia.Source).Repo);   // Windows takes the current builds
+        Assert.Matches(((GitHubAsset)xenia.Source).AssetPattern, "xenia_canary_windows.7z");
     }
 
     [Fact]

@@ -11,9 +11,10 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 
 ## Next release
 
-- [ ] Pinball FX2 (Xbox 360, Xenia Canary 02d2cb5cc) hangs after leaving a table, while saving. `xenia.log` repeats the list of the game's two saves (Statistics, Local Highscores) without end. It also hangs with the packs unlocked by Xenia's own `--license_mask=-1`, so it doesn't depend on the headers the app writes. Moving `LocalData.sav` (and its header) away let one save finish; the next hung again. Cause unknown; not tried with another Xenia build.
-- [ ] The app's Xenia is stuck on build 02d2cb5 (March 2026): it downloads from `xenia-canary/xenia-canary-releases`, and newer builds are published in `xenia-canary/xenia-canary` as `.7z` and `.AppImage`, which the app's patterns don't match. Moving there needs the pack licence change below, and is worth trying against the Pinball FX2 hang.
-- [ ] Xbox 360 pack licences need a code change with any move to a newer Xenia Canary. As read in newer source (60622f44, `xcontent_package_directory.cc`; not run), an old header's licence is read but not carried over, the header is rewritten in a larger format, and the app's repair would leave it alone, so packs would likely lock again.
+- [ ] Pinball FX2 (Xbox 360, Xenia Canary 02d2cb5cc) hangs after leaving a table, while saving. `xenia.log` repeats the list of the game's two saves (Statistics, Local Highscores) without end. It also hangs with the packs unlocked by Xenia's own `--license_mask=-1`, so it doesn't depend on the headers the app writes. Moving `LocalData.sav` (and its header) away let one save finish; the next hung again. Cause unknown; build 60622f4 (December 2026) hangs the same way.
+- [ ] Xenia on Linux still downloads the March 2026 build from `xenia-canary-releases`. The current builds are an AppImage: try it on Linux (where it looks for `portable.txt` and `content`) before moving.
+- [ ] *Game language* does nothing with current Xenia builds on Windows: they dropped `--user_language` and keep the language in `xconfig.settings`. Write it there, or hide the option for them.
+- [ ] Xbox 360 saves synced from a current Xenia build have a larger header file that the March 2026 build (Linux) can't read. Try a save moved from Windows to Linux.
 - [ ] **The update notes do not draw Markdown tables.** In the app's update dialog (`UpdateNotes.Blocks`) the *Supported emulators* table of the 1.0.1 notes shows as plain lines (the header row and every row joined with dashes, no columns). Draw a table as a grid, or write the table in the release notes as a list instead, and look at the dialog with the real notes (`docs/RELEASE-NOTES-<version>.md`) before the next release.
 
 ## Known gaps (from `docs/CONTROLLERS.md`)

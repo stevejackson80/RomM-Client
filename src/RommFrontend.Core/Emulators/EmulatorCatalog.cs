@@ -437,7 +437,9 @@ public static class EmulatorCatalog
             // Like Xenia Manager, it also fetches the community per-game settings; Xenia applies them by title ID.
             Id = "xenia", Name = "Xenia Canary (Xbox 360)", ApproxSize = "~5 MB",
             Options = EmulatorOptionCatalog.Xenia,
-            Source = new GitHubAsset("xenia-canary/xenia-canary-releases", @"^xenia_canary_windows.*\.zip$"),
+            // Windows builds are published here; xenia-canary-releases stopped at March 2026. Linux still takes its last build
+            // there: the new Linux package is an AppImage, which hasn't been tried.
+            Source = new GitHubAsset("xenia-canary/xenia-canary", @"^xenia_canary_windows.*\.7z$"),
             ExeName = "xenia_canary.exe",
             // The Linux package is a bare "xenia_canary" binary in a .tar.xz (older releases used .tar.gz). Like the Windows build it
             // keeps its config and data beside itself when "portable.txt" is there, so it needs no folder redirection.

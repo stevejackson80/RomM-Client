@@ -1,0 +1,84 @@
+using System.Text;
+using RommFrontend.Core.Emulators;
+
+namespace RommFrontend.Tests;
+
+/// <summary>Tests installing a pack the way newer Xenia builds read it: the package file itself, with no header file.</summary>
+public sealed class XeniaWholePackageTests : IDisposable
+{
+    private const uint Game = 0x4D5307D1;
+    private const string Package = "ABCDEF0123456789";
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-xenia-whole-" + Guid.NewGuid().ToString("N"));
+    private string Dlc => Path.Combine(_root, "dlc");
+    private string Content => Path.Combine(_root, "content");
+    private string Installed => XeniaDlc.Target(Content, Game, Package).Folder;
+    private string Header => XeniaDlc.Target(Content, Game, Package).Header;
+
+    public XeniaWholePackageTests()
+    {
+        Directory.CreateDirectory(Dlc);
+        File.WriteAllBytes(Path.Combine(Dlc, Package), StfsTestPackage.Build([new("a.bin", StfsTestPackage.Bytes(100, 1))], licences: [1u]));
+    }
+
+    public void Dispose() { try { Directory.Delete(_root, true); } catch (IOException) { } }
+
+    private DlcInstallResult Install(bool whole) => XeniaDlc.Install(Content, Dlc, () => Game, wholePackages: whole);
+
+    private void AssertWhole()
+    {
+        Assert.Equal(File.ReadAllBytes(Path.Combine(Dlc, Package)), File.ReadAllBytes(Installed));
+        Assert.False(File.Exists(Header));
+    }
+
+    [Fact]
+    public void A_pack_is_put_in_place_as_its_package_file_once()
+    {
+        Assert.Equal(1, Install(whole: true).Installed);
+        AssertWhole();
+
+        DlcInstallResult again = Install(whole: true);
+        Assert.Equal((0, 1), (again.Installed, again.AlreadyThere));
+        Assert.Empty(Directory.GetFileSystemEntries(Content, ".installing-*"));
+    }
+
+    [Fact]
+    public void A_pack_unpacked_for_an_older_Xenia_is_replaced_by_its_package_file()
+    {
+        Install(whole: false);
+        Assert.True(Directory.Exists(Installed));
+
+        Assert.Equal(1, Install(whole: true).Installed);
+
+        AssertWhole();
+    }
+
+    [Fact]
+    public void Going_back_to_an_older_Xenia_unpacks_the_pack_again()
+    {
+        Install(whole: true);
+
+        DlcInstallResult back = Install(whole: false);
+
+        Assert.Empty(back.Problems);
+        Assert.True(File.Exists(Path.Combine(Installed, "a.bin")));
+        Assert.True(File.Exists(Header));
+    }
+
+    [Theory]
+    [InlineData("canary_experimental@02d2cb5cc on Mar 24 2026", false)]
+    [InlineData("canary_experimental@60622f44f on Dec  2 2026", true)]
+    [InlineData("canary_experimental@0123456 on Jan  5 2027", true)]
+    [InlineData("canary_experimental@9369464 on Feb 13 2026", false)]
+    [InlineData("a program that names no build", false)]
+    public void The_build_date_inside_Xenia_says_which_way_it_reads_packs(string text, bool whole)
+    {
+        string exe = Path.Combine(_root, "xenia_canary.exe");
+        File.WriteAllBytes(exe, [.. new byte[500], .. Encoding.ASCII.GetBytes(text + ")\0"), .. new byte[500]]);
+
+        Assert.Equal(whole, XeniaBuild.ReadsPackageFiles(exe));
+    }
+
+    [Fact]
+    public void A_missing_program_counts_as_an_older_Xenia() =>
+        Assert.False(XeniaBuild.ReadsPackageFiles(Path.Combine(_root, "nothing.exe")));
+}

@@ -37,10 +37,16 @@ public static class XeniaDlc
 
     /// <summary>The hook <see cref="EmulatorDefinition.InstallDlc"/> runs for Xenia.</summary>
     public static Task<DlcInstallResult?> InstallAsync(LaunchContext ctx, string dlcDir, CancellationToken ct) =>
-        Task.Run<DlcInstallResult?>(() => Install(Path.Combine(ctx.InstallDir, "content"), dlcDir, () => XeniaLicense.TitleIdOf(ctx.RomPath), ct), ct);
+        Task.Run<DlcInstallResult?>(() => Install(Path.Combine(ctx.InstallDir, "content"), dlcDir, () => XeniaLicense.TitleIdOf(ctx.RomPath),
+            XeniaBuild.ReadsPackageFiles(ctx.ExePath), ct), ct);
 
-    /// <summary>Installs what is in <paramref name="dlcDir"/>. <paramref name="gameTitleId"/> is asked for only when there is content to install, or a title update to compare.</summary>
-    public static DlcInstallResult Install(string contentRoot, string dlcDir, Func<uint?> gameTitleId, CancellationToken ct = default)
+    /// <summary>
+    /// Installs what is in <paramref name="dlcDir"/>. <paramref name="gameTitleId"/> is asked for only when there is content to
+    /// install, or a title update to compare. With <paramref name="wholePackages"/> a pack is put in place as its package file
+    /// (see <see cref="XeniaBuild"/>), otherwise unpacked with a header beside it. Title updates are unpacked either way.
+    /// </summary>
+    public static DlcInstallResult Install(string contentRoot, string dlcDir, Func<uint?> gameTitleId, bool wholePackages = false,
+        CancellationToken ct = default)
     {
         List<DlcProblem> problems = new();
         List<XeniaUpdatePackage> updates = new();
@@ -143,8 +149,14 @@ public static class XeniaDlc
             StfsHeaderInfo info = StfsPackage.ReadHeader(head)!;
             if (info.ContentType == XeniaLicense.ArcadeContent) return;   // the game itself, kept in this folder: it is launched, not installed
             (string Folder, string Header) target = Target(contentRoot, info.TitleId, packageName, info.ContentType);
+            bool asFile = wholePackages && info.ContentType == MarketplaceContent;
+            if (asFile && File.Exists(target.Folder))   // the package itself, where an unpacked one would have its folder
+            {
+                already++;
+                return;
+            }
             // A title update that is there may be an older one under the same name, so those are compared further down.
-            if (info.ContentType != TitleUpdateContent && Directory.Exists(target.Folder) && File.Exists(target.Header))
+            if (!asFile && info.ContentType != TitleUpdateContent && Directory.Exists(target.Folder) && File.Exists(target.Header))
             {
                 // Not noted as reported: it is worth saying again until it works.
                 if (!AddMissingLicense(target.Header, info, packageName))
@@ -172,11 +184,45 @@ public static class XeniaDlc
                 updates.Add(new XeniaUpdatePackage(packageName, key, shownName, info, copy));
                 return;
             }
-            if (Unpack(packageName, key, shownName, info, copy, package => Place(package, packageName))) installed++;
+            Action<StfsPackage, Stream> put = asFile
+                ? (_, file) => PlaceFile(file, info, packageName)
+                : (package, _) => Place(package, packageName);
+            if (!asFile)
+            {
+                if (Unpack(packageName, key, shownName, info, copy, put)) installed++;
+                return;
+            }
+            try { if (Unpack(packageName, key, shownName, info, copy, put)) installed++; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                problems.Add(new DlcProblem(shownName, "couldn't be installed. Close Xenia, check there's free space, then start the game again", Local: true));
+            }
+        }
+
+        // Copies a checked package to where Xenia keeps it, replacing an unpacked one and its header. It is copied outside the
+        // folders Xenia lists and moved in, so that a run that is cut off leaves no half a package there.
+        void PlaceFile(Stream package, StfsHeaderInfo info, string packageName)
+        {
+            (string Folder, string Header) target = Target(contentRoot, info.TitleId, packageName, info.ContentType);
+            Directory.CreateDirectory(contentRoot);
+            string staging = Path.Combine(contentRoot, ".installing-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                using (FileStream output = File.Create(staging))
+                {
+                    package.Position = 0;
+                    package.CopyTo(output);
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(target.Folder)!);
+                if (Directory.Exists(target.Folder)) Directory.Delete(target.Folder, true);
+                if (File.Exists(target.Header)) File.Delete(target.Header);
+                File.Move(staging, target.Folder);
+            }
+            finally { if (File.Exists(staging)) File.Delete(staging); }
         }
 
         // Checks a package and hands it to use. False (and the player is told) if it is not sound.
-        bool Unpack(string packageName, string key, string shownName, StfsHeaderInfo expected, Action<Stream> copy, Action<StfsPackage> use)
+        bool Unpack(string packageName, string key, string shownName, StfsHeaderInfo expected, Action<Stream> copy, Action<StfsPackage, Stream> use)
         {
             // Copy it to a file first: it is read in many places, and a ZIP's stream cannot be.
             string temp = Path.Combine(dlcDir, ".extracting-" + Guid.NewGuid().ToString("N"));
@@ -209,7 +255,7 @@ public static class XeniaDlc
 
                     try
                     {
-                        use(package);
+                        use(package, file);
                         return true;
                     }
                     catch (InvalidDataException ex)
@@ -233,6 +279,7 @@ public static class XeniaDlc
                 package.ExtractTo(staging, ct);
                 Directory.CreateDirectory(Path.GetDirectoryName(target.Folder)!);
                 string? aside = null;
+                if (File.Exists(target.Folder)) File.Delete(target.Folder);   // a package file, from a newer Xenia
                 if (Directory.Exists(target.Folder))
                 {
                     if (package.Info.ContentType == TitleUpdateContent) aside = SetAside(contentRoot, package.Info.TitleId, packageName);
@@ -265,7 +312,7 @@ public static class XeniaDlc
                 if (!versions.TryGetValue(noted, out uint? version))
                 {
                     uint? read = null;
-                    if (!Unpack(update.Name, update.Key, update.ShownName, update.Info, update.Copy, package => read = XexPatchVersion.Read(package))) continue;
+                    if (!Unpack(update.Name, update.Key, update.ShownName, update.Info, update.Copy, (package, _) => read = XexPatchVersion.Read(package))) continue;
                     version = versions[noted] = read;    // "doesn't say" is noted too, so it isn't unpacked at every start
                 }
                 if (version is { } said) known.Add((update, said));
@@ -294,7 +341,7 @@ public static class XeniaDlc
                 {
                     (string Folder, string Header) there = Target(contentRoot, titleId, update.Name, TitleUpdateContent);
                     if (Directory.Exists(there.Folder) && File.Exists(there.Header)) already++;
-                    else if (Unpack(update.Name, update.Key, update.ShownName, update.Info, update.Copy, package => Place(package, update.Name))) installed++;
+                    else if (Unpack(update.Name, update.Key, update.ShownName, update.Info, update.Copy, (package, _) => Place(package, update.Name))) installed++;
                 }
                 return;
             }
@@ -307,7 +354,7 @@ public static class XeniaDlc
                 else
                 {
                     if (!Unpack(update.Name, update.Key, update.ShownName, update.Info, update.Copy,
-                            package => Place(package, update.Name))) continue;   // the next newest, then
+                            (package, _) => Place(package, update.Name))) continue;   // the next newest, then
                     have = (update.Name, version);
                     installed++;
                 }
@@ -345,10 +392,15 @@ public static class XeniaDlc
         return updates;
     }
 
-    // What a run that was cut off while unpacking left behind.
+    // What a run that was cut off while unpacking or copying left behind.
     private static void RemoveHalfInstalled(string contentRoot)
     {
         if (!Directory.Exists(contentRoot)) return;
+        foreach (string file in Directory.GetFiles(contentRoot, ".installing-*"))
+        {
+            try { File.Delete(file); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* tried again next time */ }
+        }
         foreach (string folder in Directory.GetDirectories(contentRoot, ".installing-*"))
         {
             try { Directory.Delete(folder, true); }

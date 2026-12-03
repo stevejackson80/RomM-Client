@@ -227,11 +227,12 @@ WipEout's) to `PSP/SAVEDATA`. A pack that is already there is left alone. A game
 
 **Xbox 360** works the same way, with Xenia Canary. Keep each pack in the game's `dlc` folder as a ZIP holding the package (the file named
 by its content ID, with or without the folders it came in). Xenia can only install content from its own menu, so the app does what that
-menu does: it unpacks the package into Xenia's `content` folder and writes the header file beside it. Before that, every package is checked
-(its header, its size and every block against the hashes in the package), and it must be downloadable content for the game being
-started (the game's title ID is read from its `default.xex`). A package that fails is not installed; the app says which one and why,
-once, and the game still starts. The header file carries the pack's licence, without which a game treats it as not owned. Packs
-installed by 1.0.2-rc.1.1 or earlier get theirs the next time the game is started, if they are still in its `dlc` folder here.
+menu does. Before that, every package is checked (its header, its size and every block against the hashes in the package), and it must be
+downloadable content for the game being started (the game's title ID is read from its `default.xex`). A package that fails is not installed;
+the app says which one and why, once, and the game still starts. How a pack is installed depends on the Xenia you have. Current builds
+(Windows) read the package file itself, so it is copied into Xenia's `content` folder; a pack unpacked by an earlier version is replaced
+the next time the game is started, if it is still in its `dlc` folder here. Builds up to March 2026 (still what Linux downloads) need it
+unpacked, with a header file beside it carrying its licence, without which a game treats it as not owned.
 Microsoft's signature can't be checked, so a package that was altered and re-hashed would pass.
 
 Xbox 360 **title updates** go in the game's `update` folder, as the package files (or ZIPs of them). They are checked and installed the same way,
@@ -306,7 +307,7 @@ point; its extra content is compared with what is on this computer straight away
 
 ## Known limits
 
-- On Linux the emulators need a working graphics driver (OpenGL or Vulkan); Xenia Canary needs Vulkan. Its Linux build is newer than the Windows one and has had less testing here.
+- On Linux the emulators need a working graphics driver (OpenGL or Vulkan); Xenia Canary needs Vulkan. Its Linux build is older than the Windows one (March 2026) and has had less testing here.
 - Emulator config is written only for the keys needed to launch fullscreen with BIOS found; it does not map controllers.
 - Emulator versions are resolved at install time ("latest"); upstream packaging changes can break the catalog entry.
 
