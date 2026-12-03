@@ -146,7 +146,9 @@ public static class XeniaDlc
             // A title update that is there may be an older one under the same name, so those are compared further down.
             if (info.ContentType != TitleUpdateContent && Directory.Exists(target.Folder) && File.Exists(target.Header))
             {
-                AddMissingLicense(target.Header, info);
+                // Not noted as reported: it is worth saying again until it works.
+                if (!AddMissingLicense(target.Header, info))
+                    problems.Add(new DlcProblem(shownName, $"couldn't be unlocked. Close Xenia, check {Path.GetFileName(target.Header)} isn't read-only, then start the game again", Local: true));
                 already++;
                 return;
             }
@@ -418,7 +420,8 @@ public static class XeniaDlc
     /// The header file Xenia writes beside an installed package (332 bytes, as written by its Install Content): a 1, the content type, the
     /// display name in UTF-16 (big-endian) from byte 8, the package's file name in ASCII from byte 0x108, and the title ID at 0x140.
     /// The package's licence is at 0x148, little-endian unlike the rest: Xenia build 02d2cb5cc reads it as the computer stores
-    /// numbers, and a game treats a pack with none as not owned.
+    /// numbers, and a game treats a pack with none as not owned (the
+    /// license_mask setting of 1 doesn't count there; LoadPackageLicenseMask).
     /// </summary>
     public static byte[] HeaderFile(StfsHeaderInfo info, string packageName)
     {
@@ -430,33 +433,32 @@ public static class XeniaDlc
         byte[] file = Encoding.ASCII.GetBytes(packageName);
         Array.Copy(file, 0, bytes, 0x108, Math.Min(file.Length, 0x38));
         WriteBigEndian(bytes, 0x140, info.TitleId);
-        // The licence is the one number Xenia reads here without swapping its bytes (LoadPackageLicenseMask, build 02d2cb5cc). With
-        // none, a game that opens the content is told it isn't owned: the license_mask setting of 1 doesn't count there.
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(LicenseOffset), info.LicenseMask);
         return bytes;
     }
 
-    // Versions up to 1.0.2-rc.1.1 left the licence empty. Only a header of the size the app writes, with nothing there, is touched.
+    // False when the licence is missing and can't be written. Versions up to 1.0.2-rc.1.1 left the licence empty. Only a header of the size the app writes, with nothing there, is touched.
     // The licence is taken from the package's start without checking the whole file: only an empty one is filled, and checking would
     // mean reading every installed pack again at each start.
-    private static void AddMissingLicense(string header, StfsHeaderInfo info)
+    private static bool AddMissingLicense(string header, StfsHeaderInfo info)
     {
-        if (info.LicenseMask == 0) return;
+        if (info.LicenseMask == 0) return true;
         try
         {
             using (FileStream file = new(header, FileMode.Open, FileAccess.ReadWrite))
             {
                 byte[] current = new byte[4];
-                if (file.Length != HeaderFileLength) return;
+                if (file.Length != HeaderFileLength) return true;
                 file.Position = LicenseOffset;
                 file.ReadExactly(current);
-                if (BinaryPrimitives.ReadUInt32LittleEndian(current) != 0) return;
+                if (BinaryPrimitives.ReadUInt32LittleEndian(current) != 0) return true;
                 BinaryPrimitives.WriteUInt32LittleEndian(current, info.LicenseMask);
                 file.Position = LicenseOffset;
                 file.Write(current);
+                return true;
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // in use: it is tried again next start
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }   // tried again next start
     }
 
     private static void WriteBigEndian(byte[] b, int offset, uint value)

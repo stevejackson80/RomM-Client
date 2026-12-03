@@ -62,7 +62,26 @@ public sealed class XeniaDlcLicenceTests : IDisposable
     }
 
     [Fact]
-    public void A_header_that_already_has_a_licence_or_is_not_the_apps_own_is_left_alone()
+    public void A_licence_that_cannot_be_written_is_said_every_time()
+    {
+        AddPack(0xF);
+        Install();
+        SetLicence(0);
+        File.SetAttributes(Header, FileAttributes.ReadOnly);
+        try
+        {
+            for (int start = 0; start < 2; start++)
+            {
+                DlcProblem problem = Assert.Single(Install().Problems);
+                Assert.True(problem.Local);
+                Assert.Contains(Path.GetFileName(Header), problem.Reason);
+            }
+        }
+        finally { File.SetAttributes(Header, FileAttributes.Normal); }
+    }
+
+    [Fact]
+    public void A_header_that_already_has_a_licence_or_is_another_size_is_left_alone()
     {
         AddPack(0xF);
         Install();
