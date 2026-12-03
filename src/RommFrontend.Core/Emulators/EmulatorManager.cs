@@ -100,6 +100,8 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         {
             progress?.Report(($"Locating {e.Name}…", double.NaN));
             LatestBuild latest = await e.SourceFor(Host).ResolveBuildAsync(Http, ct);
+            // Only once the new build has been found, so that being offline leaves the old install as it was.
+            if (Host.IsLinux && e.Linux is { OldDataFolder: { } oldFolder }) MoveOldData(dir, oldFolder, e.ExeName);
             await DownloadAndExtractAsync(latest.Url, latest.FileName, dir, $"Downloading {e.Name}", progress, ct);
             if (Host.IsLinux && e.Linux?.AppImage is { } image)
                 await UnpackAppImageAsync(dir, image, progress, ct);
@@ -256,6 +258,23 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
             finally { Volatile.Write(ref reporting, false); }
         }
     }
+    /// <summary>
+    /// Brings what an earlier packaging of an emulator kept in a folder of its install (saves, settings) up to the install folder,
+    /// where the current one looks. Its old program is left behind, and nothing already in the install folder is replaced.
+    /// </summary>
+    internal static void MoveOldData(string installDir, string oldFolder, string oldProgram)
+    {
+        string old = Path.Combine(installDir, oldFolder);
+        if (!Directory.Exists(old)) return;
+        foreach (string entry in Directory.GetFileSystemEntries(old))
+        {
+            string name = Path.GetFileName(entry);
+            string target = Path.Combine(installDir, name);
+            if (name == oldProgram || Path.Exists(target)) continue;
+            Directory.Move(entry, target);   // moves files as well as folders
+        }
+    }
+
     /// <summary>The portable home folder that came with an unpacked AppImage, if there is one.</summary>
     internal static string? PortableHome(string installDir) =>
         Directory.Exists(installDir) ? Directory.GetDirectories(installDir, "*.AppImage.home").FirstOrDefault() : null;

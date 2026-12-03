@@ -442,7 +442,8 @@ public static class EmulatorCatalog
             ExeName = "xenia_canary.exe",
             // The Linux package is an AppImage, unpacked at install like the others. "portable.txt" in the install folder keeps its
             // config and content there, but only when APPDIR names that folder (see LaunchEnvironment).
-            Linux = new LinuxBuild(new GitHubAsset("xenia-canary/xenia-canary", @"^xenia_canary_linux.*\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~17 MB"),
+            Linux = new LinuxBuild(new GitHubAsset("xenia-canary/xenia-canary", @"^xenia_canary_linux.*\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~17 MB",
+                OldDataFolder: "build/bin/Linux/Release"),   // where the tar.xz package used up to 1.0.2-rc.1.1 unpacked to
             Platforms = ["xbox360"],
             Resume = ResumeSupport.No("Xenia has no save states, so there is nothing to resume from."),
             Configure = ctx =>
@@ -450,6 +451,8 @@ public static class EmulatorCatalog
                 Touch(Path.Combine(ctx.InstallDir, "portable.txt"));
                 IniFile toml = new(Path.Combine(ctx.InstallDir, "xenia-canary.config.toml"));
                 toml.Set("General", "discord", "false");
+                // On Linux it otherwise writes a .desktop file and icon into the home folder (desktop_entry_gtk.cc, read at 60622f44).
+                if (ctx.Host.IsLinux) toml.Set("General", "desktop_entry", "false");
                 // Xenia's controller hotkeys make Y toggle fullscreen and the d-pad change titles mid-game, so keep them off.
                 toml.Set("General", "controller_hotkeys", "false");
                 toml.Set("Display", "fullscreen", "true");

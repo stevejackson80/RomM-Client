@@ -151,8 +151,7 @@ in `settings.json` as `"DiscordApplicationId"`.
 
 On Linux, RetroArch (with its cores) is used for the retro consoles, and these standalone emulators are installed as their
 official AppImages (unpacked once, no FUSE needed): DuckStation, PCSX2, PPSSPP, melonDS, Azahar, Cemu, xemu, Dolphin, RPCS3 and Xenia
-Canary (Xbox 360). Each keeps all its settings and data inside its own install folder, so nothing is written to your home folder
-(whether Xenia also adds a menu entry there is untried).
+Canary (Xbox 360). Each keeps all its settings and data inside its own install folder, so nothing is written to your home folder.
 
 | Platforms | Emulator |
 |---|---|
