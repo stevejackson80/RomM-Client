@@ -166,9 +166,10 @@ Each image gets two tags: `latest`, and the date and time of the publish (for ex
 - **One project:** `dotnet publish src/RommClient.Api -p:PublishProfile=LocalRegistry` (and the same for `RommClient.Web`).
 
 The registry is plain HTTP, and the SDK only talks to a plain HTTP registry on another address if it is told to: set the environment
-variable `SDK_CONTAINER_INSECURE_REGISTRIES=192.168.2.17:5000` (the scripts do this for their own run, reading the address from each profile's `ContainerRegistry`; set it yourself, for example as a
+variable `SDK_CONTAINER_INSECURE_REGISTRIES=192.168.2.17:5000` (the scripts do this for their own run; set it yourself, for example as a
 user variable, for Visual Studio and for `dotnet publish`). To try a profile without pushing, add
 `-p:ContainerArchiveOutputPath=image.tar.gz` and the image is written to that file instead.
+The scripts read the registry's address from each profile's `ContainerRegistry`.
 
 The images are equivalent to the ones the Dockerfiles build (a non-root user, port 8080). To run them from the registry instead of
 building from source, the Docker host that pulls them must list the registry under `insecure-registries` in its `daemon.json` (it is
