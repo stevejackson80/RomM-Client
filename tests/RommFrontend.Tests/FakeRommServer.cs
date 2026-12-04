@@ -102,6 +102,24 @@ public sealed class FakeRommServer : IDisposable
         }
     }
 
+    /// <summary>A ZIP holding one Xbox Live Arcade package, as an arcade game's "Game.zip" does.</summary>
+    public static readonly byte[] ArcadeGameZip = BuildArcadeGameZip();
+
+    private static byte[] BuildArcadeGameZip()
+    {
+        using (MemoryStream ms = new())
+        {
+            using (ZipArchive z = new(ms, ZipArchiveMode.Create, true))
+            {
+                using (Stream s = z.CreateEntry("58410A23/000D0000/70F996FED40E").Open())
+                {
+                    s.Write(StfsTestPackage.Build([new("a.bin", StfsTestPackage.Bytes(100, 1))], 0x000D0000));
+                }
+            }
+            return ms.ToArray();
+        }
+    }
+
     private static byte[] MultiFileZip(bool evil = false)
     {
         using (MemoryStream ms = new())
@@ -273,6 +291,13 @@ public sealed class FakeRommServer : IDisposable
                            } });
             else if (path.StartsWith("/api/roms/170/content/"))
                 ServeFolderGame(ctx);
+            else if (path == "/api/roms/173")   // an Xbox 360 arcade game filed wholly under dlc: the server lists no game file and no folder flags
+                Json(new { id = 173, platform_id = 9, platform_slug = "xbox360", name = "Arcade Pinball", fs_name = "Arcade Pinball",
+                           files = new object[]
+                           {
+                               new { id = 41, file_name = "Game.zip", file_size_bytes = ArcadeGameZip.Length, category = "dlc", file_path = "roms/xbox360/Arcade Pinball/dlc" },
+                           } });
+            else if (path.StartsWith("/api/roms/173/content/")) { Interlocked.Increment(ref ContentRequests); res.OutputStream.Write(ArcadeGameZip); }
             else if (path.StartsWith("/api/roms/172/content/"))   // a game's downloadable content: each file answers with its id
             {
                 Interlocked.Increment(ref ContentRequests);

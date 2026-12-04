@@ -661,7 +661,7 @@ public sealed partial class GamesView : UserControl, IView
             }
             if (dlcProblems is null) return;
             progress.Dispose();
-            await _host.ShowProblemAsync("Some extra content was not installed", dlcProblems, ProblemInfo.For(_svc, g.Rom));
+            await _host.ShowProblemAsync("Problem with extra content", dlcProblems, ProblemInfo.For(_svc, g.Rom));
         }
     }
 

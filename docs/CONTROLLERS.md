@@ -23,7 +23,7 @@ file is written) but has not been tried in the emulator.
 | **DuckStation** | PlayStation | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4, Windows) |
 | **PCSX2** | PlayStation 2 | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4, Windows) |
 | **Azahar** | 3DS | buttons, D-pad, triggers (ZL/ZR) | one direction of a stick (a whole stick can be swapped) | yes (8BitDo, DualShock 4, Windows) |
-| **Xenia Canary** | Xbox 360 | buttons, D-pad, triggers, both sticks | nothing | yes (8BitDo, DualShock 4, Windows) |
+| **Xenia Canary** | Xbox 360 | buttons, D-pad, triggers, both sticks | nothing | March 2026 build only (8BitDo, DualShock 4, Windows); current builds untried |
 | **Cemu** | Wii U | buttons, D-pad, triggers, both sticks, rumble | nothing | yes (8BitDo, DualShock 4, Windows) |
 
 ## Who sets the controller up
@@ -81,7 +81,7 @@ a control the pad lacks is dimmed and not counted as missing. It is not exhausti
 
 ## Platform controllers on the screen
 
-NES, SNES, Game Boy / Color / Advance, Nintendo 64, Mega Drive (also used for the 32X and Mega CD), Master System, Game Gear,
+NES, SNES, Game Boy / Color / Advance, Nintendo 64, Mega Drive (also used for the 32X and Mega CD), Master System, Game Gear, SG-1000 (the SG-1000 II pad), SC-3000 (the SJ-200 joystick),
 Dreamcast, Atari Jaguar, PlayStation 1, 2 and 3, PSP, GameCube, Wii, DS, 3DS, Xbox and Xbox 360 each have their own drawing and list.
 Every other platform shows RetroArch's generic pad. Defaults put each platform control on the pad control at the same position (an Xbox
 pad's A at the bottom, a Nintendo pad's A at the right).

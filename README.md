@@ -11,7 +11,7 @@ and games, then downloads, caches and plays ROMs locally, installing and configu
 
 ## Installing
 
-Download the installer for your system from the [Releases](https://github.com/stevejackson80/RomM-Client-Releases/releases) page.
+Download the installer for your system from the [Releases](https://github.com/stevejackson80/RomM-Client/releases) page.
 
 **Windows (x64)**: run `RommClient-Setup-<version>.exe` and choose a type:
 
@@ -40,7 +40,7 @@ AppImage) left `installed.marker` beside the program; otherwise a `data` folder 
 
 ### Updates
 
-The app looks for a newer version in the [releases repository](https://github.com/stevejackson80/RomM-Client-Releases) when it
+The app looks for a newer version among this repository's [releases](https://github.com/stevejackson80/RomM-Client/releases) when it
 starts (in the background) and whenever you choose **About → Check for updates**. When one is available you see what it brings
 and can choose:
 
@@ -52,7 +52,7 @@ and can choose:
   version is offered as usual).
 
 The check only asks GitHub for the list of releases; nothing about you or your library is sent. It reads `releases.json`, a
-plain file the release workflow keeps in the releases repository, so it costs nothing against GitHub's API limit (60 requests an
+plain file the *Update list* workflow keeps on the `release-list` branch, so it costs nothing against GitHub's API limit (60 requests an
 hour per address for a program that isn't signed in, shared by everything on the same connection; a "not modified" answer still
 counts, so caching would not help). Only if that file is missing does it ask GitHub's API, and if GitHub is limiting requests
 then, the menu says so and when to try again, rather than blaming your connection. To switch the start-up check off, set
@@ -150,9 +150,8 @@ in `settings.json` as `"DiscordApplicationId"`.
 ## Emulators
 
 On Linux, RetroArch (with its cores) is used for the retro consoles, and these standalone emulators are installed as their
-official AppImages (unpacked once, no FUSE needed): DuckStation, PCSX2, PPSSPP, melonDS, Azahar, Cemu, xemu, Dolphin and RPCS3. Xenia
-Canary (Xbox 360) uses its own Linux build, a single binary downloaded from its releases. Each keeps all its settings and data
-inside its own install folder, so nothing is written to your home folder.
+official AppImages (unpacked once, no FUSE needed): DuckStation, PCSX2, PPSSPP, melonDS, Azahar, Cemu, xemu, Dolphin, RPCS3 and Xenia
+Canary (Xbox 360). Each keeps all its settings and data inside its own install folder, so nothing is written to your home folder.
 
 | Platforms | Emulator |
 |---|---|
@@ -164,7 +163,7 @@ inside its own install folder, so nothing is written to your home folder.
 | 3DS | Azahar |
 | DS | melonDS |
 | PSP | PPSSPP |
-| NES, SNES, N64, GB/GBC/GBA, Genesis/SMS/Game Gear/Sega CD, 32X, Saturn, Dreamcast, Atari (2600, 5200, 7800, Lynx, Jaguar), PC Engine, PC-FX, Neo Geo, arcade, 3DO, CD-i, WonderSwan, ColecoVision, Intellivision, Vectrex, Odyssey 2, Supervision, Pokémon Mini, Commodore (64, 128, Plus/4, PET, VIC-20), Amstrad CPC, Amiga, ZX Spectrum, DOS, Doom, and more | RetroArch + libretro core |
+| NES, SNES, N64, GB/GBC/GBA, Genesis/SMS/Game Gear/SG-1000/SC-3000/Sega CD, 32X, Saturn, Dreamcast, Atari (2600, 5200, 7800, Lynx, Jaguar), PC Engine, PC-FX, Neo Geo, arcade, 3DO, CD-i, WonderSwan, ColecoVision, Intellivision, Vectrex, Odyssey 2, Supervision, Pokémon Mini, Commodore (64, 128, Plus/4, PET, VIC-20), Amstrad CPC, Amiga, ZX Spectrum, DOS, Doom, and more | RetroArch + libretro core |
 
 **Which builds are installed.** Always each project's own release channel, never a nightly or preview build: RetroArch and its cores come from
 libretro's **stable** release (its cores come in one archive of about 230 MB that has to be decoded from the front for any core, so the first core you install downloads it, takes about half a minute to unpack, and saves every core the app can offer as a small zip of its own, about 140 MB in all; the big archive is then deleted and each further core installs in a moment);
@@ -179,7 +178,9 @@ one it uses, so progress made in the browser and here uses the same core. The ot
 them), and PlayStation, PSP and DS are played by their own emulators unless you choose RomM's core. Every other name RomM files a system under (for
 example Game Boy Pocket, Nintendo DSi, Sega Mega Jet or the Super Famicom variants) is recognised as that system. The computers, DOS, Doom, Atari
 5200, PC-FX and CD-i were added this way; they use the cores RomM uses and have not been tried by hand yet. Flash games (RomM plays them with
-Ruffle) are not covered. Where a default changed to match RomM's (NES, Atari 2600, ColecoVision, Saturn, PC Engine, arcade) the core that was the
+Ruffle) are not covered. The SG-1000 and SC-3000, which RomM's web player doesn't play, use PicoDrive: it reads both `.sg` and `.sc`
+files, while Genesis Plus GX, the SG-1000's other choice, reads only `.sg`. The SC-3000's keyboard isn't supported, so BASIC and other
+keyboard programs can't be used (not tried by hand yet). Where a default changed to match RomM's (NES, Atari 2600, ColecoVision, Saturn, PC Engine, arcade) the core that was the
 default before keeps the save folders and server name it always had, so nothing already saved moves; the new default's saves are kept apart, and a
 platform whose old core is already installed keeps using it until you choose otherwise.
 
@@ -227,10 +228,27 @@ WipEout's) to `PSP/SAVEDATA`. A pack that is already there is left alone. A game
 
 **Xbox 360** works the same way, with Xenia Canary. Keep each pack in the game's `dlc` folder as a ZIP holding the package (the file named
 by its content ID, with or without the folders it came in). Xenia can only install content from its own menu, so the app does what that
-menu does: it unpacks the package into Xenia's `content` folder and writes the header file beside it. Before that, every package is checked
-(its header, its size and every block against the hashes in the package), and it must be downloadable content for the game being
-started (the game's title ID is read from its `default.xex`). A package that fails is not installed; the app says which one and why,
-once, and the game still starts. Microsoft's signature can't be checked, so a package that was altered and re-hashed would pass.
+menu does. Before that, every package is checked (its header, its size and every block against the hashes in the package), and it must be
+downloadable content for the game being started (the game's title ID is read from its `default.xex`). A package that fails is not installed;
+the app says which one and why, once, and the game still starts. How a pack is installed depends on the Xenia you have. Current builds read
+the package file itself, so it is copied into Xenia's `content` folder; a pack unpacked by an earlier version is replaced the next time the
+game is started, if it is still in its `dlc` folder here. Builds before 24 August 2026 need it unpacked, with a header file beside it carrying
+its licence, without which a game treats it as not owned. Moving saves between a current Xenia and an older one is untried.
+Microsoft's signature can't be checked, so a package that was altered and re-hashed would pass.
+
+Xbox 360 **title updates** go in the game's `update` folder, as the package files (or ZIPs of them). They are checked and installed the same way,
+into Xenia's `000B0000` folder. Some games need one before their extra content will open: Pinball FX2's extra tables are refused ("Content
+package ... is not available") until its updates are installed. Xenia applies one update, so of several only the newest is installed
+(the version is read from the patch inside, not the file name). Older ones in Xenia, put there by the app or by hand, are moved to
+`replaced-title-updates` in Xenia's `content` folder. A newer one already in Xenia is kept, even if the server now has only an older one. Keep only
+the updates for your own release (region and disc revision) of a game in its `update` folder: a patch for another release does not apply.
+If the wrong one got installed, delete its folder under `content\0000000000000000\<title ID>\000B0000` and its file in the game's
+downloaded `dlc\update` folder (taking it off the server does not remove either), then start the game again.
+
+**Xbox Live Arcade games** can be kept as one package file, a ZIP, or unpacked files (a folder with `default.xex` and `ArcadeInfo.xml`). A ZIP is
+unpacked once next to where it was downloaded, and the app sets Xenia's `license_mask` to 1 so the game does not start as a trial. A game
+that RomM files wholly under `dlc` (the game's own package among the extra packs) is found by its package type. Xenia can only start a
+disc image, a `default.xex` or an arcade package, so a playlist beside a `default.xex` is replaced by the `default.xex`.
 Other emulators do not use extra content from the server yet.
 
 ### Game updates (PlayStation 3)
@@ -247,6 +265,23 @@ When some updates come from Sony, the question offers **Install and save on serv
 folder so they are there next time. That adds files to your library: RomM moves a game that is a single file into a folder of its own
 to hold them, and the upload needs a RomM account (or API key) allowed to add files. A separate sign-in is used for the upload only;
 the app's normal sign-in does not ask for that permission. Nothing is uploaded unless you choose it.
+
+### New files on the server
+
+When you start a game you downloaded earlier, the app asks the RomM server what it holds for that game now (it waits three seconds at most,
+and with no answer the game just starts, and it does not try again for five minutes so that playing offline stays quick). If something is new or a different size from what this computer has, you are asked
+**Download**, **Ignore** or **Cancel**, with the files listed: the game's own files, updates and extra content. Only what the game's emulator
+can use counts: the game's files for every platform, downloadable content for PSP and Xbox 360, `update` files for Xbox 360, and for the
+PS3 the updates on your server that RPCS3 does not have yet (Sony is not asked at start-up; **Game updates** in Options still does that).
+
+- **Download** fetches them. If the game's own files are different the downloaded copy is replaced (saved progress is kept, and so is any
+  extra content already downloaded; if the new download fails the old copy is put back); PS3 updates are installed in RPCS3 one after the
+  other.
+- **Ignore** starts the game as it is and does not ask again until the server changes further.
+- **Cancel** does not start the game.
+
+A game downloaded before this check existed has no record of its game files, so what the server lists the first time becomes the starting
+point; its extra content is compared with what is on this computer straight away.
 
 ## Known issues
 
@@ -273,7 +308,7 @@ the app's normal sign-in does not ask for that permission. Nothing is uploaded u
 
 ## Known limits
 
-- On Linux the emulators need a working graphics driver (OpenGL or Vulkan); Xenia Canary needs Vulkan. Its Linux build is newer than the Windows one and has had less testing here.
+- On Linux the emulators need a working graphics driver (OpenGL or Vulkan); Xenia Canary needs Vulkan. Its Linux build has had less testing here than the Windows one.
 - Emulator config is written only for the keys needed to launch fullscreen with BIOS found; it does not map controllers.
 - Emulator versions are resolved at install time ("latest"); upstream packaging changes can break the catalog entry.
 
@@ -337,9 +372,8 @@ beside the app in `src/RommClient.*`. Local development runs the site and the AP
 
 ## Continuous integration
 
-GitHub Actions (`.github/workflows`), run on this repository's self-hosted runners (labels `self-hosted` + `Windows` or `Linux`
-+ `X64`). The Windows runner needs Visual Studio's C++ tools (native builds), Windows PowerShell 5.1 and Inno Setup 6 (installer);
-the Linux runner needs clang, zlib headers and the GitHub CLI (`gh`):
+GitHub Actions (`.github/workflows`), run on GitHub's own runners: `windows-latest`, and `ubuntu-24.04` for Linux (kept there so that
+the AppImage still runs on older systems):
 
 - **CI** (`ci.yml`): on pushes to `main` and every pull request it first lists the files the change touched
   (`.github/scripts/changed-areas.sh`, which has its own test) and checks only what they affect. Documents and the installer scripts run
@@ -360,7 +394,8 @@ the Linux runner needs clang, zlib headers and the GitHub CLI (`gh`):
 
 ### The build machines
 
-CI and releases run on two virtual machines on an Unraid server, one for each system, each with up to four runners (more than one lets
+Not in use: the workflows were moved back to GitHub's runners. This is how to set up our own again (the Runner check workflow only
+works with them). CI and releases then run on two virtual machines on an Unraid server, one for each system, each with up to four runners (more than one lets
 builds overlap; a native AOT build uses a few GB of memory, so size the machine for the number of runners you start).
 
 | | Linux | Windows |
@@ -496,7 +531,7 @@ wrote. Some are command-line switches; others are values the app writes into the
 | Emulator | Options |
 |---|---|
 | Dolphin | Internal resolution, aspect ratio, widescreen hack, anisotropic filtering, shader compilation, vertical sync, dual core, emulated CPU speed, graphics backend, show frame rate |
-| Xenia Canary | Render resolution, display resolution, anti-aliasing, scaling and sharpening (FSR / CAS), vertical sync, frame rate limit, controller input (SDL / XInput / automatic), stick dead zone, vibration, a fix for missing Team Ninja characters, game language |
+| Xenia Canary | Render resolution, display resolution, anti-aliasing, scaling and sharpening (FSR / CAS), vertical sync, frame rate limit, controller input (SDL / XInput / automatic), stick dead zone, vibration, a fix for missing Team Ninja characters, game language (builds before 19 May 2026 only) |
 | PCSX2 | Fast boot; file: internal resolution, aspect ratio, widescreen patches, progressive-scan patches |
 | DuckStation | Fast boot; file: internal resolution, PGXP geometry correction, widescreen hack, vertical sync |
 | Azahar (3DS) | File: graphics API (OpenGL / Vulkan), sound emulation, sound output, sound stretching, keep sound at full speed, separate-thread drawing, accurate shader maths, internal resolution, vertical sync, whole-number scaling, background shader building, speed limit, swap the screens |
@@ -550,7 +585,7 @@ changes for Wii U are kept until it does.
   switched to its SDL input and given SDL's mapping for the pad rewritten to move the control (`SDL_GAMECONTROLLERCONFIG`).
 
 - Platforms with a controller of their own on the screen: NES, SNES, Game Boy / Color / Advance, Nintendo 64, Mega Drive (also used for the 32X and Mega CD),
-  Master System, Game Gear, Dreamcast, Atari Jaguar, PlayStation 1, 2 and 3, Xbox, Xbox 360,
+  Master System, Game Gear, SG-1000 (the SG-1000 II pad), SC-3000 (the SJ-200 joystick), Dreamcast, Atari Jaguar, PlayStation 1, 2 and 3, Xbox, Xbox 360,
   GameCube, Wii, DS and 3DS. Any other platform shows RetroArch's generic pad.
 - Azahar's two sticks can be swapped but not changed one direction at a time; melonDS binds buttons only, so a trigger or stick chosen for a DS
   button is ignored. DuckStation and PCSX2 bind the first two pads, so a choice applies to both.

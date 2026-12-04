@@ -282,7 +282,9 @@ public sealed partial class EmulatorManager
                     LatestBuild build = await source.ResolveBuildAsync(Http, ct);
                     DateTimeOffset installed = InstalledAt(e, core);
                     string key = core is null ? e.Id : CoreKey(e, core);
-                    if (build.Published is { } published && published > installed)
+                    // An earlier packaging is replaced whatever the dates say.
+                    bool oldPackaging = core is null && FindOldExe(e) is { } old && FindExe(e) == old;
+                    if (oldPackaging || build.Published is { } published && published > installed)
                         lock (found) found.Add(new EmulatorUpdate(key, e, core, build, installed, InstalledVersion(e, core)));
                     else if (build.Label is { Length: > 0 } label && InstalledVersion(e, core) is null && IsInstalled(e, core))
                         RecordVersion(key, label);   // nothing newer than what is installed, so what is installed is this one
@@ -319,7 +321,7 @@ public sealed partial class EmulatorManager
         {
             await DownloadAndExtractAsync(build.Url, build.FileName, dir, $"Downloading {e.Name}", progress, ct, update: true);
             if (Host.IsLinux && e.Linux?.AppImage is { } image)
-                await UnpackAppImageAsync(dir, image, progress, ct, merge: true);
+                await UnpackAsync(e, dir, image, progress, ct, merge: true);
             if (FindExe(e) is not { } exe)
                 throw new InvalidOperationException($"{e.Name} was updated but {e.ExeNameFor(Host)} was not found in the package.");
             MakeExecutable(exe);

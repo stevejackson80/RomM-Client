@@ -439,11 +439,12 @@ public static class EmulatorCatalog
             // Like Xenia Manager, it also fetches the community per-game settings; Xenia applies them by title ID.
             Id = "xenia", Name = "Xenia Canary (Xbox 360)", ApproxSize = "~5 MB",
             Options = EmulatorOptionCatalog.Xenia,
-            Source = new GitHubAsset("xenia-canary/xenia-canary-releases", @"^xenia_canary_windows.*\.zip$"),
+            // Builds are published here; xenia-canary-releases stopped at March 2026.
+            Source = new GitHubAsset("xenia-canary/xenia-canary", @"^xenia_canary_windows.*\.7z$"),
             ExeName = "xenia_canary.exe",
-            // The Linux package is a bare "xenia_canary" binary in a .tar.xz (older releases used .tar.gz). Like the Windows build it
-            // keeps its config and data beside itself when "portable.txt" is there, so it needs no folder redirection.
-            Linux = new LinuxBuild(new GitHubAsset("xenia-canary/xenia-canary-releases", @"^xenia_canary_linux.*\.tar.*\.(xz|gz)$"), "xenia_canary", ApproxSize: "~5 MB"),
+            // The Linux package is an AppImage, unpacked at install like the others (see BuildArguments for where it keeps its files).
+            Linux = new LinuxBuild(new GitHubAsset("xenia-canary/xenia-canary", @"^xenia_canary_linux.*\.AppImage$"), "AppRun", AppImage: "*.AppImage", ApproxSize: "~17 MB",
+                OldDataFolder: "build/bin/Linux/Release", OldExeName: "xenia_canary"),   // where the tar.xz package used up to 1.0.2-rc.1.1 unpacked to
             Platforms = ["xbox360"],
             Resume = ResumeSupport.No("Xenia has no save states, so there is nothing to resume from."),
             Configure = ctx =>
@@ -451,10 +452,14 @@ public static class EmulatorCatalog
                 Touch(Path.Combine(ctx.InstallDir, "portable.txt"));
                 IniFile toml = new(Path.Combine(ctx.InstallDir, "xenia-canary.config.toml"));
                 toml.Set("General", "discord", "false");
+                // On Linux it otherwise writes a .desktop file and icon into the home folder (desktop_entry_gtk.cc, read at 60622f44).
+                if (ctx.Host.IsLinux) toml.Set("General", "desktop_entry", "false");
                 // Xenia's controller hotkeys make Y toggle fullscreen and the d-pad change titles mid-game, so keep them off.
                 toml.Set("General", "controller_hotkeys", "false");
                 toml.Set("Display", "fullscreen", "true");
                 XeniaControls.Apply(ctx, toml);
+                // An Xbox Live Arcade game starts unlicensed (a trial) without license_mask = 1.
+                XeniaLicense.Apply(toml, ctx.RomPath);
 
                 // Games only save with a signed-in profile: reuse one that exists, else make an offline one, and log it in.
                 string xuid = XeniaProfile.EnsureProfile(Path.Combine(ctx.InstallDir, "content"), XeniaProfile.SanitizeGamertag(ctx.PlayerName));
@@ -467,10 +472,18 @@ public static class EmulatorCatalog
             ClearSaves = EmulatorSaves.XeniaClear,
             CaptureSaves = EmulatorSaves.XeniaCapture,
             Prepare = (ctx, ct) => XeniaGameConfigs.EnsureAsync(Path.Combine(ctx.InstallDir, "config"), ct),
-            // Downloadable content from the server's dlc folder is unpacked into Xenia's content folder, after being checked (see XeniaDlc).
+            // Xenia reads a disc image, a default.xex or an arcade package: a ZIP is unpacked, and a playlist gives way to the default.xex beside it.
+            ResolveRomPath = XeniaGames.Resolve,
+            PrepareRom = XeniaGames.PrepareAsync,
+            // Downloadable content from the server's dlc folder, and title updates from its update folder, are unpacked into Xenia's content folder, after being checked (see XeniaDlc).
             InstallDlc = XeniaDlc.InstallAsync,
+            // A current build keeps the language in its own settings file and refuses the switch.
+            LacksOption = (exe, option) => option == "language" && (exe is null || XeniaBuild.HasChangedSwitches(exe)),
+            FitOptions = (ctx, chosen) => chosen.Length == 0 ? chosen : XeniaBuild.FitArguments(chosen, XeniaBuild.HasChangedSwitches(ctx.ExePath)),
+            UpdatesWithDlc = true,   // a title update is installed the same way, from the game's update folder on the server
             LaunchEnvironment = XeniaControls.Environment,
-            BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen=true",
+            // On Linux it is told where to keep its files (portable.txt and APPDIR don't do it when a parent of the install is a link).
+            BuildArguments = ctx => $"{Q(ctx.RomPath)} --fullscreen=true" + (ctx.Host.IsLinux ? $" --storage_root={Q(ctx.InstallDir)}" : ""),
         },
         new()
         {

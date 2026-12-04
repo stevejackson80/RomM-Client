@@ -286,7 +286,7 @@ public sealed class WebsiteScreenshots
         UpdateInfo info = new("1.1.0", "RomM Client v1.1.0",
             "## What's new\n- Send feedback or report a problem from the About page. You see exactly what is sent first.\n- Game updates for PlayStation 3, from Sony or from your RomM server.\n" +
             "- Downloadable content for PSP games kept with the game on your server.\n- Choose who is playing when the app starts, even with one account.\n\n## Fixes\n- The Discord status names the emulator without repeating the platform.\n- Long lists scroll on short windows.",
-            DateTimeOffset.UtcNow.AddHours(-3), false, "RommClient-Setup-1.1.0.exe", "https://example.org/x.exe", 16 * 1024 * 1024, null);
+            DateTimeOffset.UtcNow.AddHours(-3), false, "RommClient-Setup-1.1.0.exe", "https://example.org/x.exe", 16 * 1024 * 1024, "https://example.test/SHA256SUMS.txt");
         _ = new UpdateFlow(Demo.Value, w, _ => Task.FromResult<UpdateInfo?>(info)).CheckAsync(askedByUser: true);
         Pause(500);
         Shot(w, "update");

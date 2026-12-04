@@ -45,7 +45,7 @@ public sealed class XboxTests : IDisposable
         Directory.CreateDirectory(install);
         File.WriteAllText(Path.Combine(install, "xenia-canary.config.toml"), "[Display]\nvsync = true\n");
         EmulatorDefinition xenia = EmulatorCatalog.ById("xenia")!;
-        LaunchContext ctx = Context(install, []);
+        LaunchContext ctx = Context(install, [], host: EmulatorHost.Windows);   // Linux adds its storage folder (LinuxEmulatorTests)
 
         xenia.Configure!(ctx);
 
@@ -96,14 +96,14 @@ public sealed class XboxTests : IDisposable
         Assert.Null(xemu.CheckFirmware!(Everything(), "install"));
     }
 
-    private LaunchContext Context(string install, IReadOnlyList<string> bios, string rom = "C:\\games\\Halo.iso")
+    private LaunchContext Context(string install, IReadOnlyList<string> bios, string rom = "C:\\games\\Halo.iso", EmulatorHost? host = null)
     {
         AppPaths paths = new(Path.Combine(_root, "data"));
         paths.EnsureCreated();
         return new LaunchContext
         {
             RomPath = rom, InstallDir = install, ExePath = Path.Combine(install, "xemu.exe"),
-            PlatformSlug = "xbox", BiosFiles = bios, Paths = paths, RomId = 7,
+            PlatformSlug = "xbox", BiosFiles = bios, Paths = paths, RomId = 7, Host = host ?? EmulatorHost.Current,
         };
     }
 

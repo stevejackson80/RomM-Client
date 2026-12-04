@@ -86,7 +86,7 @@ The tests check that every picture, script and stylesheet a page points at exist
 
 ## The Download page
 
-It reads `releases.json` (kept in the releases repository by the *Update list* workflow: after every release, every hour, or by hand) and
+It reads `releases.json` (kept by the *Update list* workflow on the `release-list` branch and, for older versions, in the old releases repository: after every release, every hour, or by hand) and
 offers **the latest normal release** and **a newer pre-release** if there is one newer than that release; with no normal release yet it
 offers just the newest pre-release. The newest is found by **version number** (semantic versioning: `1.0.0` is newer than `1.0.0-rc.2`,
 which is newer than `1.0.0-rc.1`, and `0.10.0` is newer than `0.9.0`), never by its place in the list, and whether a release is a
@@ -152,12 +152,12 @@ and `"ReportsUrl": "off"` turns reporting off, so the app offers no way to send 
 
 The API and the website each have a `LocalRegistry` publish profile (`src/RommClient.*/Properties/PublishProfiles/LocalRegistry.pubxml`)
 that builds the project as a container image, with the .NET SDK's own container support (no Dockerfile involved), and pushes it to the
-Docker registry on `192.168.2.254:5000`:
+Docker registry on `192.168.2.17:5000`:
 
 | Project | Image |
 |---|---|
-| `RommClient.Api` | `192.168.2.254:5000/romm-client-api` |
-| `RommClient.Web` | `192.168.2.254:5000/romm-client-web` |
+| `RommClient.Api` | `192.168.2.17:5000/romm-client-api` |
+| `RommClient.Web` | `192.168.2.17:5000/romm-client-web` |
 
 Each image gets two tags: `latest`, and the date and time of the publish (for example `20261115.1601`), to roll back to.
 
@@ -166,13 +166,14 @@ Each image gets two tags: `latest`, and the date and time of the publish (for ex
 - **One project:** `dotnet publish src/RommClient.Api -p:PublishProfile=LocalRegistry` (and the same for `RommClient.Web`).
 
 The registry is plain HTTP, and the SDK only talks to a plain HTTP registry on another address if it is told to: set the environment
-variable `SDK_CONTAINER_INSECURE_REGISTRIES=192.168.2.254:5000` (the scripts do this for their own run; set it yourself, for example as a
+variable `SDK_CONTAINER_INSECURE_REGISTRIES=192.168.2.17:5000` (the scripts do this for their own run; set it yourself, for example as a
 user variable, for Visual Studio and for `dotnet publish`). To try a profile without pushing, add
 `-p:ContainerArchiveOutputPath=image.tar.gz` and the image is written to that file instead.
+The scripts read the registry's address from each profile's `ContainerRegistry`.
 
 The images are equivalent to the ones the Dockerfiles build (a non-root user, port 8080). To run them from the registry instead of
 building from source, the Docker host that pulls them must list the registry under `insecure-registries` in its `daemon.json` (it is
-plain HTTP), and the compose services use `image: 192.168.2.254:5000/romm-client-api:latest` (and `romm-client-web`) in place of `build:`.
+plain HTTP), and the compose services use `image: 192.168.2.17:5000/romm-client-api:latest` (and `romm-client-web`) in place of `build:`.
 
 ## Deploying (Docker on your own server)
 

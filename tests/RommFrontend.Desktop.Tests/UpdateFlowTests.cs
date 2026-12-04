@@ -13,7 +13,7 @@ namespace RommFrontend.Desktop.Tests;
 public sealed class UpdateFlowTests
 {
     private static readonly UpdateInfo Newer = new("9.9.9", "RomM Client v9.9.9", "## What's new\n- A shiny thing", new DateTimeOffset(2026, 11, 13, 10, 0, 0, TimeSpan.Zero),
-        true, "RommClient-Setup-9.9.9.exe", "https://example.test/x.exe", 16 * 1024 * 1024, null);
+        true, "RommClient-Setup-9.9.9.exe", "https://example.test/x.exe", 16 * 1024 * 1024, "https://example.test/SHA256SUMS.txt");
 
     private static MainWindow Open()
     {
@@ -133,6 +133,165 @@ public sealed class UpdateFlowTests
         Assert.Equal("9.9.9", installed?.Version);
         Reset();
     });
+
+    [Fact]
+    public void A_download_the_server_refuses_is_explained_without_the_raw_error() => Headless.Run(() =>
+    {
+        Reset();
+        MainWindow w = Open();
+        using (HttpClient http = new(new NotFoundHandler()))
+        {
+            UpdateFlow flow = new(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(Newer), download: http);
+            _ = flow.CheckAsync(askedByUser: false);
+            Settle();
+            Press(w, InputAction.Accept);   // "Download and install"
+
+            string message = string.Join("\n", Texts(w));
+            Assert.Contains("Update failed", message);
+            Assert.Contains("The update couldn't be downloaded.", message);
+            Assert.DoesNotContain("404", message);
+        }
+        Reset();
+    });
+
+    [Theory]
+    [InlineData("dropped")]   // the connection goes part-way through
+    [InlineData("timeout")]   // looks like a cancel, but the player did not press it
+    [InlineData("denied")]    // the downloads folder cannot be written
+    public void A_download_that_fails_part_way_is_explained_without_the_raw_error(string how) => Headless.Run(() =>
+    {
+        Reset();
+        MainWindow w = Open();
+        Exception failure = how switch
+        {
+            "dropped" => new IOException($"raw error text ({how})"),
+            "timeout" => new TaskCanceledException($"raw error text ({how})"),
+            _ => new UnauthorizedAccessException($"raw error text ({how})"),
+        };
+        using (HttpClient http = new(new FailingDownloadHandler(failure)))
+        {
+            UpdateFlow flow = new(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(Newer), download: http);
+            _ = flow.CheckAsync(askedByUser: false);
+            Settle();
+            Press(w, InputAction.Accept);   // "Download and install"
+            Settle();
+
+            string message = string.Join("\n", Texts(w));
+            Assert.Contains("Update failed", message);
+            Assert.Contains("The update couldn't be downloaded.", message);
+            Assert.DoesNotContain("raw error text", message);
+            // The cause is still there for an error report, which attaches what the app has been doing. The log is shared by every
+            // test, so each case looks for its own words.
+            Assert.Contains(Fixture.Services.Activity.Recent(), line => line.Contains($"Update download: {failure.GetType().Name}: raw error text ({how})"));
+        }
+        Reset();
+    });
+
+    [Fact]
+    public void An_update_that_cannot_be_installed_is_explained_without_the_raw_error() => Headless.Run(() =>
+    {
+        Reset();
+        MainWindow w = Open();
+        byte[] installer = System.Text.Encoding.UTF8.GetBytes("the update");
+        string sums = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(installer)) + "  RommClient-Setup-9.9.9.exe\n";
+        using (HttpClient http = new(new GoodDownloadHandler(installer, sums)))
+        {
+            UpdateFlow flow = new(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(Newer), download: http,
+                apply: _ => throw new System.ComponentModel.Win32Exception("raw install text"));
+            _ = flow.CheckAsync(askedByUser: false);
+            Settle();
+            Press(w, InputAction.Accept);   // "Download and install"
+            for (int tries = 0; tries < 200 && !Texts(w).Contains("Update failed"); tries++)
+            {
+                Thread.Sleep(10);
+                Settle();
+            }
+
+            string message = string.Join("\n", Texts(w));
+            Assert.Contains("The update couldn't be installed.", message);
+            Assert.Contains("RommClient-Setup-9.9.9.exe", message);   // where the download was kept
+            Assert.DoesNotContain("raw install text", message);
+            Assert.Contains(Fixture.Services.Activity.Recent(), line => line.Contains("Update install: Win32Exception: raw install text"));
+        }
+        Reset();
+    });
+
+    /// <summary>A web handler that gives an installer and checksums that match it.</summary>
+    private sealed class GoodDownloadHandler(byte[] installer, string sums) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = request.RequestUri!.AbsolutePath.EndsWith("SHA256SUMS.txt") ? new StringContent(sums) : new ByteArrayContent(installer),
+            });
+    }
+
+    [Theory]
+    [InlineData(false)]   // the cancel arrives as a cancel
+    [InlineData(true)]    // or as the connection being torn down
+    public void Cancelling_the_download_says_nothing(bool asBrokenConnection) => Headless.Run(() =>
+    {
+        Reset();
+        MainWindow w = Open();
+        using (HttpClient http = new(new WaitingHandler(asBrokenConnection)))
+        {
+            UpdateFlow flow = new(Fixture.Services, w, _ => Task.FromResult<UpdateInfo?>(Newer), download: http);
+            _ = flow.CheckAsync(askedByUser: false);
+            Settle();
+            Press(w, InputAction.Accept);   // "Download and install"
+            Assert.Contains("Downloading version 9.9.9", Texts(w));
+
+            Press(w, InputAction.Back);
+            // The request ends on another thread; wait for the window to hear of it.
+            for (int tries = 0; tries < 200 && Texts(w).Contains("Downloading version 9.9.9"); tries++)
+            {
+                Thread.Sleep(10);
+                Settle();
+            }
+            Assert.DoesNotContain("Update failed", Texts(w));
+            Assert.DoesNotContain("Downloading version 9.9.9", Texts(w));
+        }
+        Reset();
+    });
+
+    /// <summary>A web handler that never answers, until the request is cancelled.</summary>
+    private sealed class WaitingHandler(bool asBrokenConnection) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            try { await Task.Delay(Timeout.Infinite, cancellationToken); }
+            catch (OperationCanceledException) when (asBrokenConnection) { throw new IOException("torn down"); }
+            throw new InvalidOperationException("The wait only ends by being cancelled.");
+        }
+    }
+
+    /// <summary>A web handler that gives the checksums, then fails while the installer is being read.</summary>
+    private sealed class FailingDownloadHandler(Exception failure) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = request.RequestUri!.AbsolutePath.EndsWith("SHA256SUMS.txt")
+                    ? new StringContent("abc123  RommClient-Setup-9.9.9.exe\n")
+                    : new StreamContent(new FailingStream(failure)),
+            });
+    }
+
+    /// <summary>A stream whose every read fails with the given error.</summary>
+    private sealed class FailingStream(Exception failure) : MemoryStream
+    {
+        public override int Read(byte[] buffer, int offset, int count) => throw failure;
+        public override int Read(Span<byte> buffer) => throw failure;
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => Task.FromException<int>(failure);
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => ValueTask.FromException<int>(failure);
+    }
+
+    /// <summary>A web handler that says nothing is there.</summary>
+    private sealed class NotFoundHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+    }
 
     [Fact]
     public void Asking_when_there_is_nothing_new_says_so_but_the_start_up_check_does_not() => Headless.Run(() =>

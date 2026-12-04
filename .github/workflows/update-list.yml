@@ -1,12 +1,16 @@
 name: Update list
 
-# Keeps releases.json in the public releases repository: a plain file listing the recent releases, in the shape GitHub's API
-# gives them. The app reads it to look for updates, which costs nothing against GitHub's API limit (60 requests an hour per
-# address for a program that isn't signed in, shared by everything on the same connection).
+# Keeps releases.json: a plain file listing the recent releases of this repository, in the shape GitHub's API gives them. The app and
+# the website read it to look for updates, which costs nothing against GitHub's API limit (60 requests an hour per address for a
+# program that isn't signed in, shared by everything on the same connection).
+#
+# It is written to two places (see docs/RELEASES-MOVE.md):
+#   - the release-list branch of this repository, which holds only that file, so nothing here ever commits to main;
+#   - the old RomM-Client-Releases repository, because versions of the app up to 1.0.2-rc.1 read it from there. Its addresses point
+#     at the files here. This needs the repository secret RELEASES_TOKEN ("Contents: read and write" on that repository only).
 #
 # It runs after every release (see release.yml), every hour (so a release that is edited by hand, for example by changing whether it is
-# a pre-release, reaches the website and the app within the hour), and can be run by hand from the Actions tab. It uses the repository secret
-# RELEASES_TOKEN, the same fine-grained token the release uses ("Contents: read and write" on RomM-Client-Releases only).
+# a pre-release, reaches the website and the app within the hour), and can be run by hand from the Actions tab.
 
 on:
   workflow_dispatch:
@@ -17,16 +21,28 @@ on:
       RELEASES_TOKEN:
         required: true
 
+permissions:
+  contents: read
+
+# Two runs writing at once would have one refused.
+concurrency:
+  group: update-list
+  cancel-in-progress: false
+
 jobs:
   update-list:
     name: Write releases.json
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: write
     steps:
-      - name: Write the list to the releases repository
+      - name: Write the list
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-          REPO: stevejackson80/RomM-Client-Releases
+          GH_TOKEN: ${{ github.token }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          LIST_BRANCH: release-list
+          OLD_REPO: stevejackson80/RomM-Client-Releases
         run: |
           set -euo pipefail
           if ! command -v gh >/dev/null 2>&1; then
@@ -34,22 +50,47 @@ jobs:
             exit 1
           fi
 
-          # Only what the app reads: no drafts, and for each release its tag, title, notes, date, pre-release flag and files.
-          gh api "repos/$REPO/releases?per_page=20" --jq '[.[] | select(.draft | not) | {tag_name, name, body, draft, prerelease, published_at, assets: [.assets[] | {name, browser_download_url, size}]}]' > releases.json
-          COUNT="$(grep -c '"tag_name"' releases.json || true)"
+          # Only what the app reads: for each release its tag, title, notes, date, pre-release flag and files. A release is made before
+          # its installers are built, so only finished ones are listed: those with the checksums, which are added last. Drafts never are.
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" --jq '[.[] | select((.draft | not) and any(.assets[]; .name == "SHA256SUMS.txt")) | {tag_name, name, body, draft, prerelease, published_at, assets: [.assets[] | {name, browser_download_url, size}]}]' > releases.json
+          COUNT="$({ grep -o '"tag_name"' releases.json || true; } | wc -l)"
           echo "releases listed: $COUNT"
           if [ "$COUNT" = "0" ]; then
-            echo "::error::GitHub listed no releases, so the list was not written."
+            echo "::error::There are no finished releases, so the list was not written."
             exit 1
           fi
 
-          # Nothing to do when it is already up to date (the API would otherwise make an empty commit).
-          CURRENT="$(gh api "repos/$REPO/contents/releases.json" --jq .sha 2>/dev/null || true)"
-          if [ -n "$CURRENT" ] && [ "$(git hash-object releases.json)" = "$CURRENT" ]; then
-            echo "releases.json is already up to date."
-            exit 0
+          # Sent from a file: as an argument it would be refused once the list passed about 96 KB.
+          base64 -w0 releases.json > content.b64
+
+          # put_list <repository> <branch>: nothing to do when it is already up to date (the API would otherwise make an empty commit).
+          put_list() {
+            local repo="$1" branch="$2" current
+            # A missing file prints the error to standard output, so a failure must clear the answer.
+            current="$(gh api "repos/$repo/contents/releases.json?ref=$branch" --jq .sha 2>/dev/null)" || current=""
+            if [ -n "$current" ] && [ "$(git hash-object releases.json)" = "$current" ]; then
+              echo "$repo ($branch): already up to date."
+              return 0
+            fi
+            local args=(-X PUT "repos/$repo/contents/releases.json" -f message="Update the release list" -F content=@content.b64 -f branch="$branch")
+            if [ -n "$current" ]; then args+=(-f sha="$current"); fi
+            gh api "${args[@]}" --jq '.commit.html_url'
+          }
+
+          # The old repository first: it is the one installed apps read, so a problem with the branch here must not hold it back.
+          if [ -n "$RELEASES_TOKEN" ]; then GH_TOKEN="$RELEASES_TOKEN" put_list "$OLD_REPO" main; fi
+
+          # The first time, make the branch with no history of its own and only the list in it.
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$LIST_BRANCH" >/dev/null 2>&1; then
+            blob="$(gh api "repos/$GITHUB_REPOSITORY/git/blobs" -F content=@content.b64 -f encoding=base64 --jq .sha)"
+            tree="$(gh api "repos/$GITHUB_REPOSITORY/git/trees" -f "tree[][path]=releases.json" -f "tree[][mode]=100644" -f "tree[][type]=blob" -f "tree[][sha]=$blob" --jq .sha)"
+            commit="$(gh api "repos/$GITHUB_REPOSITORY/git/commits" -f message="Start the release list" -f tree="$tree" --jq .sha)"
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$LIST_BRANCH" -f sha="$commit" >/dev/null
           fi
 
-          ARGS=(-X PUT "repos/$REPO/contents/releases.json" -f message="Update the release list" -f content="$(base64 -w0 releases.json)" -f branch=main)
-          [ -n "$CURRENT" ] && ARGS+=(-f sha="$CURRENT")
-          gh api "${ARGS[@]}" --jq '.commit.html_url'
+          put_list "$GITHUB_REPOSITORY" "$LIST_BRANCH"
+
+          if [ -z "$RELEASES_TOKEN" ]; then
+            echo "::error::The secret RELEASES_TOKEN is not set, so the list in $OLD_REPO was not written. Older versions of the app read it."
+            exit 1
+          fi

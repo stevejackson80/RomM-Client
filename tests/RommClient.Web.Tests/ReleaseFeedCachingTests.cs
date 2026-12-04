@@ -7,6 +7,12 @@ namespace RommClient.Web.Tests;
 /// <summary>Tests for release feed caching.</summary>
 public sealed class ReleaseFeedCachingTests
 {
+    [Fact]
+    public void The_website_reads_the_list_on_the_release_list_branch()
+    {
+        Assert.Equal("https://raw.githubusercontent.com/stevejackson80/RomM-Client/release-list/releases.json", ReleaseFeed.ListUrl);
+    }
+
     /// <summary>A web handler that answers from a function and can be told to fail, counting the requests it got.</summary>
     private sealed class Flaky(Func<string> answer) : HttpMessageHandler
     {
@@ -22,7 +28,7 @@ public sealed class ReleaseFeedCachingTests
     }
 
     private static string One(string tag) =>
-        $$"""[{"tag_name":"{{tag}}","draft":false,"prerelease":true,"assets":[{"name":"RommClient-Setup-{{tag.TrimStart('v')}}.exe","browser_download_url":"https://x/a.exe"}]}]""";
+        $$"""[{"tag_name":"{{tag}}","draft":false,"prerelease":true,"assets":[{"name":"RommClient-Setup-{{tag.TrimStart('v')}}.exe","browser_download_url":"https://github.com/stevejackson80/RomM-Client/releases/download/{{tag}}/RommClient-Setup-{{tag.TrimStart('v')}}.exe"}]}]""";
 
     [Fact]
     public async Task An_answer_is_reused_for_a_few_minutes_not_asked_for_on_every_page_view()

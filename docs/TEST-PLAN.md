@@ -124,6 +124,7 @@ If any of these fail, stop and report before going further.
 **What is offered** (Y / F4 / Triangle on a platform opens its manager page, *Emulators that can play it*; on a game → *Emulator*)
 - [x] 3.1 Mega Drive: *Genesis Plus GX* (marked default), *PicoDrive*, *BlastEm*, all as `RetroArch · <core>`.
 - [x] 3.2 Master System, Game Gear, Sega CD: Genesis Plus GX and PicoDrive only. Sega 32X: PicoDrive only.
+- [ ] 3.2b SG-1000: PicoDrive (marked default) and Genesis Plus GX. SC-3000: PicoDrive only. A `.sc` game starts in PicoDrive; a `.sg` game starts in either. A `.sc` game with Genesis Plus GX chosen is not started and says which file it can't open.
 - [x] 3.3 Wii and GameCube: only Dolphin. PlayStation: only DuckStation. PlayStation 2: only PCSX2. DS: only melonDS.
 - [x] 3.4 No emulator (for example a system the app doesn't support) shows "No emulator available", not an empty list.
 - [x] 3.5 The list never contains an emulator that can't play that system.
@@ -256,12 +257,12 @@ Use the game that ran badly.
 
 You can only test the update flow once there is a release newer than the one installed. Plan:
 
-1. Install **v0.4.0** (the installer from the [releases page](https://github.com/stevejackson80/RomM-Client-Releases/releases)). Normal install.
+1. Install **v0.4.0** (the installer from the [releases page](https://github.com/stevejackson80/RomM-Client/releases)). Normal install.
 2. Publish **v0.5.0** (tag it from `main`; check the release workflow in GitHub Actions turns green).
 
 **The release itself**
 - [ ] 8.1 The workflow's three jobs pass (Windows installer, Linux AppImage, Publish release).
-- [ ] 8.2 The release appears in **both** repos with `RommClient-Setup-0.5.0.exe`, `RomM-Client-0.5.0-x86_64.AppImage`, `SHA256SUMS.txt`, with the same notes and pre-release flag. (The `RELEASES_TOKEN` secret must still be valid.)
+- [ ] 8.2 The release appears in the RomM-Client repository with `RommClient-Setup-0.5.0.exe`, `RomM-Client-0.5.0-x86_64.AppImage`, `SHA256SUMS.txt`, with its notes and pre-release flag.
 - [ ] 8.3 `SHA256SUMS.txt` matches the downloaded files (`Get-FileHash`).
 
 **Update check in v0.4.0**
@@ -275,8 +276,9 @@ You can only test the update flow once there is a release newer than the one ins
 **Installing**
 - [ ] 8.10 **Download and install** (Normal install): progress shows the download, the app closes, the installer upgrades in place silently, and the **new version starts by itself**. About shows *Version 0.5.0*. Your settings, library and games are intact.
 - [ ] 8.11 Repeat from a **Portable** install of v0.4.0: it upgrades in the same folder, stays portable (no `installed.marker`), keeps its `data` folder.
-- [ ] 8.12 Tamper test (optional): edit the downloaded file's expected checksum is not possible from the UI, so instead block `github.com` mid-download and confirm "Update failed" appears and the app keeps working.
-- [ ] 8.13 After a release, `releases.json` exists in the RomM-Client-Releases repository (the *Update list* job in the release run, or run the *Update list* workflow by hand) and lists the recent releases. **Check for updates** then works without touching GitHub's API (a request to `https://api.github.com/rate_limit` before and after shows the same remaining count). If GitHub's limit has been used up and the file is missing, the message says GitHub is limiting checks and when to try again, not that the releases page could not be reached.
+- [ ] 8.12 Tamper test (optional): a download that does not match its checksum, or has none, is covered by automated tests and cannot be forced from the app. Instead block `github.com` mid-download and confirm "Update failed" appears and the app keeps working.
+- [ ] 8.13 After a release, `releases.json` on the `release-list` branch and in the RomM-Client-Releases repository both list it, with the other recent releases (the *Update list* job in the release run, or run the *Update list* workflow by hand; the `RELEASES_TOKEN` secret must still be valid). **Check for updates** then works without touching GitHub's API (a request to `https://api.github.com/rate_limit` before and after shows the same remaining count). If GitHub's limit has been used up and the file is missing, the message says GitHub is limiting checks and when to try again, not that the releases page could not be reached.
+- [ ] 8.14 A version that still reads the old repository (1.0.2-rc.1 or earlier) is offered the new release and installs it, and the new version then finds the one after it.
 
 ---
 
@@ -285,7 +287,7 @@ You can only test the update flow once there is a release newer than the one ins
 - [ ] 9.1 Download the AppImage, `chmod +x`, run it: starts, data lands in `~/.local/share/RomM-Client`, nothing is written inside the AppImage.
 - [ ] 9.2 In-app update from AppImage v0.5.0 to a later one replaces the file and restarts.
 - [ ] 9.3 Playing dialog: the emulator opens in front of the app (the window manager does this on Linux; confirm on your desktop environment, X11 and Wayland).
-- [ ] 9.4 **Xenia Canary on Linux**: installs from the `.tar.xz`, runs from its own folder (needs Vulkan), saves sync.
+- [ ] 9.4 **Xenia Canary on Linux**: installs from the AppImage and runs (needs Vulkan), keeps `content` and its config in its own install folder (nothing new under `~/.local/share/Xenia`), saves sync. An install from before the AppImage keeps its saves.
 - [ ] 9.5 **melonDS on a PlayStation pad** (Linux button numbers are a guess): note which buttons are wrong.
 - [ ] 9.6 **Cemu** saves sync and the "Getting started" window is skipped.
 - [ ] 9.7 Emulator choice and options: same checks as sections 3 and 4 (settings files live under `~/.local/share/RomM-Client/emulators/<id>/…`).
@@ -369,10 +371,26 @@ Needs a PSP game folder on the RomM server with a `dlc` subfolder holding the pa
 
 Needs an Xbox 360 game on the RomM server with a `dlc` folder holding ZIPs of DLC packages (Project Gotham Racing 3's four packs were used). Rescan the library in RomM after moving files.
 
-- [ ] 14.5 Starting the game downloads the packs and installs them: each is under `content\0000000000000000\<title ID>\00000002\<package name>` in Xenia's folder with a `.header` file under `Headers\00000002`. In the game the extra cars and tracks are there.
+- [ ] 14.5 Starting the game downloads the packs and installs them. With a current Xenia each is the package file at `content\0000000000000000\<title ID>\00000002\<package name>` in Xenia's folder, with no header file; with one built before 24 August 2026, a folder of that name with a `.header` file under `Headers\00000002`. In the game the extra cars and tracks are there.
 - [ ] 14.6 Starting again installs nothing and shows no message.
 - [ ] 14.7 A ZIP with a damaged package (change a byte inside it) is not installed; a message names the file and says it may be damaged, once. The game starts and the next start says nothing.
 - [ ] 14.8 DLC for another game in this game's `dlc` folder is left out with a message naming the game it belongs to.
+- [ ] 14.9 A title update (a package of type 000B0000) in the game's `update` folder on the server is installed on starting: it is under `content\0000000000000000\<title ID>\000B0000\<package name>` with a `.header` under `Headers\000B0000`. Pinball FX2: with its updates in, the extra tables (Aliens vs. Pinball, Bethesda) launch instead of "Content package ... is not available". With several updates there (some sharing a package name), only the newest is under `000B0000`, an older one installed before is moved to `content\replaced-title-updates`, and `xenia.log` reports the newest version (Pinball FX2: `new version: 0.0.4.1`).
+- [ ] 14.10 An Xbox Live Arcade game starts as the full game (not a trial) as a package file, as a ZIP (unpacked once, the ZIP removed), as unpacked files (Castlevania HD: starts from `default.xex`, not the playlist), and when RomM files the game's package under `dlc` (Pinball FX2). `license_mask = 1` is in `xenia-canary.config.toml` for these; a disc game leaves whatever value is there.
+- [ ] 14.10a The packs of a game that checks their licence (Pinball FX2's tables) are unlocked: freshly installed; installed by 1.0.2-rc.1.1 or earlier and then started again (Windows, both before and after updating Xenia).
+- [ ] 14.10b Windows, current Xenia: with every Xenia option set to something other than its default (including *Display resolution* and *Game language*), a game still starts.
+
+### 14c. New files on the server
+
+Needs a game that is already downloaded. Add a file to its folder on the RomM server (a new pack in `dlc`, an update in `update`, or a different game file), rescan in RomM, and sync the library.
+
+- [ ] 14.11 Starting the game shows **New files on the server** with the new file under its heading (Game files, Updates or Extra content), its size and the total. Download, Ignore and Cancel are the buttons.
+- [ ] 14.12 **Download** fetches the file and starts the game (Xbox 360: a new pack or title update is installed as in 14.5 and 14.9; PS3: a newer update on the server is installed in RPCS3). Starting again asks nothing.
+- [ ] 14.13 **Ignore** starts the game without fetching it; starting again asks nothing; adding one more file to the server asks again.
+- [ ] 14.14 **Cancel** (or Esc) does not start the game; starting again asks again.
+- [ ] 14.15 Replacing the game's own file on the server with one of another size, then **Download**: the game is downloaded again and starts; saved progress is still there.
+- [ ] 14.16 With the RomM server switched off or the network unplugged the game starts after at most a few seconds with no question, and starting another game within five minutes does not wait at all.
+- [ ] 14.17 A game with nothing new starts as before with no question, on every platform (try a RetroArch game and a PSP game).
 
 ## 15. Feedback and reports
 
@@ -429,7 +447,7 @@ Needs a few emulators installed. To make one look old without waiting for a rele
 - [ ] 19.4 Choose **Custom**: the controller screen opens at once. The game then starts with the pad set up as before (the mapping, remapped controls, toggles). *Controls* reads "Custom · <n> changed" (or "Nothing changed"), and its menu now also offers **Change the controls**.
 - [ ] 19.5 Switch back to **Emulator's own**: RetroArch's `input_player1_` lines are taken out. Other emulators keep the bindings a Custom launch wrote until you change them in the emulator.
 - [ ] 19.5a Emulators -> RetroArch -> **Controls for every RetroArch platform**: the value reads *Emulator's own*, *Custom* or *Mixed · n of m platforms Custom*; choosing one sets every platform RetroArch plays (not PlayStation while DuckStation plays it) and nothing you remapped is lost (switch back to Custom and the remaps are there).
-- [ ] 19.5b The controller screen of Atari 2600, Atari 5200/7800, Lynx, PC Engine, Neo Geo, arcade, 3DO, Virtual Boy, Neo Geo Pocket, WonderSwan, ColecoVision, Saturn, Wii U, Amiga CD32, Intellivision, Vectrex, Odyssey 2, Supervision, Pokémon Mini, CD-i and a computer (C64, Amiga) draws that console's own controller (not an Xbox pad), every control has a place, and pressing a button highlights the right one.
+- [ ] 19.5b The controller screen of Atari 2600, SG-1000, SC-3000, Atari 5200/7800, Lynx, PC Engine, Neo Geo, arcade, 3DO, Virtual Boy, Neo Geo Pocket, WonderSwan, ColecoVision, Saturn, Wii U, Amiga CD32, Intellivision, Vectrex, Odyssey 2, Supervision, Pokémon Mini, CD-i and a computer (C64, Amiga) draws that console's own controller (not an Xbox pad), every control has a place, and pressing a button highlights the right one.
 - [ ] 19.5c Saturn on Beetle Saturn (not yet tried by hand): the controller screen shows the Saturn 3D Control Pad, with an analog stick and a mode switch as well as the digital controls. Turn on *Use the 3D Control Pad* and start a game that reads the analog stick (NiGHTS into Dreams, Panzer Dragoon Saga): the stick moves it and Select flips the pad between analog and digital. With the switch off, or on any other Saturn core, the game still sees the digital pad.
 - [ ] 19.5d Atari Jaguar on Virtual Jaguar (not yet tried by hand): the controller screen lists A, B, C, X, Y, Z, Pause, Option and the D-pad. Start a game and press each: A, B and C act as on a standard pad, X, Y and Z act as the Pro Controller's extra buttons (try a game that uses them), Select is Pause and Start is Option. Open the core's own menu: *Port 1 > Controller Type* reads *Pro Controller (6-button)*; a Team Tap or light gun chosen there stays chosen.
 - [ ] 19.6 A platform you had remapped on an earlier release starts as **Custom** (nothing you set up is lost); everything else starts as Emulator's own. The setting is per account and platform and survives a restart.

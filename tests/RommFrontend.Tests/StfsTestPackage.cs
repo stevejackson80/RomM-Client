@@ -24,7 +24,7 @@ internal static class StfsTestPackage
     }
 
     public static byte[] Build(IReadOnlyList<File> files, uint contentType = 2, uint titleId = 0x4D5307D1, string displayName = "Pack 1",
-        string titleName = "Test Game", int extraBlocks = 0)
+        string titleName = "Test Game", int extraBlocks = 0, IReadOnlyList<uint>? licences = null)
     {
         // The entries: folders first, then files. A file table entry is 0x40 bytes, 64 to a block.
         List<(string Name, bool Dir, File? File, int Parent)> entries = new();
@@ -119,6 +119,12 @@ internal static class StfsTestPackage
         SHA1.HashData(groups > 1 ? level1 : level0[0]).CopyTo(header, 0x381);
         Be32(header, 0x395, (uint)total);
         Be32(header, 0x399, 0);
+        // Up to 16 licences of 16 bytes: who it is for (all ones: anyone), the licence bits, and flags left at zero.
+        for (int i = 0; i < (licences?.Count ?? 0); i++)
+        {
+            header.AsSpan(0x22C + i * 0x10, 8).Fill(0xFF);
+            Be32(header, 0x22C + i * 0x10 + 8, licences![i]);
+        }
         SHA1.HashData(header.AsSpan(0x344)).CopyTo(header, 0x32C);
 
         using (MemoryStream output = new())

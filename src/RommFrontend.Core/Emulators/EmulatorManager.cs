@@ -35,8 +35,23 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         if (File.Exists(direct)) return direct;
         // Hidden folders and links are skipped: the private XDG folders (see PrepareLinuxData) link back into the install.
         EnumerationOptions options = new() { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint };
-        return Directory.EnumerateFiles(dir, name, options).FirstOrDefault();
+        return Directory.EnumerateFiles(dir, name, options).FirstOrDefault() ?? FindOldExe(e);
     }
+
+    // The program of an earlier packaging, which keeps working until an update has put the current one in.
+    private string? FindOldExe(EmulatorDefinition e)
+    {
+        if (!Host.IsLinux || e.Linux is not { OldDataFolder: { } folder, OldExeName: { } name }) return null;
+        string old = Path.GetFullPath(Path.Combine(InstallDir(e), folder, name));
+        return File.Exists(old) ? old : null;
+    }
+
+    /// <summary>The options to offer for an emulator: those the installed build has a use for.</summary>
+    public IReadOnlyList<EmulatorOption> OptionsFor(EmulatorDefinition e) =>
+        e.LacksOption is not { } lacks ? e.Options : e.Options.Where(o => !lacks(FindExe(e), o.Id)).ToList();
+
+    // Tests stand in for running a downloaded AppImage, which only Linux can do.
+    internal Func<string, string, Task>? UnpackOverride { get; set; }
 
     private string? CorePath(EmulatorDefinition e, string? core) =>
         core is null ? null : Path.Combine(InstallDir(e), "cores", core + "." + Host.LibraryExtension);
@@ -59,6 +74,25 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     /// </summary>
     internal static string RetroArchIdentityFor(string? core) =>
         string.IsNullOrEmpty(core) ? "retroarch" : core.Replace("_libretro", "");
+
+    /// <summary>
+    /// The name of the game file the chosen core can't open (see <see cref="PlatformCatalog.CannotOpen"/>), or null when it can. A ZIP is
+    /// looked into, because RetroArch unpacks it and hands the core the file inside; only the entry names are read.
+    /// </summary>
+    public static string? FileTheCoreCannotOpen(EmulatorRequirement req, string romPath)
+    {
+        if (req.Core is not { } core) return null;
+        if (PlatformCatalog.CannotOpen(core, romPath)) return Path.GetFileName(romPath);
+        if (!string.Equals(Path.GetExtension(romPath), ".zip", StringComparison.OrdinalIgnoreCase) || !File.Exists(romPath)) return null;
+        try
+        {
+            using (ZipArchive zip = ZipFile.OpenRead(romPath))
+            {
+                return zip.Entries.Select(e => e.Name).FirstOrDefault(name => PlatformCatalog.CannotOpen(core, name));
+            }
+        }
+        catch (InvalidDataException) { return null; }   // not a ZIP after all: let the core say what it makes of it
+    }
 
     /// <summary>What they were filed under before that ("retroarch-stella2014"): still recognised, and re-filed under the new name when next uploaded.</summary>
     internal static string? RetroArchFormerIdentityFor(string? core) =>
@@ -102,7 +136,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
             LatestBuild latest = await e.SourceFor(Host).ResolveBuildAsync(Http, ct);
             await DownloadAndExtractAsync(latest.Url, latest.FileName, dir, $"Downloading {e.Name}", progress, ct);
             if (Host.IsLinux && e.Linux?.AppImage is { } image)
-                await UnpackAppImageAsync(dir, image, progress, ct);
+                await UnpackAsync(e, dir, image, progress, ct);
             if (FindExe(e) is not { } installed)
                 throw new InvalidOperationException($"{e.Name} was installed but {e.ExeNameFor(Host)} was not found in the package.");
             MakeExecutable(installed);
@@ -256,6 +290,31 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
             finally { Volatile.Write(ref reporting, false); }
         }
     }
+    // Unpacks, and only then moves an earlier packaging's data: a download or unpack that fails leaves the old install working.
+    private async Task UnpackAsync(EmulatorDefinition e, string dir, string image, IProgress<(string, double)>? progress, CancellationToken ct, bool merge = false)
+    {
+        if (UnpackOverride is { } unpack) await unpack(dir, image);
+        else await UnpackAppImageAsync(dir, image, progress, ct, merge);
+        if (e.Linux is { OldDataFolder: { } folder, OldExeName: { } program }) MoveOldData(dir, folder, program);
+    }
+
+    /// <summary>
+    /// Brings what an earlier packaging of an emulator kept in a folder of its install (saves, settings) up to the install folder,
+    /// where the current one looks. Its old program is left behind, and nothing already in the install folder is replaced.
+    /// </summary>
+    internal static void MoveOldData(string installDir, string oldFolder, string oldProgram)
+    {
+        string old = Path.Combine(installDir, oldFolder);
+        if (!Directory.Exists(old)) return;
+        foreach (string entry in Directory.GetFileSystemEntries(old))
+        {
+            string name = Path.GetFileName(entry);
+            string target = Path.Combine(installDir, name);
+            if (name == oldProgram || Path.Exists(target)) continue;
+            Directory.Move(entry, target);   // moves files as well as folders
+        }
+    }
+
     /// <summary>The portable home folder that came with an unpacked AppImage, if there is one.</summary>
     internal static string? PortableHome(string installDir) =>
         Directory.Exists(installDir) ? Directory.GetDirectories(installDir, "*.AppImage.home").FirstOrDefault() : null;
@@ -442,17 +501,56 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     /// <summary>
     /// Downloads the game's downloadable content (if the server has any and the emulator can use it) and puts it where the
     /// emulator looks. Content that is already here is not fetched again. Does nothing for a game or emulator without any. Returns what
-    /// was done, including content that was left out because it was not right (null when there was nothing to do).
+    /// was done, including content that was left out because it was not right (null when there was nothing to do). With
+    /// <paramref name="fetchMissing"/> false nothing is downloaded: only what is already here is installed (the player chose to leave
+    /// what is new on the server).
     /// </summary>
     public async Task<DlcInstallResult?> EnsureDlcAsync(EmulatorRequirement req, RommRom rom, string romPath, CacheService cache,
-        IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
+        IProgress<(string stage, double fraction)>? progress, CancellationToken ct, bool fetchMissing = true)
     {
-        if (!SupportsDlc(req) || RomFiles.DlcFiles(rom).Count == 0) return null;
+        if (!SupportsDlc(req) || RomFiles.ExtraFiles(rom, req.Emulator.UpdatesWithDlc).Count == 0) return null;
         string exe = FindExe(req.Emulator) ?? throw new InvalidOperationException($"{req.Emulator.Name} is not installed.");
-        string? dir = await cache.EnsureDlcAsync(rom, progress, ct);
+        string? dir = await cache.EnsureDlcAsync(rom, progress, ct, req.Emulator.UpdatesWithDlc, fetchMissing);
         if (dir is null) return null;
         progress?.Report(("Installing extra content", double.NaN));
         return await req.Emulator.InstallDlc!(BuildContext(req, exe, romPath, [], rom.Id), dir, ct);
+    }
+
+    // ---------- what has changed on the server ----------
+
+    /// <summary>How long the check for changes waits for the server before the game just starts.</summary>
+    public static readonly TimeSpan ChangeCheckTimeout = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// For a game that was downloaded earlier: asks the server what it holds for the game now and lists what is new or different from what
+    /// is here, for what this emulator can use: the game's files; downloadable content (and updates, for Xenia); the updates on the server
+    /// that RPCS3 does not have. Sony is not asked. Null when the server could not be reached in time, so the game just starts.
+    /// The game must be ready (see <see cref="PrepareRomAsync"/>), since a PlayStation 3 game's title ID is read from it.
+    /// </summary>
+    public async Task<ContentChanges?> CheckContentAsync(EmulatorRequirement req, RommRom rom, string romPath, CacheService cache, CancellationToken ct)
+    {
+        if (!await cache.RefreshFileListAsync(rom, ChangeCheckTimeout, ct)) return null;
+
+        List<ContentChange> items = new(cache.GameChangesOrBaseline(rom));
+        if (SupportsDlc(req)) items.AddRange(cache.ExtraChanges(rom, req.Emulator.UpdatesWithDlc));
+
+        Ps3UpdateStatus? ps3 = null;
+        if (req.Emulator.Id == "rpcs3" && RomFiles.UpdateFiles(rom).Count > 0)
+        {
+            try
+            {
+                ps3 = await CheckPs3UpdatesAsync(req, rom, romPath, ct, includeSony: false);
+                items.AddRange(ContentCheck.Ps3Changes(ps3));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                /* the title ID could not be read, or the server did not answer: what was found for the game and its content still counts,
+                   and the Game updates menu says what is wrong when it is asked */
+            }
+        }
+        // A game made from its extra content has no game files of its own: a change to any of that content changes the game.
+        if (cache.MadeFromExtras(rom)) items = items.Select(i => i with { Group = ContentGroup.Game }).ToList();
+        return new ContentChanges(items, ps3);
     }
 
     // ---------- PlayStation 3 game updates ----------
@@ -462,9 +560,10 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     /// <summary>
     /// Finds the updates a PlayStation 3 game can have, from Sony and from the RomM server (see <see cref="Ps3Updates.Merge"/>),
     /// and compares them with what RPCS3 has installed. The game must be downloaded and ready (see <see cref="PrepareRomAsync"/>)
-    /// so that its title ID can be read. If Sony can't be reached the updates the server holds are still offered.
+    /// so that its title ID can be read. If Sony can't be reached the updates the server holds are still offered. With
+    /// <paramref name="includeSony"/> false Sony is not asked at all (the start-up check looks at the RomM server only).
     /// </summary>
-    public async Task<Ps3UpdateStatus> CheckPs3UpdatesAsync(EmulatorRequirement req, RommRom rom, string romPath, CancellationToken ct)
+    public async Task<Ps3UpdateStatus> CheckPs3UpdatesAsync(EmulatorRequirement req, RommRom rom, string romPath, CancellationToken ct, bool includeSony = true)
     {
         string exe = FindExe(req.Emulator) ?? throw new InvalidOperationException($"{req.Emulator.Name} is not installed.");
         LaunchContext ctx = BuildContext(req, exe, romPath, [], rom.Id);
@@ -472,9 +571,12 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
             ?? throw new InvalidOperationException("This game's title ID could not be read, so its updates can't be looked up.");
 
         List<RommRomFile> onServer = RomFiles.UpdateFiles(rom).Where(f => Ps3Updates.VersionFromFileName(f.FileName) is not null).ToList();
-        List<Ps3Patch> fromSony;
-        try { fromSony = await Ps3Updates.QueryAsync(SonyHttp.Value, titleId, ct); }
-        catch (RommApiException) when (onServer.Count > 0) { fromSony = []; }   // the server's copies will do
+        List<Ps3Patch> fromSony = [];
+        if (includeSony)
+        {
+            try { fromSony = await Ps3Updates.QueryAsync(SonyHttp.Value, titleId, ct); }
+            catch (RommApiException) when (onServer.Count > 0) { fromSony = []; }   // the server's copies will do
+        }
 
         List<Ps3Patch> patches = Ps3Updates.Merge(fromSony, onServer);
         return new Ps3UpdateStatus(titleId, Ps3Updates.InstalledVersion(ctx.InstallDir, titleId, Rpcs3Games.AppVersion(ctx.RomPath)), patches);
@@ -663,7 +765,9 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         // The player's settings (chosen options, then text arguments) go first: several emulators take the game as the last
         // argument (or after "--"), so anything placed after it would be taken for part of the game.
         string args = e.BuildArguments(ctx);
-        if (EmulatorOptionPolicy.BuildArguments(settings, e, ctx.Host, ctx.PlatformSlug, ctx.RomId) is { Length: > 0 } extra) args = extra + " " + args;
+        string chosen = EmulatorOptionPolicy.BuildArguments(settings, e, ctx.Host, ctx.PlatformSlug, ctx.RomId);
+        if (e.FitOptions is not null) chosen = e.FitOptions(ctx, chosen);
+        if (chosen.Length > 0) args = chosen + " " + args;
 
         ProcessStartInfo psi = new(exe, args) { WorkingDirectory = ctx.InstallDir, UseShellExecute = false };
         // Emulators that read pads through SDL (RetroArch, RPCS3, Dolphin...) would, for Xbox-style pads, otherwise hear them only

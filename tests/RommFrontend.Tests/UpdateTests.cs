@@ -51,8 +51,75 @@ public sealed class UpdateTests : IDisposable
         $$"""
         {"tag_name":"{{tag}}","name":"RomM Client {{tag}}","draft":{{(draft ? "true" : "false")}},"prerelease":{{(pre ? "true" : "false")}},
          "published_at":"2026-11-13T10:00:00Z","body":"## What's new\n- a thing",
-         "assets":[{{string.Join(",", assets.Select(a => $$"""{"name":"{{a}}","size":1048576,"browser_download_url":"https://example.test/{{tag}}/{{a}}"}"""))}}]}
+         "assets":[{{string.Join(",", assets.Select(a => $$"""{"name":"{{a}}","size":1048576,"browser_download_url":"{{Downloads}}{{tag}}/{{a}}"}"""))}}]}
         """;
+
+    /// <summary>Where this repository's release files are downloaded from.</summary>
+    private const string Downloads = "https://github.com/stevejackson80/RomM-Client/releases/download/";
+
+    [Theory]
+    [InlineData("https://example.test/")]
+    [InlineData("http://github.com/stevejackson80/RomM-Client/releases/download/")]                    // not encrypted
+    [InlineData("https://github.com/someone-else/RomM-Client/releases/download/")]
+    [InlineData("https://github.com.example.test/stevejackson80/RomM-Client/releases/download/")]
+    [InlineData("https://github.com@example.test/stevejackson80/RomM-Client/releases/download/")]
+    public void A_release_whose_files_are_not_this_repositorys_downloads_is_not_offered(string elsewhere)
+    {
+        string good = Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe", "SHA256SUMS.txt"]);
+        string newer = Release("v0.5.0", assets: ["RommClient-Setup-0.5.0.exe", "SHA256SUMS.txt"]);
+
+        // Either address pointing elsewhere is enough: the installer's, or the checksums'.
+        foreach (string file in new[] { "v0.5.0/RommClient-Setup-0.5.0.exe", "v0.5.0/SHA256SUMS.txt" })
+        {
+            string json = Feed(newer.Replace(Downloads + file, elsewhere + file), good);
+            Assert.Equal("0.4.0", UpdateService.Newest(json, "0.3.0", false)!.Version);
+        }
+    }
+
+    [Theory]
+    [InlineData("v0.5.0/../../../../../someone-else/x/")]          // starts with the right text, ends somewhere else
+    [InlineData("v0.5.0/%2e%2e/%2e%2e/%2e%2e/%2e%2e/%2e%2e/someone-else/x/")]
+    [InlineData("v0.5.0/../v0.4.0/")]
+    public void An_address_that_climbs_out_of_its_release_is_not_taken(string path)
+    {
+        string good = Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe", "SHA256SUMS.txt"]);
+        string newer = Release("v0.5.0", assets: ["RommClient-Setup-0.5.0.exe", "SHA256SUMS.txt"])
+            .Replace(Downloads + "v0.5.0/RommClient", Downloads + path + "RommClient");
+
+        Assert.Equal("0.4.0", UpdateService.Newest(Feed(newer, good), "0.3.0", false)!.Version);
+    }
+
+    [Fact]
+    public void A_tag_that_is_more_than_a_plain_version_name_is_not_offered()
+    {
+        // The tag becomes part of the address a file must have, so it may not carry separators of its own.
+        string odd = Release("v0.5.0+a/b", assets: ["RommClient-Setup-0.5.0.exe", "SHA256SUMS.txt"]);
+
+        Assert.Null(UpdateService.Newest(Feed(odd), "0.3.0", false));
+    }
+
+    [Theory]
+    [InlineData("v0.5.0/other.exe")]                                   // another file of the same release
+    [InlineData("v0.5.0/..%2Fv0.4.0%2FRommClient-Setup-0.5.0.exe")]    // separators .NET leaves encoded
+    [InlineData("v0.5.0/RommClient-Setup-0.5.0.exe?x=1")]
+    public void An_address_that_is_not_exactly_the_files_own_is_not_taken(string path)
+    {
+        string good = Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe", "SHA256SUMS.txt"]);
+        string newer = Release("v0.5.0", assets: ["RommClient-Setup-0.5.0.exe", "SHA256SUMS.txt"])
+            .Replace(Downloads + "v0.5.0/RommClient-Setup-0.5.0.exe", Downloads + path);
+
+        Assert.Equal("0.4.0", UpdateService.Newest(Feed(newer, good), "0.3.0", false)!.Version);
+    }
+
+    [Fact]
+    public void A_release_that_points_at_another_releases_files_is_not_offered()
+    {
+        // Otherwise a changed list could present an old build as a new version.
+        string old = Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe", "SHA256SUMS.txt"]);
+        string dressedUp = old.Replace("\"tag_name\":\"v0.4.0\"", "\"tag_name\":\"v9.9.9\"");
+
+        Assert.Equal("0.4.0", UpdateService.Newest(Feed(dressedUp, old), "0.3.0", false)!.Version);
+    }
 
     private static string Feed(params string[] releases) => "[" + string.Join(",", releases) + "]";
 
@@ -61,14 +128,14 @@ public sealed class UpdateTests : IDisposable
     {
         string json = Feed(
             Release("v0.5.0", assets: ["RommClient-Setup-0.5.0.exe", "RomM-Client-0.5.0-x86_64.AppImage", "SHA256SUMS.txt"]),
-            Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe", "RomM-Client-0.4.0-x86_64.AppImage"]),
-            Release("v0.3.0", assets: ["RommClient-Setup-0.3.0.exe"]));
+            Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe", "RomM-Client-0.4.0-x86_64.AppImage", "SHA256SUMS.txt"]),
+            Release("v0.3.0", assets: ["RommClient-Setup-0.3.0.exe", "SHA256SUMS.txt"]));
 
         UpdateInfo win = UpdateService.Newest(json, "0.3.0", linux: false)!;
         Assert.Equal("0.5.0", win.Version);
         Assert.Equal("RommClient-Setup-0.5.0.exe", win.AssetName);
-        Assert.Equal("https://example.test/v0.5.0/RommClient-Setup-0.5.0.exe", win.AssetUrl);
-        Assert.Equal("https://example.test/v0.5.0/SHA256SUMS.txt", win.ChecksumsUrl);
+        Assert.Equal(Downloads + "v0.5.0/RommClient-Setup-0.5.0.exe", win.AssetUrl);
+        Assert.Equal(Downloads + "v0.5.0/SHA256SUMS.txt", win.ChecksumsUrl);
         Assert.True(win.Prerelease);
         Assert.Equal(1048576, win.Size);
         Assert.Contains("a thing", win.Notes);
@@ -89,16 +156,27 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
-    public async Task Asking_the_releases_repository_uses_its_public_feed()
+    public void A_release_without_its_checksums_is_not_offered()
     {
-        FakeHandler handler = new(Feed(Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe"])));
+        // GitHub's API also lists a release whose installers are still being built; it has no SHA256SUMS.txt yet.
+        string json = Feed(
+            Release("v0.5.0", assets: ["RommClient-Setup-0.5.0.exe"]),
+            Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe", "SHA256SUMS.txt"]));
+
+        Assert.Equal("0.4.0", UpdateService.Newest(json, "0.3.0", false)!.Version);
+    }
+
+    [Fact]
+    public async Task Asking_for_an_update_reads_the_list_file()
+    {
+        FakeHandler handler = new(NewerFeed);
         using (HttpClient http = new(handler))
         {
             UpdateInfo? update = await UpdateService.CheckAsync(http, "0.3.0", false, CancellationToken.None);
             Assert.Equal("0.4.0", update!.Version);
             Assert.Equal(UpdateService.ListUrl, handler.Requested.Single());   // the plain file: GitHub's API (and its limit) is not touched
-            Assert.Equal($"https://raw.githubusercontent.com/{UpdateService.ReleasesRepo}/main/releases.json", UpdateService.ListUrl);
-            Assert.Equal("RomM-Client-Releases", UpdateService.ReleasesRepo.Split('/')[1]);
+            Assert.Equal("https://raw.githubusercontent.com/stevejackson80/RomM-Client/release-list/releases.json", UpdateService.ListUrl);
+            Assert.Equal("https://api.github.com/repos/stevejackson80/RomM-Client/releases?per_page=20", UpdateService.ApiUrl);
         }
     }
 
@@ -116,7 +194,7 @@ public sealed class UpdateTests : IDisposable
 
     private static HttpResponseMessage Ok(string body) => new(System.Net.HttpStatusCode.OK) { Content = new StringContent(body) };
 
-    private static string NewerFeed => Feed(Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe"]));
+    private static string NewerFeed => Feed(Release("v0.4.0", assets: ["RommClient-Setup-0.4.0.exe", "SHA256SUMS.txt"]));
 
     [Fact]
     public async Task When_the_list_file_is_not_there_GitHubs_API_is_asked_instead()
@@ -207,7 +285,7 @@ public sealed class UpdateTests : IDisposable
 
     // ------------------------------------------------------------------ when it is offered
 
-    private static UpdateInfo Update(string version) => new(version, "n", "", default, true, "a", "u", 0, null);
+    private static UpdateInfo Update(string version) => new(version, "n", "", default, true, "a", "u", 0, "s");
 
     [Fact]
     public void At_start_up_an_ignored_version_is_not_offered_again_but_a_newer_one_is()
@@ -291,6 +369,51 @@ public sealed class UpdateTests : IDisposable
                 Assert.False(File.Exists(Path.Combine(_dir, "bad", "RommClient-Setup-0.4.0.exe")));
             }
         }
+    }
+
+    [Theory]
+    [InlineData("")]                    // the checksum file is empty
+    [InlineData("abc123  other.exe\n")] // it does not name this download
+    public async Task A_download_with_no_checksum_to_check_it_against_is_refused_and_not_kept(string sums)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes("the update");
+        UpdateInfo update = new("0.4.0", "n", "", default, true, "RommClient-Setup-0.4.0.exe", "https://example.test/f.exe", bytes.Length, "https://example.test/SHA256SUMS.txt");
+
+        using (HttpClient http = new(new Routes(bytes, sums)))
+        {
+            await Assert.ThrowsAsync<InvalidDataException>(() => UpdateInstaller.DownloadAsync(http, update, _dir, null, CancellationToken.None));
+        }
+        Assert.False(File.Exists(Path.Combine(_dir, "RommClient-Setup-0.4.0.exe")));
+    }
+
+    [Fact]
+    public async Task When_the_checksums_cannot_be_fetched_nothing_is_left_behind()
+    {
+        UpdateInfo update = new("0.4.0", "n", "", default, true, "RommClient-Setup-0.4.0.exe", "https://example.test/f.exe", 1, "https://example.test/SHA256SUMS.txt");
+        Routes2 handler = new(url => url == update.AssetUrl ? Ok("the update") : null);   // the checksums answer 404
+
+        using (HttpClient http = new(handler))
+        {
+            await Assert.ThrowsAsync<HttpRequestException>(() => UpdateInstaller.DownloadAsync(http, update, _dir, null, CancellationToken.None));
+        }
+        Assert.False(File.Exists(Path.Combine(_dir, "RommClient-Setup-0.4.0.exe")));
+    }
+
+    [Fact]
+    public async Task A_download_only_takes_the_installers_name_once_it_has_been_checked()
+    {
+        UpdateInfo update = new("0.4.0", "n", "", default, true, "RommClient-Setup-0.4.0.exe", "https://example.test/f.exe", 1, "https://example.test/SHA256SUMS.txt");
+        string runnable = Path.Combine(_dir, update.AssetName);
+        File.WriteAllText(runnable, "checked earlier");
+
+        Routes handler = new(Encoding.UTF8.GetBytes("not what was published"), new string('0', 64) + "  RommClient-Setup-0.4.0.exe\n");
+        using (HttpClient http = new(handler))
+        {
+            await Assert.ThrowsAsync<InvalidDataException>(() => UpdateInstaller.DownloadAsync(http, update, _dir, null, CancellationToken.None));
+        }
+
+        Assert.Equal("checked earlier", File.ReadAllText(runnable));   // never overwritten by the unchecked bytes
+        Assert.Equal([runnable], Directory.GetFiles(_dir));             // and nothing else is left behind
     }
 
     /// <summary>A web handler that answers the file and its checksum list the test needs.</summary>

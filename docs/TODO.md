@@ -11,6 +11,15 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 
 ## Next release
 
+- [ ] Pinball FX2 (Xbox 360, Xenia Canary 02d2cb5cc) hangs after leaving a table, while saving. `xenia.log` repeats the list of the game's two saves (Statistics, Local Highscores) without end. It also hangs with the packs unlocked by Xenia's own `--license_mask=-1`, so it doesn't depend on the headers the app writes. Build 60622f4 (December 2026) hangs the same way. The cause is in Xenia: `XamContentGetCreator` doesn't find a save stored as common content, so the game looks for it forever. The fix is proposed in [xenia-canary#1376](https://github.com/xenia-canary/xenia-canary/pull/1376) (open, tried on Windows only). Once it's merged and released: update Xenia from the Emulators page, check a table saves, then tick this.
+- [ ] Xenia on Linux now takes the current AppImage. Tried under WSL only as far as where it keeps its files: play a game, save, and update an existing install on a real Linux machine. Check that no desktop entry appears in the home folder. An existing install keeps playing and is offered the AppImage as an update.
+- [ ] *Game language* is hidden for current Xenia builds (Windows and Linux): they dropped `--user_language` and keep the language in `xconfig.settings`. Writing it there would bring the option back.
+- [ ] Xbox 360 saves synced between a current Xenia and a March 2026 one: the current build writes a larger save header that the older one may not read. Try it both ways.
+- [ ] Say in the next release notes: Xenia now comes from a different source and needs updating from the Emulators page, *Game language* no longer applies, and add-on packs are reinstalled as files.
+- [ ] **SG-1000 / SC-3000** were added (PicoDrive; Genesis Plus GX is the SG-1000's other choice). Not tried by hand: play *Space Invaders* (a `.sc` file) with PicoDrive, check buttons 1 and 2 and Pause, and that a `.sg` game also starts in Genesis Plus GX. The SC-3000 keyboard isn't passed through by PicoDrive's libretro build (read from its source, not tried), so keyboard programs can't be used. Say in the next release notes.
+- [ ] PicoDrive picks SG-1000 or SC-3000 from the extension only while its *Master System Type* option is Auto (`pico/media.c`), and the app doesn't set that option, so a player who set it to *Master System* for the SMS gets SG-1000 and SC-3000 games started as the wrong machine. Check it, and consider setting `picodrive_smstype` per launch the way `CpcCartridge.ApplyCoreOptions` writes `cap32.opt`.
+- [ ] The SJ-150 and SJ-200 photos don't mark which button is 1 and which is 2: the drawings take the left one as 1. Check on a real pad.
+- [ ] Xenia publishes several builds a day and the app takes the newest: consider pinning a tried one.
 - [ ] **The update notes do not draw Markdown tables.** In the app's update dialog (`UpdateNotes.Blocks`) the *Supported emulators* table of the 1.0.1 notes shows as plain lines (the header row and every row joined with dashes, no columns). Draw a table as a grid, or write the table in the release notes as a list instead, and look at the dialog with the real notes (`docs/RELEASE-NOTES-<version>.md`) before the next release.
 
 ## Known gaps (from `docs/CONTROLLERS.md`)
@@ -58,6 +67,9 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 - [x] The website says plainly that Linux has had far less testing (the controller setup only on Windows) on the Download, Getting started and Features pages, and the README does too.
 - [x] The Features page covers the controller screen and test, emulator updates, background sync and the problem report wizard, with new pictures.
 
+- [x] Xenia: `license_mask` is set to 1 for Xbox Live Arcade games and otherwise left as it is, so a disc game started after an arcade game still has 1 (harmless for a disc game, and it never undoes a value the player chose).
+- [ ] Xbox 360 title updates: pick by release as well as version. Xenia skips a patch made for another region or disc revision (it compares the patch's digest with the game's), and the app only compares version numbers. Two library entries that are different releases with one title ID share Xenia's update folder, so the higher one's update displaces the other's.
+- [x] New files on the server: starting a game that was downloaded earlier asks the server what it holds now and offers Download, Ignore or Cancel for new or different game files, downloadable content, Xbox 360 title updates and the PS3 updates on the server. Not covered: the "Download game" menu, files removed from the server, and Sony's PS3 updates at start-up.
 - [x] Emulator updates: a check at start-up (background, weekly), on the Emulators page and in a platform's manager page, a screen to update several at once, RetroArch cores included; the emulators' own update boxes are off.
 
 - [x] Cemu (Wii U): server keys, the pad profile (SDL by Cemu's own GUID, XInput as fallback), sound, rumble, Discord off and extra options (#112); played with an 8BitDo and a DualShock 4.

@@ -37,8 +37,8 @@ public sealed class PageTests : IDisposable
     {
         string html = await Page("/download");
         Assert.Contains("0.8.3", html);
-        Assert.Contains("https://example.test/RommClient-Setup-0.8.3.exe", html);
-        Assert.Contains("https://example.test/RomM-Client-0.8.3-x86_64.AppImage", html);
+        Assert.Contains("https://github.com/stevejackson80/RomM-Client/releases/download/v0.8.3/RommClient-Setup-0.8.3.exe", html);
+        Assert.Contains("https://github.com/stevejackson80/RomM-Client/releases/download/v0.8.3/RomM-Client-0.8.3-x86_64.AppImage", html);
         Assert.DoesNotContain("draft.exe", html);                // a draft is never offered
         Assert.DoesNotContain("0.9.0", html);
         Assert.Contains("15.9 MB", html);
@@ -187,12 +187,12 @@ public sealed class PageTests : IDisposable
         Assert.Contains("cdimono1.zip", html);
         Assert.Contains("MAME 0.78 / 2003-Plus", html);
         Assert.Contains("kick34005.A500", html);
-        // The filter buttons, and one row for each of the 56 systems, each marked with what it needs.
+        // The filter buttons, and one row for each of the 57 systems, each marked with what it needs.
         foreach (string? chip in new[] { "all", "none", "optional", "required", "format" })
             Assert.Contains($"data-chip=\"{chip}\"", html);
-        Assert.Equal(56, System.Text.RegularExpressions.Regex.Matches(html, "data-row ").Count);
+        Assert.Equal(57, System.Text.RegularExpressions.Regex.Matches(html, "data-row ").Count);
         int counts = new[] { "none", "optional", "required" }.Sum(n => System.Text.RegularExpressions.Regex.Matches(html, $"data-need=\"{n}\"").Count);
-        Assert.Equal(56, counts);
+        Assert.Equal(57, counts);
         Assert.Matches(@"platforms[.\w-]*\.js", await Page("/"));   // the script that makes the buttons and search work (its address carries a fingerprint)
     }
 
