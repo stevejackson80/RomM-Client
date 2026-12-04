@@ -202,6 +202,15 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
         });
     }
 
+    /// <summary>Says that the chosen core can't open this game file, and what to do instead.</summary>
+    private Task TellCannotOpenAsync(EmulatorRequirement req, string fileName)
+    {
+        string fix = PlatformCatalog.CoreThatCanOpen(req.PlatformSlug, fileName) is { } other
+            ? $"Choose {PlatformCatalog.CoreLabel(other)} under Emulator in the game's options."
+            : "Choose another emulator under Emulator in the game's options.";
+        return ui.ChoiceAsync("Can't open this game", $"{PlatformCatalog.CoreLabel(req.Core!)} can't open {fileName}. {fix}", "OK");
+    }
+
     /// <summary>
     /// The first game on a platform whose controls are left to the emulator: says so once, and where to go if they are not right.
     /// Nothing is said for an emulator the app does not set controls up for anyway, or once the player chose Custom.
@@ -305,6 +314,11 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                     : $"There is no built-in emulator for {platform.Title} ({platform.Slug}).", "OK");
             return;
         }
+        if (PlatformCatalog.CannotOpen(req.Core, rom.FsName))   // known from the server's name, before anything is downloaded
+        {
+            await TellCannotOpenAsync(req, rom.FsName);
+            return;
+        }
 
         try
         {
@@ -359,6 +373,13 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                     if (choice == ChangesChoice.Ignore) { services.Cache.IgnoreChanges(rom, changes.Key); fetchNew = false; }
                     else romPath = await ApplyChangesAsync(req, rom, romPath, bios, changes);
                 }
+            }
+
+            // The file that is launched can differ from the server's name: a ZIP, a folder holding the game, or new files just fetched.
+            if (EmulatorManager.FileTheCoreCannotOpen(req, romPath) is { } unreadable)
+            {
+                await TellCannotOpenAsync(req, unreadable);
+                return;
             }
 
             using (ProgressDialog prep = ui.BeginProgress(rom.Title))
