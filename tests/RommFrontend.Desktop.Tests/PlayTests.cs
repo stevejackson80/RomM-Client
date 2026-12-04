@@ -342,7 +342,7 @@ public sealed class PlayTests
             int history = Fixture.Services.History.Recent(100).Count;
             Task play = w.PlayAsync(sc);
             Settle();
-            Assert.Contains("Genesis Plus GX can't open Space Invaders.SC. Choose another emulator in the game's options.", Texts(w));
+            Assert.Contains("Genesis Plus GX can't open Space Invaders.SC. Choose PicoDrive under Emulator in the game's options.", Texts(w));
             w.OnAction(InputAction.Accept);
             Settle();
             Assert.True(play.IsCompleted);

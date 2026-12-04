@@ -24,6 +24,10 @@ public sealed class EmulatorChoiceTests : IDisposable
         Assert.False(PlatformCatalog.CannotOpen("genesis_plus_gx_libretro", "Zaxxon.sg"));
         Assert.False(PlatformCatalog.CannotOpen("picodrive_libretro", "Space Invaders.sc"));
         Assert.False(PlatformCatalog.CannotOpen(null, "Space Invaders.sc"));
+        // The player is told which of the platform's cores can open it instead.
+        Assert.Equal("picodrive_libretro", PlatformCatalog.CoreThatCanOpen("sg1000", "Space Invaders.sc"));
+        Assert.Equal("picodrive_libretro", PlatformCatalog.CoreThatCanOpen("sg1000", "Zaxxon.sg"));
+        Assert.Null(PlatformCatalog.CoreThatCanOpen("no-such-platform", "Zaxxon.sg"));
     }
 
     [Fact]

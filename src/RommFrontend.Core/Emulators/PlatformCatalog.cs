@@ -176,6 +176,10 @@ public static class PlatformCatalog
         core is not null && UnreadableExtensions.TryGetValue(core, out string[]? extensions)
                          && extensions.Contains(Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The first of a platform's RetroArch cores that can open this game file, or null when none of them can.</summary>
+    public static string? CoreThatCanOpen(string platformSlug, string fileName) =>
+        RetroArchCoreOptions.TryGetValue(Canonical(platformSlug), out string[]? cores) ? cores.FirstOrDefault(c => !CannotOpen(c, fileName)) : null;
+
     /// <summary>What a core is called to the player ("Genesis Plus GX"); an unknown core is shown by its file name.</summary>
     public static string CoreLabel(string core) => CoreNames.TryGetValue(core, out string? n) ? n : core.Replace("_libretro", "");
 }

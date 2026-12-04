@@ -95,13 +95,16 @@ internal static class ControllerArt
         // Left is taken to be 1 and right 2, as on the Master System pad (the photo does not mark them). The console's HOLD (Pause) is not on
         // the pad: it is drawn as a small bar on the label so it still has a place. The cable and the SEGA name are not drawn.
         ["sg1000"] = Make([new(40, 90, 440, 160, 17)], [new(88, 132, 98, 98, 49), new(291, 119, 136, 45, 3)], [(137, 181, 6)],
-            DPad(137, 181), [B("b", 297.5, 181, 31, 46), B("a", 354.5, 181, 31, 46), B("start", 336, 147, 45, 13, Grey)]),
+            DPad(137, 181), [new Spot("b", 297.5, 181, 31, 46, true), new Spot("a", 354.5, 181, 31, 46, true), B("start", 336, 147, 45, 13, Grey)]),
         // The SJ-200 joystick (the SC-3000's, and the first SG-1000's), photographed from the front (supplied by the project owner; close to
         // square-on). Overall 0.49 : 1, a tall box (132 x 270 here) with the cable leaving the top. Centre as % of width / height: a round
         // plate with the stick at 50/45 (75% of the width across, the knob about 27%), the black SEGA SJ-200 label from 22% to 83% across
-        // and 4% to 12% down, and the two fire buttons as orange blocks on the top corners (the top 29%, each about 11% of the width), drawn a
-        // little wider so their labels fit. Which is 1 and which 2 is not marked in the photo: left is taken to be 1. The console's RESET
-        // (Pause) is not on the joystick: it is drawn as a small bar near the bottom. The cable and the SEGA name are not drawn.
+        // and 4% to 12% down, and the two fire buttons as orange blocks on the sides of the top corners (the top 29%, each about 11% of the
+        // width as seen from the front). Two differences from the photo, so that the controls stay readable: the fire buttons are drawn 26
+        // wide, straddling the side edges rather than inside them (at 15 wide their labels don't fit), and the knob is a small ring, not 27%
+        // across, so it stays clear of the four direction spots around it. Which button is 1 and which 2 is not marked in the photo: left is
+        // taken to be 1. The console's RESET (Pause) is not on the joystick: it is drawn as a small bar near the bottom. The cable and the SEGA
+        // name are not drawn.
         ["sc3000"] = Make([new(194, 35, 132, 270, 6)], [new(210.5, 106.5, 99, 99, 49.5), new(223, 46, 81, 21, 2)], [(260, 156, 6)],
             DPad(260, 156), [B("b", 181, 45, 26, 60, Orange), B("a", 313, 45, 26, 60, Orange), B("start", 230, 268, 60, 18, Grey)]),
         // The Game Gear, photographed straight on (supplied by the project owner; a small, soft picture, so the edges are less sure than on the

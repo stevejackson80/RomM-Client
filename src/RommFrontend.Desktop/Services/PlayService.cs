@@ -203,9 +203,13 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
     }
 
     /// <summary>Says that the chosen core can't open this game file, and what to do instead.</summary>
-    private Task TellCannotOpenAsync(EmulatorRequirement req, string fileName) =>
-        ui.ChoiceAsync("Can't open this game",
-            $"{PlatformCatalog.CoreLabel(req.Core!)} can't open {fileName}. Choose another emulator in the game's options.", "OK");
+    private Task TellCannotOpenAsync(EmulatorRequirement req, string fileName)
+    {
+        string fix = PlatformCatalog.CoreThatCanOpen(req.PlatformSlug, fileName) is { } other
+            ? $"Choose {PlatformCatalog.CoreLabel(other)} under Emulator in the game's options."
+            : "Choose another emulator under Emulator in the game's options.";
+        return ui.ChoiceAsync("Can't open this game", $"{PlatformCatalog.CoreLabel(req.Core!)} can't open {fileName}. {fix}", "OK");
+    }
 
     /// <summary>
     /// The first game on a platform whose controls are left to the emulator: says so once, and where to go if they are not right.
@@ -351,13 +355,6 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                     return;
                 }
                 romPath = await services.Cache.EnsureRomAsync(rom, prep, prep.Token);
-                // The file that is launched can differ from the server's name: a ZIP, or a folder holding the game.
-                if (EmulatorManager.FileTheCoreCannotOpen(req, romPath) is { } unreadable)
-                {
-                    prep.Dispose();
-                    await TellCannotOpenAsync(req, unreadable);
-                    return;
-                }
                 // e.g. a 3DS game Azahar would refuse as "encrypted" is made acceptable here, with progress shown
                 await services.Emulators.PrepareRomAsync(req, romPath, bios, prep, prep.Token, rom.Id);
                 // A game downloaded earlier may have new or different files on the server by now (more downloadable content, an update).
@@ -376,6 +373,13 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                     if (choice == ChangesChoice.Ignore) { services.Cache.IgnoreChanges(rom, changes.Key); fetchNew = false; }
                     else romPath = await ApplyChangesAsync(req, rom, romPath, bios, changes);
                 }
+            }
+
+            // The file that is launched can differ from the server's name: a ZIP, a folder holding the game, or new files just fetched.
+            if (EmulatorManager.FileTheCoreCannotOpen(req, romPath) is { } unreadable)
+            {
+                await TellCannotOpenAsync(req, unreadable);
+                return;
             }
 
             using (ProgressDialog prep = ui.BeginProgress(rom.Title))
