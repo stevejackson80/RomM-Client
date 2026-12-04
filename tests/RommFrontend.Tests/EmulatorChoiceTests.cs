@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using RommFrontend.Core.Emulators;
 using RommFrontend.Core.Saves;
 using RommFrontend.Core.Storage;
@@ -13,6 +14,36 @@ public sealed class EmulatorChoiceTests : IDisposable
 
     private static string Keys(string platform, EmulatorHost? host = null) =>
         string.Join(",", EmulatorCatalog.ChoicesFor(platform, host ?? EmulatorHost.Windows).Select(c => c.Choice.Key));
+
+    // ------------------------------------------------------------------ files a core can't open
+
+    [Fact]
+    public void A_core_is_only_refused_the_files_it_cannot_open()
+    {
+        Assert.True(PlatformCatalog.CannotOpen("genesis_plus_gx_libretro", "Space Invaders.SC"));
+        Assert.False(PlatformCatalog.CannotOpen("genesis_plus_gx_libretro", "Zaxxon.sg"));
+        Assert.False(PlatformCatalog.CannotOpen("picodrive_libretro", "Space Invaders.sc"));
+        Assert.False(PlatformCatalog.CannotOpen(null, "Space Invaders.sc"));
+    }
+
+    [Fact]
+    public void A_zipped_game_is_looked_into_for_a_file_the_core_cannot_open()
+    {
+        // RetroArch unpacks a ZIP and hands the core the file inside, so a .sc in a ZIP fails in Genesis Plus GX too.
+        string zipped = Path.Combine(_root, "Space Invaders.zip");
+        using (ZipArchive zip = ZipFile.Open(zipped, ZipArchiveMode.Create))
+        {
+            zip.CreateEntry("Space Invaders.sc");
+        }
+        EmulatorRequirement gx = new(EmulatorCatalog.ById("retroarch")!, "sg1000", "genesis_plus_gx_libretro", true);
+        EmulatorRequirement pico = new(EmulatorCatalog.ById("retroarch")!, "sg1000", "picodrive_libretro", true);
+        Assert.Equal("Space Invaders.sc", EmulatorManager.FileTheCoreCannotOpen(gx, zipped));
+        Assert.Null(EmulatorManager.FileTheCoreCannotOpen(pico, zipped));
+        Assert.Equal("Zaxxon.SC", EmulatorManager.FileTheCoreCannotOpen(gx, Path.Combine(_root, "Zaxxon.SC")));   // a file kept as it is
+        string notZip = Path.Combine(_root, "Broken.zip");
+        File.WriteAllText(notZip, "not a zip");
+        Assert.Null(EmulatorManager.FileTheCoreCannotOpen(gx, notZip));
+    }
 
     // ------------------------------------------------------------------ which emulators are valid
 

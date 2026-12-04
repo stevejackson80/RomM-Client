@@ -202,6 +202,11 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
         });
     }
 
+    /// <summary>Says that the chosen core can't open this game file, and what to do instead.</summary>
+    private Task TellCannotOpenAsync(EmulatorRequirement req, string fileName) =>
+        ui.ChoiceAsync("Can't open this game",
+            $"{PlatformCatalog.CoreLabel(req.Core!)} can't open {fileName}. Choose another emulator in the game's options.", "OK");
+
     /// <summary>
     /// The first game on a platform whose controls are left to the emulator: says so once, and where to go if they are not right.
     /// Nothing is said for an emulator the app does not set controls up for anyway, or once the player chose Custom.
@@ -305,10 +310,9 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                     : $"There is no built-in emulator for {platform.Title} ({platform.Slug}).", "OK");
             return;
         }
-        if (PlatformCatalog.CannotOpen(req.Core, rom.FsName))
+        if (PlatformCatalog.CannotOpen(req.Core, rom.FsName))   // known from the server's name, before anything is downloaded
         {
-            await ui.ChoiceAsync("Can't open this game",
-                $"{PlatformCatalog.CoreLabel(req.Core!)} can't open {rom.FsName}. Choose another emulator in the game's options.", "OK");
+            await TellCannotOpenAsync(req, rom.FsName);
             return;
         }
 
@@ -347,6 +351,13 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                     return;
                 }
                 romPath = await services.Cache.EnsureRomAsync(rom, prep, prep.Token);
+                // The file that is launched can differ from the server's name: a ZIP, or a folder holding the game.
+                if (EmulatorManager.FileTheCoreCannotOpen(req, romPath) is { } unreadable)
+                {
+                    prep.Dispose();
+                    await TellCannotOpenAsync(req, unreadable);
+                    return;
+                }
                 // e.g. a 3DS game Azahar would refuse as "encrypted" is made acceptable here, with progress shown
                 await services.Emulators.PrepareRomAsync(req, romPath, bios, prep, prep.Token, rom.Id);
                 // A game downloaded earlier may have new or different files on the server by now (more downloadable content, an update).

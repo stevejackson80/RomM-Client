@@ -352,15 +352,6 @@ public sealed class PlayTests
     });
 
     [Fact]
-    public void A_core_is_only_refused_the_files_it_cannot_open()
-    {
-        Assert.True(PlatformCatalog.CannotOpen("genesis_plus_gx_libretro", "Space Invaders.SC"));
-        Assert.False(PlatformCatalog.CannotOpen("genesis_plus_gx_libretro", "Zaxxon.sg"));
-        Assert.False(PlatformCatalog.CannotOpen("picodrive_libretro", "Space Invaders.sc"));
-        Assert.False(PlatformCatalog.CannotOpen(null, "Space Invaders.sc"));
-    }
-
-    [Fact]
     public void A_game_whose_platform_is_missing_from_the_library_explains_that() => Headless.Run(() =>
     {
         MainWindow w = Open();
