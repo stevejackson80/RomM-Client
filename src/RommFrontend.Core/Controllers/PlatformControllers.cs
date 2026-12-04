@@ -184,6 +184,7 @@ public static class PlatformControllers
         ["sms"] = MasterSystem("Master System pad"),
         // The SG-1000 II and Mark III pads have the Master System pad's D-pad and buttons 1 and 2, and Pause is on the console, as on the Master System.
         ["sg1000"] = MasterSystem("SG-1000 pad"),
+        ["sc3000"] = MasterSystem("SC-3000 pad"),
         ["gamegear"] = Make("Game Gear", [S("b", "1", PadControl.South), S("a", "2", PadControl.East), Start], Dpad()),
         // Flycast: A, B, X and Y are RetroPad B, A, Y and X; the triggers are L2 and R2; the analogue stick is the left stick.
         ["dc"] = Make("Dreamcast controller",

@@ -79,8 +79,11 @@ internal static class ControllerArt
         ["sega32"] = MegaDrive(),
         ["segacd"] = MegaDrive(),
         ["sms"] = MasterSystem(),
-        // The SG-1000 II and Mark III pads have the same controls as the Master System pad, so it is drawn with that one (the owner's choice).
+        // A stand-in, not a drawing of the real pad: the SG-1000 and SC-3000 are shown with the Master System pad, as the project owner chose.
+        // The SG-1000 II pad (SJ-150) has the same D-pad and buttons 1 and 2, so every control has its place, but it has no raised top block
+        // (Pause is on the console, drawn there as on the Master System), and the first SG-1000's SJ-200 joystick looks nothing like it.
         ["sg1000"] = MasterSystem(),
+        ["sc3000"] = MasterSystem(),
         // The Game Gear, photographed straight on (supplied by the project owner; a small, soft picture, so the edges are less sure than on the
         // larger photos). Overall 1.78 : 1 (about 456 x 257 here). A wide, low body with a gently curved top edge, rounded corners and a deeper
         // curve at the bottom corners. The screen sits in a black bezel that narrows towards the bottom; the D-pad is a round rocker at the left
