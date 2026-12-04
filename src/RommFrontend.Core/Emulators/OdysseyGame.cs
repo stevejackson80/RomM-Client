@@ -10,8 +10,8 @@ namespace RommFrontend.Core.Emulators;
 /// core plays the Odyssey. A game is a ".MO1" cartridge file (a few lines of text saying which pins are joined) and, for some games, a ".BO1"
 /// overlay it names on an "@" line. Odyemu comes with no licence, so it is not shipped: it is downloaded from its home on first use, checked
 /// against a fixed checksum, and only its program files are kept (its zip also holds the cartridges and an overlay, which come from RomM instead).
-/// Each start builds a folder DOSBox Pure opens as drive C: Odyemu, the cartridge, its overlays, a DOSBOX.BAT that DOSBox Pure runs by itself,
-/// and a DOS.YML that maps the pad to Odyemu's keys. Tried by hand: Tennis starts with its court; without its overlay Odyemu stops with
+/// Each start builds a folder with Odyemu, the cartridge, its overlays, a batch file that starts Odyemu (DOSBox Pure is given that file, runs it,
+/// and opens its folder as C:) and a DOS.YML that maps the pad to Odyemu's keys. Tried by hand: Tennis starts with its court; without its overlay Odyemu stops with
 /// "Runtime error 002" (file not found), so a missing overlay is reported before starting.
 /// </summary>
 public static partial class OdysseyGame
@@ -47,8 +47,8 @@ public static partial class OdysseyGame
 
     /// <summary>
     /// The pad, as DOSBox Pure's "content provided mapping" (dosbox_pure_pad.h, ParseInputYML; key names from DBP_YMLKeyCommands), mapped to
-    /// Odyemu's player 1 keys from its readme: Q/W left and right, R/D up and down, T/F English up and down, Z serve. DOSBox Pure applies
-    /// this to the first pad only, so player 2 uses Odyemu's keyboard keys (Y/U, O/K, P/L, M).
+    /// Odyemu's player 1 keys from its readme and KEYBOARD.DAT: Q/W left and right, R/D up and down, T/F English up and down, Z serve. DOSBox Pure applies
+    /// this to the first pad only, so player 2 uses Odyemu's keyboard keys: Y/U, O/K, P/L and N (KEYBOARD.DAT holds scan code 0x31, N; the readme says M).
     /// </summary>
     internal const string PadMapping =
         "input_pad_left: q\r\ninput_pad_right: w\r\ninput_pad_up: r\r\ninput_pad_down: d\r\n" +
@@ -63,13 +63,19 @@ public static partial class OdysseyGame
     /// <summary>Where Odyemu's program files are kept, in RetroArch's folder.</summary>
     internal static string OdyemuDir(LaunchContext ctx) => Path.Combine(ctx.InstallDir, "odyemu");
 
-    /// <summary>The folder DOSBox Pure is started with: named after the game, so RetroArch's saves and states are named after it as well.</summary>
-    public static string RunFolder(LaunchContext ctx)
-    {
-        // The folder is deleted and made again at each start, so its name must never be empty or "..", which would point at a folder above it.
-        string name = Storage.AppPaths.Safe(Path.GetFileNameWithoutExtension(ctx.RomPath)).Trim().Trim('.');
-        return Path.Combine(OdyemuDir(ctx), "run", name.Length == 0 ? "game" : name);
-    }
+    /// <summary>The folder made for the game at each start, one per RomM game.</summary>
+    public static string RunFolder(LaunchContext ctx) =>
+        Path.Combine(OdyemuDir(ctx), "run", ctx.RomId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>
+    /// What RetroArch saves and states are named after: the batch file DOSBox Pure is started with. A file is given rather than the folder because
+    /// RetroArch names a folder's saves by cutting the whole path at its last dot (runloop.c, runloop_content_basename), which on Linux falls in
+    /// ".local" and leaves no name at all; DOSBox Pure opens a batch file's folder as C: and runs it (tried: Tennis starts, saves are ODYSSEY.*).
+    /// </summary>
+    public const string SaveName = "ODYSSEY";
+
+    /// <summary>The batch file RetroArch is given; it starts Odyemu with the cartridge.</summary>
+    public static string StartFile(LaunchContext ctx) => Path.Combine(RunFolder(ctx), SaveName + ".BAT");
 
     /// <summary>
     /// The game's cartridge file: the game file itself, or, for a game RomM keeps as a folder (the cartridge and its overlay, which arrive with a
@@ -149,7 +155,8 @@ public static partial class OdysseyGame
                 }
             }
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException || ex is IOException
+                                   || (ex is OperationCanceledException && !ct.IsCancellationRequested))   // a timeout, not the player cancelling
         {
             throw new InvalidOperationException("Odyemu, which plays Odyssey games, didn't download from pong-story.com. Check the internet connection and try again.");
         }
@@ -188,18 +195,23 @@ public static partial class OdysseyGame
 
     /// <summary>
     /// Makes the folder DOSBox Pure opens as C:, afresh: Odyemu's program files, the cartridge as <see cref="CartridgeName"/>, the overlays it
-    /// names (under those names), DOSBOX.BAT, which DOSBox Pure runs at start when it is at the root of C: (dosbox_pure_libretro.cpp), and DOS.YML.
+    /// names (under those names), the batch file that starts Odyemu (see <see cref="SaveName"/>) and DOS.YML, read from the root of C:.
     /// </summary>
     internal static void BuildRunFolder(string odyemuDir, string cartridge, string runFolder)
     {
-        if (Directory.Exists(runFolder)) Directory.Delete(runFolder, true);
+        try { if (Directory.Exists(runFolder)) Directory.Delete(runFolder, true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A RetroArch still open from an earlier game holds the files.
+            throw new InvalidOperationException("The last Odyssey game is still open in RetroArch. Close RetroArch and try again.");
+        }
         Directory.CreateDirectory(runFolder);
         foreach (string name in ProgramFiles) File.Copy(Path.Combine(odyemuDir, name), Path.Combine(runFolder, name));
         File.Copy(cartridge, Path.Combine(runFolder, CartridgeName));
         foreach (string overlay in Overlays(cartridge))
             if (Beside(cartridge, overlay) is { } file)
                 File.Copy(file, Path.Combine(runFolder, overlay.ToUpperInvariant()), overwrite: true);
-        File.WriteAllText(Path.Combine(runFolder, "DOSBOX.BAT"), $"ODYEMU {CartridgeName}\r\n", Encoding.ASCII);
+        File.WriteAllText(Path.Combine(runFolder, SaveName + ".BAT"), $"@ODYEMU {CartridgeName}\r\n", Encoding.ASCII);
         File.WriteAllText(Path.Combine(runFolder, "DOS.YML"), PadMapping, Encoding.ASCII);
     }
 }

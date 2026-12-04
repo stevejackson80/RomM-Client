@@ -9,7 +9,7 @@ namespace RommFrontend.Desktop.Views;
 /// </summary>
 internal static class ControllerArt
 {
-    private const string Red = "#F85149", Green = "#3FB950", Blue = "#58A6FF", Yellow = "#D29922", Grey = "#8B949E", Pink = "#DB61A2";
+    private const string Red = "#F85149", Green = "#3FB950", Blue = "#58A6FF", Yellow = "#D29922", Grey = "#8B949E", Pink = "#DB61A2", White = "#E6EDF3";
 
     private static Spot C(string id, double cx, double cy, double r, string? color = null) => new(id, cx - r, cy - r, 2 * r, 2 * r, true, color);
     private static Spot B(string id, double x, double y, double w, double h, string? color = null) => new(id, x, y, w, h, false, color);
@@ -194,15 +194,16 @@ internal static class ControllerArt
             DPad(150, 175),
             [C("a", 270, 200, 20, Grey), C("b", 320, 200, 20, Grey), C("x", 370, 200, 20, Grey), C("y", 420, 200, 20, Grey)]),
 
-        // The Magnavox Odyssey controller, from a photo of a pair taken a little from the front (found by the project owner, a VGDB picture; measured on the
-        // left one). A box about 2.1 : 1 seen from above, cream with a wood panel over nearly all of its top. Knobs stick out of both ends at
+        // The controller of the original Magnavox Odyssey (model 1TL200, 1972), from a VGDB (vgdb.com.br) photo of a pair, taken a little from the
+        // front, that the project owner supplied (no page address was given); measured on the left one. A box about 2.1 : 1 seen from above,
+        // cream with a wood panel over nearly all of its top. Knobs stick out of both ends at
         // about 57% of its depth: English and Horizontal on one shaft at the left, Vertical at the right (each about a third of the depth). Reset
         // is a white button at 51% across and 28% down, 17% of the width. The knob controls are drawn beside their knobs where the panel's
         // printed labels are (English above Horizontal on the left, Vertical on the right), since a knob end is too small for them. Not drawn:
         // the printed labels and the cable; the knobs are the body's colour, not dark brown.
         ["odyssey"] = Make([new(70, 80, 380, 180, 4), new(34, 152, 40, 60, 14), new(446, 152, 40, 60, 14)], [new(86, 90, 348, 160, 2)], [],
             [B("l", 120, 118, 34, 26), B("r", 158, 118, 34, 26), B("left", 120, 166, 34, 26), B("right", 158, 166, 34, 26),
-             B("up", 360, 140, 34, 26), B("down", 360, 174, 34, 26), B("b", 232, 114, 64, 32)]),
+             B("up", 360, 140, 34, 26), B("down", 360, 174, 34, 26), B("b", 232, 114, 64, 32, White)]),
 
         // The Odyssey 2 joystick: a small pad with the stick on the left and the one red Action button on the right; the keyboard keys sit along the top.
         ["odyssey-2"] = Make([new(110, 60, 300, 220, 40)], [], [(200, 175, 54)],

@@ -74,7 +74,8 @@ public static class EmulatorCatalog
 
     internal static IReadOnlyList<SaveItem> RetroArchSaves(LaunchContext ctx)
     {
-        string name = Path.GetFileNameWithoutExtension(ctx.RomPath);
+        // An Odyssey game is started from a batch file of fixed name, which RetroArch names its saves after (see OdysseyGame.SaveName).
+        string name = OdysseyGame.Applies(ctx) ? OdysseyGame.SaveName : Path.GetFileNameWithoutExtension(ctx.RomPath);
         string? core = CoreName(ctx);
         string identity = RetroArchIdentity(ctx);
         string? legacy = RetroArchLegacyIdentity(ctx);
@@ -159,9 +160,9 @@ public static class EmulatorCatalog
         SaveItems = RetroArchSaves,
         BuildArguments = ctx =>
         {
-            // Caprice32 only loads a cartridge as ".cpr", so a raw dump is wrapped as one first. An Odyssey game starts from the folder made for it.
+            // Caprice32 only loads a cartridge as ".cpr", so a raw dump is wrapped as one first. An Odyssey game starts from the batch file made for it.
             string game = CoreName(ctx) == "cap32_libretro" ? CpcCartridge.Launchable(ctx.RomPath)
-                : OdysseyGame.Applies(ctx) ? OdysseyGame.RunFolder(ctx) : ctx.RomPath;
+                : OdysseyGame.Applies(ctx) ? OdysseyGame.StartFile(ctx) : ctx.RomPath;
             string args = $"-L {Q(ctx.CorePath!)} --fullscreen --verbose --log-file {Q(Path.Combine(ctx.InstallDir, "retroarch-last.log"))} {Q(game)}";
             // The Linux AppImage would otherwise read and write its settings under the user's home folder instead of ours.
             return ctx.Host.IsLinux ? $"--config {Q(Path.Combine(ctx.InstallDir, "retroarch.cfg"))} {args}" : args;

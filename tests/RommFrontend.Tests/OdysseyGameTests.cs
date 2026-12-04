@@ -32,7 +32,7 @@ public sealed class OdysseyGameTests : IDisposable
 
     private LaunchContext Context(string romPath, string platform = "odyssey", string core = "dosbox_pure_libretro")
     {
-        string install = Path.Combine(_root, "retroarch");
+        string install = Path.Combine(_root, "RomM.Client", "retroarch");   // a dot in the path, as under ~/.local on Linux
         return new LaunchContext
         {
             RomPath = romPath, InstallDir = install, ExePath = Path.Combine(install, "retroarch.exe"), PlatformSlug = platform,
@@ -68,24 +68,39 @@ public sealed class OdysseyGameTests : IDisposable
     }
 
     [Fact]
-    public async Task The_game_starts_from_a_folder_of_Odyemu_the_cartridge_its_overlay_and_the_start_files()
+    public async Task The_game_starts_from_a_batch_file_beside_Odyemu_the_cartridge_and_its_overlay()
     {
         LaunchContext ctx = Context(TennisFolder());
         FakeOdyemu(ctx);
         await OdysseyGame.PrepareAsync(ctx, null, default);
 
         string run = OdysseyGame.RunFolder(ctx);
-        Assert.Equal("TENNIS", Path.GetFileName(run));   // RetroArch names the game's saves and states after it, as it does the game file
         Assert.Equal(
-            new[] { "DOS.YML", "DOSBOX.BAT", "GAME.MO1", "KEYBOARD.DAT", "ODYEMU.EXE", "ODYEMU.INI", "TENNIS.BO1" },
+            new[] { "DOS.YML", "GAME.MO1", "KEYBOARD.DAT", "ODYEMU.EXE", "ODYEMU.INI", "ODYSSEY.BAT", "TENNIS.BO1" },
             Directory.EnumerateFiles(run).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray());
         Assert.Equal(Tennis, File.ReadAllText(Path.Combine(run, "GAME.MO1")));
-        Assert.Equal("ODYEMU GAME.MO1\r\n", File.ReadAllText(Path.Combine(run, "DOSBOX.BAT")));
+        Assert.Equal("@ODYEMU GAME.MO1\r\n", File.ReadAllText(Path.Combine(run, "ODYSSEY.BAT")));
         string mapping = File.ReadAllText(Path.Combine(run, "DOS.YML"));
         Assert.Contains("input_pad_b: z", mapping);   // the bottom face button serves
         Assert.Contains("input_pad_l: t", mapping);
 
-        Assert.Contains(Q(run), EmulatorCatalog.RetroArch.BuildArguments(ctx));
+        // RetroArch is given the batch file, not the folder, so its saves are named "ODYSSEY" even with a dot in the path; the app looks for them there.
+        Assert.Contains(Q(OdysseyGame.StartFile(ctx)), EmulatorCatalog.RetroArch.BuildArguments(ctx));
+        Assert.All(EmulatorCatalog.RetroArchSaves(ctx), s => Assert.StartsWith("ODYSSEY.", Path.GetFileName(s.LocalPath)));
+    }
+
+    [Fact]
+    public async Task A_game_still_open_in_RetroArch_is_reported_plainly()
+    {
+        LaunchContext ctx = Context(TennisFolder());
+        FakeOdyemu(ctx);
+        await OdysseyGame.PrepareAsync(ctx, null, default);
+        using (FileStream held = new(Path.Combine(OdysseyGame.RunFolder(ctx), "GAME.MO1"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            if (!OperatingSystem.IsWindows()) return;   // only Windows refuses to delete an open file
+            InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => OdysseyGame.PrepareAsync(ctx, null, default));
+            Assert.Equal("The last Odyssey game is still open in RetroArch. Close RetroArch and try again.", ex.Message);
+        }
     }
 
     private static string Q(string path) => "\"" + path + "\"";
@@ -117,10 +132,35 @@ public sealed class OdysseyGameTests : IDisposable
         Assert.False(Directory.Exists(dir));
     }
 
-    [Fact]
-    public void The_run_folder_is_never_the_folder_above_it()
+    /// <summary>A download that fails the way the network can: the connection drops, or the request times out.</summary>
+    private sealed class FailingHandler(Exception failure) : HttpMessageHandler
     {
-        foreach (string name in new[] { "...m3u", ".m3u", " .m3u" })
-            Assert.Equal("game", Path.GetFileName(OdysseyGame.RunFolder(Context(Path.Combine(_root, name)))));
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => Task.FromException<HttpResponseMessage>(failure);
+    }
+
+    [Fact]
+    public async Task A_download_that_fails_or_times_out_says_so_in_plain_words()
+    {
+        foreach (Exception failure in new Exception[] { new HttpRequestException("refused"), new IOException("reset"), new TaskCanceledException("timeout") })
+        {
+            using (HttpClient http = new(new FailingHandler(failure)))
+            {
+                InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => OdysseyGame.DownloadOdyemuAsync(http, Path.Combine(_root, "odyemu"), default));
+                Assert.Equal("Odyemu, which plays Odyssey games, didn't download from pong-story.com. Check the internet connection and try again.", ex.Message);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task The_player_cancelling_the_download_is_still_a_cancel()
+    {
+        using (CancellationTokenSource cancelled = new())
+        {
+            cancelled.Cancel();
+            using (HttpClient http = new(new FailingHandler(new TaskCanceledException())))
+            {
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => OdysseyGame.DownloadOdyemuAsync(http, Path.Combine(_root, "odyemu"), cancelled.Token));
+            }
+        }
     }
 }

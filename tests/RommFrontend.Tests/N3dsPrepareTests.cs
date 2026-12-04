@@ -221,7 +221,7 @@ public sealed class N3dsPrepareTests : IDisposable
     }
 
     [Fact]
-    public async Task Other_emulators_have_no_prepare_step()
+    public async Task Only_Odyssey_games_have_a_RetroArch_prepare_step_and_DuckStation_has_none()
     {
         Assert.Null(EmulatorCatalog.ById("duckstation")!.PrepareRom);
         // RetroArch's prepares only Magnavox Odyssey games (see OdysseyGameTests): for anything else it does nothing.

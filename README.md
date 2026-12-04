@@ -163,7 +163,7 @@ Canary (Xbox 360). Each keeps all its settings and data inside its own install f
 | 3DS | Azahar |
 | DS | melonDS |
 | PSP | PPSSPP |
-| Magnavox Odyssey | Odyemu (a DOS program, downloaded once from pong-story.com) in RetroArch + DOSBox Pure. Keep each game's `.BO1` overlay in the same RomM folder as its `.MO1`. Only Tennis, Table Tennis and Volleyball are playable without the accessories; untried with a pad |
+| Magnavox Odyssey | Odyemu (a DOS program, downloaded once from pong-story.com) in RetroArch + DOSBox Pure. If a game has a `.BO1` overlay (Tennis does), keep it in the same RomM folder as its `.MO1`. Only Tennis, Table Tennis and Volleyball are playable without the accessories; untried with a pad |
 | NES, SNES, N64, GB/GBC/GBA, Genesis/SMS/Game Gear/Sega CD, 32X, Saturn, Dreamcast, Atari (2600, 5200, 7800, Lynx, Jaguar), PC Engine, PC-FX, Neo Geo, arcade, 3DO, CD-i, WonderSwan, ColecoVision, Intellivision, Vectrex, Odyssey 2, Supervision, Pokémon Mini, Commodore (64, 128, Plus/4, PET, VIC-20), Amstrad CPC, Amiga, ZX Spectrum, DOS, Doom, and more | RetroArch + libretro core |
 
 **Which builds are installed.** Always each project's own release channel, never a nightly or preview build: RetroArch and its cores come from
