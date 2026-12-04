@@ -305,6 +305,12 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
                     : $"There is no built-in emulator for {platform.Title} ({platform.Slug}).", "OK");
             return;
         }
+        if (PlatformCatalog.CannotOpen(req.Core, rom.FsName))
+        {
+            await ui.ChoiceAsync("Can't open this game",
+                $"{PlatformCatalog.CoreLabel(req.Core!)} can't open {rom.FsName}. Choose another emulator in the game's options.", "OK");
+            return;
+        }
 
         try
         {

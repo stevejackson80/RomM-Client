@@ -162,6 +162,20 @@ public static class PlatformCatalog
         ["melonds_libretro"] = "melonDS", ["desmume_libretro"] = "DeSmuME", ["desmume2015_libretro"] = "DeSmuME 2015",
     };
 
+    /// <summary>
+    /// Game files a core is offered for but can't open. Genesis Plus GX picks the system from the extension and starts a .sc (SC-3000)
+    /// file as a Mega Drive (core/loadrom.c), so an SG-1000 game kept as .sc must be played with PicoDrive.
+    /// </summary>
+    private static readonly Dictionary<string, string[]> UnreadableExtensions = new()
+    {
+        ["genesis_plus_gx_libretro"] = [".sc"],
+    };
+
+    /// <summary>Whether a core can't open this game file, although it plays the file's platform.</summary>
+    public static bool CannotOpen(string? core, string fileName) =>
+        core is not null && UnreadableExtensions.TryGetValue(core, out string[]? extensions)
+                         && extensions.Contains(Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase);
+
     /// <summary>What a core is called to the player ("Genesis Plus GX"); an unknown core is shown by its file name.</summary>
     public static string CoreLabel(string core) => CoreNames.TryGetValue(core, out string? n) ? n : core.Replace("_libretro", "");
 }

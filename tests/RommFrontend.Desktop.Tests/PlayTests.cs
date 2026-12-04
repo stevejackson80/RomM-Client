@@ -329,6 +329,38 @@ public sealed class PlayTests
     }
 
     [Fact]
+    public void A_game_file_the_chosen_core_cannot_open_is_not_started_and_says_why() => Headless.Run(() =>
+    {
+        // Genesis Plus GX starts a .sc (SC-3000) file as a Mega Drive, so it is refused with a message instead.
+        AppSettings settings = Fixture.Services.Settings;
+        RommPlatform genesis = Fixture.Services.Library.Current!.Platforms.First(p => p.Slug == "genesis");
+        RommRom sc = new() { Id = 9998, Name = "Space Invaders", PlatformId = genesis.Id, FsName = "Space Invaders.SC" };
+        settings.SetEmulatorForGame(sc.Id, "retroarch/genesis_plus_gx_libretro");
+        try
+        {
+            MainWindow w = Open();
+            int history = Fixture.Services.History.Recent(100).Count;
+            Task play = w.PlayAsync(sc);
+            Settle();
+            Assert.Contains("Genesis Plus GX can't open Space Invaders.SC. Choose another emulator in the game's options.", Texts(w));
+            w.OnAction(InputAction.Accept);
+            Settle();
+            Assert.True(play.IsCompleted);
+            Assert.Equal(history, Fixture.Services.History.Recent(100).Count);    // nothing was launched
+        }
+        finally { settings.SetEmulatorForGame(sc.Id, null); }
+    });
+
+    [Fact]
+    public void A_core_is_only_refused_the_files_it_cannot_open()
+    {
+        Assert.True(PlatformCatalog.CannotOpen("genesis_plus_gx_libretro", "Space Invaders.SC"));
+        Assert.False(PlatformCatalog.CannotOpen("genesis_plus_gx_libretro", "Zaxxon.sg"));
+        Assert.False(PlatformCatalog.CannotOpen("picodrive_libretro", "Space Invaders.sc"));
+        Assert.False(PlatformCatalog.CannotOpen(null, "Space Invaders.sc"));
+    }
+
+    [Fact]
     public void A_game_whose_platform_is_missing_from_the_library_explains_that() => Headless.Run(() =>
     {
         MainWindow w = Open();
