@@ -182,8 +182,9 @@ public static class PlatformControllers
         ["segacd"] = MegaDrive(),
         // The Master System and Game Gear have two buttons, and Pause (on the Master System's console, Start on the Game Gear).
         ["sms"] = MasterSystem("Master System pad"),
-        // The SG-1000 II pad (SJ-150) has the Master System pad's D-pad and buttons 1 and 2, and so do the SC-3000's pads. The pause is on the
-        // console (HOLD on the SG-1000, the RESET key on the SC-3000); PicoDrive takes it from Start (libretro.c, "Button Pause").
+        // The SG-1000 II pad (SJ-150) has the Master System pad's D-pad and buttons 1 and 2. The SC-3000 came without a pad and was played with
+        // the SJ-200 joystick, whose stick and two buttons fill the same slots. The pause is on the console (HOLD on the SG-1000, the RESET key
+        // on the SC-3000); PicoDrive takes it from Start (libretro.c, "Button Pause").
         ["sg1000"] = MasterSystem("SG-1000 pad"),
         ["sc3000"] = MasterSystem("SC-3000 pad"),
         ["gamegear"] = Make("Game Gear", [S("b", "1", PadControl.South), S("a", "2", PadControl.East), Start], Dpad()),

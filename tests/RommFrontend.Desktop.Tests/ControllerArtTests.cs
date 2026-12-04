@@ -52,7 +52,7 @@ public sealed class ControllerArtTests
     [Fact]
     public void A_console_with_its_own_controller_does_not_look_like_an_Xbox_pad()
     {
-        // These used to be drawn on the standard gamepad; each now has a drawing of its own.
+        // These used to be drawn on the standard gamepad; each now has a drawing of its own (the SG-1000 and SC-3000 borrow the Master System's).
         foreach (string? platform in new[]
                  { "atari2600", "atari5200", "atari7800", "lynx", "tg16", "pc-fx", "neogeo", "arcade", "3do", "virtualboy", "ngp", "wonderswan", "colecovision", "saturn", "wiiu", "c64", "amiga",
                    "amiga-cd32", "intellivision", "vectrex", "pokemini", "philips-cd-i", "odyssey-2", "supervision", "sg1000", "sc3000" })
