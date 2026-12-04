@@ -81,7 +81,7 @@ a control the pad lacks is dimmed and not counted as missing. It is not exhausti
 
 ## Platform controllers on the screen
 
-NES, SNES, Game Boy / Color / Advance, Nintendo 64, Mega Drive (also used for the 32X and Mega CD), Master System (also used for the SG-1000 and SC-3000), Game Gear,
+NES, SNES, Game Boy / Color / Advance, Nintendo 64, Mega Drive (also used for the 32X and Mega CD), Master System, Game Gear, SG-1000 (the SG-1000 II pad), SC-3000 (the SJ-200 joystick),
 Dreamcast, Atari Jaguar, PlayStation 1, 2 and 3, PSP, GameCube, Wii, DS, 3DS, Xbox and Xbox 360 each have their own drawing and list.
 Every other platform shows RetroArch's generic pad. Defaults put each platform control on the pad control at the same position (an Xbox
 pad's A at the bottom, a Nintendo pad's A at the right).

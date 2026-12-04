@@ -36,17 +36,6 @@ public sealed class RommParityTests : IDisposable
     public void The_default_core_is_the_one_RomMs_web_player_uses(string platform, string core) =>
         Assert.Equal(core, PlatformCatalog.DefaultCore(platform));
 
-    [Fact]
-    public void The_SG_1000_starts_with_PicoDrive_and_the_SC_3000_is_never_offered_Genesis_Plus_GX()
-    {
-        // Genesis Plus GX starts a .sc file as a Mega Drive, so it is only the SG-1000's second choice and no choice for the SC-3000.
-        static string[] Cores(string slug) => [.. EmulatorCatalog.ChoicesFor(slug, EmulatorHost.Windows).Select(c => c.Choice.Core ?? "")];
-        Assert.Equal(["picodrive_libretro", "genesis_plus_gx_libretro"], Cores("sg1000"));
-        Assert.Equal(["picodrive_libretro"], Cores("sc3000"));
-        Assert.Equal("picodrive_libretro", PlatformCatalog.DefaultCore("sg1000"));
-        Assert.True(EmulatorCatalog.ChoicesFor("sg1000", EmulatorHost.Windows)[0].IsDefault);
-    }
-
     [Theory]
     [InlineData("game-boy-pocket", "gb")]
     [InlineData("game-boy-micro", "gba")]

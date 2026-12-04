@@ -585,7 +585,7 @@ changes for Wii U are kept until it does.
   switched to its SDL input and given SDL's mapping for the pad rewritten to move the control (`SDL_GAMECONTROLLERCONFIG`).
 
 - Platforms with a controller of their own on the screen: NES, SNES, Game Boy / Color / Advance, Nintendo 64, Mega Drive (also used for the 32X and Mega CD),
-  Master System (also used for the SG-1000 and SC-3000), Game Gear, Dreamcast, Atari Jaguar, PlayStation 1, 2 and 3, Xbox, Xbox 360,
+  Master System, Game Gear, SG-1000 (the SG-1000 II pad), SC-3000 (the SJ-200 joystick), Dreamcast, Atari Jaguar, PlayStation 1, 2 and 3, Xbox, Xbox 360,
   GameCube, Wii, DS and 3DS. Any other platform shows RetroArch's generic pad.
 - Azahar's two sticks can be swapped but not changed one direction at a time; melonDS binds buttons only, so a trigger or stick chosen for a DS
   button is ignored. DuckStation and PCSX2 bind the first two pads, so a choice applies to both.

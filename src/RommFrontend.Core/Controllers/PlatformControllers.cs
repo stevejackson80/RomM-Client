@@ -71,7 +71,8 @@ public static class PlatformControllers
          S("l", "X", PadControl.LeftShoulder), S("x", "Y", PadControl.North), S("r", "Z", PadControl.RightShoulder),
          S("select", "Mode", PadControl.Back), Start], Dpad());
 
-    // Genesis Plus GX and PicoDrive: button 1 is RetroPad B and button 2 is RetroPad A; Pause is Start.
+    // PicoDrive's input list (libretro.c) names RetroPad B "Button 1 Start", A "Button 2" and Start "Button Pause". Genesis Plus GX's
+    // two-button pad reads the same B and A (libretro.c, DEVICE_PAD2B); its Pause on Start was not checked in its source.
     private static PlatformController MasterSystem(string name) =>
         Make(name, [S("b", "1", PadControl.South), S("a", "2", PadControl.East), S("start", "Pause", PadControl.Start)], Dpad());
 
@@ -185,8 +186,8 @@ public static class PlatformControllers
         // The SG-1000 II pad (SJ-150) has the Master System pad's D-pad and buttons 1 and 2. The SC-3000 came without a pad and was played with
         // the SJ-200 joystick, whose stick and two buttons fill the same slots. The pause is on the console (HOLD on the SG-1000, the RESET key
         // on the SC-3000); PicoDrive takes it from Start (libretro.c, "Button Pause").
-        ["sg1000"] = MasterSystem("SG-1000 pad"),
-        ["sc3000"] = MasterSystem("SC-3000 pad"),
+        ["sg1000"] = MasterSystem("SG-1000 II pad (SJ-150)"),
+        ["sc3000"] = MasterSystem("SJ-200 joystick"),
         ["gamegear"] = Make("Game Gear", [S("b", "1", PadControl.South), S("a", "2", PadControl.East), Start], Dpad()),
         // Flycast: A, B, X and Y are RetroPad B, A, Y and X; the triggers are L2 and R2; the analogue stick is the left stick.
         ["dc"] = Make("Dreamcast controller",

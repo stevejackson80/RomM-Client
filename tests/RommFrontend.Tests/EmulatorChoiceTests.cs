@@ -22,6 +22,9 @@ public sealed class EmulatorChoiceTests : IDisposable
         Assert.Equal("retroarch/genesis_plus_gx_libretro,retroarch/picodrive_libretro,retroarch/blastem_libretro", Keys("genesis"));
         Assert.Equal("retroarch/genesis_plus_gx_libretro,retroarch/picodrive_libretro", Keys("segacd"));
         Assert.Equal("retroarch/picodrive_libretro", Keys("sega32"));
+        // Genesis Plus GX starts a .sc file as a Mega Drive: it is the SG-1000's second choice and never offered for the SC-3000.
+        Assert.Equal("retroarch/picodrive_libretro,retroarch/genesis_plus_gx_libretro", Keys("sg1000"));
+        Assert.Equal("retroarch/picodrive_libretro", Keys("sc3000"));
         Assert.Equal("duckstation,retroarch/pcsx_rearmed_libretro,retroarch/mednafen_psx_hw_libretro", Keys("psx"));   // DuckStation is the default; RomM's web player cores are the alternatives
         Assert.Equal("dolphin", Keys("wii"));
         Assert.Equal("dolphin", Keys("ngc"));
