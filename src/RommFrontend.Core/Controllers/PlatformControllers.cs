@@ -71,6 +71,10 @@ public static class PlatformControllers
          S("l", "X", PadControl.LeftShoulder), S("x", "Y", PadControl.North), S("r", "Z", PadControl.RightShoulder),
          S("select", "Mode", PadControl.Back), Start], Dpad());
 
+    // Genesis Plus GX and PicoDrive: button 1 is RetroPad B and button 2 is RetroPad A; Pause is Start.
+    private static PlatformController MasterSystem(string name) =>
+        Make(name, [S("b", "1", PadControl.South), S("a", "2", PadControl.East), S("start", "Pause", PadControl.Start)], Dpad());
+
     private static PlatformController PlayStation(string name) => Make(name,
         [S("cross", "Cross", PadControl.South), S("circle", "Circle", PadControl.East), S("square", "Square", PadControl.West), S("triangle", "Triangle", PadControl.North),
          S("l1", "L1", PadControl.LeftShoulder), S("r1", "R1", PadControl.RightShoulder), S("l2", "L2", PadControl.LeftTrigger), S("r2", "R2", PadControl.RightTrigger),
@@ -177,7 +181,9 @@ public static class PlatformControllers
         ["sega32"] = MegaDrive(),
         ["segacd"] = MegaDrive(),
         // The Master System and Game Gear have two buttons, and Pause (on the Master System's console, Start on the Game Gear).
-        ["sms"] = Make("Master System pad", [S("b", "1", PadControl.South), S("a", "2", PadControl.East), S("start", "Pause", PadControl.Start)], Dpad()),
+        ["sms"] = MasterSystem("Master System pad"),
+        // The SG-1000 II and Mark III pads have the Master System pad's D-pad and buttons 1 and 2, and Pause is on the console, as on the Master System.
+        ["sg1000"] = MasterSystem("SG-1000 pad"),
         ["gamegear"] = Make("Game Gear", [S("b", "1", PadControl.South), S("a", "2", PadControl.East), Start], Dpad()),
         // Flycast: A, B, X and Y are RetroPad B, A, Y and X; the triggers are L2 and R2; the analogue stick is the left stick.
         ["dc"] = Make("Dreamcast controller",

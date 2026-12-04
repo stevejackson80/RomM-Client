@@ -78,16 +78,9 @@ internal static class ControllerArt
         ["genesis"] = MegaDrive(),
         ["sega32"] = MegaDrive(),
         ["segacd"] = MegaDrive(),
-        // The Master System control pad, photographed straight on (supplied by the project owner, 1024 x 640). Overall 2.4 : 1 (about 440 x 182
-        // here). A long black rectangle with small corners, a raised block along the top right, a square rocker D-pad inside a red-outlined panel at
-        // the left, the SEGA name in the middle and two round buttons, each on its own square panel, at the right (the left one is marked "1
-        // START", the right one "2"). Centre as % of width / height: rocker 23/50 (a rounded square 13% of the width across), button 1 at 66/54
-        // and button 2 at 85/54 (round, 6% across). The console's own Pause button is not on the pad: it is drawn as a small bar on the raised top
-        // block so it still has a place. The cable and the SEGA name are not drawn.
-        ["sms"] = Make([new(39.9, 79.3, 440.2, 181.9, 6)],
-            [new(76.6, 93.5, 145.7, 149.3, 8), new(93.5, 113, 113, 113, 26), new(308.7, 142.2, 66.5, 83.8, 4), new(383.1, 142.2, 66.5, 83.8, 4), new(268, 84, 200, 36, 4)], [],
-            [B("up", 131, 115.5, 38, 34), B("down", 131, 189.5, 38, 34), B("left", 96, 150.5, 34, 38), B("right", 170, 150.5, 34, 38)],
-            [C("b", 342.8, 193.1, 24), C("a", 417.2, 193.1, 24), B("start", 336, 100, 45, 13, Grey)]),
+        ["sms"] = MasterSystem(),
+        // The SG-1000 II and Mark III pads have the same controls as the Master System pad, so it is drawn with that one (the owner's choice).
+        ["sg1000"] = MasterSystem(),
         // The Game Gear, photographed straight on (supplied by the project owner; a small, soft picture, so the edges are less sure than on the
         // larger photos). Overall 1.78 : 1 (about 456 x 257 here). A wide, low body with a gently curved top edge, rounded corners and a deeper
         // curve at the bottom corners. The screen sits in a black bezel that narrows towards the bottom; the D-pad is a round rocker at the left
@@ -390,6 +383,17 @@ internal static class ControllerArt
     /// <summary>A keypad of twelve keys, drawn as outlines.</summary>
     private static Part[] Keypad(double x, double y) =>
         [.. from row in Enumerable.Range(0, 4) from col in Enumerable.Range(0, 3) select new Part(x + col * 36, y + row * 38, 30, 30, 4)];
+
+    // The Master System control pad, photographed straight on (supplied by the project owner, 1024 x 640). Overall 2.4 : 1 (about 440 x 182
+    // here). A long black rectangle with small corners, a raised block along the top right, a square rocker D-pad inside a red-outlined panel at
+    // the left, the SEGA name in the middle and two round buttons, each on its own square panel, at the right (the left one is marked "1
+    // START", the right one "2"). Centre as % of width / height: rocker 23/50 (a rounded square 13% of the width across), button 1 at 66/54
+    // and button 2 at 85/54 (round, 6% across). The console's own Pause button is not on the pad: it is drawn as a small bar on the raised top
+    // block so it still has a place. The cable and the SEGA name are not drawn.
+    private static Art MasterSystem() => Make([new(39.9, 79.3, 440.2, 181.9, 6)],
+        [new(76.6, 93.5, 145.7, 149.3, 8), new(93.5, 113, 113, 113, 26), new(308.7, 142.2, 66.5, 83.8, 4), new(383.1, 142.2, 66.5, 83.8, 4), new(268, 84, 200, 36, 4)], [],
+        [B("up", 131, 115.5, 38, 34), B("down", 131, 189.5, 38, 34), B("left", 96, 150.5, 34, 38), B("right", 170, 150.5, 34, 38)],
+        [C("b", 342.8, 193.1, 24), C("a", 417.2, 193.1, 24), B("start", 336, 100, 45, 13, Grey)]);
 
     // The Mega Drive's pad: a long rounded body, a round D-pad on the left, Mode and Start between, A B C rising to the right, X Y Z above them.
     // The 6-button Mega Drive / Genesis pad, photographed square-on (a Retro-Bit copy of the Sega pad, same shape and layout; supplied by the

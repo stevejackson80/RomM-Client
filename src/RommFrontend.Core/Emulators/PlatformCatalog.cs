@@ -17,6 +17,8 @@ public static class PlatformCatalog
         ["playstation-portable"] = "psp",
         ["megadrive"] = "genesis", ["mega-drive"] = "genesis", ["genesis-slash-megadrive"] = "genesis", ["sega-genesis"] = "genesis",
         ["sega-master-system"] = "sms", ["mastersystem"] = "sms",
+        // RomM files the SC-3000 (the SG-1000's computer version) apart; it plays the same games, so it is one platform here.
+        ["sg-1000"] = "sg1000", ["sc3000"] = "sg1000", ["sc-3000"] = "sg1000",
         ["sega-game-gear"] = "gamegear",
         ["sega-cd"] = "segacd", ["sega-saturn"] = "saturn", ["sega-32x"] = "sega32", ["32x"] = "sega32",
         ["dreamcast"] = "dc", ["sega-dreamcast"] = "dc",
@@ -66,6 +68,10 @@ public static class PlatformCatalog
         ["gamegear"] = ["genesis_plus_gx_libretro", "picodrive_libretro"],
         ["segacd"] = ["genesis_plus_gx_libretro", "picodrive_libretro"],
         ["sega32"] = ["picodrive_libretro"],
+        // RomM's web player has no SG-1000 core. PicoDrive comes first because it runs a .sg file as an SG-1000 and a .sc file as an
+        // SC-3000 (pico/media.c, PicoLoadMedia); Genesis Plus GX reads only .sg and starts anything else as a Mega Drive (core/loadrom.c).
+        // Neither needs a BIOS for these.
+        ["sg1000"] = ["picodrive_libretro", "genesis_plus_gx_libretro"],
         ["saturn"] = ["yabause_libretro", "mednafen_saturn_libretro", "kronos_libretro", "yabasanshiro_libretro"],
         ["dc"] = ["flycast_libretro"],
         ["atari2600"] = ["stella2014_libretro", "stella_libretro"],

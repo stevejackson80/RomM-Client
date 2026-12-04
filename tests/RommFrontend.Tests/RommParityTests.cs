@@ -36,6 +36,15 @@ public sealed class RommParityTests : IDisposable
     public void The_default_core_is_the_one_RomMs_web_player_uses(string platform, string core) =>
         Assert.Equal(core, PlatformCatalog.DefaultCore(platform));
 
+    [Fact]
+    public void The_SG_1000_and_SC_3000_start_with_PicoDrive_which_reads_both_kinds_of_file()
+    {
+        // RomM's web player has no core for them; Genesis Plus GX starts a .sc file as a Mega Drive, so it is only the second choice.
+        Assert.Equal("picodrive_libretro", PlatformCatalog.DefaultCore("sg1000"));
+        Assert.Equal("picodrive_libretro", PlatformCatalog.DefaultCore("sc3000"));
+        Assert.Equal(["picodrive_libretro", "genesis_plus_gx_libretro"], PlatformCatalog.RetroArchCoreOptions["sg1000"]);
+    }
+
     [Theory]
     [InlineData("game-boy-pocket", "gb")]
     [InlineData("game-boy-micro", "gba")]
@@ -43,6 +52,9 @@ public sealed class RommParityTests : IDisposable
     [InlineData("nintendo-ds-lite", "nds")]
     [InlineData("sega-mega-jet", "genesis")]
     [InlineData("sega-mark-iii", "sms")]
+    [InlineData("sg1000", "sg1000")]
+    [InlineData("sg-1000", "sg1000")]
+    [InlineData("sc3000", "sg1000")]
     [InlineData("super-famicom-shvc-001", "snes")]
     [InlineData("supergrafx", "tg16")]
     [InlineData("swancrystal", "wonderswan")]

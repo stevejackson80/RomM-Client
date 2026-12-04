@@ -14,7 +14,7 @@ public static class PlatformGrouping
     {
         ["nes"] = "Nintendo", ["snes"] = "Nintendo", ["n64"] = "Nintendo", ["ngc"] = "Nintendo", ["wii"] = "Nintendo", ["wiiu"] = "Nintendo",
         ["switch"] = "Nintendo", ["gb"] = "Nintendo", ["gbc"] = "Nintendo", ["gba"] = "Nintendo", ["nds"] = "Nintendo", ["3ds"] = "Nintendo",
-        ["genesis"] = "Sega", ["sms"] = "Sega", ["segacd"] = "Sega", ["sega32"] = "Sega", ["saturn"] = "Sega", ["dc"] = "Sega", ["gamegear"] = "Sega",
+        ["genesis"] = "Sega", ["sms"] = "Sega", ["segacd"] = "Sega", ["sega32"] = "Sega", ["saturn"] = "Sega", ["dc"] = "Sega", ["gamegear"] = "Sega", ["sg1000"] = "Sega",
         ["psx"] = "Sony", ["ps2"] = "Sony", ["ps3"] = "Sony", ["psp"] = "Sony", ["psvita"] = "Sony",
         ["xbox"] = "Microsoft", ["xbox360"] = "Microsoft",
         ["atari2600"] = "Atari", ["atari7800"] = "Atari", ["lynx"] = "Atari", ["jaguar"] = "Atari",
