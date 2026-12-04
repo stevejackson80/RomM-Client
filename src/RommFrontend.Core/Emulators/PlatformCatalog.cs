@@ -98,6 +98,8 @@ public static class PlatformCatalog
         ["vic-20"] = ["vice_xvic_libretro"],
         ["zxs"] = ["fuse_libretro"],
         ["dos"] = ["dosbox_pure_libretro"],
+        // The Magnavox Odyssey has no core of its own: Odyemu, a DOS program, runs in DOSBox Pure (see OdysseyGame).
+        ["odyssey"] = ["dosbox_pure_libretro"],
         ["doom"] = ["prboom_libretro"],
         // Alternatives to the standalone emulators, and what RomM's web player uses for these.
         ["psx"] = ["pcsx_rearmed_libretro", "mednafen_psx_hw_libretro"],

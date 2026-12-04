@@ -224,8 +224,16 @@ public sealed class N3dsPrepareTests : IDisposable
     public async Task Other_emulators_have_no_prepare_step()
     {
         Assert.Null(EmulatorCatalog.ById("duckstation")!.PrepareRom);
-        Assert.Null(EmulatorCatalog.RetroArch.PrepareRom);
-        await Task.CompletedTask;
+        // RetroArch's prepares only Magnavox Odyssey games (see OdysseyGameTests): for anything else it does nothing.
+        string path = Path.Combine(_root, "game.sfc");
+        File.WriteAllText(path, "rom");
+        LaunchContext ctx = new()
+        {
+            RomPath = path, InstallDir = Path.Combine(_root, "retroarch"), ExePath = Path.Combine(_root, "retroarch", "retroarch.exe"), PlatformSlug = "snes",
+            CorePath = Path.Combine(_root, "retroarch", "cores", "snes9x_libretro.dll"), BiosFiles = [], Paths = new AppPaths(Path.Combine(_root, "data")),
+        };
+        await EmulatorCatalog.RetroArch.PrepareRom!(ctx, null, default);
+        Assert.Equal([path], Directory.EnumerateFileSystemEntries(_root).Where(p => !p.EndsWith("data")).ToArray());
     }
 
     // ---------------- reading the keys file ----------------
