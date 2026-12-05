@@ -33,10 +33,14 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     /// The game folder (see <see cref="RomDirectory"/>) that holds <paramref name="path"/>, a file somewhere inside it, or null when the path
     /// isn't in a game folder under <paramref name="romsRoot"/>. It reads the two folders <see cref="RomDirectory"/> makes (the platform's,
     /// then the game's) without calling it; a test builds the folder with <see cref="RomDirectory"/> and fails if the two drift apart.
+    /// Both paths are turned into their full, long form first: on Windows Path.GetFullPath also expands a short 8.3 path (one with "~"
+    /// in it, which AsciiLaunchPath may hand over for a path with an accented letter, every long folder name shortened), so it is
+    /// found under the cache's folder as written.
     /// </summary>
     internal static string? RomDirectoryOf(string path, string romsRoot)
     {
-        string relative = Path.GetRelativePath(romsRoot, path);
+        romsRoot = Path.GetFullPath(romsRoot);
+        string relative = Path.GetRelativePath(romsRoot, Path.GetFullPath(path));
         if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)) return null;
         string[] parts = relative.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
         return parts.Length >= 3 ? Path.Combine(romsRoot, parts[0], parts[1]) : null;   // <platform>/<game>/<a file or folder in it>

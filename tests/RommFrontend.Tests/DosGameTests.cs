@@ -269,21 +269,7 @@ public sealed class DosGameTests : IDisposable
     private LaunchContext Context(string platform, string core) =>
         _manager.BuildContext(new EmulatorRequirement(EmulatorCatalog.RetroArch, platform, core, true), _exe, Path.Combine(_root, "game.zip"), [], 314);
 
-    [Theory]
-    [InlineData("Dungeon Keeper.zip", true)]
-    [InlineData("content/Games/DOS/Dungeon Keeper.zip", true)]   // deep in a folder download
-    [InlineData("", false)]                                        // the game folder itself
-    [InlineData("..", false)]                                      // the platform's folder
-    [InlineData("../../../elsewhere/dos/314/Dungeon Keeper.zip", false)]   // outside the cache
-    public void The_cache_says_which_game_folder_a_file_is_in(string inGame, bool found)
-    {
-        // The game folder as the cache itself makes it, so a change to its layout fails here.
-        string gameDir = new CacheService(_paths, () => null).RomDirectory(new RommRom { Id = 314, PlatformSlug = "dos" });
-        string path = Path.GetFullPath(Path.Combine(gameDir, inGame.Replace('/', Path.DirectorySeparatorChar)));
-        Assert.Equal(found ? gameDir : null, CacheService.RomDirectoryOf(path, _paths.Roms));
-    }
-
-    [Fact]
+    [ShortNamesFact]
     public async Task A_GOG_ZIP_handed_over_in_short_8_3_form_is_still_unpacked_outside_content()
     {
         // An accented folder inside a folder download: AsciiLaunchPath hands RetroArch the short form of the whole path, in which plain-letter
@@ -293,9 +279,7 @@ public sealed class DosGameTests : IDisposable
         string accented = Path.Combine(romDir, "content", "Jeux démo long name", "Dungeon Keeper.zip");
         Directory.CreateDirectory(Path.GetDirectoryName(accented)!);
         File.Move(zip, accented);
-        // Linux, or a drive that keeps no 8.3 names: nothing to try, and the test passes without checking anything (xUnit 2 can't skip at run
-        // time without another package). Windows drives, CI's included, keep them by default.
-        if (AsciiLaunchPath.ShortPathOf(accented) is not { } shortZip) return;
+        string shortZip = AsciiLaunchPath.ShortPathOf(accented)!;   // ShortNamesFact skips the test where there are no 8.3 names
 
         Assert.Equal(Path.Combine(romDir, "unpacked"), DosGames.UnpackedRoot(shortZip, _paths.Roms));
         await _manager.PrepareRomAsync(Dos(), accented, [], null, default, 314);

@@ -60,15 +60,11 @@ public static partial class DosGames
     /// Where a ZIP is unpacked: "unpacked" in the game's own cache folder (CacheService.RomDirectoryOf), which goes when the game is removed
     /// from the cache. Never inside its "content" folder, where the cache unpacks a game downloaded as a folder: the cache picks the game to
     /// start by looking through all of "content" (CacheService.ResolveLaunchFile), and would then pick a CD image from the unpacked game
-    /// instead of the ZIP. Both paths are turned into their long form first (Path.GetFullPath does that on Windows for a path with "~" in it):
-    /// for a path with an accented letter AsciiLaunchPath may hand over the short 8.3 form, in which every long folder name is shortened,
-    /// plain-letter ones too, so it wouldn't be found under the cache's folder as written. A ZIP outside the cache is unpacked beside itself.
+    /// instead of the ZIP. The ZIP may be handed over in short 8.3 form, which RomDirectoryOf expands. A ZIP outside the cache is
+    /// unpacked beside itself.
     /// </summary>
-    internal static string UnpackedRoot(string zipPath, string romsRoot)
-    {
-        string? gameDir = CacheService.RomDirectoryOf(Path.GetFullPath(zipPath), Path.GetFullPath(romsRoot));
-        return Path.Combine(gameDir ?? Path.GetDirectoryName(zipPath)!, "unpacked");
-    }
+    internal static string UnpackedRoot(string zipPath, string romsRoot) =>
+        Path.Combine(CacheService.RomDirectoryOf(zipPath, romsRoot) ?? Path.GetDirectoryName(zipPath)!, "unpacked");
 
     /// <summary>
     /// The game's folder: named after the ZIP, with ".dos" added. RetroArch names a game's saves and states by cutting its whole path at the

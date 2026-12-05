@@ -205,7 +205,8 @@ public static class EmulatorCatalog
             if (!ctx.Host.IsLinux) cfg.Set("input_joypad_driver", RetroArchControls.JoypadDriver);
             cfg.Set("input_autodetect_enable", "true");
             cfg.Set("config_save_on_exit", "false");
-            cfg.Set("auto_overrides_enable", "true");   // RetroArch's default; DOSBox Pure's keyboard is set in its core override (DosGames.ApplyKeyboard)
+            // RetroArch's default, forced on: DOSBox Pure's keyboard is set in its core override (DosGames.ApplyKeyboard), which is only read with it.
+            cfg.Set("auto_overrides_enable", "true");
             cfg.Set("quit_press_twice", "false");
             cfg.Set("menu_driver", "ozone");
             cfg.Set("input_quit_gamepad_combo", "2"); // Start+Select exits
@@ -216,9 +217,11 @@ public static class EmulatorCatalog
             cfg.Set("frontend_log_level", "2");
             cfg.Set("libretro_log_level", "2");
             // RetroArch's "config" folder, where it reads a core's overrides and options: DOSBox Pure's Game Focus below, the Odyssey's options
-            // (OdysseyGame) and Caprice32's (CpcCartridge). On Windows this is already its own folder. On Linux it was "~/.config/retroarch/config",
-            // shared with any RetroArch the player installed, so those files were not read there (the CPC's likely never were); now they are,
-            // and core options or overrides a Linux player saved from RetroArch's menu before stay in the old folder, unread (untried on Linux).
+            // (OdysseyGame) and Caprice32's (CpcCartridge). On Windows this is already its own folder. On Linux RetroArch took it from
+            // XDG_CONFIG_HOME, or else its HOME, which the launch sets to the AppImage's portable home (EmulatorManager.CreateStartInfo):
+            // "<that home>/.config/retroarch/config", or the player's own RetroArch folder when their session sets XDG_CONFIG_HOME. Either way
+            // the files the app writes were not read there (the CPC's likely never were); now they are, and core options or overrides a Linux
+            // player saved from RetroArch's menu before stay in the old folder, unread (untried on Linux).
             cfg.Set("rgui_config_directory", Path.Combine(ctx.InstallDir, "config"));
             RetroArchControls.ApplyDevice(ctx, cfg);
             RetroArchControls.Apply(ctx, cfg);
