@@ -242,7 +242,7 @@ public sealed class DosGameTests : IDisposable
         string install = _manager.InstallDir(EmulatorCatalog.RetroArch);
         string global = Path.Combine(install, "retroarch.cfg");
         File.WriteAllText(global, "input_auto_game_focus = \"1\"\n");   // what the player chose in RetroArch for every core
-        string overrideFile = EmulatorCatalog.DosBoxPureOverrideFile(install);
+        string overrideFile = DosGames.OverrideFile(install);
         Directory.CreateDirectory(Path.GetDirectoryName(overrideFile)!);
         File.WriteAllText(overrideFile, "video_smooth = \"true\"\n");   // a DOSBox Pure override of the player's own
 
@@ -258,10 +258,14 @@ public sealed class DosGameTests : IDisposable
     }
 
     [Fact]
-    public void Another_core_leaves_DOSBox_Pures_override_unwritten()
+    public void Another_core_leaves_DOSBox_Pures_override_unwritten_and_the_first_DOS_game_makes_it()
     {
+        string overrideFile = DosGames.OverrideFile(_manager.InstallDir(EmulatorCatalog.RetroArch));
         EmulatorCatalog.RetroArch.Configure!(Context("snes", "snes9x_libretro"));
-        Assert.False(File.Exists(EmulatorCatalog.DosBoxPureOverrideFile(_manager.InstallDir(EmulatorCatalog.RetroArch))));
+        Assert.False(File.Exists(overrideFile));
+
+        EmulatorCatalog.RetroArch.Configure!(Context("dos", "dosbox_pure_libretro"));   // no "config" folder yet
+        Assert.Contains("input_auto_game_focus = \"2\"", File.ReadAllText(overrideFile));
     }
 
     /// <summary>A RetroArch launch of a stand-in game for this platform and core.</summary>

@@ -22,6 +22,31 @@ public static partial class DosGames
     /// <summary>The core DOS games are played in: the platform's core in <see cref="PlatformCatalog"/>.</summary>
     public static string Core => PlatformCatalog.DefaultCore(Platform)!;
 
+    /// <summary>
+    /// DOSBox Pure's library name, which RetroArch names its folder in "config" after (dosbox_pure_libretro.cpp, retro_get_system_info): its
+    /// core override (<see cref="OverrideFile"/>) and per-game options (OdysseyGame.OptionsFile) go there.
+    /// </summary>
+    internal const string LibraryName = "DOSBox-pure";
+
+    /// <summary>DOSBox Pure's core override, which RetroArch reads over retroarch.cfg whenever that core runs (tried: see <see cref="ApplyKeyboard"/>).</summary>
+    internal static string OverrideFile(string installDir) => Path.Combine(installDir, "config", LibraryName, LibraryName + ".cfg");
+
+    /// <summary>
+    /// Hands DOSBox Pure the whole keyboard (DOS games and the Magnavox Odyssey). RetroArch keeps some letter keys for itself (R rewinds, I is
+    /// a netplay key: config.def.keybinds.h) and doesn't pass them on, so at the DOS prompt "dir" came out as "d". Game Focus passes the whole
+    /// keyboard to the core; "2" turns it on when the core asks for the keyboard (RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, which DOSBox Pure
+    /// does; menu_driver.c and runloop.c, RetroArch 1.22.2). It blocks only hotkeys and keys mapped to the pad, so the pad's Start+Select still
+    /// quits (input_driver_button_combo reads the pad's own buttons; read in the source, not tried with a pad). It goes in DOSBox Pure's core
+    /// override, not retroarch.cfg, so every other core keeps whatever Game Focus the player chose; anything else in that file stays. Tried
+    /// in RetroArch 1.22.2 with Game Focus off in retroarch.cfg: the log says it found the override and "Game Focus => ON".
+    /// </summary>
+    internal static void ApplyKeyboard(string installDir)
+    {
+        FlatCfg over = new(OverrideFile(installDir));
+        over.Set("input_auto_game_focus", "2");
+        over.Save();
+    }
+
     /// <summary>The largest DOSBox setup file read: a real one is a few kilobytes (Dungeon Keeper's is 1.2 KB).</summary>
     internal const long MaxConfBytes = 64 * 1024;
 
@@ -81,8 +106,8 @@ public static partial class DosGames
         {
             if (!File.Exists(stamp)) return romPath;
             // The stamp's first line is the download's, its second the folder's name. The folder is read from it rather than rebuilt with
-            // GameFolder: it was named after the path PrepareAsync was given, which for an accented name is AsciiLaunchPath's ASCII
-            // link, not the ZIP's own name. Both links share the stamp.
+            // GameFolder from the ZIP's path: it was named after the path PrepareAsync was given, which for an accented name is
+            // AsciiLaunchPath's ASCII link, not the ZIP's own name. Both links share the stamp.
             string[] lines = File.ReadAllLines(stamp);
             if (lines.Length < 2 || lines[0] != Stamp(romPath) || !IsPlainName(lines[1])) return romPath;
             string folder = Path.Combine(root, lines[1]);
