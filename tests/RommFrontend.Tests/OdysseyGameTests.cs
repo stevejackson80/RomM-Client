@@ -103,6 +103,51 @@ public sealed class OdysseyGameTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task A_cartridge_cannot_replace_Odyemu_or_the_start_files_with_its_own()
+    {
+        foreach (string own in new[] { "ODYEMU.EXE", "KEYBOARD.DAT", "GAME.MO1", "ODYSSEY.BAT", "DOS.YML" })
+        {
+            Write("game/content/" + own, "from the server");
+            Write("game/content/BAD.MO1", $"2-4\r\n@{own}\r\n");
+            LaunchContext ctx = Context(Path.Combine(_root, "game", "content", "BAD.MO1"));
+            FakeOdyemu(ctx);
+            await Assert.ThrowsAsync<InvalidDataException>(() => OdysseyGame.PrepareAsync(ctx, null, default));
+            Assert.Null(OdysseyGame.Beside(Path.Combine(_root, "game", "content", "BAD.MO1"), own.ToLowerInvariant()));
+        }
+    }
+
+    [Fact]
+    public async Task A_folder_that_cannot_be_made_says_so_in_plain_words()
+    {
+        LaunchContext ctx = Context(TennisFolder());
+        FakeOdyemu(ctx);
+        File.Delete(Path.Combine(OdysseyGame.OdyemuDir(ctx), "ODYEMU.INI"));   // a copy that fails part way
+        InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Task.Run(() => OdysseyGame.BuildRunFolder(OdysseyGame.OdyemuDir(ctx), Path.Combine(_root, "game", "content", "TENNIS.MO1"), OdysseyGame.RunFolder(ctx))));
+        Assert.StartsWith("The Odyssey game couldn't be set up in ", ex.Message);
+    }
+
+    [Fact]
+    public async Task RetroArch_is_given_a_plain_letters_path_to_the_start_file_under_an_accented_folder()
+    {
+        if (!OperatingSystem.IsWindows()) return;   // only Windows RetroArch can't read other letters on its command line
+        LaunchContext plain = Context(TennisFolder());
+        string install = Path.Combine(_root, "José", "retroarch");
+        LaunchContext ctx = new()
+        {
+            RomPath = plain.RomPath, InstallDir = install, ExePath = Path.Combine(install, "retroarch.exe"), PlatformSlug = "odyssey",
+            CorePath = Path.Combine(install, "cores", "dosbox_pure_libretro.dll"), BiosFiles = [], Paths = plain.Paths, RomId = 311,
+        };
+        FakeOdyemu(ctx);
+        await OdysseyGame.PrepareAsync(ctx, null, default);
+        string args = EmulatorCatalog.RetroArch.BuildArguments(ctx);
+        string game = args[(args.TrimEnd('"').LastIndexOf('"') + 1)..].TrimEnd('"');   // the last argument: the game
+        Assert.True(AsciiLaunchPath.IsAscii(game), game);
+        Assert.True(File.Exists(game));
+        Assert.Equal("@ODYEMU GAME.MO1\r\n", File.ReadAllText(game));
+    }
+
     private static string Q(string path) => "\"" + path + "\"";
 
     [Fact]

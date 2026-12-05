@@ -162,7 +162,7 @@ public static class EmulatorCatalog
         {
             // Caprice32 only loads a cartridge as ".cpr", so a raw dump is wrapped as one first. An Odyssey game starts from the batch file made for it.
             string game = CoreName(ctx) == "cap32_libretro" ? CpcCartridge.Launchable(ctx.RomPath)
-                : OdysseyGame.Applies(ctx) ? OdysseyGame.StartFile(ctx) : ctx.RomPath;
+                : OdysseyGame.Applies(ctx) ? AsciiLaunchPath.Resolve(OdysseyGame.StartFile(ctx)) : ctx.RomPath;   // made readable as the game path is (BuildContext)
             string args = $"-L {Q(ctx.CorePath!)} --fullscreen --verbose --log-file {Q(Path.Combine(ctx.InstallDir, "retroarch-last.log"))} {Q(game)}";
             // The Linux AppImage would otherwise read and write its settings under the user's home folder instead of ours.
             return ctx.Host.IsLinux ? $"--config {Q(Path.Combine(ctx.InstallDir, "retroarch.cfg"))} {args}" : args;

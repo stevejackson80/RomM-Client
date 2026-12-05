@@ -200,7 +200,7 @@ internal static class ControllerArt
         // about 57% of its depth: English and Horizontal on one shaft at the left, Vertical at the right (each about a third of the depth). Reset
         // is a white button at 51% across and 28% down, 17% of the width. The knob controls are drawn beside their knobs where the panel's
         // printed labels are (English above Horizontal on the left, Vertical on the right), since a knob end is too small for them. Not drawn:
-        // the printed labels and the cable; the knobs are the body's colour, not dark brown.
+        // the printed labels and the cable; the knobs are the body's colour, not dark brown, and the left end's two knobs on one shaft are drawn as one.
         ["odyssey"] = Make([new(70, 80, 380, 180, 4), new(34, 152, 40, 60, 14), new(446, 152, 40, 60, 14)], [new(86, 90, 348, 160, 2)], [],
             [B("l", 120, 118, 34, 26), B("r", 158, 118, 34, 26), B("left", 120, 166, 34, 26), B("right", 158, 166, 34, 26),
              B("up", 360, 140, 34, 26), B("down", 360, 174, 34, 26), B("b", 232, 114, 64, 32, White)]),

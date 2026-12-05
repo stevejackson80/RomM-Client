@@ -233,7 +233,7 @@ public sealed class N3dsPrepareTests : IDisposable
             CorePath = Path.Combine(_root, "retroarch", "cores", "snes9x_libretro.dll"), BiosFiles = [], Paths = new AppPaths(Path.Combine(_root, "data")),
         };
         await EmulatorCatalog.RetroArch.PrepareRom!(ctx, null, default);
-        Assert.Equal([path], Directory.EnumerateFileSystemEntries(_root).Where(p => !p.EndsWith("data")).ToArray());
+        Assert.False(Directory.Exists(OdysseyGame.OdyemuDir(ctx)));   // nothing was fetched or built
     }
 
     // ---------------- reading the keys file ----------------

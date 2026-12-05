@@ -34,6 +34,9 @@ public static partial class OdysseyGame
     /// <summary>What the cartridge is called inside DOS, so a server name that is not a DOS 8.3 name ("Tennis (World).mo1") still runs.</summary>
     internal const string CartridgeName = "GAME.MO1";
 
+    /// <summary>Every file the app puts in the run folder itself (after <see cref="ProgramFiles"/>, which it is made from).</summary>
+    private static readonly string[] OwnFiles = [.. ProgramFiles, CartridgeName, SaveName + ".BAT", "DOS.YML"];
+
     private const long MaxDownloadBytes = 1024 * 1024;   // the zip is 32 KB; anything far bigger is not it
 
     private static readonly HttpClient Http = CreateHttp();
@@ -106,7 +109,8 @@ public static partial class OdysseyGame
     /// <summary>The file beside the cartridge with this name, in any capitals (Linux tells them apart); null when it isn't there or isn't a plain DOS name.</summary>
     internal static string? Beside(string cartridge, string name)
     {
-        if (!DosFileName().IsMatch(name)) return null;
+        // The run folder's own files are never taken from the game, so a cartridge can't replace Odyemu or the start files with its own.
+        if (!DosFileName().IsMatch(name) || OwnFiles.Contains(name, StringComparer.OrdinalIgnoreCase)) return null;
         string folder = Path.GetDirectoryName(cartridge)!;
         return Directory.EnumerateFiles(folder).FirstOrDefault(f => Path.GetFileName(f).Equals(name, StringComparison.OrdinalIgnoreCase));
     }
@@ -116,7 +120,7 @@ public static partial class OdysseyGame
     {
         string cartridge = FindCartridge(ctx.RomPath)
             ?? throw new InvalidDataException($"{Path.GetFileName(ctx.RomPath)} has no .MO1 cartridge file with it. Check the game's files in RomM.");
-        foreach (string overlay in Overlays(cartridge))
+            foreach (string overlay in Overlays(cartridge))
             if (Beside(cartridge, overlay) is null)
                 throw new InvalidDataException($"{Path.GetFileName(cartridge)} needs the overlay {overlay}, which isn't with the game. Add it to the game's folder in RomM.");
         if (!HasOdyemu(OdyemuDir(ctx)))
@@ -205,13 +209,20 @@ public static partial class OdysseyGame
             // A RetroArch still open from an earlier game holds the files.
             throw new InvalidOperationException("The last Odyssey game is still open in RetroArch. Close RetroArch and try again.");
         }
-        Directory.CreateDirectory(runFolder);
-        foreach (string name in ProgramFiles) File.Copy(Path.Combine(odyemuDir, name), Path.Combine(runFolder, name));
-        File.Copy(cartridge, Path.Combine(runFolder, CartridgeName));
-        foreach (string overlay in Overlays(cartridge))
-            if (Beside(cartridge, overlay) is { } file)
-                File.Copy(file, Path.Combine(runFolder, overlay.ToUpperInvariant()), overwrite: true);
-        File.WriteAllText(Path.Combine(runFolder, SaveName + ".BAT"), $"@ODYEMU {CartridgeName}\r\n", Encoding.ASCII);
-        File.WriteAllText(Path.Combine(runFolder, "DOS.YML"), PadMapping, Encoding.ASCII);
+        try
+        {
+            Directory.CreateDirectory(runFolder);
+            foreach (string name in ProgramFiles) File.Copy(Path.Combine(odyemuDir, name), Path.Combine(runFolder, name));
+            File.Copy(cartridge, Path.Combine(runFolder, CartridgeName));
+            foreach (string overlay in Overlays(cartridge))
+                if (Beside(cartridge, overlay) is { } file)
+                    File.Copy(file, Path.Combine(runFolder, overlay.ToUpperInvariant()), overwrite: true);
+            File.WriteAllText(Path.Combine(runFolder, SaveName + ".BAT"), $"@ODYEMU {CartridgeName}\r\n", Encoding.ASCII);
+            File.WriteAllText(Path.Combine(runFolder, "DOS.YML"), PadMapping, Encoding.ASCII);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException($"The Odyssey game couldn't be set up in {runFolder}. Check there's free space and the folder can be written to, then try again.");
+        }
     }
 }
