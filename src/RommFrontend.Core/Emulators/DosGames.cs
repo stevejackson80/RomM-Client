@@ -27,27 +27,38 @@ public static partial class DosGames
     /// <summary>The largest DOSBox setup file read: a real one is a few kilobytes (Dungeon Keeper's is 1.2 KB).</summary>
     internal const long MaxConfBytes = 64 * 1024;
 
-    /// <summary>Written into the unpacked folder last, naming the ZIP it came from, so a half-unpacked folder or one from an older download is never used.</summary>
+    /// <summary>
+    /// Written into the unpacked folder last, naming the download it came from and the game's folder, so a half-unpacked folder or one from an
+    /// older download is never used.
+    /// </summary>
     private const string StampName = ".unpacked-from";
 
     /// <summary>
     /// Where a ZIP is unpacked: a folder beside it, which goes when the game is removed from the cache. A ZIP that the cache itself unpacked
-    /// from a folder download sits in the game's "content" folder (or one folder below it); the cache picks the game to start by looking
-    /// through all of "content" (CacheService.ResolveLaunchFile), and would then pick a CD image from the unpacked game instead of the ZIP. So
-    /// such a ZIP is unpacked beside "content", in the game's own cache folder.
+    /// from a folder download sits somewhere in the game's "content" folder; the cache picks the game to start by looking through all of
+    /// "content" (CacheService.ResolveLaunchFile), and would then pick a CD image from the unpacked game instead of the ZIP. So such a ZIP is
+    /// unpacked beside "content", in the game's own cache folder.
     /// </summary>
     internal static string UnpackedRoot(string zipPath)
     {
         string dir = Path.GetDirectoryName(zipPath)!;
-        string? parent = Path.GetDirectoryName(dir);
-        if (IsCacheContent(dir)) return Path.Combine(parent!, "unpacked");
-        if (parent is not null && IsCacheContent(parent)) return Path.Combine(Path.GetDirectoryName(parent)!, "unpacked");
+        for (string? up = dir; !string.IsNullOrEmpty(up); up = Path.GetDirectoryName(up))
+        {
+            if (IsCacheContent(up)) return Path.Combine(Path.GetDirectoryName(up)!, "unpacked");
+        }
         return Path.Combine(dir, "unpacked");
     }
 
-    /// <summary>True for the cache's "content" folder, where it unpacks a game downloaded as a folder.</summary>
-    private static bool IsCacheContent(string dir) =>
-        Path.GetFileName(dir).Equals("content", StringComparison.OrdinalIgnoreCase) && Path.GetDirectoryName(dir) is not null;
+    /// <summary>
+    /// True for the cache's "content" folder, where it unpacks a game downloaded as a folder: "roms/&lt;platform&gt;/&lt;game&gt;/content"
+    /// (AppPaths.Roms), so a folder named "content" higher up the player's own path never counts.
+    /// </summary>
+    private static bool IsCacheContent(string dir)
+    {
+        if (!Path.GetFileName(dir).Equals("content", StringComparison.OrdinalIgnoreCase)) return false;
+        string? roms = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(dir)));
+        return roms is not null && Path.GetFileName(roms).Equals("roms", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     /// The game's folder: named after the ZIP, with ".dos" added. RetroArch names a game's saves and states by cutting its whole path at the
@@ -81,10 +92,14 @@ public static partial class DosGames
         string stamp = Path.Combine(root, StampName);
         try
         {
-            if (!File.Exists(stamp) || File.ReadAllText(stamp) != Stamp(romPath)) return romPath;
-            // The one folder there, found rather than rebuilt with GameFolder(romPath): it was named after the path PrepareAsync was given,
-            // which for an accented name is AsciiLaunchPath's ASCII link, not the ZIP's own name. Both links share the stamp.
-            return Directory.EnumerateDirectories(root).FirstOrDefault() ?? romPath;
+            if (!File.Exists(stamp)) return romPath;
+            // The stamp's first line is the download's, its second the folder's name. The folder is read from it rather than rebuilt with
+            // GameFolder(romPath): it was named after the path PrepareAsync was given, which for an accented name is AsciiLaunchPath's ASCII
+            // link, not the ZIP's own name. Both links share the stamp.
+            string[] lines = File.ReadAllLines(stamp);
+            if (lines.Length < 2 || lines[0] != Stamp(romPath) || !IsPlainName(lines[1])) return romPath;
+            string folder = Path.Combine(root, lines[1]);
+            return Directory.Exists(folder) ? folder : romPath;
         }
         // Read on every BuildContext (save sync, start, stop): a folder that can't be read now leaves the game on its ZIP rather than failing.
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return romPath; }
@@ -99,10 +114,12 @@ public static partial class DosGames
 
     /// <summary>
     /// The one folder a GOG game's ZIP keeps everything in, when a DOSBox setup directly inside it mounts that folder as C:; null for any
-    /// other ZIP (files at the top, several folders, no such setup) or a file that isn't a ZIP.
+    /// other ZIP (files at the top, several folders, no such setup, names written with "\") or a file that isn't a ZIP.
+    /// <paramref name="size"/> is what its files take once unpacked.
     /// </summary>
-    internal static string? GogFolder(string zipPath)
+    internal static string? GogFolder(string zipPath, out long size)
     {
+        size = 0;
         try
         {
             using (ZipArchive zip = ZipFile.OpenRead(zipPath))
@@ -111,7 +128,11 @@ public static partial class DosGames
                 bool mounted = false;
                 foreach (ZipArchiveEntry entry in zip.Entries)
                 {
-                    string name = entry.FullName.Replace('\\', '/');
+                    // ZIP names use "/". One written with "\" would unpack on Linux as flat files named "a\b" (the cache's unpacking splits
+                    // on "/" only), so it is started as it is, on every system alike.
+                    string name = entry.FullName;
+                    if (name.Contains('\\')) return null;
+                    size += entry.Length;
                     int slash = name.IndexOf('/');
                     if (slash <= 0) return null;   // a file at the top: DOSBox Pure's C: is already what the game expects
                     string first = name[..slash];
@@ -174,7 +195,8 @@ public static partial class DosGames
             string root = UnpackedRoot(zip);
             string failed = root + ".failed";
             if (File.Exists(failed) && ReadOrNull(failed) == Stamp(zip)) return;   // this download failed to unpack before: start the ZIP
-            if (GogFolder(zip) is not { } top) return;   // read here, off the caller's thread: a GOG ZIP can hold thousands of files
+            if (GogFolder(zip, out long size) is not { } top) return;   // read here, off the caller's thread: a GOG ZIP can hold thousands of files
+            if (!Fits(root, size)) return;   // not enough space: start the ZIP now rather than unpack most of it first; tried again next start
             ct.ThrowIfCancellationRequested();
             progress?.Report(("Unpacking the DOS game", double.NaN));
             string partial = root + ".partial";
@@ -183,13 +205,14 @@ public static partial class DosGames
                 if (Directory.Exists(partial)) Directory.Delete(partial, true);
                 if (Directory.Exists(root)) Directory.Delete(root, true);
                 CacheService.ExtractArchive(zip, partial, ct);
-                // Missing after all, for instance when the names used "\" and were unpacked as flat files on Linux: the ZIP is started as it is.
+                // Missing after all, which GogFolder's checks should rule out: the ZIP is started as it is, and this download isn't unpacked
+                // again at every start.
                 string unpacked = Path.Combine(partial, top);
-                if (!Directory.Exists(unpacked)) { Directory.Delete(partial, true); return; }
+                if (!Directory.Exists(unpacked)) { Directory.Delete(partial, true); File.WriteAllText(failed, Stamp(zip)); return; }
                 Directory.CreateDirectory(root);
                 Directory.Move(unpacked, GameFolder(zip));
                 Directory.Delete(partial, true);
-                File.WriteAllText(Path.Combine(root, StampName), Stamp(zip));
+                File.WriteAllLines(Path.Combine(root, StampName), [Stamp(zip), Path.GetFileName(GameFolder(zip))]);
             }
             // A full disk, a file held open for a moment, or no access: the ZIP is started as it was before, rather than the game not
             // starting, and the next start tries again. With no stamp written, Resolve keeps handing DOSBox Pure the ZIP.
@@ -209,6 +232,24 @@ public static partial class DosGames
                 catch (Exception writeEx) when (writeEx is IOException or UnauthorizedAccessException) { }
             }
         }, ct);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="bytes"/> fit on the drive that holds <paramref name="folder"/>, with 64 MB to spare for the rest of the system.
+    /// The drive is the one whose root is the longest start of the folder's path (on Linux, the mount it is on). True when that can't be told.
+    /// </summary>
+    internal static bool Fits(string folder, long bytes)
+    {
+        try
+        {
+            string full = Path.GetFullPath(folder);
+            StringComparison comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            DriveInfo? drive = DriveInfo.GetDrives()
+                .Where(d => full.StartsWith(d.RootDirectory.FullName, comparison) && d.IsReady)
+                .MaxBy(d => d.RootDirectory.FullName.Length);
+            return drive is null || drive.AvailableFreeSpace >= bytes + 64L * 1024 * 1024;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
     }
 
     /// <summary>A small file's text, or null if it can't be read now.</summary>

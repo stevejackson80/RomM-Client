@@ -102,6 +102,13 @@ public sealed class DosGameTests : IDisposable
         Assert.Equal(retroArchName + ".state.auto", AutoState(zip));
     }
 
+    [Fact]
+    public void A_game_is_unpacked_only_when_the_drive_has_room_for_it()
+    {
+        Assert.True(DosGames.Fits(_root, 1));
+        Assert.False(DosGames.Fits(_root, long.MaxValue / 2));   // more than any drive holds: the ZIP is started instead
+    }
+
     [Theory]
     [InlineData("Dungeon Keeper", true)]
     [InlineData(".", false)]
@@ -112,14 +119,16 @@ public sealed class DosGameTests : IDisposable
     public void Only_a_plain_folder_name_in_a_ZIP_is_unpacked_as_the_game(string name, bool plain) =>
         Assert.Equal(plain, DosGames.IsPlainName(name));
 
-    [Fact]
-    public async Task A_GOG_ZIP_from_a_folder_download_is_unpacked_outside_the_folder_the_cache_picks_the_game_from()
+    [Theory]
+    [InlineData("")]
+    [InlineData("Games/DOS")]   // two folders below "content"
+    public async Task A_GOG_ZIP_from_a_folder_download_is_unpacked_outside_the_folder_the_cache_picks_the_game_from(string below)
     {
         // RomM kept the game as a folder (the ZIP and a readme), so the cache unpacked that folder into "content".
         string zip = Zip(("Dungeon Keeper/KEEPER.EXE", "exe"), ("Dungeon Keeper/KEEPER.conf", GogConf), ("Dungeon Keeper/CD/GAME.CUE", "FILE \"game.gog\" BINARY"));
         string romDir = Path.GetDirectoryName(zip)!;
-        string originalZip = Path.Combine(romDir, "content", "Dungeon Keeper.zip");
-        Directory.CreateDirectory(Path.Combine(romDir, "content"));
+        string originalZip = Path.Combine(romDir, "content", below.Replace('/', Path.DirectorySeparatorChar), "Dungeon Keeper.zip");
+        Directory.CreateDirectory(Path.GetDirectoryName(originalZip)!);
         File.Move(zip, originalZip);
         File.WriteAllText(Path.Combine(romDir, "content", "readme.txt"), "read me");
 
@@ -188,7 +197,8 @@ public sealed class DosGameTests : IDisposable
 
     /// <summary>
     /// ZIPs that DOSBox Pure is given as they are: the folder is only made C: when GOG's own setup says to. In order: the game's files at
-    /// the top; one folder but no DOSBox setup; a setup that mounts another folder; a setup deeper in the folder; two folders.
+    /// the top; one folder but no DOSBox setup; a setup that mounts another folder; a setup deeper in the folder; two folders; names written
+    /// with "\", which would unpack as flat files on Linux.
     /// </summary>
     public static TheoryData<string[]> ZipsLeftAsTheyAre => new()
     {
@@ -197,13 +207,14 @@ public sealed class DosGameTests : IDisposable
         { ["Dungeon Keeper/KEEPER.EXE", "Dungeon Keeper/other.conf"] },
         { ["Dungeon Keeper/KEEPER.EXE", "Dungeon Keeper/DOSBOX/KEEPER.conf"] },
         { ["Dungeon Keeper/KEEPER.EXE", "Dungeon Keeper/KEEPER.conf", "Extras/manual.txt"] },
+        { ["Dungeon Keeper\\KEEPER.EXE", "Dungeon Keeper\\KEEPER.conf"] },
     };
 
     [Theory]
     [MemberData(nameof(ZipsLeftAsTheyAre))]
     public async Task Other_ZIPs_are_started_as_they_are(string[] names)
     {
-        string zip = Zip(names.Select(n => (n, n.EndsWith("other.conf") ? "[autoexec]\r\nmount C \"C:\\GOG Games\\Dungeon Keeper\"\r\n" : n.EndsWith(".conf") ? GogConf : "x")).ToArray());
+        string zip = Zip(names.Select(n => (n, n.EndsWith("other.conf", StringComparison.Ordinal) ? "[autoexec]\r\nmount C \"C:\\GOG Games\\Dungeon Keeper\"\r\n" : n.EndsWith(".conf", StringComparison.Ordinal) ? GogConf : "x")).ToArray());
 
         await _manager.PrepareRomAsync(Dos(), zip, [], null, default, 314);
 
