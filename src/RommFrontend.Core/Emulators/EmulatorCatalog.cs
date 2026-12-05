@@ -141,7 +141,8 @@ public static class EmulatorCatalog
 
     internal static IReadOnlyList<SaveItem> RetroArchSaves(LaunchContext ctx)
     {
-        string name = Path.GetFileNameWithoutExtension(ctx.RomPath);
+        // An Odyssey game is started from a batch file of fixed name, which RetroArch names its saves after (see OdysseyGame.SaveName).
+        string name = OdysseyGame.Applies(ctx) ? OdysseyGame.SaveName : Path.GetFileNameWithoutExtension(ctx.RomPath);
         string? core = CoreName(ctx);
         string identity = RetroArchIdentity(ctx);
         string? legacy = RetroArchLegacyIdentity(ctx);
@@ -222,11 +223,15 @@ public static class EmulatorCatalog
             Directory.CreateDirectory(RetroArchSaveDir(ctx));
             Directory.CreateDirectory(RetroArchStateDir(ctx));
         },
+        // A Magnavox Odyssey game is played by Odyemu inside DOSBox Pure: Odyemu is fetched once and the game's folder is made (see OdysseyGame).
+        PrepareRom = (ctx, progress, ct) => OdysseyGame.Applies(ctx) ? OdysseyGame.PrepareAsync(ctx, progress, ct) : Task.CompletedTask,
+        PrepareRomPlatforms = [OdysseyGame.Platform],   // so no other RetroArch game builds a launch context for nothing
         SaveItems = RetroArchSaves,
         BuildArguments = ctx =>
         {
-            // Caprice32 only loads a cartridge as ".cpr", so a raw dump is wrapped as one first.
-            string game = CoreName(ctx) == "cap32_libretro" ? CpcCartridge.Launchable(ctx.RomPath) : ctx.RomPath;
+            // Caprice32 only loads a cartridge as ".cpr", so a raw dump is wrapped as one first. An Odyssey game starts from the batch file made for it.
+            string game = CoreName(ctx) == "cap32_libretro" ? CpcCartridge.Launchable(ctx.RomPath)
+                : OdysseyGame.Applies(ctx) ? AsciiLaunchPath.Resolve(OdysseyGame.StartFile(ctx)) : ctx.RomPath;   // made readable as the game path is (BuildContext)
             string args = $"-L {Q(AsciiLaunchPath.Resolve(ctx.CorePath!))} --fullscreen --verbose --log-file {Q(Path.Combine(ctx.InstallDir, "retroarch-last.log"))} {Q(game)}";
             // The Linux AppImage would otherwise read and write its settings under the user's home folder instead of ours.
             return ctx.Host.IsLinux ? $"--config {Q(Path.Combine(ctx.InstallDir, "retroarch.cfg"))} {args}" : args;

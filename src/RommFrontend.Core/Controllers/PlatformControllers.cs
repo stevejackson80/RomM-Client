@@ -150,6 +150,12 @@ public static class PlatformControllers
         ["vectrex"] = Make("Vectrex controller",
             [S("a", "Button 1", PadControl.East), S("b", "Button 2", PadControl.South), S("x", "Button 3", PadControl.North), S("y", "Button 4", PadControl.West),
              S("up", "Stick up", PadControl.DPadUp), S("down", "Stick down", PadControl.DPadDown), S("left", "Stick left", PadControl.DPadLeft), S("right", "Stick right", PadControl.DPadRight)]),
+        // The Magnavox Odyssey's controller has three knobs and Reset. Odyemu turns the knobs with keys, which DOSBox Pure presses for the pad
+        // (OdysseyGame.PadMapping): Horizontal is D-pad left/right, Vertical D-pad up/down, English L and R, and Reset (which serves) is B.
+        ["odyssey"] = Make("Odyssey controller",
+            [S("left", "Horizontal left", PadControl.DPadLeft), S("right", "Horizontal right", PadControl.DPadRight),
+             S("up", "Vertical up", PadControl.DPadUp), S("down", "Vertical down", PadControl.DPadDown),
+             S("l", "English up", PadControl.LeftShoulder), S("r", "English down", PadControl.RightShoulder), S("b", "Reset (serve)", PadControl.South)]),
         // O2EM: the joystick is the D-pad and its Action button is RetroPad B; Y moves the on-screen keyboard, Select shows or hides it and Start
         // presses Enter on it (libretro-o2em, libretro.c: input descriptors and update_input).
         ["odyssey-2"] = Make("Odyssey 2 joystick",

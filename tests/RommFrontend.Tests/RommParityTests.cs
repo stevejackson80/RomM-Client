@@ -69,6 +69,7 @@ public sealed class RommParityTests : IDisposable
     [InlineData("vic-20")]
     [InlineData("doom")]
     [InlineData("dos")]
+    [InlineData("odyssey")]
     [InlineData("pc-fx")]
     [InlineData("philips-cd-i")]
     [InlineData("zxs")]

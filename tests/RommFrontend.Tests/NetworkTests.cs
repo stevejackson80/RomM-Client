@@ -102,4 +102,22 @@ public sealed class NetworkTests(ITestOutputHelper output)
         }
         finally { try { Directory.Delete(root, true); } catch { } }
     }
+
+    [Fact]
+    public async Task Odyemu_downloads_and_is_the_known_file()
+    {
+        if (!Enabled) return;
+        string dir = Path.Combine(Path.GetTempPath(), "romm-odyemu-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using (HttpClient http = new())
+            {
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("RommFrontend-tests/1.0");
+                await OdysseyGame.DownloadOdyemuAsync(http, dir, default);
+            }
+            Assert.True(OdysseyGame.HasOdyemu(dir));
+            Assert.Equal(OdysseyGame.ProgramFiles.Order().ToArray(), Directory.EnumerateFiles(dir).Select(Path.GetFileName).Order().ToArray());
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
 }
