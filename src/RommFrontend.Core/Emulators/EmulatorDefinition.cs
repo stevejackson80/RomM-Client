@@ -60,6 +60,8 @@ public sealed class EmulatorDefinition
     /// May take a while, so it reports progress; throw to stop the launch with a message for the player.
     /// </summary>
     public Func<LaunchContext, IProgress<(string stage, double fraction)>?, CancellationToken, Task>? PrepareRom { get; init; }
+    /// <summary>The platforms <see cref="PrepareRom"/> is for, when not every one (RetroArch prepares only Magnavox Odyssey games); others skip it.</summary>
+    public IReadOnlyCollection<string>? PrepareRomPlatforms { get; init; }
     /// <summary>Optional async pre-launch step (e.g. RPCS3 firmware install).</summary>
     public Func<LaunchContext, CancellationToken, Task>? Prepare { get; init; }
     /// <summary>

@@ -157,6 +157,7 @@ public static class EmulatorCatalog
         },
         // A Magnavox Odyssey game is played by Odyemu inside DOSBox Pure: Odyemu is fetched once and the game's folder is made (see OdysseyGame).
         PrepareRom = (ctx, progress, ct) => OdysseyGame.Applies(ctx) ? OdysseyGame.PrepareAsync(ctx, progress, ct) : Task.CompletedTask,
+        PrepareRomPlatforms = [OdysseyGame.Platform],   // so no other RetroArch game builds a launch context for nothing
         SaveItems = RetroArchSaves,
         BuildArguments = ctx =>
         {

@@ -14,6 +14,8 @@ public sealed class OdysseyGameTests : IDisposable
     public OdysseyGameTests() => Directory.CreateDirectory(_root);
     public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
 
+    private static string Q(string path) => "\"" + path + "\"";
+
     private string Write(string relative, string text)
     {
         string path = Path.Combine(_root, relative);
@@ -102,18 +104,62 @@ public sealed class OdysseyGameTests : IDisposable
         }
     }
 
-    [Fact]
-    public async Task A_cartridge_cannot_replace_Odyemu_or_the_start_files_with_its_own()
+    [Theory]
+    [InlineData("ODYEMU.EXE")]
+    [InlineData("ODYEMU.INI")]
+    [InlineData("KEYBOARD.DAT")]
+    [InlineData("GAME.MO1")]
+    [InlineData("ODYSSEY.BAT")]
+    [InlineData("DOS.YML")]
+    public async Task A_cartridge_cannot_replace_Odyemu_or_the_start_files_with_its_own(string own)
     {
-        foreach (string own in new[] { "ODYEMU.EXE", "KEYBOARD.DAT", "GAME.MO1", "ODYSSEY.BAT", "DOS.YML" })
+        Write("game/content/" + own, "from the server");
+        Write("game/content/BAD.MO1", $"2-4\r\n@{own}\r\n");
+        LaunchContext ctx = Context(Path.Combine(_root, "game", "content", "BAD.MO1"));
+        FakeOdyemu(ctx);
+        await Assert.ThrowsAsync<InvalidDataException>(() => OdysseyGame.PrepareAsync(ctx, null, default));
+        Assert.Null(OdysseyGame.Beside(Path.Combine(_root, "game", "content", "BAD.MO1"), own.ToLowerInvariant()));
+    }
+
+    [WindowsFact]   // only Windows shortens a core path under an accented folder to its 8.3 name
+    public void An_install_under_an_accented_folder_is_still_known_as_DOSBox_Pure()
+    {
+        AppPaths paths = new(Path.Combine(_root, "José"));
+        paths.EnsureCreated();
+        EmulatorManager manager = new(paths, new AppSettings(), EmulatorHost.Windows);
+        string install = manager.InstallDir(EmulatorCatalog.RetroArch);
+        string exe = Path.Combine(install, "retroarch.exe");
+        Directory.CreateDirectory(Path.Combine(install, "cores"));
+        File.WriteAllText(exe, "exe");
+        File.WriteAllText(Path.Combine(install, "cores", "dosbox_pure_libretro.dll"), "core");
+        EmulatorRequirement req = new(EmulatorCatalog.RetroArch, "odyssey", "dosbox_pure_libretro", true);
+
+        LaunchContext ctx = manager.BuildContext(req, exe, TennisFolder(), [], 311);
+        Assert.True(OdysseyGame.Applies(ctx), ctx.CorePath);
+    }
+
+    [Fact]
+    public async Task An_emulators_prepare_step_runs_only_for_the_platforms_it_is_for()
+    {
+        AppPaths paths = new(Path.Combine(_root, "data"));
+        paths.EnsureCreated();
+        EmulatorManager manager = new(paths, new AppSettings(), EmulatorHost.Windows);
+        List<string> prepared = [];
+        EmulatorDefinition emulator = new()
         {
-            Write("game/content/" + own, "from the server");
-            Write("game/content/BAD.MO1", $"2-4\r\n@{own}\r\n");
-            LaunchContext ctx = Context(Path.Combine(_root, "game", "content", "BAD.MO1"));
-            FakeOdyemu(ctx);
-            await Assert.ThrowsAsync<InvalidDataException>(() => OdysseyGame.PrepareAsync(ctx, null, default));
-            Assert.Null(OdysseyGame.Beside(Path.Combine(_root, "game", "content", "BAD.MO1"), own.ToLowerInvariant()));
-        }
+            Id = "fake", Name = "Fake", Source = EmulatorCatalog.RetroArch.Source, ExeName = "fake.exe", Platforms = ["snes", "odyssey"],
+            BuildArguments = _ => "",
+            PrepareRom = (ctx, _, _) => { prepared.Add(ctx.PlatformSlug); return Task.CompletedTask; },
+            PrepareRomPlatforms = ["odyssey"],
+        };
+        string install = manager.InstallDir(emulator);
+        Directory.CreateDirectory(install);
+        File.WriteAllText(Path.Combine(install, "fake.exe"), "exe");
+
+        await manager.PrepareRomAsync(new EmulatorRequirement(emulator, "snes", null, true), Write("snes/game.sfc", "rom"), [], null, default);
+        await manager.PrepareRomAsync(new EmulatorRequirement(emulator, "odyssey", null, true), TennisFolder(), [], null, default);
+        Assert.Equal(["odyssey"], prepared);
+        Assert.Equal(["odyssey"], EmulatorCatalog.RetroArch.PrepareRomPlatforms);
     }
 
     [Fact]
@@ -171,8 +217,6 @@ public sealed class OdysseyGameTests : IDisposable
         Assert.Contains(Q(path), EmulatorCatalog.RetroArch.BuildArguments(ctx));
     }
 
-    private static string Q(string path) => "\"" + path + "\"";
-
     [Fact]
     public async Task A_cartridge_whose_overlay_is_missing_is_not_started_and_the_overlay_is_named()
     {
@@ -216,6 +260,22 @@ public sealed class OdysseyGameTests : IDisposable
                 InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => OdysseyGame.DownloadOdyemuAsync(http, Path.Combine(_root, "odyemu"), default));
                 Assert.Equal("Odyemu, which plays Odyssey games, didn't download from pong-story.com. Check the internet connection and try again.", ex.Message);
             }
+        }
+    }
+
+    /// <summary>A server that answers every request with the same status and no body.</summary>
+    private sealed class StatusHandler(System.Net.HttpStatusCode status) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => Task.FromResult(new HttpResponseMessage(status));
+    }
+
+    [Fact]
+    public async Task A_download_the_site_no_longer_has_asks_for_a_report_not_a_better_connection()
+    {
+        using (HttpClient http = new(new StatusHandler(System.Net.HttpStatusCode.NotFound)))
+        {
+            InvalidDataException ex = await Assert.ThrowsAsync<InvalidDataException>(() => OdysseyGame.DownloadOdyemuAsync(http, Path.Combine(_root, "odyemu"), default));
+            Assert.Equal("pong-story.com didn't send Odyemu (it answered 404), so Odyssey games can't start. Send a report from Report a problem on the main menu so the app can be updated.", ex.Message);
         }
     }
 

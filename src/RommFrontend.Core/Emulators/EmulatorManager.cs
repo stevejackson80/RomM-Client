@@ -422,6 +422,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
             ExePath = exe,
             PlatformSlug = req.PlatformSlug,
             CorePath = e.IsRetroArch && CorePath(e, req.Core) is { } core ? AsciiLaunchPath.Resolve(core) : CorePath(e, req.Core),
+            CoreName = req.Core,
             Host = Host,
             Gamepad = gamepad,
             Controls = Controllers.ControllerMap.For(settings, gamepad, req.PlatformSlug),
@@ -460,7 +461,8 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         IProgress<(string stage, double fraction)>? progress, CancellationToken ct, int romId = 0)
     {
         EmulatorDefinition e = req.Emulator;
-        if (e.PrepareRom is null || FindExe(e) is not { } exe) return;
+        if (e.PrepareRom is null || (e.PrepareRomPlatforms is { } only && !only.Contains(PlatformCatalog.Canonical(req.PlatformSlug)))) return;
+        if (FindExe(e) is not { } exe) return;
         await e.PrepareRom(BuildContext(req, exe, romPath, biosFiles, romId), progress, ct);
     }
 
