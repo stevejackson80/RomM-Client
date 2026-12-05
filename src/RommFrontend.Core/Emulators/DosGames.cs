@@ -42,9 +42,9 @@ public static partial class DosGames
     /// </summary>
     internal static void ApplyKeyboard(string installDir)
     {
-        FlatCfg over = new(OverrideFile(installDir));
-        over.Set("input_auto_game_focus", "2");
-        over.Save();
+        FlatCfg coreOverride = new(OverrideFile(installDir));
+        coreOverride.Set("input_auto_game_focus", "2");
+        coreOverride.Save();
     }
 
     /// <summary>The largest DOSBox setup file read: a real one is a few kilobytes (Dungeon Keeper's is 1.2 KB).</summary>
@@ -60,13 +60,13 @@ public static partial class DosGames
     /// Where a ZIP is unpacked: "unpacked" in the game's own cache folder (CacheService.RomDirectoryOf), which goes when the game is removed
     /// from the cache. Never inside its "content" folder, where the cache unpacks a game downloaded as a folder: the cache picks the game to
     /// start by looking through all of "content" (CacheService.ResolveLaunchFile), and would then pick a CD image from the unpacked game
-    /// instead of the ZIP. The cache folder is also looked for under the short 8.3 form of <paramref name="romsRoot"/>, which AsciiLaunchPath
-    /// hands over for an accented data folder when it can't make a plain-letter link. A ZIP outside the cache is unpacked beside itself.
+    /// instead of the ZIP. The ZIP's path is turned back into its long form first: for a path with an accented letter AsciiLaunchPath may hand
+    /// over the short 8.3 form, in which every long folder name is shortened, plain-letter ones too, so it wouldn't be found under the
+    /// cache's folder as written. A ZIP outside the cache is unpacked beside itself.
     /// </summary>
     internal static string UnpackedRoot(string zipPath, string romsRoot)
     {
-        string? gameDir = CacheService.RomDirectoryOf(zipPath, romsRoot)
-            ?? (AsciiLaunchPath.ShortPathOf(romsRoot) is { } shortRoot ? CacheService.RomDirectoryOf(zipPath, shortRoot) : null);
+        string? gameDir = CacheService.RomDirectoryOf(AsciiLaunchPath.LongPathOf(zipPath), romsRoot);
         return Path.Combine(gameDir ?? Path.GetDirectoryName(zipPath)!, "unpacked");
     }
 

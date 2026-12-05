@@ -22,7 +22,7 @@ public sealed class DosGameTests : IDisposable
     /// <summary>Makes a data folder with a stand-in RetroArch to build launches against.</summary>
     public DosGameTests()
     {
-        _paths = new(Path.Combine(_root, "data"));
+        _paths = new(Path.Combine(_root, ".local", "data"));   // a dotted folder above the cache, as "~/.local" on Linux
         _paths.EnsureCreated();
         _manager = new(_paths, new AppSettings(), EmulatorHost.Windows);
         string install = _manager.InstallDir(EmulatorCatalog.RetroArch);
@@ -43,10 +43,6 @@ public sealed class DosGameTests : IDisposable
 
     /// <summary>Makes a downloaded game's ZIP, where the cache keeps it, from (path in the ZIP, text) pairs.</summary>
     private string Zip(params (string Name, string Text)[] files) => ZipAt(Path.Combine(_paths.Roms, "dos", "314"), files);
-
-    /// <summary>Makes a downloaded game's ZIP under the named folder of the test's root (a dotted one stands for "~/.local" on Linux).</summary>
-    private string ZipIn(string cacheFolder, params (string Name, string Text)[] files)
-        => ZipAt(Path.Combine(_root, cacheFolder, "roms", "dos", "314"), files);
 
     /// <summary>Makes "Dungeon Keeper.zip" in <paramref name="dir"/> from (path in the ZIP, text) pairs.</summary>
     private static string ZipAt(string dir, params (string Name, string Text)[] files)
@@ -90,17 +86,17 @@ public sealed class DosGameTests : IDisposable
         Assert.Equal("Dungeon Keeper.state.auto", AutoState(zip));
     }
 
-    [Theory]
-    [InlineData("cache")]
-    [InlineData(".local")]   // where Linux keeps the app's data: a dot in a folder above the game
-    public async Task RetroArch_names_the_saves_of_an_unpacked_game_as_the_app_syncs_them(string cacheFolder)
+    [Fact]
+    public async Task RetroArch_names_the_saves_of_an_unpacked_game_as_the_app_syncs_them()
     {
-        string zip = ZipIn(cacheFolder, ("Dungeon Keeper/KEEPER.EXE", "exe"), ("Dungeon Keeper/KEEPER.conf", GogConf));
+        // The test's data folder sits under ".local", as the app's does on Linux: a dot in a folder above the game.
+        string zip = Zip(("Dungeon Keeper/KEEPER.EXE", "exe"), ("Dungeon Keeper/KEEPER.conf", GogConf));
         await _manager.PrepareRomAsync(Dos(), zip, [], null, default, 314);
         string folder = GameArgument(zip);
         Assert.NotEqual(zip, folder);
+        Assert.Contains(Path.DirectorySeparatorChar + ".local" + Path.DirectorySeparatorChar, folder);
 
-        // RetroArch's rule (runloop.c, runloop_content_basename): cut the whole path at its last dot, then take the file name.
+        // RetroArch's rule (runloop.c, runloop_path_set_basename): cut the whole path at its last dot, then take the file name.
         string cut = folder[..folder.LastIndexOf('.')];
         string retroArchName = cut[(cut.LastIndexOfAny(['/', '\\']) + 1)..];
         Assert.Equal(retroArchName + ".state.auto", AutoState(zip));
@@ -273,14 +269,34 @@ public sealed class DosGameTests : IDisposable
         _manager.BuildContext(new EmulatorRequirement(EmulatorCatalog.RetroArch, platform, core, true), _exe, Path.Combine(_root, "game.zip"), [], 314);
 
     [Theory]
-    [InlineData("dos/314/Dungeon Keeper.zip", "dos/314")]
-    [InlineData("dos/314/content/Games/DOS/Dungeon Keeper.zip", "dos/314")]   // deep in a folder download
-    [InlineData("dos/314", null)]                                              // the game folder itself
-    [InlineData("dos", null)]
-    [InlineData("../elsewhere/dos/314/Dungeon Keeper.zip", null)]              // outside the cache
-    public void The_cache_says_which_game_folder_a_file_is_in(string relative, string? gameFolder)
+    [InlineData("Dungeon Keeper.zip", true)]
+    [InlineData("content/Games/DOS/Dungeon Keeper.zip", true)]   // deep in a folder download
+    [InlineData("", false)]                                        // the game folder itself
+    [InlineData("..", false)]                                      // the platform's folder
+    [InlineData("../../../elsewhere/dos/314/Dungeon Keeper.zip", false)]   // outside the cache
+    public void The_cache_says_which_game_folder_a_file_is_in(string inGame, bool found)
     {
-        string Full(string r) => Path.GetFullPath(Path.Combine(_paths.Roms, r.Replace('/', Path.DirectorySeparatorChar)));
-        Assert.Equal(gameFolder is null ? null : Full(gameFolder), CacheService.RomDirectoryOf(Full(relative), _paths.Roms));
+        // The game folder as the cache itself makes it, so a change to its layout fails here.
+        string gameDir = new CacheService(_paths, () => null).RomDirectory(new RommRom { Id = 314, PlatformSlug = "dos" });
+        string path = Path.GetFullPath(Path.Combine(gameDir, inGame.Replace('/', Path.DirectorySeparatorChar)));
+        Assert.Equal(found ? gameDir : null, CacheService.RomDirectoryOf(path, _paths.Roms));
+    }
+
+    [Fact]
+    public async Task A_GOG_ZIP_handed_over_in_short_8_3_form_is_still_unpacked_outside_content()
+    {
+        // An accented folder inside a folder download: AsciiLaunchPath hands RetroArch the short form of the whole path, in which plain-letter
+        // folders such as "Dungeon Keeper" are shortened too.
+        string zip = Zip(("Dungeon Keeper/KEEPER.EXE", "exe"), ("Dungeon Keeper/KEEPER.conf", GogConf), ("Dungeon Keeper/CD/GAME.CUE", "x"));
+        string romDir = Path.GetDirectoryName(zip)!;
+        string accented = Path.Combine(romDir, "content", "Jeux démo long name", "Dungeon Keeper.zip");
+        Directory.CreateDirectory(Path.GetDirectoryName(accented)!);
+        File.Move(zip, accented);
+        if (AsciiLaunchPath.ShortPathOf(accented) is not { } shortZip) return;   // Linux, or a drive that keeps no 8.3 names: nothing to try
+
+        Assert.Equal(Path.Combine(romDir, "unpacked"), DosGames.UnpackedRoot(shortZip, _paths.Roms));
+        await _manager.PrepareRomAsync(Dos(), accented, [], null, default, 314);
+        Assert.True(Directory.Exists(Path.Combine(romDir, "unpacked")));
+        Assert.False(Directory.Exists(Path.Combine(Path.GetDirectoryName(accented)!, "unpacked")));
     }
 }
