@@ -251,6 +251,7 @@ public sealed class DosGameTests : IDisposable
         string cfg = File.ReadAllText(global);
         Assert.Contains("input_auto_game_focus = \"1\"", cfg);   // every other core keeps it
         Assert.Contains($"rgui_config_directory = \"{Path.Combine(install, "config")}\"", cfg);   // where RetroArch looks for the override
+        Assert.Contains("auto_overrides_enable = \"true\"", cfg);   // and that it reads overrides at all
     }
 
     [Fact]
@@ -292,7 +293,9 @@ public sealed class DosGameTests : IDisposable
         string accented = Path.Combine(romDir, "content", "Jeux démo long name", "Dungeon Keeper.zip");
         Directory.CreateDirectory(Path.GetDirectoryName(accented)!);
         File.Move(zip, accented);
-        if (AsciiLaunchPath.ShortPathOf(accented) is not { } shortZip) return;   // Linux, or a drive that keeps no 8.3 names: nothing to try
+        // Linux, or a drive that keeps no 8.3 names: nothing to try, and the test passes without checking anything (xUnit 2 can't skip at run
+        // time without another package). Windows drives, CI's included, keep them by default.
+        if (AsciiLaunchPath.ShortPathOf(accented) is not { } shortZip) return;
 
         Assert.Equal(Path.Combine(romDir, "unpacked"), DosGames.UnpackedRoot(shortZip, _paths.Roms));
         await _manager.PrepareRomAsync(Dos(), accented, [], null, default, 314);

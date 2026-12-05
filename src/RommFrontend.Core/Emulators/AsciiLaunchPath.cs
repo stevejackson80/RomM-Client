@@ -57,18 +57,6 @@ public static class AsciiLaunchPath
     public static string? ShortPathOf(string path) =>
         OperatingSystem.IsWindows() && !IsAscii(path) && ShortPath(path) is { } s && IsAscii(s) ? s : null;
 
-    /// <summary>
-    /// The long form of an existing path that may be in short 8.3 form (what <see cref="Resolve"/> hands over when it can't make a plain-letter
-    /// link: every long part of the path is shortened, plain-letter ones too). The path unchanged on Linux, or when Windows can't tell.
-    /// </summary>
-    public static string LongPathOf(string path)
-    {
-        if (!OperatingSystem.IsWindows()) return path;
-        StringBuilder sb = new(1024);
-        uint n = GetLongPathName(path, sb, sb.Capacity);
-        return n > 0 && n < sb.Capacity ? sb.ToString() : path;
-    }
-
     private static string? ShortPath(string path)
     {
         StringBuilder sb = new(520);
@@ -81,7 +69,4 @@ public static class AsciiLaunchPath
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern uint GetShortPathName(string longPath, StringBuilder shortPath, int bufferSize);
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern uint GetLongPathName(string shortPath, StringBuilder longPath, int bufferSize);
 }

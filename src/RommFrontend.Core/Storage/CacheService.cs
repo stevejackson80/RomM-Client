@@ -32,7 +32,7 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     /// <summary>
     /// The game folder (see <see cref="RomDirectory"/>) that holds <paramref name="path"/>, a file somewhere inside it, or null when the path
     /// isn't in a game folder under <paramref name="romsRoot"/>. It reads the two folders <see cref="RomDirectory"/> makes (the platform's,
-    /// then the game's), so the two change together; the cache's own code is the only place that knows the layout.
+    /// then the game's) without calling it; a test builds the folder with <see cref="RomDirectory"/> and fails if the two drift apart.
     /// </summary>
     internal static string? RomDirectoryOf(string path, string romsRoot)
     {

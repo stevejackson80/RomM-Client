@@ -205,6 +205,7 @@ public static class EmulatorCatalog
             if (!ctx.Host.IsLinux) cfg.Set("input_joypad_driver", RetroArchControls.JoypadDriver);
             cfg.Set("input_autodetect_enable", "true");
             cfg.Set("config_save_on_exit", "false");
+            cfg.Set("auto_overrides_enable", "true");   // RetroArch's default; DOSBox Pure's keyboard is set in its core override (DosGames.ApplyKeyboard)
             cfg.Set("quit_press_twice", "false");
             cfg.Set("menu_driver", "ozone");
             cfg.Set("input_quit_gamepad_combo", "2"); // Start+Select exits
