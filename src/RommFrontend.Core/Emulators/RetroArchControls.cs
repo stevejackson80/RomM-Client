@@ -41,7 +41,7 @@ public static class RetroArchControls
     /// </summary>
     public static void ApplyDevice(LaunchContext ctx, FlatCfg cfg)
     {
-        bool want = ctx.CorePath is not null && Path.GetFileNameWithoutExtension(ctx.CorePath) == "mednafen_saturn_libretro"
+        bool want = EmulatorCatalog.CoreName(ctx) == "mednafen_saturn_libretro"
             && ctx.Toggles.Contains(PlatformControllers.Saturn3DPadToggle);
         if (want) cfg.Set("input_libretro_device_p1", Saturn3DPadDevice);
         else cfg.RemoveStartingWith($"input_libretro_device_p1 = \"{Saturn3DPadDevice}\"");
