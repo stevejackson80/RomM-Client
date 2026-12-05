@@ -57,35 +57,54 @@ public static class EmulatorCatalog
 
     /// <summary>
     /// Earlier versions, under a data folder with an accented letter, named the core after its short 8.3 path and so kept this game's RetroArch
-    /// saves in a folder of that name ("saves/retroarch/SNES9X~1/42"). Those saves are moved to the folder the core's real name gives, unless a file
-    /// of that name is already there, and the old folder is taken away once empty. Run before the saves are synced and again when RetroArch is set
-    /// up; nothing happens when the core's path has no short form that differs.
-    /// Only saves are moved, not resume states: a short name goes to whichever similarly named core was installed first ("SNES9X~1" may have been
-    /// snes9x2010 on an earlier install), and a state from another core won't load, where a game's own save usually will. A state left behind just
-    /// means the game starts from its save. Copies on the server filed under the short name are not looked for: each computer carries its own over.
+    /// saves and states in folders of that name ("saves/retroarch/SNES9X~1/42"). They are moved to the folders the core's real name gives, unless
+    /// a file of that name is already there, and an old folder is taken away once empty. Nothing happens when the core's path has no short form
+    /// that differs, or when that short name could have been another core's (see <see cref="ShortNameIsOnlyThisCores"/>). Copies on the server
+    /// filed under the short name are not looked for: each computer carries its own over.
     /// </summary>
     internal static void CarryOverShortNameSaves(LaunchContext ctx)
     {
         if (ctx.CorePath is null || AsciiLaunchPath.ShortPathOf(ctx.CorePath) is not { } shortPath) return;
         string shortName = Path.GetFileNameWithoutExtension(shortPath);
-        if (shortName.Equals(CoreName(ctx), StringComparison.OrdinalIgnoreCase) || !shortName.Contains('~')) return;
-        string old = Path.Combine(ctx.Paths.Root, "saves", "retroarch", shortName, ctx.RomId.ToString());
-        if (!Directory.Exists(old)) return;
-        string target = RetroArchSaveDir(ctx);
-        try
+        if (shortName.Equals(CoreName(ctx), StringComparison.OrdinalIgnoreCase) || !ShortNameIsOnlyThisCores(ctx.CorePath, shortName)) return;
+        foreach ((string kind, string target) in new[] { ("saves", RetroArchSaveDir(ctx)), ("states", RetroArchStateDir(ctx)) })
         {
-            Directory.CreateDirectory(target);
-            foreach (string file in Directory.EnumerateFiles(old))
+            string old = Path.Combine(ctx.Paths.Root, kind, "retroarch", shortName, ctx.RomId.ToString());
+            if (!Directory.Exists(old)) continue;
+            try
             {
-                string to = Path.Combine(target, Path.GetFileName(file));
-                if (!File.Exists(to)) File.Move(file, to);
+                Directory.CreateDirectory(target);
+                foreach (string file in Directory.EnumerateFiles(old))
+                {
+                    string to = Path.Combine(target, Path.GetFileName(file));
+                    if (!File.Exists(to)) File.Move(file, to);
+                }
+                if (!Directory.EnumerateFileSystemEntries(old).Any()) Directory.Delete(old);
+                string coreDir = Path.GetDirectoryName(old)!;
+                if (!Directory.EnumerateFileSystemEntries(coreDir).Any()) Directory.Delete(coreDir);
             }
-            if (!Directory.EnumerateFileSystemEntries(old).Any()) Directory.Delete(old);
-            string coreDir = Path.GetDirectoryName(old)!;
-            if (!Directory.EnumerateFileSystemEntries(coreDir).Any()) Directory.Delete(coreDir);
+            // A file that can't be moved now stays where it is and is tried again next time; it never stops the game starting.
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
-        // A file that can't be moved now stays where it is and is tried again next time; it never stops the game starting.
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>
+    /// Whether a core's short 8.3 name ("SNES9X~1") can only ever have been this core's: Windows makes it from the first six letters of the long
+    /// name and a number given in the order the files were made, so when another installed core starts with the same six ("snes9x2010_libretro")
+    /// the two can swap after a reinstall. A short name not made from this core's own first letters (Windows hashes names once several collide)
+    /// counts as shared too.
+    /// </summary>
+    internal static bool ShortNameIsOnlyThisCores(string corePath, string shortName)
+    {
+        int tilde = shortName.IndexOf('~');
+        if (tilde <= 0) return false;
+        string stem = shortName[..tilde];
+        string own = Path.GetFileNameWithoutExtension(corePath);
+        if (!own.StartsWith(stem, StringComparison.OrdinalIgnoreCase)) return false;
+        string? folder = Path.GetDirectoryName(corePath);
+        if (folder is null || !Directory.Exists(folder)) return false;
+        return !Directory.EnumerateFiles(folder).Any(f => !Path.GetFileName(f).Equals(Path.GetFileName(corePath), StringComparison.OrdinalIgnoreCase)
+                                                        && Path.GetFileName(f).StartsWith(stem, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>

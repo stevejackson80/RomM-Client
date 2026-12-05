@@ -392,6 +392,7 @@ internal sealed class PlayService(AppServices services, MainWindow ui)
             if (dlcProblems is not null) await ui.ChoiceAsync("Problem with extra content", dlcProblems, "OK");
 
             // Bring this game's saved progress up to date from the server (asks the player when it differs from this computer's).
+            services.Emulators.CarryOverOldSaves(req, romPath, rom.Id);   // first, so this computer's progress is where the sync looks
             IReadOnlyList<SaveItem> saveItems = services.Emulators.SaveItemsFor(req, romPath, rom.Id, rom.FsNameNoExt);
             services.SaveGuard.Claim(saveItems);   // another account's saves in a shared emulator folder are set aside first
             if (saveItems.Count > 0 && !await PrepareSavesAsync(rom, saveItems, req, romPath)) return;

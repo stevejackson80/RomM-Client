@@ -42,6 +42,7 @@ public sealed class RetroArchCoreNameTests : IDisposable
         LaunchContext ctx = Launch("snes9x_libretro");
         Assert.NotEqual("snes9x_libretro", ShortName(ctx));   // the folder really has a short form
 
+        Assert.Equal("snes9x_libretro", EmulatorCatalog.CoreName(ctx));   // what the firmware folders, the Caprice32 and Saturn checks also go by
         Assert.Equal("snes9x", EmulatorCatalog.RetroArchIdentity(ctx));
         IReadOnlyList<SaveItem> saves = EmulatorCatalog.RetroArchSaves(ctx);
         // Snes9x is the SNES's usual core, so its saves keep the folders they always had.
@@ -63,16 +64,23 @@ public sealed class RetroArchCoreNameTests : IDisposable
         Assert.Equal(Path.Combine(ctx.Paths.Root, "saves", "retroarch", "bsnes_libretro", "42", "game.srm"), EmulatorCatalog.RetroArchSaves(ctx)[0].LocalPath);
     }
 
+    /// <summary>Puts a save and a state where an earlier version kept them for this game under the core's short name.</summary>
+    private static (string Saves, string States) OldFolders(LaunchContext ctx, string shortName)
+    {
+        string saves = Path.Combine(ctx.Paths.Root, "saves", "retroarch", shortName, "42");
+        string states = Path.Combine(ctx.Paths.Root, "states", "retroarch", shortName, "42");
+        Directory.CreateDirectory(saves);
+        Directory.CreateDirectory(states);
+        File.WriteAllText(Path.Combine(saves, "game.srm"), "progress");
+        File.WriteAllText(Path.Combine(states, "game.state.auto"), "state");
+        return (saves, states);
+    }
+
     [ShortNamesFact]
-    public void Saves_kept_under_the_short_name_by_earlier_versions_are_carried_over_but_states_are_not()
+    public void Saves_and_states_kept_under_the_short_name_by_earlier_versions_are_carried_over()
     {
         LaunchContext ctx = Launch("snes9x_libretro");
-        string oldSaves = Path.Combine(ctx.Paths.Root, "saves", "retroarch", ShortName(ctx), "42");
-        string oldStates = Path.Combine(ctx.Paths.Root, "states", "retroarch", ShortName(ctx), "42");
-        Directory.CreateDirectory(oldSaves);
-        Directory.CreateDirectory(oldStates);
-        File.WriteAllText(Path.Combine(oldSaves, "game.srm"), "progress");
-        File.WriteAllText(Path.Combine(oldStates, "game.state.auto"), "state");
+        (string oldSaves, string oldStates) = OldFolders(ctx, ShortName(ctx));
         string newSaves = Path.Combine(ctx.Paths.Root, "saves", "retroarch", "42");
         Directory.CreateDirectory(newSaves);
         File.WriteAllText(Path.Combine(newSaves, "other.srm"), "newer");   // something already in the right place is never replaced
@@ -82,20 +90,33 @@ public sealed class RetroArchCoreNameTests : IDisposable
 
         Assert.Equal("progress", File.ReadAllText(Path.Combine(newSaves, "game.srm")));
         Assert.Equal("newer", File.ReadAllText(Path.Combine(newSaves, "other.srm")));
+        Assert.Equal("state", File.ReadAllText(Path.Combine(ctx.Paths.Root, "states", "retroarch", "42", "game.state.auto")));
         Assert.False(File.Exists(Path.Combine(oldSaves, "game.srm")));
-        // A short name may have belonged to another core, whose state wouldn't load: states stay where they were.
-        Assert.True(File.Exists(Path.Combine(oldStates, "game.state.auto")));
-        Assert.False(File.Exists(Path.Combine(ctx.Paths.Root, "states", "retroarch", "42", "game.state.auto")));
+        Assert.False(Directory.Exists(oldStates));   // emptied, so taken away
     }
 
     [ShortNamesFact]
-    public void Saves_are_carried_over_before_they_are_compared_with_the_servers()
+    public void A_short_name_another_installed_core_could_have_had_is_left_alone()
     {
         LaunchContext ctx = Launch("snes9x_libretro");
-        string oldSaves = Path.Combine(ctx.Paths.Root, "saves", "retroarch", ShortName(ctx), "42");
-        Directory.CreateDirectory(oldSaves);
-        File.WriteAllText(Path.Combine(oldSaves, "game.srm"), "progress");
+        string shortName = ShortName(ctx);
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(ctx.CorePath)!, "snes9x2010_libretro.dll"), "core");   // also "SNES9X~n"
+        (string oldSaves, string oldStates) = OldFolders(ctx, shortName);
 
+        EmulatorCatalog.RetroArch.Configure!(ctx);
+
+        Assert.True(File.Exists(Path.Combine(oldSaves, "game.srm")));
+        Assert.True(File.Exists(Path.Combine(oldStates, "game.state.auto")));
+        Assert.False(File.Exists(Path.Combine(ctx.Paths.Root, "saves", "retroarch", "42", "game.srm")));
+    }
+
+    [ShortNamesFact]
+    public void Saves_are_carried_over_before_the_sync_looks_for_them()
+    {
+        LaunchContext ctx = Launch("snes9x_libretro");
+        OldFolders(ctx, ShortName(ctx));
+
+        _manager.CarryOverOldSaves(Snes("snes9x_libretro"), Path.Combine(_root, "game.sfc"), 42);
         IReadOnlyList<SaveItem> items = _manager.SaveItemsFor(Snes("snes9x_libretro"), Path.Combine(_root, "game.sfc"), 42);
 
         Assert.True(items[0].Exists);   // so the sync sees this computer's progress, not an empty slot

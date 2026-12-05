@@ -8,15 +8,24 @@ namespace RommFrontend.Tests;
 /// </summary>
 public sealed class ShortNamesFactAttribute : FactAttribute
 {
+    // Why such tests can't run here, or null when they can; worked out once per run.
+    private static readonly Lazy<string?> Reason = new(FindReason);
+
     public ShortNamesFactAttribute()
     {
-        if (!OperatingSystem.IsWindows()) { Skip = "Windows only"; return; }
+        if (Reason.Value is { } reason) Skip = reason;
+    }
+
+    private static string? FindReason()
+    {
+        if (!OperatingSystem.IsWindows()) return "Windows only";
         string probe = Path.Combine(Path.GetTempPath(), "romm-probe-é-" + Guid.NewGuid().ToString("N"));
         try
         {
             Directory.CreateDirectory(probe);
-            if (AsciiLaunchPath.ShortPathOf(probe) is null) Skip = "This drive gives folders no short 8.3 names";
+            return AsciiLaunchPath.ShortPathOf(probe) is null ? "This drive gives folders no short 8.3 names" : null;
         }
-        finally { try { Directory.Delete(probe); } catch (IOException) { } }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return "The temp folder can't be written to"; }
+        finally { try { Directory.Delete(probe); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } }
     }
 }
