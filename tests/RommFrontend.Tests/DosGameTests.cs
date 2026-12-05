@@ -273,7 +273,8 @@ public sealed class DosGameTests : IDisposable
     public async Task A_GOG_ZIP_handed_over_in_short_8_3_form_is_still_unpacked_outside_content()
     {
         // An accented folder inside a folder download: AsciiLaunchPath hands RetroArch the short form of the whole path, in which plain-letter
-        // folders such as "Dungeon Keeper" are shortened too.
+        // folders such as "Dungeon Keeper" are shortened too. This guards CacheService.RomDirectoryOf matching that short path against the
+        // cache's long folder (main's walk up to a folder named "content" passed it too, since "content" and "roms" keep their names).
         string zip = Zip(("Dungeon Keeper/KEEPER.EXE", "exe"), ("Dungeon Keeper/KEEPER.conf", GogConf), ("Dungeon Keeper/CD/GAME.CUE", "x"));
         string romDir = Path.GetDirectoryName(zip)!;
         string accented = Path.Combine(romDir, "content", "Jeux démo long name", "Dungeon Keeper.zip");

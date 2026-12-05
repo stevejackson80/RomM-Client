@@ -6,7 +6,7 @@ namespace RommFrontend.Tests;
 /// <summary>Tests that the cache finds the game folder a file is in, as it lays the folders out.</summary>
 public sealed class CacheGameFolderTests : IDisposable
 {
-    // A dotted folder above the cache, as on Linux (~/.local/share), so a check that mistakes "." folders for ".." would show.
+    // A dotted folder above the cache, like Linux's ~/.local, so a check that mistakes "." folders for ".." would show.
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-gamedir-" + Guid.NewGuid().ToString("N"));
     private readonly AppPaths _paths;
 
