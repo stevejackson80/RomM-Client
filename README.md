@@ -164,7 +164,7 @@ Canary (Xbox 360). Each keeps all its settings and data inside its own install f
 | DS | melonDS |
 | PSP | PPSSPP |
 | Magnavox Odyssey | Odyemu (a DOS program, downloaded once from pong-story.com) in RetroArch + DOSBox Pure. If a game has a `.BO1` overlay (Tennis does), keep it in the same RomM folder as its `.MO1`. Only Tennis has been tried (it starts on Windows); Odyemu's notes also list Table Tennis and Volleyball as playable. Untried with a pad and on Linux |
-| NES, SNES, N64, GB/GBC/GBA, Genesis/SMS/Game Gear/Sega CD, 32X, Saturn, Dreamcast, Atari (2600, 5200, 7800, Lynx, Jaguar), PC Engine, PC-FX, Neo Geo, arcade, 3DO, CD-i, WonderSwan, ColecoVision, Intellivision, Vectrex, Odyssey 2, Supervision, Pokémon Mini, Commodore (64, 128, Plus/4, PET, VIC-20), Amstrad CPC, Amiga, ZX Spectrum, DOS, Doom, and more | RetroArch + libretro core |
+| NES, SNES, N64, GB/GBC/GBA, Genesis/SMS/Game Gear/SG-1000/SC-3000/Sega CD, 32X, Saturn, Dreamcast, Atari (2600, 5200, 7800, Lynx, Jaguar), PC Engine, PC-FX, Neo Geo, arcade, 3DO, CD-i, WonderSwan, ColecoVision, Intellivision, Vectrex, Odyssey 2, Supervision, Pokémon Mini, Commodore (64, 128, Plus/4, PET, VIC-20), Amstrad CPC, Amiga, ZX Spectrum, DOS, Doom, and more | RetroArch + libretro core |
 
 **Which builds are installed.** Always each project's own release channel, never a nightly or preview build: RetroArch and its cores come from
 libretro's **stable** release (its cores come in one archive of about 230 MB that has to be decoded from the front for any core, so the first core you install downloads it, takes about half a minute to unpack, and saves every core the app can offer as a small zip of its own, about 140 MB in all; the big archive is then deleted and each further core installs in a moment);
@@ -179,7 +179,9 @@ one it uses, so progress made in the browser and here uses the same core. The ot
 them), and PlayStation, PSP and DS are played by their own emulators unless you choose RomM's core. Every other name RomM files a system under (for
 example Game Boy Pocket, Nintendo DSi, Sega Mega Jet or the Super Famicom variants) is recognised as that system. The computers, DOS, Doom, Atari
 5200, PC-FX and CD-i were added this way; they use the cores RomM uses and have not been tried by hand yet. Flash games (RomM plays them with
-Ruffle) are not covered. Where a default changed to match RomM's (NES, Atari 2600, ColecoVision, Saturn, PC Engine, arcade) the core that was the
+Ruffle) are not covered. The SG-1000 and SC-3000, which RomM's web player doesn't play, use PicoDrive: it reads both `.sg` and `.sc`
+files, while Genesis Plus GX, the SG-1000's other choice, reads only `.sg`. The SC-3000's keyboard isn't supported, so BASIC and other
+keyboard programs can't be used (not tried by hand yet). Where a default changed to match RomM's (NES, Atari 2600, ColecoVision, Saturn, PC Engine, arcade) the core that was the
 default before keeps the save folders and server name it always had, so nothing already saved moves; the new default's saves are kept apart, and a
 platform whose old core is already installed keeps using it until you choose otherwise.
 
@@ -584,7 +586,7 @@ changes for Wii U are kept until it does.
   switched to its SDL input and given SDL's mapping for the pad rewritten to move the control (`SDL_GAMECONTROLLERCONFIG`).
 
 - Platforms with a controller of their own on the screen: NES, SNES, Game Boy / Color / Advance, Nintendo 64, Mega Drive (also used for the 32X and Mega CD),
-  Master System, Game Gear, Dreamcast, Atari Jaguar, PlayStation 1, 2 and 3, Xbox, Xbox 360,
+  Master System, Game Gear, SG-1000 (the SG-1000 II pad), SC-3000 (the SJ-200 joystick), Dreamcast, Atari Jaguar, PlayStation 1, 2 and 3, Xbox, Xbox 360,
   GameCube, Wii, DS and 3DS. Any other platform shows RetroArch's generic pad.
 - Azahar's two sticks can be swapped but not changed one direction at a time; melonDS binds buttons only, so a trigger or stick chosen for a DS
   button is ignored. DuckStation and PCSX2 bind the first two pads, so a choice applies to both.

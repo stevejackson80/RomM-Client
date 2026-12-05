@@ -71,6 +71,11 @@ public static class PlatformControllers
          S("l", "X", PadControl.LeftShoulder), S("x", "Y", PadControl.North), S("r", "Z", PadControl.RightShoulder),
          S("select", "Mode", PadControl.Back), Start], Dpad());
 
+    // PicoDrive's input list (libretro.c) names RetroPad B "Button 1 Start", A "Button 2" and Start "Button Pause". Genesis Plus GX's
+    // two-button pad reads the same B and A (libretro.c, DEVICE_PAD2B); its Pause on Start was not checked in its source.
+    private static PlatformController MasterSystem(string name) =>
+        Make(name, [S("b", "1", PadControl.South), S("a", "2", PadControl.East), S("start", "Pause", PadControl.Start)], Dpad());
+
     private static PlatformController PlayStation(string name) => Make(name,
         [S("cross", "Cross", PadControl.South), S("circle", "Circle", PadControl.East), S("square", "Square", PadControl.West), S("triangle", "Triangle", PadControl.North),
          S("l1", "L1", PadControl.LeftShoulder), S("r1", "R1", PadControl.RightShoulder), S("l2", "L2", PadControl.LeftTrigger), S("r2", "R2", PadControl.RightTrigger),
@@ -183,7 +188,12 @@ public static class PlatformControllers
         ["sega32"] = MegaDrive(),
         ["segacd"] = MegaDrive(),
         // The Master System and Game Gear have two buttons, and Pause (on the Master System's console, Start on the Game Gear).
-        ["sms"] = Make("Master System pad", [S("b", "1", PadControl.South), S("a", "2", PadControl.East), S("start", "Pause", PadControl.Start)], Dpad()),
+        ["sms"] = MasterSystem("Master System pad"),
+        // The SG-1000 II pad (SJ-150) has the Master System pad's D-pad and buttons 1 and 2. The SC-3000 came without a pad and was played with
+        // the SJ-200 joystick, whose stick and two buttons fill the same slots. The pause is on the console (HOLD on the SG-1000, the RESET key
+        // on the SC-3000); PicoDrive takes it from Start (libretro.c, "Button Pause").
+        ["sg1000"] = MasterSystem("SG-1000 II pad (SJ-150)"),
+        ["sc3000"] = MasterSystem("SJ-200 joystick"),
         ["gamegear"] = Make("Game Gear", [S("b", "1", PadControl.South), S("a", "2", PadControl.East), Start], Dpad()),
         // Flycast: A, B, X and Y are RetroPad B, A, Y and X; the triggers are L2 and R2; the analogue stick is the left stick.
         ["dc"] = Make("Dreamcast controller",

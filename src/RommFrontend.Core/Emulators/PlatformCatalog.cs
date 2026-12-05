@@ -66,6 +66,13 @@ public static class PlatformCatalog
         ["gamegear"] = ["genesis_plus_gx_libretro", "picodrive_libretro"],
         ["segacd"] = ["genesis_plus_gx_libretro", "picodrive_libretro"],
         ["sega32"] = ["picodrive_libretro"],
+        // RomM's web player has no SG-1000 core. PicoDrive comes first because it plays either kind of file: it runs a .sg file as an
+        // SG-1000 and a .sc file as an SC-3000 (pico/media.c, PicoLoadMedia), while Genesis Plus GX reads only .sg and starts anything
+        // else as a Mega Drive (core/loadrom.c), so it is the second choice and the SC-3000 gets PicoDrive only. Neither needs a BIOS for
+        // these. RomM's RetroArch sync pairs Genesis Plus GX with the SG-1000 (backend/handler/sync/retroarch/emulator_names.py), so saves
+        // made here with PicoDrive are filed apart from ones that sync makes.
+        ["sg1000"] = ["picodrive_libretro", "genesis_plus_gx_libretro"],
+        ["sc3000"] = ["picodrive_libretro"],
         ["saturn"] = ["yabause_libretro", "mednafen_saturn_libretro", "kronos_libretro", "yabasanshiro_libretro"],
         ["dc"] = ["flycast_libretro"],
         ["atari2600"] = ["stella2014_libretro", "stella_libretro"],
@@ -156,6 +163,24 @@ public static class PlatformCatalog
         ["pcsx_rearmed_libretro"] = "PCSX ReARMed", ["mednafen_psx_hw_libretro"] = "Beetle PSX HW", ["ppsspp_libretro"] = "PPSSPP",
         ["melonds_libretro"] = "melonDS", ["desmume_libretro"] = "DeSmuME", ["desmume2015_libretro"] = "DeSmuME 2015",
     };
+
+    /// <summary>
+    /// Game files a core is offered for but can't open. Genesis Plus GX picks the system from the extension and starts a .sc (SC-3000)
+    /// file as a Mega Drive (core/loadrom.c), so an SG-1000 game kept as .sc must be played with PicoDrive.
+    /// </summary>
+    private static readonly Dictionary<string, string[]> UnreadableExtensions = new()
+    {
+        ["genesis_plus_gx_libretro"] = [".sc"],
+    };
+
+    /// <summary>Whether a core can't open this game file, although it plays the file's platform.</summary>
+    public static bool CannotOpen(string? core, string fileName) =>
+        core is not null && UnreadableExtensions.TryGetValue(core, out string[]? extensions)
+                         && extensions.Contains(Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The first of a platform's RetroArch cores that can open this game file, or null when none of them can.</summary>
+    public static string? CoreThatCanOpen(string platformSlug, string fileName) =>
+        RetroArchCoreOptions.TryGetValue(Canonical(platformSlug), out string[]? cores) ? cores.FirstOrDefault(c => !CannotOpen(c, fileName)) : null;
 
     /// <summary>What a core is called to the player ("Genesis Plus GX"); an unknown core is shown by its file name.</summary>
     public static string CoreLabel(string core) => CoreNames.TryGetValue(core, out string? n) ? n : core.Replace("_libretro", "");

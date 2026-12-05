@@ -9,7 +9,7 @@ namespace RommFrontend.Desktop.Views;
 /// </summary>
 internal static class ControllerArt
 {
-    private const string Red = "#F85149", Green = "#3FB950", Blue = "#58A6FF", Yellow = "#D29922", Grey = "#8B949E", Pink = "#DB61A2", White = "#E6EDF3";
+    private const string Red = "#F85149", Green = "#3FB950", Blue = "#58A6FF", Yellow = "#D29922", Grey = "#8B949E", Pink = "#DB61A2", Orange = "#F0883E", White = "#E6EDF3";
 
     private static Spot C(string id, double cx, double cy, double r, string? color = null) => new(id, cx - r, cy - r, 2 * r, 2 * r, true, color);
     private static Spot B(string id, double x, double y, double w, double h, string? color = null) => new(id, x, y, w, h, false, color);
@@ -88,6 +88,25 @@ internal static class ControllerArt
             [new(76.6, 93.5, 145.7, 149.3, 8), new(93.5, 113, 113, 113, 26), new(308.7, 142.2, 66.5, 83.8, 4), new(383.1, 142.2, 66.5, 83.8, 4), new(268, 84, 200, 36, 4)], [],
             [B("up", 131, 115.5, 38, 34), B("down", 131, 189.5, 38, 34), B("left", 96, 150.5, 34, 38), B("right", 170, 150.5, 34, 38)],
             [C("b", 342.8, 193.1, 24), C("a", 417.2, 193.1, 24), B("start", 336, 100, 45, 13, Grey)]),
+        // The SG-1000 II pad (SJ-150), photographed straight on (supplied by the project owner). Overall 2.75 : 1 (440 x 160 here). A plain
+        // light grey rectangle with rounded corners (radius about 11% of the height), the cable leaving the top right. Centre as % of width /
+        // height: a round black D-pad disc with a small stick in its middle at 22/57 (61% of the height across), the black SEGA SJ-150 label
+        // from 57% to 88% across and 18% to 46% down, and two upright oval buttons at 62/71 and 75/71 (7% of the width, 29% of the height).
+        // Left is taken to be 1 and right 2, as on the Master System pad (the photo does not mark them). The console's HOLD (Pause) is not on
+        // the pad: it is drawn as a small bar on the label so it still has a place. The cable and the SEGA name are not drawn.
+        ["sg1000"] = Make([new(40, 90, 440, 160, 17)], [new(88, 132, 98, 98, 49), new(291, 119, 136, 45, 3)], [(137, 181, 6)],
+            DPad(137, 181), [new Spot("b", 297.5, 181, 31, 46, true), new Spot("a", 354.5, 181, 31, 46, true), B("start", 336, 147, 45, 13, Grey)]),
+        // The SJ-200 joystick (the SC-3000's, and the first SG-1000's), photographed from the front (supplied by the project owner; close to
+        // square-on). Overall 0.49 : 1, a tall box (132 x 270 here) with the cable leaving the top. Centre as % of width / height: a round
+        // plate with the stick at 50/45 (75% of the width across, the knob about 27%), the black SEGA SJ-200 label from 22% to 83% across
+        // and 4% to 12% down, and the two fire buttons as orange blocks on the sides of the top corners (the top 29%, each about 11% of the
+        // width as seen from the front). Two differences from the photo, so that the controls stay readable: the fire buttons are drawn 26
+        // wide, straddling the side edges rather than inside them (at 15 wide their labels don't fit), and the knob is a small ring, not 27%
+        // across, so it stays clear of the four direction spots around it. Which button is 1 and which 2 is not marked in the photo: left is
+        // taken to be 1. The console's RESET (Pause) is not on the joystick: it is drawn as a small bar near the bottom. The cable and the SEGA
+        // name are not drawn.
+        ["sc3000"] = Make([new(194, 35, 132, 270, 6)], [new(210.5, 106.5, 99, 99, 49.5), new(223, 46, 81, 21, 2)], [(260, 156, 6)],
+            DPad(260, 156), [B("b", 181, 45, 26, 60, Orange), B("a", 313, 45, 26, 60, Orange), B("start", 230, 268, 60, 18, Grey)]),
         // The Game Gear, photographed straight on (supplied by the project owner; a small, soft picture, so the edges are less sure than on the
         // larger photos). Overall 1.78 : 1 (about 456 x 257 here). A wide, low body with a gently curved top edge, rounded corners and a deeper
         // curve at the bottom corners. The screen sits in a black bezel that narrows towards the bottom; the D-pad is a round rocker at the left

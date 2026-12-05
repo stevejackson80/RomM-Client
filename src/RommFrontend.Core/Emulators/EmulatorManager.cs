@@ -75,6 +75,25 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
     internal static string RetroArchIdentityFor(string? core) =>
         string.IsNullOrEmpty(core) ? "retroarch" : core.Replace("_libretro", "");
 
+    /// <summary>
+    /// The name of the game file the chosen core can't open (see <see cref="PlatformCatalog.CannotOpen"/>), or null when it can. A ZIP is
+    /// looked into, because RetroArch unpacks it and hands the core the file inside; only the entry names are read.
+    /// </summary>
+    public static string? FileTheCoreCannotOpen(EmulatorRequirement req, string romPath)
+    {
+        if (req.Core is not { } core) return null;
+        if (PlatformCatalog.CannotOpen(core, romPath)) return Path.GetFileName(romPath);
+        if (!string.Equals(Path.GetExtension(romPath), ".zip", StringComparison.OrdinalIgnoreCase) || !File.Exists(romPath)) return null;
+        try
+        {
+            using (ZipArchive zip = ZipFile.OpenRead(romPath))
+            {
+                return zip.Entries.Select(e => e.Name).FirstOrDefault(name => PlatformCatalog.CannotOpen(core, name));
+            }
+        }
+        catch (InvalidDataException) { return null; }   // not a ZIP after all: let the core say what it makes of it
+    }
+
     /// <summary>What they were filed under before that ("retroarch-stella2014"): still recognised, and re-filed under the new name when next uploaded.</summary>
     internal static string? RetroArchFormerIdentityFor(string? core) =>
         string.IsNullOrEmpty(core) ? null : "retroarch-" + core.Replace("_libretro", "");
