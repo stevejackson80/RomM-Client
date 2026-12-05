@@ -1,5 +1,7 @@
 using System.IO.Compression;
 using System.Text.RegularExpressions;
+using SharpCompress.Common;
+using SharpCompress.Compressors.Deflate;
 using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Core.Emulators;
@@ -10,7 +12,7 @@ namespace RommFrontend.Core.Emulators;
 /// says INSTALL_PATH=C:\. From the ZIP the folder is C:\DUNGEPER instead, so the game doesn't find its files and asks for its CD, although
 /// DOSBox Pure has mounted the CD image (tried with the GOG release: from the ZIP it shows its "insert CD" picture; given the folder, it starts).
 /// Such a ZIP is unpacked once beside the download and DOSBox Pure is given the game's folder, which it mounts as C: (and in which it finds
-/// the CD image, as in a ZIP). The ZIP is kept, so the app still sees the download as it is on the server. Any other ZIP is started as it is.
+/// the CD image, as in a ZIP). The ZIP is kept, so the game is started from it as before when the folder can't be made or is lost. Any other ZIP is started as it is.
 /// What the game writes to C: still goes to DOSBox Pure's own save file, not into the folder: C: is always a unionDrive over the content
 /// with "&lt;name&gt;.pure.zip" in the save folder on top (dosbox_pure_libretro.cpp, DBP_GetSaveFile and the unionDrive made for C:).
 /// </summary>
@@ -36,15 +38,18 @@ public static partial class DosGames
     /// last dot (RetroArch 1.22.2, runloop.c, runloop_path_set_basename: strrchr on the full path, "Truncate path to last dot"), so a
     /// folder with no dot of its own would lose its name under a folder that has one ("~/.local" on Linux). With ".dos" the last dot is always the folder's own: saves keep the ZIP's name. DOSBox Pure mounts a path with an
     /// extension it doesn't know as a folder (DBP_Mount, its last case) and names its own save the same way. Tried: under "dotted.parent",
-    /// RetroArch saved "Dungeon Keeper.state" and the game started.
+    /// RetroArch saved "Dungeon Keeper.state" and the game started. The Magnavox Odyssey gives DOSBox Pure a file in its folder instead
+    /// (OdysseyGame), which starts that file at once; a DOS game is given the folder so DOSBox Pure shows its start menu.
     /// </summary>
     internal static string GameFolder(string zipPath) => Path.Combine(UnpackedRoot(zipPath), Path.GetFileNameWithoutExtension(zipPath) + ".dos");
 
     private static bool IsZip(string path) => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>True for a DOS game in DOSBox Pure (another core would get the ZIP as it is).</summary>
-    private static bool IsDosBoxPure(string platformSlug, string? core) =>
-        PlatformCatalog.Canonical(platformSlug) == Platform && string.Equals(core, Core, StringComparison.OrdinalIgnoreCase);
+    private static bool IsDosBoxPure(string platformSlug, string? core) => PlatformCatalog.Canonical(platformSlug) == Platform && IsCore(core);
+
+    /// <summary>True for DOSBox Pure's core name, on any platform (the Magnavox Odyssey runs in it too).</summary>
+    public static bool IsCore(string? core) => string.Equals(core, Core, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>True when this launch is a DOS game in DOSBox Pure.</summary>
     public static bool Applies(LaunchContext ctx) => IsDosBoxPure(ctx.PlatformSlug, EmulatorCatalog.CoreName(ctx));
@@ -150,10 +155,12 @@ public static partial class DosGames
         if (!IsZip(zip) || !File.Exists(zip)) return Task.CompletedTask;
         return Task.Run(() =>
         {
+            string root = UnpackedRoot(zip);
+            string failed = root + ".failed";
+            if (File.Exists(failed) && ReadOrNull(failed) == Stamp(zip)) return;   // this download failed to unpack before: start the ZIP
             if (GogFolder(zip) is not { } top) return;   // read here, off the caller's thread: a GOG ZIP can hold thousands of files
             ct.ThrowIfCancellationRequested();
             progress?.Report(("Unpacking the DOS game", double.NaN));
-            string root = UnpackedRoot(zip);
             string partial = root + ".partial";
             try
             {
@@ -168,13 +175,25 @@ public static partial class DosGames
                 Directory.Delete(partial, true);
                 File.WriteAllText(Path.Combine(root, StampName), Stamp(zip));
             }
-            // A full disk, a bad entry or a name that leaves the folder: the ZIP is started as it was before, rather than the game not starting.
-            // With no stamp written, Resolve keeps handing DOSBox Pure the ZIP.
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            // A full disk, a damaged or encrypted entry, a compression method SharpCompress can't read, or a name that leaves the folder: the
+            // ZIP is started as it was before, rather than the game not starting. With no stamp written, Resolve keeps handing DOSBox Pure the
+            // ZIP, and the failure is remembered so this download isn't unpacked again at every start. Removing the game from the cache, or a
+            // new download, tries again.
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or SharpCompressException
+                or ZlibException or System.Security.Cryptography.CryptographicException or NotSupportedException)
             {
                 TryDelete(partial);
+                try { File.WriteAllText(failed, Stamp(zip)); }
+                catch (Exception writeEx) when (writeEx is IOException or UnauthorizedAccessException) { }
             }
         }, ct);
+    }
+
+    /// <summary>A small file's text, or null if it can't be read now.</summary>
+    private static string? ReadOrNull(string path)
+    {
+        try { return File.ReadAllText(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>Removes a half-unpacked folder if it can; one that can't be removed now is cleared on the next try.</summary>

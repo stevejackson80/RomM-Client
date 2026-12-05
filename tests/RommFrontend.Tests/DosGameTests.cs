@@ -120,7 +120,22 @@ public sealed class DosGameTests : IDisposable
 
         Assert.Equal(zip, GameArgument(zip));
         Assert.False(Directory.Exists(DosGames.UnpackedRoot(zip) + ".partial"));
+
+        // Remembered, so the next start doesn't unpack it again: a folder left where it would unpack shows whether it tried.
+        Directory.CreateDirectory(DosGames.UnpackedRoot(zip) + ".partial");
+        await _manager.PrepareRomAsync(Dos(), zip, [], null, default, 314);
+        Assert.True(Directory.Exists(DosGames.UnpackedRoot(zip) + ".partial"));
+        Assert.Equal(zip, GameArgument(zip));
     }
+
+    [Theory]
+    [InlineData("Mount C \".\\\"", true)]        // Dungeon Keeper
+    [InlineData("@mount c .\\", true)]
+    [InlineData("mount C \"..\"", true)]         // GOG setups started from a DOSBOX folder inside the game's
+    [InlineData("mount C \"C:\\GOG Games\\Dungeon Keeper\"", false)]
+    [InlineData("mount D \".\\\"", false)]
+    public void Only_a_setup_that_mounts_its_own_folder_as_C_is_GOG_s(string line, bool mounts) =>
+        Assert.Equal(mounts, DosGames.MountsItsFolderAsC("[autoexec]\r\n" + line + "\r\n"));
 
     [Fact]
     public async Task A_DOS_game_in_another_core_is_given_its_ZIP()

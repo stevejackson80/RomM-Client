@@ -220,7 +220,7 @@ public static class EmulatorCatalog
             // blocks only hotkeys and keys mapped to the pad, so the pad's Start+Select still quits (input_driver_button_combo reads the pad's
             // own buttons; read in the source, not tried with a pad). Tried: the log says "Game Focus => ON" when a DOS game starts. Other
             // cores keep RetroArch's default ("0"), set here because this file is shared by every core.
-            cfg.Set("input_auto_game_focus", string.Equals(CoreName(ctx), DosGames.Core, StringComparison.OrdinalIgnoreCase) ? "2" : "0");
+            cfg.Set("input_auto_game_focus", DosGames.IsCore(CoreName(ctx)) ? "2" : "0");
             RetroArchControls.ApplyDevice(ctx, cfg);
             RetroArchControls.Apply(ctx, cfg);
             cfg.Save();
