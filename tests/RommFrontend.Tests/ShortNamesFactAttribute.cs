@@ -11,6 +11,7 @@ public sealed class ShortNamesFactAttribute : FactAttribute
     // Why such tests can't run here, or null when they can; worked out once per run.
     private static readonly Lazy<string?> Reason = new(FindReason);
 
+    /// <summary>Marks the test skipped, with the reason, when this computer can't give it a short name to work with.</summary>
     public ShortNamesFactAttribute()
     {
         if (Reason.Value is { } reason) Skip = reason;
