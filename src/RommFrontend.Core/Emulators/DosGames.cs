@@ -30,8 +30,24 @@ public static partial class DosGames
     /// <summary>Written into the unpacked folder last, naming the ZIP it came from, so a half-unpacked folder or one from an older download is never used.</summary>
     private const string StampName = ".unpacked-from";
 
-    /// <summary>Where a ZIP is unpacked: a folder beside it, which goes when the game is removed from the cache.</summary>
-    internal static string UnpackedRoot(string zipPath) => Path.Combine(Path.GetDirectoryName(zipPath)!, "unpacked");
+    /// <summary>
+    /// Where a ZIP is unpacked: a folder beside it, which goes when the game is removed from the cache. A ZIP that the cache itself unpacked
+    /// from a folder download sits in the game's "content" folder (or one folder below it); the cache picks the game to start by looking
+    /// through all of "content" (CacheService.ResolveLaunchFile), and would then pick a CD image from the unpacked game instead of the ZIP. So
+    /// such a ZIP is unpacked beside "content", in the game's own cache folder.
+    /// </summary>
+    internal static string UnpackedRoot(string zipPath)
+    {
+        string dir = Path.GetDirectoryName(zipPath)!;
+        string? parent = Path.GetDirectoryName(dir);
+        if (IsCacheContent(dir)) return Path.Combine(parent!, "unpacked");
+        if (parent is not null && IsCacheContent(parent)) return Path.Combine(Path.GetDirectoryName(parent)!, "unpacked");
+        return Path.Combine(dir, "unpacked");
+    }
+
+    /// <summary>True for the cache's "content" folder, where it unpacks a game downloaded as a folder.</summary>
+    private static bool IsCacheContent(string dir) =>
+        Path.GetFileName(dir).Equals("content", StringComparison.OrdinalIgnoreCase) && Path.GetDirectoryName(dir) is not null;
 
     /// <summary>
     /// The game's folder: named after the ZIP, with ".dos" added. RetroArch names a game's saves and states by cutting its whole path at the
@@ -128,7 +144,7 @@ public static partial class DosGames
 
     /// <summary>
     /// True when a DOSBox setup's [autoexec] lines mount the setup's own folder as C:. GOG writes it as <c>mount C ".\"</c> (Dungeon Keeper)
-    /// or <c>mount C ".."</c> (its setups that are started from a DOSBOX folder inside the game's).
+    /// or <c>mount C ".."</c> (for setups started from a DOSBOX folder inside the game's; no such game has been tried).
     /// </summary>
     internal static bool MountsItsFolderAsC(string conf)
     {
@@ -175,14 +191,20 @@ public static partial class DosGames
                 Directory.Delete(partial, true);
                 File.WriteAllText(Path.Combine(root, StampName), Stamp(zip));
             }
-            // A full disk, a damaged or encrypted entry, a compression method SharpCompress can't read, or a name that leaves the folder: the
-            // ZIP is started as it was before, rather than the game not starting. With no stamp written, Resolve keeps handing DOSBox Pure the
-            // ZIP, and the failure is remembered so this download isn't unpacked again at every start. Removing the game from the cache, or a
-            // new download, tries again.
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or SharpCompressException
-                or ZlibException or System.Security.Cryptography.CryptographicException or NotSupportedException)
+            // A full disk, a file held open for a moment, or no access: the ZIP is started as it was before, rather than the game not
+            // starting, and the next start tries again. With no stamp written, Resolve keeps handing DOSBox Pure the ZIP.
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 TryDelete(partial);
+                TryDelete(root);
+            }
+            // A damaged or encrypted entry, a compression method SharpCompress can't read, or a name that leaves the folder: retrying won't
+            // help, so the failure is remembered and this download isn't unpacked again at every start. A new download tries again.
+            catch (Exception ex) when (ex is InvalidDataException or SharpCompressException or ZlibException
+                or System.Security.Cryptography.CryptographicException or NotSupportedException)
+            {
+                TryDelete(partial);
+                TryDelete(root);
                 try { File.WriteAllText(failed, Stamp(zip)); }
                 catch (Exception writeEx) when (writeEx is IOException or UnauthorizedAccessException) { }
             }

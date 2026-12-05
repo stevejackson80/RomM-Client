@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using RommFrontend.Core.Api;
 using RommFrontend.Core.Emulators;
 using RommFrontend.Core.Storage;
 
@@ -17,6 +18,7 @@ public sealed class DosGameTests : IDisposable
     private readonly EmulatorManager _manager;
     private readonly string _exe;
 
+    /// <summary>Makes a data folder with a stand-in RetroArch to build launches against.</summary>
     public DosGameTests()
     {
         AppPaths paths = new(Path.Combine(_root, "data"));
@@ -109,6 +111,24 @@ public sealed class DosGameTests : IDisposable
     [InlineData("", false)]
     public void Only_a_plain_folder_name_in_a_ZIP_is_unpacked_as_the_game(string name, bool plain) =>
         Assert.Equal(plain, DosGames.IsPlainName(name));
+
+    [Fact]
+    public async Task A_GOG_ZIP_from_a_folder_download_is_unpacked_outside_the_folder_the_cache_picks_the_game_from()
+    {
+        // RomM kept the game as a folder (the ZIP and a readme), so the cache unpacked that folder into "content".
+        string zip = Zip(("Dungeon Keeper/KEEPER.EXE", "exe"), ("Dungeon Keeper/KEEPER.conf", GogConf), ("Dungeon Keeper/CD/GAME.CUE", "FILE \"game.gog\" BINARY"));
+        string romDir = Path.GetDirectoryName(zip)!;
+        string originalZip = Path.Combine(romDir, "content", "Dungeon Keeper.zip");
+        Directory.CreateDirectory(Path.Combine(romDir, "content"));
+        File.Move(zip, originalZip);
+        File.WriteAllText(Path.Combine(romDir, "content", "readme.txt"), "read me");
+
+        Assert.Equal(originalZip, CacheService.ResolveLaunchFile(new RommRom { FsName = "Dungeon Keeper" }, romDir));
+        await _manager.PrepareRomAsync(Dos(), originalZip, [], null, default, 314);
+
+        Assert.Equal(originalZip, CacheService.ResolveLaunchFile(new RommRom { FsName = "Dungeon Keeper" }, romDir));   // still the ZIP, not GAME.CUE
+        Assert.Equal(Path.Combine(romDir, "unpacked", "Dungeon Keeper.dos"), GameArgument(originalZip));
+    }
 
     [Fact]
     public async Task A_GOG_ZIP_that_cannot_be_unpacked_is_started_as_it_is()
