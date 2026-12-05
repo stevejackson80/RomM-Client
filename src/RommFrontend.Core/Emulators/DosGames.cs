@@ -33,7 +33,7 @@ public static partial class DosGames
 
     /// <summary>
     /// The game's folder: named after the ZIP, with ".dos" added. RetroArch names a game's saves and states by cutting its whole path at the
-    /// last dot (runloop.c, runloop_content_basename), so a folder with no dot of its own would lose its name under a folder that has one
+    /// last dot (RetroArch 1.22.2, runloop.c, runloop_path_set_basename: strrchr on the full path, "Truncate path to last dot"), so a folder with no dot of its own would lose its name under a folder that has one
     /// ("~/.local" on Linux). With ".dos" the last dot is always the folder's own: saves keep the ZIP's name. DOSBox Pure mounts a path with an
     /// extension it doesn't know as a folder (DBP_Mount, its last case) and names its own save the same way. Tried: under "dotted.parent",
     /// RetroArch saved "Dungeon Keeper.state" and the game started.
@@ -58,8 +58,15 @@ public static partial class DosGames
         if (!IsDosBoxPure(platformSlug, core) || !IsZip(romPath) || !File.Exists(romPath)) return romPath;
         string root = UnpackedRoot(romPath);
         string stamp = Path.Combine(root, StampName);
-        if (!File.Exists(stamp) || File.ReadAllText(stamp) != Stamp(romPath)) return romPath;
-        return Directory.EnumerateDirectories(root).FirstOrDefault() ?? romPath;
+        try
+        {
+            if (!File.Exists(stamp) || File.ReadAllText(stamp) != Stamp(romPath)) return romPath;
+            // The one folder there, found rather than rebuilt with GameFolder(romPath): it was named after the path PrepareAsync was given,
+            // which for an accented name is AsciiLaunchPath's ASCII link, not the ZIP's own name. Both links share the stamp.
+            return Directory.EnumerateDirectories(root).FirstOrDefault() ?? romPath;
+        }
+        // Read on every BuildContext (save sync, start, stop): a folder that can't be read now leaves the game on its ZIP rather than failing.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return romPath; }
     }
 
     /// <summary>What identifies a download: its size and when it was written (a new download from the server is a new file).</summary>

@@ -30,6 +30,7 @@ public sealed class DosGameTests : IDisposable
 
     public void Dispose() { try { Directory.Delete(_root, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } }
 
+    /// <summary>A DOS game in RetroArch with DOSBox Pure, the platform's core.</summary>
     private static EmulatorRequirement Dos() => new(EmulatorCatalog.RetroArch, "dos", "dosbox_pure_libretro", true);
 
     /// <summary>Makes a downloaded game's ZIP, where the cache keeps it, from (path in the ZIP, text) pairs.</summary>
@@ -54,6 +55,7 @@ public sealed class DosGameTests : IDisposable
         return zip;
     }
 
+    /// <summary>What RetroArch is told to load for this download: the last quoted argument of its command line.</summary>
     private string GameArgument(string romPath)
     {
         LaunchContext ctx = _manager.BuildContext(Dos(), _exe, romPath, [], 314);
