@@ -148,6 +148,35 @@ public static partial class OdysseyGame
             await DownloadOdyemuAsync(Http, OdyemuDir(ctx), ct);
         }
         BuildRunFolder(OdyemuDir(ctx), cartridge, RunFolder(ctx));
+        ApplyCoreOptions(OptionsFile(ctx));
+    }
+
+    /// <summary>
+    /// DOSBox Pure's options for Odyssey games only. RetroArch reads "config/&lt;core's library name&gt;/&lt;game's name&gt;.opt" in place of the
+    /// core's shared options when it exists (runloop.c, runloop_init_core_options_path, with game_specific_options on, as it is by default).
+    /// DOSBox Pure's library name is "DOSBox-pure" (dosbox_pure_libretro.cpp, retro_get_system_info), and every Odyssey game is started as ODYSSEY.
+    /// </summary>
+    public static string OptionsFile(LaunchContext ctx) => Path.Combine(ctx.InstallDir, "config", "DOSBox-pure", SaveName + ".opt");
+
+    /// <summary>
+    /// Keeps DOSBox Pure's start menu on its default auto start for Odyssey games, whatever a DOS player chose: with "-1" ("always show
+    /// menu") ODYSSEY.BAT would not start by itself. Values are from DOSBox Pure's option list (core_options.h). The pad mapping needs no
+    /// option: DOS.YML's pad keys are used whatever "dosbox_pure_auto_mapping" says (dosbox_pure_pad.h sets them as the mapping itself; that
+    /// option only turns the core's own game list on or off). Every other DOSBox Pure option is at the core's default for Odyssey games, as
+    /// RetroArch reads only this file, and anything the player changes in RetroArch's menu during one is kept here.
+    /// </summary>
+    internal static void ApplyCoreOptions(string file)
+    {
+        try
+        {
+            FlatCfg cfg = new(file);
+            cfg.Set("dosbox_pure_menu_time", "99");
+            cfg.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException($"The Odyssey's DOSBox Pure settings couldn't be saved in {file}. Check the folder can be written to, then try again.");
+        }
     }
 
     internal static bool HasOdyemu(string dir) => ProgramFiles.All(f => File.Exists(Path.Combine(dir, f)));

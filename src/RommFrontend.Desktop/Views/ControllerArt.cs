@@ -198,12 +198,15 @@ internal static class ControllerArt
         // front, that the project owner supplied (no page address was given); measured on the left one. A box about 2.1 : 1 seen from above,
         // cream with a wood panel over nearly all of its top. Knobs stick out of both ends at
         // about 57% of its depth: English and Horizontal on one shaft at the left, Vertical at the right (each about a third of the depth). Reset
-        // is a white button at 51% across and 28% down, 17% of the width. The knob controls are drawn beside their knobs where the panel's
-        // printed labels are (English above Horizontal on the left, Vertical on the right), since a knob end is too small for them. Not drawn:
-        // the printed labels and the cable; the left end's two knobs on one shaft are drawn as one.
-        ["odyssey"] = Make([new(70, 80, 380, 180, 4), new(34, 152, 40, 60, 14), new(446, 152, 40, 60, 14)], [new(86, 90, 348, 160, 2)], [],
-            [B("l", 120, 118, 34, 26), B("r", 158, 118, 34, 26), B("left", 120, 166, 34, 26), B("right", 158, 166, 34, 26),
-             B("up", 360, 140, 34, 26), B("down", 360, 174, 34, 26), B("b", 232, 114, 64, 32, White)]),
+        // is a white button at 51% across and 28% down, 17% of the width. The left end has its two knobs on one shaft, side by side from above:
+        // the inner one as tall as the right end's knob, the outer one about two thirds of that, with the shaft between them. A knob's two
+        // directions are drawn just above and below that knob, outside the box, so they read as the knob turned one way or the other and not as
+        // buttons on the panel. The outer, smaller knob is English and the inner one Horizontal (as the
+        // project owner confirmed). Not drawn: the printed labels and the cable.
+        ["odyssey"] = Make([new(84, 80, 380, 180, 4), new(42, 176, 20, 12, 2), new(60, 152, 24, 60, 10), new(24, 162, 20, 40, 8), new(464, 152, 40, 60, 14)],
+            [new(100, 90, 348, 160, 2)], [],
+            [B("l", 20, 132, 28, 26), B("r", 20, 206, 28, 26), B("left", 56, 122, 28, 26), B("right", 56, 216, 28, 26),
+             B("up", 470, 122, 28, 26), B("down", 470, 216, 28, 26), B("b", 246, 114, 64, 32, White)]),
 
         // The Odyssey 2 joystick: a small pad with the stick on the left and the one red Action button on the right; the keyboard keys sit along the top.
         ["odyssey-2"] = Make([new(110, 60, 300, 220, 40)], [], [(200, 175, 54)],

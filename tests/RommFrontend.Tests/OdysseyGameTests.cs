@@ -91,6 +91,23 @@ public sealed class OdysseyGameTests : IDisposable
         Assert.All(EmulatorCatalog.RetroArchSaves(ctx), s => Assert.StartsWith("ODYSSEY.", Path.GetFileName(s.LocalPath)));
     }
 
+    [Fact]
+    public async Task A_start_menu_set_to_always_show_for_DOS_does_not_stop_an_Odyssey_game()
+    {
+        LaunchContext ctx = Context(TennisFolder());
+        FakeOdyemu(ctx);
+        string options = OdysseyGame.OptionsFile(ctx);
+        Assert.Equal(Path.Combine(ctx.InstallDir, "config", "DOSBox-pure", "ODYSSEY.opt"), options);
+        Directory.CreateDirectory(Path.GetDirectoryName(options)!);
+        File.WriteAllLines(options, ["dosbox_pure_menu_time = \"-1\"", "dosbox_pure_cycles = \"max\""]);
+
+        await OdysseyGame.PrepareAsync(ctx, null, default);
+        string[] lines = File.ReadAllLines(options);
+        Assert.Contains("dosbox_pure_menu_time = \"99\"", lines);
+        Assert.Contains("dosbox_pure_cycles = \"max\"", lines);   // a choice made during an Odyssey game is kept
+        Assert.False(File.Exists(Path.Combine(ctx.InstallDir, "config", "DOSBox-pure", "DOSBox-pure.opt")));   // DOS games' options are left alone
+    }
+
     [WindowsFact]   // only Windows refuses to delete an open file
     public async Task A_game_still_open_in_RetroArch_is_reported_plainly()
     {
