@@ -440,8 +440,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
             InstallDir = Path.GetDirectoryName(exe)!,
             ExePath = exe,
             PlatformSlug = req.PlatformSlug,
-            CorePath = e.IsRetroArch && CorePath(e, req.Core) is { } core ? AsciiLaunchPath.Resolve(core) : CorePath(e, req.Core),
-            CoreName = req.Core,
+            CorePath = CorePath(e, req.Core),   // the real path: shortened only where RetroArch reads it (see EmulatorCatalog.RetroArch.BuildArguments)
             Host = Host,
             Gamepad = gamepad,
             Controls = Controllers.ControllerMap.For(settings, gamepad, req.PlatformSlug),
@@ -484,7 +483,11 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         await e.PrepareRom(BuildContext(req, exe, romPath, biosFiles, romId), progress, ct);
     }
 
-    /// <summary>This game's save data on this computer (it need not exist yet). Empty when the emulator isn't covered.</summary>
+    /// <summary>
+    /// This game's save data on this computer (it need not exist yet). Empty when the emulator isn't covered. For RetroArch it first moves saves an
+    /// earlier version kept under the core's short 8.3 name to where they belong (see EmulatorCatalog.CarryOverShortNameSaves), so the sync and the
+    /// save menus see this computer's progress.
+    /// </summary>
     public IReadOnlyList<Saves.SaveItem> SaveItemsFor(EmulatorRequirement req, string romPath, int romId, string? gameName = null)
     {
         EmulatorDefinition e = req.Emulator;

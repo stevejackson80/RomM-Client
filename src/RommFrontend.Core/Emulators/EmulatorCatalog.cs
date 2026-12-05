@@ -50,41 +50,42 @@ public static class EmulatorCatalog
             ? dir : "";
 
     /// <summary>
-    /// The libretro core a launch uses, without its extension ("picodrive_libretro"), or null. The catalog's name comes first: under a data folder
-    /// with an accented letter the core's path is its short 8.3 form ("SNES9X~1.DLL", see <see cref="AsciiLaunchPath"/>), whose name is not the core's.
+    /// The libretro core a launch uses, without its extension ("picodrive_libretro"), or null. Read from <see cref="LaunchContext.CorePath"/>, which
+    /// is the core's real path: it is only shortened where RetroArch reads it (see BuildArguments), so the name is right under an accented folder too.
     /// </summary>
-    internal static string? CoreName(LaunchContext ctx) => ctx.CoreName ?? (ctx.CorePath is null ? null : Path.GetFileNameWithoutExtension(ctx.CorePath));
+    internal static string? CoreName(LaunchContext ctx) => ctx.CorePath is null ? null : Path.GetFileNameWithoutExtension(ctx.CorePath);
 
     /// <summary>
-    /// Earlier versions filed this game's RetroArch saves and states, under an accented data folder, in a folder named after the core's short 8.3 name
-    /// ("saves/retroarch/SNES9X~1/42"). They are moved to the folders the core's real name gives, unless a file of that name is already there, and
-    /// the old folder is taken away once empty. Run before the saves are synced and again when RetroArch is set up; nothing happens when the core's
-    /// path was not shortened. Copies on the server filed under the short name are not looked for: each computer carries its own over.
+    /// Earlier versions, under a data folder with an accented letter, named the core after its short 8.3 path and so kept this game's RetroArch
+    /// saves in a folder of that name ("saves/retroarch/SNES9X~1/42"). Those saves are moved to the folder the core's real name gives, unless a file
+    /// of that name is already there, and the old folder is taken away once empty. Run before the saves are synced and again when RetroArch is set
+    /// up; nothing happens when the core's path has no short form that differs.
+    /// Only saves are moved, not resume states: a short name goes to whichever similarly named core was installed first ("SNES9X~1" may have been
+    /// snes9x2010 on an earlier install), and a state from another core won't load, where a game's own save usually will. A state left behind just
+    /// means the game starts from its save. Copies on the server filed under the short name are not looked for: each computer carries its own over.
     /// </summary>
     internal static void CarryOverShortNameSaves(LaunchContext ctx)
     {
-        if (ctx.CorePath is null || CoreName(ctx) is not { } real) return;
-        string shortName = Path.GetFileNameWithoutExtension(ctx.CorePath);
-        if (shortName.Equals(real, StringComparison.OrdinalIgnoreCase) || !shortName.Contains('~')) return;
-        foreach ((string kind, string target) in new[] { ("saves", RetroArchSaveDir(ctx)), ("states", RetroArchStateDir(ctx)) })
+        if (ctx.CorePath is null || AsciiLaunchPath.ShortPathOf(ctx.CorePath) is not { } shortPath) return;
+        string shortName = Path.GetFileNameWithoutExtension(shortPath);
+        if (shortName.Equals(CoreName(ctx), StringComparison.OrdinalIgnoreCase) || !shortName.Contains('~')) return;
+        string old = Path.Combine(ctx.Paths.Root, "saves", "retroarch", shortName, ctx.RomId.ToString());
+        if (!Directory.Exists(old)) return;
+        string target = RetroArchSaveDir(ctx);
+        try
         {
-            string old = Path.Combine(ctx.Paths.Root, kind, "retroarch", shortName, ctx.RomId.ToString());
-            if (!Directory.Exists(old)) continue;
-            try
+            Directory.CreateDirectory(target);
+            foreach (string file in Directory.EnumerateFiles(old))
             {
-                Directory.CreateDirectory(target);
-                foreach (string file in Directory.EnumerateFiles(old))
-                {
-                    string to = Path.Combine(target, Path.GetFileName(file));
-                    if (!File.Exists(to)) File.Move(file, to);
-                }
-                if (!Directory.EnumerateFileSystemEntries(old).Any()) Directory.Delete(old);
-                string coreDir = Path.GetDirectoryName(old)!;
-                if (!Directory.EnumerateFileSystemEntries(coreDir).Any()) Directory.Delete(coreDir);
+                string to = Path.Combine(target, Path.GetFileName(file));
+                if (!File.Exists(to)) File.Move(file, to);
             }
-            // A file that can't be moved now stays where it is and is tried again next time; it never stops the game starting.
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            if (!Directory.EnumerateFileSystemEntries(old).Any()) Directory.Delete(old);
+            string coreDir = Path.GetDirectoryName(old)!;
+            if (!Directory.EnumerateFileSystemEntries(coreDir).Any()) Directory.Delete(coreDir);
         }
+        // A file that can't be moved now stays where it is and is tried again next time; it never stops the game starting.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>
@@ -195,7 +196,7 @@ public static class EmulatorCatalog
         {
             // Caprice32 only loads a cartridge as ".cpr", so a raw dump is wrapped as one first.
             string game = CoreName(ctx) == "cap32_libretro" ? CpcCartridge.Launchable(ctx.RomPath) : ctx.RomPath;
-            string args = $"-L {Q(ctx.CorePath!)} --fullscreen --verbose --log-file {Q(Path.Combine(ctx.InstallDir, "retroarch-last.log"))} {Q(game)}";
+            string args = $"-L {Q(AsciiLaunchPath.Resolve(ctx.CorePath!))} --fullscreen --verbose --log-file {Q(Path.Combine(ctx.InstallDir, "retroarch-last.log"))} {Q(game)}";
             // The Linux AppImage would otherwise read and write its settings under the user's home folder instead of ours.
             return ctx.Host.IsLinux ? $"--config {Q(Path.Combine(ctx.InstallDir, "retroarch.cfg"))} {args}" : args;
         },

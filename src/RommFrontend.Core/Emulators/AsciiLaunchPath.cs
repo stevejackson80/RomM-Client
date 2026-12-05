@@ -53,6 +53,10 @@ public static class AsciiLaunchPath
             "Move the app's data folder to a path with plain letters only.");
     }
 
+    /// <summary>The short 8.3 form Windows gives this existing path, or null on Linux, for a plain-letter path, or when the drive gives none.</summary>
+    public static string? ShortPathOf(string path) =>
+        OperatingSystem.IsWindows() && !IsAscii(path) && ShortPath(path) is { } s && IsAscii(s) ? s : null;
+
     private static string? ShortPath(string path)
     {
         StringBuilder sb = new(520);

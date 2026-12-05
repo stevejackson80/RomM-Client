@@ -20,6 +20,11 @@ Things worth doing that are not done yet. Move a line to "Done" (with the pull r
 - [ ] PicoDrive picks SG-1000 or SC-3000 from the extension only while its *Master System Type* option is Auto (`pico/media.c`), and the app doesn't set that option, so a player who set it to *Master System* for the SMS gets SG-1000 and SC-3000 games started as the wrong machine. Check it, and consider setting `picodrive_smstype` per launch the way `CpcCartridge.ApplyCoreOptions` writes `cap32.opt`.
 - [ ] The SJ-150 and SJ-200 photos don't mark which button is 1 and which is 2: the drawings take the left one as 1. Check on a real pad.
 - [ ] Xenia publishes several builds a day and the app takes the newest: consider pinning a tried one.
+- [ ] **RetroArch under a data folder with an accented letter** (a Windows profile such as "José"): saves are now filed under the core's real name, and saves an earlier version kept under its short 8.3 name ("SNES9X~1") are moved over on this computer. Still open:
+  - The game is also given RetroArch by its short path, so its save is named after that ("SUPERM~1.srm" for "Super Mario World.sfc"), is filed on the server so, and can change name if the game is downloaded again beside similar names. Giving RetroArch a plain-letter link in a plain-letter folder would fix it; then carry the old save over as the core's folder is.
+  - Copies on the server filed under the short core name ("SNES9X~1") aren't recognised, so a computer without its own local copy (a fresh install) doesn't see them. Nothing is overwritten: the sync asks. Say so in the next release notes.
+  - Resume states kept under the short name are left where they are (the short name may have been another core's); the game starts from its save instead.
+  - Not tried with a real RetroArch launch under such a folder.
 - [ ] **The update notes do not draw Markdown tables.** In the app's update dialog (`UpdateNotes.Blocks`) the *Supported emulators* table of the 1.0.1 notes shows as plain lines (the header row and every row joined with dashes, no columns). Draw a table as a grid, or write the table in the release notes as a list instead, and look at the dialog with the real notes (`docs/RELEASE-NOTES-<version>.md`) before the next release.
 
 ## Known gaps (from `docs/CONTROLLERS.md`)
