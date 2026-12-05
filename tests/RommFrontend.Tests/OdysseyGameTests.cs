@@ -128,7 +128,9 @@ public sealed class OdysseyGameTests : IDisposable
     [InlineData("GAME.MO1")]
     [InlineData("ODYSSEY.BAT")]
     [InlineData("DOS.YML")]
-    public async Task A_cartridge_cannot_replace_Odyemu_or_the_start_files_with_its_own(string own)
+    [InlineData("AUTOBOOT.DBP")]   // DOSBox Pure would start what this names instead of ODYSSEY.BAT
+    [InlineData("DOSBOX.BAT")]
+    public async Task Only_an_overlay_is_taken_from_beside_the_cartridge(string own)
     {
         Write("game/content/" + own, "from the server");
         Write("game/content/BAD.MO1", $"2-4\r\n@{own}\r\n");
@@ -180,13 +182,13 @@ public sealed class OdysseyGameTests : IDisposable
     }
 
     [Fact]
-    public async Task A_folder_that_cannot_be_made_says_so_in_plain_words()
+    public void A_folder_that_cannot_be_made_says_so_in_plain_words()
     {
         LaunchContext ctx = Context(TennisFolder());
         FakeOdyemu(ctx);
         File.Delete(Path.Combine(OdysseyGame.OdyemuDir(ctx), "ODYEMU.INI"));   // a copy that fails part way
-        InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            Task.Run(() => OdysseyGame.BuildRunFolder(OdysseyGame.OdyemuDir(ctx), Path.Combine(_root, "game", "content", "TENNIS.MO1"), OdysseyGame.RunFolder(ctx))));
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
+            OdysseyGame.BuildRunFolder(OdysseyGame.OdyemuDir(ctx), Path.Combine(_root, "game", "content", "TENNIS.MO1"), OdysseyGame.RunFolder(ctx)));
         Assert.StartsWith("The Odyssey game couldn't be set up in ", ex.Message);
     }
 

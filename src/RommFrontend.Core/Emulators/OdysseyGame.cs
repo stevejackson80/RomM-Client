@@ -34,9 +34,6 @@ public static partial class OdysseyGame
     /// <summary>What the cartridge is called inside DOS, so a server name that is not a DOS 8.3 name ("Tennis (World).mo1") still runs.</summary>
     internal const string CartridgeName = "GAME.MO1";
 
-    /// <summary>Every file the app puts in the run folder itself (after <see cref="ProgramFiles"/>, which it is made from).</summary>
-    private static readonly string[] OwnFiles = [.. ProgramFiles, CartridgeName, SaveName + ".BAT", "DOS.YML"];
-
     private const long MaxDownloadBytes = 1024 * 1024;   // the zip is 32 KB; anything far bigger is not it
 
     /// <summary>How long the whole download may take, body included (HttpClient's own timeout stops at the headers when the body is streamed).</summary>
@@ -101,20 +98,23 @@ public static partial class OdysseyGame
     private static bool IsCartridge(string path) => Path.GetExtension(path).Equals(".mo1", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The overlays a cartridge names ("@TENNIS.BO1"). Odyemu reads them from its own folder, so only a plain DOS file name is accepted: anything with a
-    /// folder in it, or too long for DOS, is returned as it is and later reported as not found.
+    /// The overlays a cartridge names ("@TENNIS.BO1"). Odyemu reads them from its own folder, so only a plain DOS name ending ".BO1" is accepted:
+    /// anything else is returned as it is and later reported as not found.
     /// </summary>
     internal static IReadOnlyList<string> Overlays(string cartridge) =>
         File.ReadLines(cartridge).Select(l => l.Trim()).Where(l => l.StartsWith('@')).Select(l => l[1..].Trim()).Where(n => n.Length > 0).ToList();
 
-    [GeneratedRegex(@"^[A-Za-z0-9_\-]{1,8}\.[A-Za-z0-9]{1,3}$")]
-    private static partial Regex DosFileName();
+    /// <summary>
+    /// An overlay's name: up to eight plain letters, then ".BO1", the only overlay type in Odyemu's notes (ODYEMU.TXT, "RLE Compressed BMP").
+    /// Nothing else is copied, so a cartridge can't replace Odyemu or the start files, or add a file DOSBox Pure acts on (C:\AUTOBOOT.DBP).
+    /// </summary>
+    [GeneratedRegex(@"^[A-Za-z0-9_\-]{1,8}\.[Bb][Oo]1$")]
+    private static partial Regex OverlayName();
 
-    /// <summary>The file beside the cartridge with this name, in any capitals (Linux tells them apart); null when it isn't there or isn't a plain DOS name.</summary>
+    /// <summary>The overlay beside the cartridge with this name, in any capitals (Linux tells them apart); null when it isn't there or isn't an overlay's name.</summary>
     internal static string? Beside(string cartridge, string name)
     {
-        // The run folder's own files are never taken from the game, so a cartridge can't replace Odyemu or the start files with its own.
-        if (!DosFileName().IsMatch(name) || OwnFiles.Contains(name, StringComparer.OrdinalIgnoreCase)) return null;
+        if (!OverlayName().IsMatch(name)) return null;
         string folder = Path.GetDirectoryName(cartridge)!;
         return Directory.EnumerateFiles(folder).FirstOrDefault(f => Path.GetFileName(f).Equals(name, StringComparison.OrdinalIgnoreCase));
     }
@@ -159,8 +159,10 @@ public static partial class OdysseyGame
     public static string OptionsFile(LaunchContext ctx) => Path.Combine(ctx.InstallDir, "config", "DOSBox-pure", SaveName + ".opt");
 
     /// <summary>
-    /// Keeps DOSBox Pure's start menu on its default auto start for Odyssey games, whatever a DOS player chose: with "-1" ("always show
-    /// menu") ODYSSEY.BAT would not start by itself. Values are from DOSBox Pure's option list (core_options.h). The pad mapping needs no
+    /// Keeps DOSBox Pure's start menu at its default for Odyssey games, whatever a DOS player chose: "99" starts ODYSSEY.BAT by itself and
+    /// shows the menu again if Odyemu quits; with "-1" ("always show menu") the game would not start by itself. The values that close RetroArch
+    /// when the game ends ("0", "3", "5") are untried here, and a pad player has no key to quit Odyemu anyway (it is left from RetroArch's menu).
+    /// Values are from DOSBox Pure's option list (core_options.h). The pad mapping needs no
     /// option: DOS.YML's pad keys are used whatever "dosbox_pure_auto_mapping" says (dosbox_pure_pad.h sets them as the mapping itself; that
     /// option only turns the core's own game list on or off). Every other DOSBox Pure option is at the core's default for Odyssey games, as
     /// RetroArch reads only this file, and anything the player changes in RetroArch's menu during one is kept here.
@@ -179,6 +181,7 @@ public static partial class OdysseyGame
         }
     }
 
+    /// <summary>Whether Odyemu's program files are all in this folder, so it isn't downloaded again.</summary>
     internal static bool HasOdyemu(string dir) => ProgramFiles.All(f => File.Exists(Path.Combine(dir, f)));
 
     /// <summary>Downloads Odyemu's zip, refuses it unless its checksum is the known one, and keeps only the program files.</summary>
