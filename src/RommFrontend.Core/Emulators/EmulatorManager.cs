@@ -441,6 +441,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
             ExePath = exe,
             PlatformSlug = req.PlatformSlug,
             CorePath = e.IsRetroArch && CorePath(e, req.Core) is { } core ? AsciiLaunchPath.Resolve(core) : CorePath(e, req.Core),
+            CoreName = req.Core,
             Host = Host,
             Gamepad = gamepad,
             Controls = Controllers.ControllerMap.For(settings, gamepad, req.PlatformSlug),
@@ -489,6 +490,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         EmulatorDefinition e = req.Emulator;
         if (e.SaveItems is null || FindExe(e) is not { } exe) return [];
         LaunchContext ctx = BuildContext(req, exe, romPath, [], romId, null, gameName);
+        if (e.IsRetroArch) EmulatorCatalog.CarryOverShortNameSaves(ctx);   // before the server copy is compared with what is here
         // With resume off, the saved state is neither downloaded nor sent: only the game's own saves are synced.
         return e.SaveItems(ctx).Where(i => i.Kind != Saves.SaveKind.State || ctx.ResumeEnabled).ToList();
     }

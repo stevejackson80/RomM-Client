@@ -49,8 +49,43 @@ public static class EmulatorCatalog
             && !(core == "kronos_libretro" && fileName.EndsWith(".ic1", StringComparison.OrdinalIgnoreCase))
             ? dir : "";
 
-    /// <summary>The libretro core a launch uses, without its extension ("picodrive_libretro"), or null.</summary>
-    private static string? CoreName(LaunchContext ctx) => ctx.CorePath is null ? null : Path.GetFileNameWithoutExtension(ctx.CorePath);
+    /// <summary>
+    /// The libretro core a launch uses, without its extension ("picodrive_libretro"), or null. The catalog's name comes first: under a data folder
+    /// with an accented letter the core's path is its short 8.3 form ("SNES9X~1.DLL", see <see cref="AsciiLaunchPath"/>), whose name is not the core's.
+    /// </summary>
+    internal static string? CoreName(LaunchContext ctx) => ctx.CoreName ?? (ctx.CorePath is null ? null : Path.GetFileNameWithoutExtension(ctx.CorePath));
+
+    /// <summary>
+    /// Earlier versions filed this game's RetroArch saves and states, under an accented data folder, in a folder named after the core's short 8.3 name
+    /// ("saves/retroarch/SNES9X~1/42"). They are moved to the folders the core's real name gives, unless a file of that name is already there, and
+    /// the old folder is taken away once empty. Run before the saves are synced and again when RetroArch is set up; nothing happens when the core's
+    /// path was not shortened. Copies on the server filed under the short name are not looked for: each computer carries its own over.
+    /// </summary>
+    internal static void CarryOverShortNameSaves(LaunchContext ctx)
+    {
+        if (ctx.CorePath is null || CoreName(ctx) is not { } real) return;
+        string shortName = Path.GetFileNameWithoutExtension(ctx.CorePath);
+        if (shortName.Equals(real, StringComparison.OrdinalIgnoreCase) || !shortName.Contains('~')) return;
+        foreach ((string kind, string target) in new[] { ("saves", RetroArchSaveDir(ctx)), ("states", RetroArchStateDir(ctx)) })
+        {
+            string old = Path.Combine(ctx.Paths.Root, kind, "retroarch", shortName, ctx.RomId.ToString());
+            if (!Directory.Exists(old)) continue;
+            try
+            {
+                Directory.CreateDirectory(target);
+                foreach (string file in Directory.EnumerateFiles(old))
+                {
+                    string to = Path.Combine(target, Path.GetFileName(file));
+                    if (!File.Exists(to)) File.Move(file, to);
+                }
+                if (!Directory.EnumerateFileSystemEntries(old).Any()) Directory.Delete(old);
+                string coreDir = Path.GetDirectoryName(old)!;
+                if (!Directory.EnumerateFileSystemEntries(coreDir).Any()) Directory.Delete(coreDir);
+            }
+            // A file that can't be moved now stays where it is and is tried again next time; it never stops the game starting.
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
 
     /// <summary>
     /// Saves and resume states belong to the core that made them (two cores keep them in different formats), so a core other
@@ -151,6 +186,7 @@ public static class EmulatorCatalog
             cfg.Save();
             // Caprice32 runs a CPC Plus cartridge only on the 6128+ model, in 24-bit colour (see CpcCartridge).
             if (CoreName(ctx) == "cap32_libretro") CpcCartridge.ApplyCoreOptions(ctx.InstallDir, CpcCartridge.IsCartridge(ctx.RomPath));
+            CarryOverShortNameSaves(ctx);
             Directory.CreateDirectory(RetroArchSaveDir(ctx));
             Directory.CreateDirectory(RetroArchStateDir(ctx));
         },
