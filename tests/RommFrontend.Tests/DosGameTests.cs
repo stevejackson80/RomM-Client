@@ -15,15 +15,16 @@ public sealed class DosGameTests : IDisposable
     private const string GogConf = "[sdl]\r\nfullscreen=TRUE\r\n\r\n[autoexec]\r\n@echo off\r\nMount C \".\\\"\r\nC:\\\r\ncd CD\r\nimgmount D GAME.INS -t iso -fs iso\r\ncd ..\r\nKEEPER.exe\r\nexit\r\n";
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "romm-dos-" + Guid.NewGuid().ToString("N"));
+    private readonly AppPaths _paths;
     private readonly EmulatorManager _manager;
     private readonly string _exe;
 
     /// <summary>Makes a data folder with a stand-in RetroArch to build launches against.</summary>
     public DosGameTests()
     {
-        AppPaths paths = new(Path.Combine(_root, "data"));
-        paths.EnsureCreated();
-        _manager = new(paths, new AppSettings(), EmulatorHost.Windows);
+        _paths = new(Path.Combine(_root, "data"));
+        _paths.EnsureCreated();
+        _manager = new(_paths, new AppSettings(), EmulatorHost.Windows);
         string install = _manager.InstallDir(EmulatorCatalog.RetroArch);
         _exe = Path.Combine(install, "retroarch.exe");
         Directory.CreateDirectory(Path.Combine(install, "cores"));
@@ -41,12 +42,15 @@ public sealed class DosGameTests : IDisposable
     private static EmulatorRequirement Dos() => new(EmulatorCatalog.RetroArch, "dos", "dosbox_pure_libretro", true);
 
     /// <summary>Makes a downloaded game's ZIP, where the cache keeps it, from (path in the ZIP, text) pairs.</summary>
-    private string Zip(params (string Name, string Text)[] files) => ZipIn("cache", files);
+    private string Zip(params (string Name, string Text)[] files) => ZipAt(Path.Combine(_paths.Roms, "dos", "314"), files);
 
     /// <summary>Makes a downloaded game's ZIP under the named folder of the test's root (a dotted one stands for "~/.local" on Linux).</summary>
     private string ZipIn(string cacheFolder, params (string Name, string Text)[] files)
+        => ZipAt(Path.Combine(_root, cacheFolder, "roms", "dos", "314"), files);
+
+    /// <summary>Makes "Dungeon Keeper.zip" in <paramref name="dir"/> from (path in the ZIP, text) pairs.</summary>
+    private static string ZipAt(string dir, params (string Name, string Text)[] files)
     {
-        string dir = Path.Combine(_root, cacheFolder, "roms", "dos", "314");
         Directory.CreateDirectory(dir);
         string zip = Path.Combine(dir, "Dungeon Keeper.zip");
         using (ZipArchive archive = ZipFile.Open(zip, ZipArchiveMode.Create))
@@ -156,12 +160,12 @@ public sealed class DosGameTests : IDisposable
         await _manager.PrepareRomAsync(Dos(), zip, [], null, default, 314);
 
         Assert.Equal(zip, GameArgument(zip));
-        Assert.False(Directory.Exists(DosGames.UnpackedRoot(zip) + ".partial"));
+        Assert.False(Directory.Exists(DosGames.UnpackedRoot(zip, _paths.Roms) + ".partial"));
 
         // Remembered, so the next start doesn't unpack it again: a folder left where it would unpack shows whether it tried.
-        Directory.CreateDirectory(DosGames.UnpackedRoot(zip) + ".partial");
+        Directory.CreateDirectory(DosGames.UnpackedRoot(zip, _paths.Roms) + ".partial");
         await _manager.PrepareRomAsync(Dos(), zip, [], null, default, 314);
-        Assert.True(Directory.Exists(DosGames.UnpackedRoot(zip) + ".partial"));
+        Assert.True(Directory.Exists(DosGames.UnpackedRoot(zip, _paths.Roms) + ".partial"));
         Assert.Equal(zip, GameArgument(zip));
     }
 
@@ -180,8 +184,8 @@ public sealed class DosGameTests : IDisposable
         string zip = Zip(("Dungeon Keeper/KEEPER.EXE", "exe"), ("Dungeon Keeper/KEEPER.conf", GogConf));
         await _manager.PrepareRomAsync(Dos(), zip, [], null, default, 314);
 
-        Assert.Equal(zip, DosGames.Resolve("dos", "dosbox_core_libretro", zip));
-        Assert.NotEqual(zip, DosGames.Resolve("dos", "dosbox_pure_libretro", zip));
+        Assert.Equal(zip, DosGames.Resolve("dos", "dosbox_core_libretro", zip, _paths.Roms));
+        Assert.NotEqual(zip, DosGames.Resolve("dos", "dosbox_pure_libretro", zip, _paths.Roms));
     }
 
     [Fact]
@@ -231,13 +235,48 @@ public sealed class DosGameTests : IDisposable
     }
 
     [Theory]
-    [InlineData("dos", "dosbox_pure_libretro", "2")]       // on when the core asks for the keyboard, which DOSBox Pure does
-    [InlineData("odyssey", "dosbox_pure_libretro", "2")]   // the Odyssey's player 2 plays on keys RetroArch keeps (O, P, K, L)
-    [InlineData("snes", "snes9x_libretro", "0")]           // every other core keeps RetroArch's keyboard hotkeys
-    public void RetroArch_hands_DOSBox_Pure_the_whole_keyboard(string platform, string core, string focus)
+    [InlineData("dos")]       // on when the core asks for the keyboard, which DOSBox Pure does
+    [InlineData("odyssey")]   // the Odyssey's player 2 plays on keys RetroArch keeps (O, P, K, L)
+    public void RetroArch_hands_DOSBox_Pure_the_whole_keyboard_and_leaves_the_players_own_setting_alone(string platform)
     {
-        LaunchContext ctx = _manager.BuildContext(new EmulatorRequirement(EmulatorCatalog.RetroArch, platform, core, true), _exe, Path.Combine(_root, "game.zip"), [], 314);
-        EmulatorCatalog.RetroArch.Configure!(ctx);
-        Assert.Contains($"input_auto_game_focus = \"{focus}\"", File.ReadAllText(Path.Combine(ctx.InstallDir, "retroarch.cfg")));
+        string install = _manager.InstallDir(EmulatorCatalog.RetroArch);
+        string global = Path.Combine(install, "retroarch.cfg");
+        File.WriteAllText(global, "input_auto_game_focus = \"1\"\n");   // what the player chose in RetroArch for every core
+        string overrideFile = EmulatorCatalog.DosBoxPureOverrideFile(install);
+        Directory.CreateDirectory(Path.GetDirectoryName(overrideFile)!);
+        File.WriteAllText(overrideFile, "video_smooth = \"true\"\n");   // a DOSBox Pure override of the player's own
+
+        EmulatorCatalog.RetroArch.Configure!(Context(platform, "dosbox_pure_libretro"));
+        EmulatorCatalog.RetroArch.Configure!(Context("snes", "snes9x_libretro"));
+
+        string over = File.ReadAllText(overrideFile);
+        Assert.Contains("input_auto_game_focus = \"2\"", over);
+        Assert.Contains("video_smooth = \"true\"", over);
+        string cfg = File.ReadAllText(global);
+        Assert.Contains("input_auto_game_focus = \"1\"", cfg);   // every other core keeps it
+        Assert.Contains($"rgui_config_directory = \"{Path.Combine(install, "config")}\"", cfg);   // where RetroArch looks for the override
+    }
+
+    [Fact]
+    public void Another_core_leaves_DOSBox_Pures_override_unwritten()
+    {
+        EmulatorCatalog.RetroArch.Configure!(Context("snes", "snes9x_libretro"));
+        Assert.False(File.Exists(EmulatorCatalog.DosBoxPureOverrideFile(_manager.InstallDir(EmulatorCatalog.RetroArch))));
+    }
+
+    /// <summary>A RetroArch launch of a stand-in game for this platform and core.</summary>
+    private LaunchContext Context(string platform, string core) =>
+        _manager.BuildContext(new EmulatorRequirement(EmulatorCatalog.RetroArch, platform, core, true), _exe, Path.Combine(_root, "game.zip"), [], 314);
+
+    [Theory]
+    [InlineData("dos/314/Dungeon Keeper.zip", "dos/314")]
+    [InlineData("dos/314/content/Games/DOS/Dungeon Keeper.zip", "dos/314")]   // deep in a folder download
+    [InlineData("dos/314", null)]                                              // the game folder itself
+    [InlineData("dos", null)]
+    [InlineData("../elsewhere/dos/314/Dungeon Keeper.zip", null)]              // outside the cache
+    public void The_cache_says_which_game_folder_a_file_is_in(string relative, string? gameFolder)
+    {
+        string Full(string r) => Path.GetFullPath(Path.Combine(_paths.Roms, r.Replace('/', Path.DirectorySeparatorChar)));
+        Assert.Equal(gameFolder is null ? null : Full(gameFolder), CacheService.RomDirectoryOf(Full(relative), _paths.Roms));
     }
 }

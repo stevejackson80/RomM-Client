@@ -56,6 +56,27 @@ public static class EmulatorCatalog
     internal static string? CoreName(LaunchContext ctx) => ctx.CorePath is null ? null : Path.GetFileNameWithoutExtension(ctx.CorePath);
 
     /// <summary>
+    /// DOSBox Pure's core override: RetroArch reads "config/&lt;core's library name&gt;/&lt;core's library name&gt;.cfg" over retroarch.cfg
+    /// whenever that core runs, and DOSBox Pure's library name is "DOSBox-pure" (dosbox_pure_libretro.cpp, retro_get_system_info).
+    /// </summary>
+    internal static string DosBoxPureOverrideFile(string installDir) => Path.Combine(installDir, "config", "DOSBox-pure", "DOSBox-pure.cfg");
+
+    /// <summary>
+    /// Hands DOSBox Pure the whole keyboard (DOS games and the Magnavox Odyssey). RetroArch keeps some letter keys for itself (R rewinds, I is
+    /// a netplay key: config.def.keybinds.h) and doesn't pass them on, so at the DOS prompt "dir" came out as "d". Game Focus passes the whole
+    /// keyboard to the core; "2" turns it on when the core asks for the keyboard (RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, which DOSBox Pure
+    /// does; menu_driver.c and runloop.c, RetroArch 1.22.2). It blocks only hotkeys and keys mapped to the pad, so the pad's Start+Select still
+    /// quits (input_driver_button_combo reads the pad's own buttons; read in the source, not tried with a pad). It is written to DOSBox Pure's
+    /// core override, not retroarch.cfg, so every other core keeps whatever Game Focus the player chose; anything else in that file stays.
+    /// </summary>
+    private static void ApplyDosBoxPureKeyboard(string installDir)
+    {
+        FlatCfg over = new(DosBoxPureOverrideFile(installDir));
+        over.Set("input_auto_game_focus", "2");
+        over.Save();
+    }
+
+    /// <summary>
     /// Earlier versions, under a data folder with an accented letter, named the core after its short 8.3 path and so kept this game's RetroArch
     /// saves and states in folders of that name ("saves/retroarch/SNES9X~1/42"). They are moved to the folders the core's real name gives, and an
     /// old folder is taken away once empty. When a file of the same name is already there, the newer of the two is kept under that name and the
@@ -214,16 +235,13 @@ public static class EmulatorCatalog
             // and says why a core stopped when the app is told nothing else (see EmulatorFailure).
             cfg.Set("frontend_log_level", "2");
             cfg.Set("libretro_log_level", "2");
-            // RetroArch keeps some letter keys for itself (R rewinds, I is a netplay key: config.def.keybinds.h) and doesn't pass them on, so at
-            // the DOS prompt "dir" came out as "d". Game Focus passes the whole keyboard to the core; "2" turns it on when the core asks for the
-            // keyboard (RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, which DOSBox Pure does; menu_driver.c and runloop.c, RetroArch 1.22.2). It
-            // blocks only hotkeys and keys mapped to the pad, so the pad's Start+Select still quits (input_driver_button_combo reads the pad's
-            // own buttons; read in the source, not tried with a pad). Tried: the log says "Game Focus => ON" when a DOS game starts. Other
-            // cores keep RetroArch's default ("0"), set here because this file is shared by every core.
-            cfg.Set("input_auto_game_focus", DosGames.IsCore(CoreName(ctx)) ? "2" : "0");
+            // RetroArch's "config" folder, where it reads a core's overrides and its options (DOSBox Pure's Game Focus below, OdysseyGame's
+            // and CpcCartridge's options). This is already its own folder on Windows; on Linux it would be under the player's home instead.
+            cfg.Set("rgui_config_directory", Path.Combine(ctx.InstallDir, "config"));
             RetroArchControls.ApplyDevice(ctx, cfg);
             RetroArchControls.Apply(ctx, cfg);
             cfg.Save();
+            if (DosGames.IsCore(CoreName(ctx))) ApplyDosBoxPureKeyboard(ctx.InstallDir);
             // Caprice32 runs a CPC Plus cartridge only on the 6128+ model, in 24-bit colour (see CpcCartridge).
             if (CoreName(ctx) == "cap32_libretro") CpcCartridge.ApplyCoreOptions(ctx.InstallDir, CpcCartridge.IsCartridge(ctx.RomPath));
             CarryOverShortNameSaves(ctx);

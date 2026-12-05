@@ -29,6 +29,18 @@ public sealed class CacheService(AppPaths paths, Func<RommApiClient?> clientFact
     public string RomDirectory(RommRom rom) =>
         Path.Combine(paths.Roms, AppPaths.Safe(rom.PlatformSlug ?? rom.PlatformId.ToString()), rom.Id.ToString());
 
+    /// <summary>
+    /// The game folder (see <see cref="RomDirectory"/>) that holds <paramref name="path"/>, a file somewhere inside it, or null when the path
+    /// isn't in a game folder under <paramref name="romsRoot"/>. Kept next to <see cref="RomDirectory"/> so the folder layout is written once.
+    /// </summary>
+    public static string? RomDirectoryOf(string path, string romsRoot)
+    {
+        string relative = Path.GetRelativePath(romsRoot, path);
+        if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)) return null;
+        string[] parts = relative.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 3 ? Path.Combine(romsRoot, parts[0], parts[1]) : null;   // <platform>/<game>/<a file or folder in it>
+    }
+
     public bool IsRomCached(RommRom rom) => File.Exists(Path.Combine(RomDirectory(rom), CompleteMarker));
 
     /// <summary>Returns the path to pass to the emulator, downloading first if not cached.</summary>
