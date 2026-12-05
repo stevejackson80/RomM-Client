@@ -33,9 +33,12 @@ public sealed class DosGameTests : IDisposable
     private static EmulatorRequirement Dos() => new(EmulatorCatalog.RetroArch, "dos", "dosbox_pure_libretro", true);
 
     /// <summary>Makes a downloaded game's ZIP, where the cache keeps it, from (path in the ZIP, text) pairs.</summary>
-    private string Zip(params (string Name, string Text)[] files)
+    private string Zip(params (string Name, string Text)[] files) => ZipIn("cache", files);
+
+    /// <summary>Makes a downloaded game's ZIP under the named folder of the test's root (a dotted one stands for "~/.local" on Linux).</summary>
+    private string ZipIn(string cacheFolder, params (string Name, string Text)[] files)
     {
-        string dir = Path.Combine(_root, "cache", "roms", "dos", "314");
+        string dir = Path.Combine(_root, cacheFolder, "roms", "dos", "314");
         Directory.CreateDirectory(dir);
         string zip = Path.Combine(dir, "Dungeon Keeper.zip");
         using (ZipArchive archive = ZipFile.Open(zip, ZipArchiveMode.Create))
@@ -67,11 +70,47 @@ public sealed class DosGameTests : IDisposable
         await _manager.PrepareRomAsync(Dos(), zip, [], null, default, 314);
 
         string folder = GameArgument(zip);
-        Assert.Equal("Dungeon Keeper", Path.GetFileName(folder));   // what saves and states are named after, as for the ZIP
+        Assert.Equal("Dungeon Keeper.dos", Path.GetFileName(folder));
         Assert.Equal("exe", File.ReadAllText(Path.Combine(folder, "KEEPER.EXE")));   // at the top, so it is C:\KEEPER.EXE as GOG has it
         Assert.True(File.Exists(Path.Combine(folder, "CD", "GAME.INS")));   // DOSBox Pure finds the CD image in the folder, as in a ZIP
         Assert.True(File.Exists(Path.Combine(folder, "DATA", "MAIN.DAT")));
         Assert.Equal("Dungeon Keeper.state.auto", Path.GetFileName(_manager.SaveItemsFor(Dos(), zip, 314)[1].LocalPath));
+    }
+
+    [Theory]
+    [InlineData("cache")]
+    [InlineData(".local")]   // where Linux keeps the app's data: a dot in a folder above the game
+    public async Task RetroArch_names_the_saves_of_an_unpacked_game_as_the_app_syncs_them(string cacheFolder)
+    {
+        string zip = ZipIn(cacheFolder, ("Dungeon Keeper/KEEPER.EXE", "exe"), ("Dungeon Keeper/KEEPER.conf", GogConf));
+        await _manager.PrepareRomAsync(Dos(), zip, [], null, default, 314);
+        string folder = GameArgument(zip);
+        Assert.NotEqual(zip, folder);
+
+        // RetroArch's rule (runloop.c, runloop_content_basename): cut the whole path at its last dot, then take the file name.
+        string cut = folder[..folder.LastIndexOf('.')];
+        string retroArchName = cut[(cut.LastIndexOfAny(['/', '\\']) + 1)..];
+        Assert.Equal(retroArchName + ".state.auto", Path.GetFileName(_manager.SaveItemsFor(Dos(), zip, 314)[1].LocalPath));
+    }
+
+    [Theory]
+    [InlineData("Dungeon Keeper", true)]
+    [InlineData(".", false)]
+    [InlineData("..", false)]
+    [InlineData("C:", false)]
+    [InlineData("a:b", false)]
+    [InlineData("", false)]
+    public void Only_a_plain_folder_name_in_a_ZIP_is_unpacked_as_the_game(string name, bool plain) =>
+        Assert.Equal(plain, DosGames.IsPlainName(name));
+
+    [Fact]
+    public async Task A_DOS_game_in_another_core_is_given_its_ZIP()
+    {
+        string zip = Zip(("Dungeon Keeper/KEEPER.EXE", "exe"), ("Dungeon Keeper/KEEPER.conf", GogConf));
+        await _manager.PrepareRomAsync(Dos(), zip, [], null, default, 314);
+
+        Assert.Equal(zip, DosGames.Resolve("dos", "dosbox_core_libretro", zip));
+        Assert.NotEqual(zip, DosGames.Resolve("dos", "dosbox_pure_libretro", zip));
     }
 
     [Fact]
@@ -93,21 +132,23 @@ public sealed class DosGameTests : IDisposable
         Assert.Equal("new version", File.ReadAllText(Path.Combine(GameArgument(zip), "KEEPER.EXE")));
     }
 
-    /// <summary>ZIPs that DOSBox Pure is given as they are: the folder is only made C: when GOG's own setup says to.</summary>
-    public static TheoryData<string, string[]> ZipsLeftAsTheyAre => new()
+    /// <summary>
+    /// ZIPs that DOSBox Pure is given as they are: the folder is only made C: when GOG's own setup says to. In order: the game's files at
+    /// the top; one folder but no DOSBox setup; a setup that mounts another folder; a setup deeper in the folder; two folders.
+    /// </summary>
+    public static TheoryData<string[]> ZipsLeftAsTheyAre => new()
     {
-        { "the game's files at the top", ["KEEPER.EXE", "KEEPER.conf"] },
-        { "one folder but no DOSBox setup", ["Dungeon Keeper/KEEPER.EXE"] },
-        { "a setup that mounts another folder", ["Dungeon Keeper/KEEPER.EXE", "Dungeon Keeper/other.conf"] },
-        { "a setup deeper in the folder", ["Dungeon Keeper/KEEPER.EXE", "Dungeon Keeper/DOSBOX/KEEPER.conf"] },
-        { "two folders", ["Dungeon Keeper/KEEPER.EXE", "Dungeon Keeper/KEEPER.conf", "Extras/manual.txt"] },
+        { ["KEEPER.EXE", "KEEPER.conf"] },
+        { ["Dungeon Keeper/KEEPER.EXE"] },
+        { ["Dungeon Keeper/KEEPER.EXE", "Dungeon Keeper/other.conf"] },
+        { ["Dungeon Keeper/KEEPER.EXE", "Dungeon Keeper/DOSBOX/KEEPER.conf"] },
+        { ["Dungeon Keeper/KEEPER.EXE", "Dungeon Keeper/KEEPER.conf", "Extras/manual.txt"] },
     };
 
     [Theory]
     [MemberData(nameof(ZipsLeftAsTheyAre))]
-    public async Task Other_ZIPs_are_started_as_they_are(string layout, string[] names)
+    public async Task Other_ZIPs_are_started_as_they_are(string[] names)
     {
-        Assert.NotEmpty(layout);
         string zip = Zip(names.Select(n => (n, n.EndsWith("other.conf") ? "[autoexec]\r\nmount C \"C:\\GOG Games\\Dungeon Keeper\"\r\n" : n.EndsWith(".conf") ? GogConf : "x")).ToArray());
 
         await _manager.PrepareRomAsync(Dos(), zip, [], null, default, 314);

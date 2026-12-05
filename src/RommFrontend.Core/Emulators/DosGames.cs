@@ -11,6 +11,8 @@ namespace RommFrontend.Core.Emulators;
 /// DOSBox Pure has mounted the CD image (tried with the GOG release: from the ZIP it shows its "insert CD" picture; given the folder, it starts).
 /// Such a ZIP is unpacked once beside the download and DOSBox Pure is given the game's folder, which it mounts as C: (and in which it finds
 /// the CD image, as in a ZIP). The ZIP is kept, so the app still sees the download as it is on the server. Any other ZIP is started as it is.
+/// What the game writes to C: still goes to DOSBox Pure's own save file, not into the folder: C: is always a unionDrive over the content
+/// with "&lt;name&gt;.pure.zip" in the save folder on top (dosbox_pure_libretro.cpp, DBP_GetSaveFile and the unionDrive made for C:).
 /// </summary>
 public static partial class DosGames
 {
@@ -29,19 +31,31 @@ public static partial class DosGames
     /// <summary>Where a ZIP is unpacked: a folder beside it, which goes when the game is removed from the cache.</summary>
     internal static string UnpackedRoot(string zipPath) => Path.Combine(Path.GetDirectoryName(zipPath)!, "unpacked");
 
+    /// <summary>
+    /// The game's folder: named after the ZIP, with ".dos" added. RetroArch names a game's saves and states by cutting its whole path at the
+    /// last dot (runloop.c, runloop_content_basename), so a folder with no dot of its own would lose its name under a folder that has one
+    /// ("~/.local" on Linux). With ".dos" the last dot is always the folder's own: saves keep the ZIP's name. DOSBox Pure mounts a path with an
+    /// extension it doesn't know as a folder (DBP_Mount, its last case) and names its own save the same way. Tried: under "dotted.parent",
+    /// RetroArch saved "Dungeon Keeper.state" and the game started.
+    /// </summary>
+    internal static string GameFolder(string zipPath) => Path.Combine(UnpackedRoot(zipPath), Path.GetFileNameWithoutExtension(zipPath) + ".dos");
+
     private static bool IsZip(string path) => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>True for a DOS game in DOSBox Pure (another core would get the ZIP as it is).</summary>
+    private static bool IsDosBoxPure(string platformSlug, string? core) =>
+        PlatformCatalog.Canonical(platformSlug) == Platform && string.Equals(core, Core, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>True when this launch is a DOS game in DOSBox Pure.</summary>
-    public static bool Applies(LaunchContext ctx) =>
-        PlatformCatalog.Canonical(ctx.PlatformSlug) == Platform && string.Equals(EmulatorCatalog.CoreName(ctx), Core, StringComparison.OrdinalIgnoreCase);
+    public static bool Applies(LaunchContext ctx) => IsDosBoxPure(ctx.PlatformSlug, EmulatorCatalog.CoreName(ctx));
 
     /// <summary>
     /// What DOSBox Pure is given for a DOS game: the game's folder when its ZIP has been unpacked (see <see cref="PrepareAsync"/>) and not
     /// downloaded again since, otherwise the path unchanged.
     /// </summary>
-    public static string Resolve(string platformSlug, string romPath)
+    public static string Resolve(string platformSlug, string? core, string romPath)
     {
-        if (PlatformCatalog.Canonical(platformSlug) != Platform || !IsZip(romPath) || !File.Exists(romPath)) return romPath;
+        if (!IsDosBoxPure(platformSlug, core) || !IsZip(romPath) || !File.Exists(romPath)) return romPath;
         string root = UnpackedRoot(romPath);
         string stamp = Path.Combine(root, StampName);
         if (!File.Exists(stamp) || File.ReadAllText(stamp) != Stamp(romPath)) return romPath;
@@ -73,7 +87,7 @@ public static partial class DosGames
                     int slash = name.IndexOf('/');
                     if (slash <= 0) return null;   // a file at the top: DOSBox Pure's C: is already what the game expects
                     string first = name[..slash];
-                    if (first is "." or "..") return null;
+                    if (!IsPlainName(first)) return null;
                     if (top is null) top = first;
                     else if (!first.Equals(top, StringComparison.Ordinal)) return null;
                     string rest = name[(slash + 1)..];
@@ -88,8 +102,17 @@ public static partial class DosGames
                 return mounted ? top : null;
             }
         }
-        catch (InvalidDataException) { return null; }   // not a ZIP after all: let DOSBox Pure say what it makes of it
+        // Not a ZIP after all, or one that can't be read now: start it as it is and let DOSBox Pure say what it makes of it.
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { return null; }
     }
+
+    /// <summary>
+    /// True for a folder name that stays one folder inside the unpacked one: not "." or "..", no drive ("C:"), nothing a file name can't hold.
+    /// The ZIP comes from the player's own server, but its names are used as a path.
+    /// </summary>
+    internal static bool IsPlainName(string name) =>
+        name.Length > 0 && name is not ("." or "..") && name == Path.GetFileName(name) && !name.Contains(':')
+        && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
 
     /// <summary>
     /// True when a DOSBox setup's [autoexec] lines mount the setup's own folder as C:. GOG writes it as <c>mount C ".\"</c> (Dungeon Keeper)
@@ -117,18 +140,21 @@ public static partial class DosGames
     public static Task PrepareAsync(LaunchContext ctx, IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
     {
         string zip = ctx.RomPath;   // already resolved: a ZIP here has not been unpacked since it was downloaded
-        if (!IsZip(zip) || !File.Exists(zip) || GogFolder(zip) is not { } top) return Task.CompletedTask;
+        if (!IsZip(zip) || !File.Exists(zip)) return Task.CompletedTask;
         return Task.Run(() =>
         {
+            if (GogFolder(zip) is not { } top) return;   // read here, off the caller's thread: a GOG ZIP can hold thousands of files
+            ct.ThrowIfCancellationRequested();
             progress?.Report(("Unpacking the DOS game", double.NaN));
             string root = UnpackedRoot(zip);
             string partial = root + ".partial";
             if (Directory.Exists(partial)) Directory.Delete(partial, true);
             if (Directory.Exists(root)) Directory.Delete(root, true);
             CacheService.ExtractArchive(zip, partial, ct);
+            string unpacked = Path.Combine(partial, top);
+            if (!Directory.Exists(unpacked)) { Directory.Delete(partial, true); return; }   // nothing in it after all: the ZIP is started as it is
             Directory.CreateDirectory(root);
-            // Named after the ZIP, so saves and states keep the name they have when the ZIP is started.
-            Directory.Move(Path.Combine(partial, top), Path.Combine(root, Path.GetFileNameWithoutExtension(zip)));
+            Directory.Move(unpacked, GameFolder(zip));
             Directory.Delete(partial, true);
             File.WriteAllText(Path.Combine(root, StampName), Stamp(zip));
         }, ct);

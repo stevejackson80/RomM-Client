@@ -437,7 +437,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
             GameName = gameName,
             // RetroArch can't read a command line with accented letters in it (it exits at once), so give it plain ASCII paths.
             // A DOS game unpacked from its ZIP is started from its folder (see DosGames).
-            RomPath = e.IsRetroArch ? AsciiLaunchPath.Resolve(DosGames.Resolve(req.PlatformSlug, romPath)) : e.ResolveRomPath?.Invoke(romPath) ?? romPath,
+            RomPath = e.IsRetroArch ? AsciiLaunchPath.Resolve(DosGames.Resolve(req.PlatformSlug, req.Core, romPath)) : e.ResolveRomPath?.Invoke(romPath) ?? romPath,
             InstallDir = Path.GetDirectoryName(exe)!,
             ExePath = exe,
             PlatformSlug = req.PlatformSlug,
