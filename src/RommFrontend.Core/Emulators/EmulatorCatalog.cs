@@ -214,6 +214,13 @@ public static class EmulatorCatalog
             // and says why a core stopped when the app is told nothing else (see EmulatorFailure).
             cfg.Set("frontend_log_level", "2");
             cfg.Set("libretro_log_level", "2");
+            // RetroArch keeps some letter keys for itself (R rewinds, I is a netplay key: config.def.keybinds.h) and doesn't pass them on, so at
+            // the DOS prompt "dir" came out as "d". Game Focus passes the whole keyboard to the core; "2" turns it on when the core asks for the
+            // keyboard (RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, which DOSBox Pure does; menu_driver.c and runloop.c, RetroArch 1.22.2). It
+            // blocks only hotkeys and keys mapped to the pad, so the pad's Start+Select still quits (input_driver_button_combo reads the pad's
+            // own buttons; read in the source, not tried with a pad). Tried: the log says "Game Focus => ON" when a DOS game starts. Other
+            // cores keep RetroArch's default ("0"), set here because this file is shared by every core.
+            cfg.Set("input_auto_game_focus", DosGames.IsCore(CoreName(ctx)) ? "2" : "0");
             RetroArchControls.ApplyDevice(ctx, cfg);
             RetroArchControls.Apply(ctx, cfg);
             cfg.Save();
@@ -224,8 +231,10 @@ public static class EmulatorCatalog
             Directory.CreateDirectory(RetroArchStateDir(ctx));
         },
         // A Magnavox Odyssey game is played by Odyemu inside DOSBox Pure: Odyemu is fetched once and the game's folder is made (see OdysseyGame).
-        PrepareRom = (ctx, progress, ct) => OdysseyGame.Applies(ctx) ? OdysseyGame.PrepareAsync(ctx, progress, ct) : Task.CompletedTask,
-        PrepareRomPlatforms = [OdysseyGame.Platform],   // so no other RetroArch game builds a launch context for nothing
+        // A GOG DOS game kept in one folder of its ZIP is unpacked, so that folder can be drive C: (see DosGames).
+        PrepareRom = (ctx, progress, ct) => OdysseyGame.Applies(ctx) ? OdysseyGame.PrepareAsync(ctx, progress, ct)
+            : DosGames.Applies(ctx) ? DosGames.PrepareAsync(ctx, progress, ct) : Task.CompletedTask,
+        PrepareRomPlatforms = [OdysseyGame.Platform, DosGames.Platform],   // so no other RetroArch game builds a launch context for nothing
         SaveItems = RetroArchSaves,
         BuildArguments = ctx =>
         {

@@ -178,7 +178,7 @@ public sealed class OdysseyGameTests : IDisposable
         await manager.PrepareRomAsync(new EmulatorRequirement(emulator, "snes", null, true), Write("snes/game.sfc", "rom"), [], null, default);
         await manager.PrepareRomAsync(new EmulatorRequirement(emulator, "odyssey", null, true), TennisFolder(), [], null, default);
         Assert.Equal(["odyssey"], prepared);
-        Assert.Equal(["odyssey"], EmulatorCatalog.RetroArch.PrepareRomPlatforms);
+        Assert.Equal(["odyssey", "dos"], EmulatorCatalog.RetroArch.PrepareRomPlatforms);   // RetroArch prepares Odyssey and DOS games only
     }
 
     [Fact]

@@ -61,7 +61,7 @@ public sealed class EmulatorDefinition
     /// </summary>
     public Func<LaunchContext, IProgress<(string stage, double fraction)>?, CancellationToken, Task>? PrepareRom { get; init; }
     /// <summary>
-    /// The platforms <see cref="PrepareRom"/> is for, when not every one (RetroArch prepares only Magnavox Odyssey games). Others skip it before
+    /// The platforms <see cref="PrepareRom"/> is for, when not every one (RetroArch prepares only Magnavox Odyssey and DOS games). Others skip it before
     /// a launch context is built, which matters because building one has side effects (a plain-letter link to the game, or an error, under an
     /// accented folder).
     /// </summary>
