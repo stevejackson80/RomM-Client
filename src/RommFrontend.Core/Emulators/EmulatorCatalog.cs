@@ -107,12 +107,17 @@ public static class EmulatorCatalog
         if (folder is null || !Directory.Exists(folder)) return false;
         bool Other(string name) => !name.Equals(own, StringComparison.OrdinalIgnoreCase) && !name.Equals(shortName, StringComparison.OrdinalIgnoreCase)
                                    && name.StartsWith(stem, StringComparison.OrdinalIgnoreCase);
-        if (Directory.EnumerateFiles(folder).Any(f => Other(Path.GetFileNameWithoutExtension(f)))) return false;
-        foreach (string kind in new[] { "saves", "states" })
+        try
         {
-            string saved = Path.Combine(dataRoot, kind, "retroarch");
-            if (Directory.Exists(saved) && Directory.EnumerateDirectories(saved).Any(d => Other(Path.GetFileName(d)))) return false;
+            if (Directory.EnumerateFiles(folder).Any(f => Other(Path.GetFileNameWithoutExtension(f)))) return false;
+            foreach (string kind in new[] { "saves", "states" })
+            {
+                string saved = Path.Combine(dataRoot, kind, "retroarch");
+                if (Directory.Exists(saved) && Directory.EnumerateDirectories(saved).Any(d => Other(Path.GetFileName(d)))) return false;
+            }
         }
+        // A folder that can't be read counts as shared: nothing is moved, and listing saves or starting the game goes on as usual.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
         return true;
     }
 
