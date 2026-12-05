@@ -49,8 +49,75 @@ public static class EmulatorCatalog
             && !(core == "kronos_libretro" && fileName.EndsWith(".ic1", StringComparison.OrdinalIgnoreCase))
             ? dir : "";
 
-    /// <summary>The libretro core a launch uses, without its extension ("picodrive_libretro"), or null.</summary>
-    private static string? CoreName(LaunchContext ctx) => ctx.CorePath is null ? null : Path.GetFileNameWithoutExtension(ctx.CorePath);
+    /// <summary>
+    /// The libretro core a launch uses, without its extension ("picodrive_libretro"), or null. Read from <see cref="LaunchContext.CorePath"/>, which
+    /// is the core's real path: it is only shortened where RetroArch reads it (see BuildArguments), so the name is right under an accented folder too.
+    /// </summary>
+    internal static string? CoreName(LaunchContext ctx) => ctx.CorePath is null ? null : Path.GetFileNameWithoutExtension(ctx.CorePath);
+
+    /// <summary>
+    /// Earlier versions, under a data folder with an accented letter, named the core after its short 8.3 path and so kept this game's RetroArch
+    /// saves and states in folders of that name ("saves/retroarch/SNES9X~1/42"). They are moved to the folders the core's real name gives, and an
+    /// old folder is taken away once empty. When a file of the same name is already there, the newer of the two is kept under that name and the
+    /// other is put beside it with ".old" added, so neither is lost. Nothing happens when the core's path has no short form that differs, or when
+    /// that short name could have been another core's (see <see cref="ShortNameIsOnlyThisCores"/>). Copies on the server filed under the short
+    /// name are not looked for: each computer carries its own over.
+    /// </summary>
+    internal static void CarryOverShortNameSaves(LaunchContext ctx)
+    {
+        if (ctx.CorePath is null || CoreName(ctx) is not { } core || AsciiLaunchPath.ShortPathOf(ctx.CorePath) is not { } shortPath) return;
+        string shortName = Path.GetFileNameWithoutExtension(shortPath);
+        if (shortName.Equals(core, StringComparison.OrdinalIgnoreCase) || !ShortNameIsOnlyThisCores(core, shortName, ctx.PlatformSlug)) return;
+        foreach ((string kind, string target) in new[] { ("saves", RetroArchSaveDir(ctx)), ("states", RetroArchStateDir(ctx)) })
+        {
+            string old = Path.Combine(ctx.Paths.Root, kind, "retroarch", shortName, ctx.RomId.ToString());
+            if (!Directory.Exists(old)) continue;
+            try
+            {
+                Directory.CreateDirectory(target);
+                foreach (string file in Directory.GetFiles(old)) MoveKeepingNewer(file, Path.Combine(target, Path.GetFileName(file)));
+                if (!Directory.EnumerateFileSystemEntries(old).Any()) Directory.Delete(old);
+                string coreDir = Path.GetDirectoryName(old)!;
+                if (!Directory.EnumerateFileSystemEntries(coreDir).Any()) Directory.Delete(coreDir);
+            }
+            // A file that can't be moved now stays where it is and is tried again next time; it never stops the game starting.
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    /// <summary>
+    /// Moves a file to <paramref name="to"/>. If one is there already, the newer of the two ends up at <paramref name="to"/> and the older beside
+    /// it as "&lt;name&gt;.old" (replacing an earlier ".old"), so a save made on either side of the short-name change is never lost.
+    /// </summary>
+    private static void MoveKeepingNewer(string from, string to)
+    {
+        if (!File.Exists(to)) { File.Move(from, to); return; }
+        string kept = to + ".old";
+        if (File.GetLastWriteTimeUtc(from) > File.GetLastWriteTimeUtc(to))
+        {
+            File.Move(to, kept, overwrite: true);
+            File.Move(from, to);
+        }
+        else File.Move(from, kept, overwrite: true);
+    }
+
+    /// <summary>
+    /// Whether a core's short 8.3 name ("SNES9X~1") can only ever have been this core's. Windows makes it from the first six letters of the long
+    /// name and a number given in the order the files were made, so cores that share those letters can swap short names after a reinstall. A
+    /// game's folder can only have been written by a core of the game's own platform, so the name counts as shared when another of that
+    /// platform's cores in the catalog starts with the same letters (snes9x and snes9x2010 for the SNES, stella and stella2014 for the 2600),
+    /// whether or not it is installed now; and when the short name isn't made from this core's own first letters (Windows hashes names once
+    /// several collide).
+    /// </summary>
+    internal static bool ShortNameIsOnlyThisCores(string core, string shortName, string platformSlug)
+    {
+        int tilde = shortName.IndexOf('~');
+        if (tilde <= 0) return false;
+        string stem = shortName[..tilde];
+        if (!core.StartsWith(stem, StringComparison.OrdinalIgnoreCase)) return false;
+        if (!PlatformCatalog.RetroArchCoreOptions.TryGetValue(PlatformCatalog.Canonical(platformSlug), out string[]? cores)) return false;
+        return !cores.Any(c => !c.Equals(core, StringComparison.OrdinalIgnoreCase) && c.StartsWith(stem, StringComparison.OrdinalIgnoreCase));
+    }
 
     /// <summary>
     /// Saves and resume states belong to the core that made them (two cores keep them in different formats), so a core other
@@ -153,6 +220,7 @@ public static class EmulatorCatalog
             if (CoreName(ctx) == "cap32_libretro") CpcCartridge.ApplyCoreOptions(ctx.InstallDir, CpcCartridge.IsCartridge(ctx.RomPath));
             // Virtual Jaguar reads the pad's X, Y and Z only as a Pro Controller (see VirtualJaguarOptions).
             if (CoreName(ctx) == "virtualjaguar_libretro") VirtualJaguarOptions.Apply(ctx.InstallDir);
+            CarryOverShortNameSaves(ctx);
             Directory.CreateDirectory(RetroArchSaveDir(ctx));
             Directory.CreateDirectory(RetroArchStateDir(ctx));
         },
@@ -161,7 +229,7 @@ public static class EmulatorCatalog
         {
             // Caprice32 only loads a cartridge as ".cpr", so a raw dump is wrapped as one first.
             string game = CoreName(ctx) == "cap32_libretro" ? CpcCartridge.Launchable(ctx.RomPath) : ctx.RomPath;
-            string args = $"-L {Q(ctx.CorePath!)} --fullscreen --verbose --log-file {Q(Path.Combine(ctx.InstallDir, "retroarch-last.log"))} {Q(game)}";
+            string args = $"-L {Q(AsciiLaunchPath.Resolve(ctx.CorePath!))} --fullscreen --verbose --log-file {Q(Path.Combine(ctx.InstallDir, "retroarch-last.log"))} {Q(game)}";
             // The Linux AppImage would otherwise read and write its settings under the user's home folder instead of ours.
             return ctx.Host.IsLinux ? $"--config {Q(Path.Combine(ctx.InstallDir, "retroarch.cfg"))} {args}" : args;
         },
