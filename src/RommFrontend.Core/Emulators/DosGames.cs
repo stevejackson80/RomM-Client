@@ -33,8 +33,8 @@ public static partial class DosGames
 
     /// <summary>
     /// The game's folder: named after the ZIP, with ".dos" added. RetroArch names a game's saves and states by cutting its whole path at the
-    /// last dot (RetroArch 1.22.2, runloop.c, runloop_path_set_basename: strrchr on the full path, "Truncate path to last dot"), so a folder with no dot of its own would lose its name under a folder that has one
-    /// ("~/.local" on Linux). With ".dos" the last dot is always the folder's own: saves keep the ZIP's name. DOSBox Pure mounts a path with an
+    /// last dot (RetroArch 1.22.2, runloop.c, runloop_path_set_basename: strrchr on the full path, "Truncate path to last dot"), so a
+    /// folder with no dot of its own would lose its name under a folder that has one ("~/.local" on Linux). With ".dos" the last dot is always the folder's own: saves keep the ZIP's name. DOSBox Pure mounts a path with an
     /// extension it doesn't know as a folder (DBP_Mount, its last case) and names its own save the same way. Tried: under "dotted.parent",
     /// RetroArch saved "Dungeon Keeper.state" and the game started.
     /// </summary>
@@ -155,15 +155,32 @@ public static partial class DosGames
             progress?.Report(("Unpacking the DOS game", double.NaN));
             string root = UnpackedRoot(zip);
             string partial = root + ".partial";
-            if (Directory.Exists(partial)) Directory.Delete(partial, true);
-            if (Directory.Exists(root)) Directory.Delete(root, true);
-            CacheService.ExtractArchive(zip, partial, ct);
-            string unpacked = Path.Combine(partial, top);
-            if (!Directory.Exists(unpacked)) { Directory.Delete(partial, true); return; }   // nothing in it after all: the ZIP is started as it is
-            Directory.CreateDirectory(root);
-            Directory.Move(unpacked, GameFolder(zip));
-            Directory.Delete(partial, true);
-            File.WriteAllText(Path.Combine(root, StampName), Stamp(zip));
+            try
+            {
+                if (Directory.Exists(partial)) Directory.Delete(partial, true);
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+                CacheService.ExtractArchive(zip, partial, ct);
+                // Missing after all, for instance when the names used "\" and were unpacked as flat files on Linux: the ZIP is started as it is.
+                string unpacked = Path.Combine(partial, top);
+                if (!Directory.Exists(unpacked)) { Directory.Delete(partial, true); return; }
+                Directory.CreateDirectory(root);
+                Directory.Move(unpacked, GameFolder(zip));
+                Directory.Delete(partial, true);
+                File.WriteAllText(Path.Combine(root, StampName), Stamp(zip));
+            }
+            // A full disk, a bad entry or a name that leaves the folder: the ZIP is started as it was before, rather than the game not starting.
+            // With no stamp written, Resolve keeps handing DOSBox Pure the ZIP.
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                TryDelete(partial);
+            }
         }, ct);
+    }
+
+    /// <summary>Removes a half-unpacked folder if it can; one that can't be removed now is cleared on the next try.</summary>
+    private static void TryDelete(string folder)
+    {
+        try { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 }

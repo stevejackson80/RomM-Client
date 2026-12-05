@@ -28,7 +28,12 @@ public sealed class DosGameTests : IDisposable
         File.WriteAllText(_exe, "exe");
     }
 
+    /// <summary>Removes the test's folder.</summary>
     public void Dispose() { try { Directory.Delete(_root, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } }
+
+    /// <summary>The file name of the resume point the app syncs for this download.</summary>
+    private string AutoState(string zip) =>
+        _manager.SaveItemsFor(Dos(), zip, 314).Select(i => Path.GetFileName(i.LocalPath)).Single(n => n.EndsWith(".state.auto", StringComparison.Ordinal));
 
     /// <summary>A DOS game in RetroArch with DOSBox Pure, the platform's core.</summary>
     private static EmulatorRequirement Dos() => new(EmulatorCatalog.RetroArch, "dos", "dosbox_pure_libretro", true);
@@ -76,7 +81,7 @@ public sealed class DosGameTests : IDisposable
         Assert.Equal("exe", File.ReadAllText(Path.Combine(folder, "KEEPER.EXE")));   // at the top, so it is C:\KEEPER.EXE as GOG has it
         Assert.True(File.Exists(Path.Combine(folder, "CD", "GAME.INS")));   // DOSBox Pure finds the CD image in the folder, as in a ZIP
         Assert.True(File.Exists(Path.Combine(folder, "DATA", "MAIN.DAT")));
-        Assert.Equal("Dungeon Keeper.state.auto", Path.GetFileName(_manager.SaveItemsFor(Dos(), zip, 314)[1].LocalPath));
+        Assert.Equal("Dungeon Keeper.state.auto", AutoState(zip));
     }
 
     [Theory]
@@ -92,7 +97,7 @@ public sealed class DosGameTests : IDisposable
         // RetroArch's rule (runloop.c, runloop_content_basename): cut the whole path at its last dot, then take the file name.
         string cut = folder[..folder.LastIndexOf('.')];
         string retroArchName = cut[(cut.LastIndexOfAny(['/', '\\']) + 1)..];
-        Assert.Equal(retroArchName + ".state.auto", Path.GetFileName(_manager.SaveItemsFor(Dos(), zip, 314)[1].LocalPath));
+        Assert.Equal(retroArchName + ".state.auto", AutoState(zip));
     }
 
     [Theory]
@@ -104,6 +109,18 @@ public sealed class DosGameTests : IDisposable
     [InlineData("", false)]
     public void Only_a_plain_folder_name_in_a_ZIP_is_unpacked_as_the_game(string name, bool plain) =>
         Assert.Equal(plain, DosGames.IsPlainName(name));
+
+    [Fact]
+    public async Task A_GOG_ZIP_that_cannot_be_unpacked_is_started_as_it_is()
+    {
+        // An entry that leaves the folder: the cache's unpacking refuses it part-way through.
+        string zip = Zip(("Dungeon Keeper/KEEPER.EXE", "exe"), ("Dungeon Keeper/KEEPER.conf", GogConf), ("Dungeon Keeper/../../escape.txt", "x"));
+
+        await _manager.PrepareRomAsync(Dos(), zip, [], null, default, 314);
+
+        Assert.Equal(zip, GameArgument(zip));
+        Assert.False(Directory.Exists(DosGames.UnpackedRoot(zip) + ".partial"));
+    }
 
     [Fact]
     public async Task A_DOS_game_in_another_core_is_given_its_ZIP()
