@@ -1,7 +1,5 @@
 using System.IO.Compression;
 using System.Text.RegularExpressions;
-using SharpCompress.Common;
-using SharpCompress.Compressors.Deflate;
 using RommFrontend.Core.Storage;
 
 namespace RommFrontend.Core.Emulators;
@@ -151,8 +149,9 @@ public static partial class DosGames
                 return mounted ? top : null;
             }
         }
-        // Not a ZIP after all, or one that can't be read now: start it as it is and let DOSBox Pure say what it makes of it.
-        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { return null; }
+        // Not a ZIP after all, one that can't be read now, or any other error reading it: start it as it is and let DOSBox Pure say what it
+        // makes of it.
+        catch (Exception ex) when (ex is not OperationCanceledException) { return null; }
     }
 
     /// <summary>
@@ -165,7 +164,9 @@ public static partial class DosGames
 
     /// <summary>
     /// True when a DOSBox setup's [autoexec] lines mount the setup's own folder as C:. GOG writes it as <c>mount C ".\"</c> (Dungeon Keeper)
-    /// or <c>mount C ".."</c> (for setups started from a DOSBOX folder inside the game's; no such game has been tried).
+    /// or <c>mount C ".."</c>. A relative path in a mount line is taken from DOSBox's working folder, not the .conf's: GOG's shortcut starts
+    /// DOSBox in the game's folder, or in a DOSBOX folder inside it for the setups that write "..", so both mean the game's folder. No game
+    /// with ".." has been tried.
     /// </summary>
     internal static bool MountsItsFolderAsC(string conf)
     {
@@ -196,7 +197,9 @@ public static partial class DosGames
             string failed = root + ".failed";
             if (File.Exists(failed) && ReadOrNull(failed) == Stamp(zip)) return;   // this download failed to unpack before: start the ZIP
             if (GogFolder(zip, out long size) is not { } top) return;   // read here, off the caller's thread: a GOG ZIP can hold thousands of files
-            if (!Fits(root, size)) return;   // not enough space: start the ZIP now rather than unpack most of it first; tried again next start
+            // Not enough space: start the ZIP now rather than unpack most of it first; tried again next start. An older unpacked copy, which
+            // goes before this one is unpacked, counts as free.
+            if (!Fits(root, size - SizeOf(root))) return;
             ct.ThrowIfCancellationRequested();
             progress?.Report(("Unpacking the DOS game", double.NaN));
             string partial = root + ".partial";
@@ -221,10 +224,11 @@ public static partial class DosGames
                 TryDelete(partial);
                 TryDelete(root);
             }
-            // A damaged or encrypted entry, a compression method SharpCompress can't read, or a name that leaves the folder: retrying won't
-            // help, so the failure is remembered and this download isn't unpacked again at every start. A new download tries again.
-            catch (Exception ex) when (ex is InvalidDataException or SharpCompressException or ZlibException
-                or System.Security.Cryptography.CryptographicException or NotSupportedException)
+            // Anything else: a damaged or encrypted entry, a compression method SharpCompress can't read, a name that leaves the folder, or
+            // an error nobody foresaw. The ZIP is started as before, rather than the game not starting with a raw message (as PlayService's
+            // change check does); retrying won't help, so the failure is remembered and this download isn't unpacked again at every start.
+            // A new download tries again. Cancelling still cancels.
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 TryDelete(partial);
                 TryDelete(root);
@@ -245,11 +249,30 @@ public static partial class DosGames
             string full = Path.GetFullPath(folder);
             StringComparison comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             DriveInfo? drive = DriveInfo.GetDrives()
-                .Where(d => full.StartsWith(d.RootDirectory.FullName, comparison) && d.IsReady)
+                .Where(d => IsUnder(full, d.RootDirectory.FullName, comparison) && d.IsReady)
                 .MaxBy(d => d.RootDirectory.FullName.Length);
             return drive is null || drive.AvailableFreeSpace >= bytes + 64L * 1024 * 1024;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
+    }
+
+    /// <summary>
+    /// True when <paramref name="path"/> is <paramref name="root"/> or inside it. A Linux mount's root has no closing "/" ("/home"), so the
+    /// root is compared with one added: "/homework" is not on "/home".
+    /// </summary>
+    internal static bool IsUnder(string path, string root, StringComparison comparison)
+    {
+        string trimmed = Path.TrimEndingDirectorySeparator(root);
+        if (path.Equals(trimmed, comparison) || path.Equals(root, comparison)) return true;
+        string prefix = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
+        return path.StartsWith(prefix, comparison);
+    }
+
+    /// <summary>What the files in a folder take, or 0 when there is no folder or it can't be read now.</summary>
+    private static long SizeOf(string folder)
+    {
+        try { return Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length) : 0; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return 0; }
     }
 
     /// <summary>A small file's text, or null if it can't be read now.</summary>

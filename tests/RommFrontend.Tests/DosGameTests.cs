@@ -103,11 +103,19 @@ public sealed class DosGameTests : IDisposable
     }
 
     [Fact]
-    public void A_game_is_unpacked_only_when_the_drive_has_room_for_it()
+    public void The_space_check_says_whether_a_game_fits_on_its_drive()
     {
         Assert.True(DosGames.Fits(_root, 1));
         Assert.False(DosGames.Fits(_root, long.MaxValue / 2));   // more than any drive holds: the ZIP is started instead
     }
+
+    [Theory]
+    [InlineData("/home/player/.local", "/home", true)]
+    [InlineData("/home", "/home", true)]
+    [InlineData("/homework/player", "/home", false)]   // a Linux mount's root has no closing "/"
+    [InlineData("/home/player", "/", true)]
+    public void A_folder_is_on_a_drive_only_when_it_is_inside_its_root(string path, string root, bool under) =>
+        Assert.Equal(under, DosGames.IsUnder(path.Replace('/', Path.DirectorySeparatorChar), root.Replace('/', Path.DirectorySeparatorChar), StringComparison.Ordinal));
 
     [Theory]
     [InlineData("Dungeon Keeper", true)]
