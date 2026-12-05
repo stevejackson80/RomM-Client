@@ -89,7 +89,7 @@ public sealed class OdysseyGameTests : IDisposable
         Assert.All(EmulatorCatalog.RetroArchSaves(ctx), s => Assert.StartsWith("ODYSSEY.", Path.GetFileName(s.LocalPath)));
     }
 
-    [Fact]
+    [WindowsFact]   // only Windows refuses to delete an open file
     public async Task A_game_still_open_in_RetroArch_is_reported_plainly()
     {
         LaunchContext ctx = Context(TennisFolder());
@@ -97,7 +97,6 @@ public sealed class OdysseyGameTests : IDisposable
         await OdysseyGame.PrepareAsync(ctx, null, default);
         using (FileStream held = new(Path.Combine(OdysseyGame.RunFolder(ctx), "GAME.MO1"), FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            if (!OperatingSystem.IsWindows()) return;   // only Windows refuses to delete an open file
             InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => OdysseyGame.PrepareAsync(ctx, null, default));
             Assert.Equal("The last Odyssey game is still open in RetroArch. Close RetroArch and try again.", ex.Message);
         }
@@ -128,10 +127,9 @@ public sealed class OdysseyGameTests : IDisposable
         Assert.StartsWith("The Odyssey game couldn't be set up in ", ex.Message);
     }
 
-    [Fact]
+    [WindowsFact]   // only Windows RetroArch cannot read other letters on its command line
     public async Task RetroArch_is_given_a_plain_letters_path_to_the_start_file_under_an_accented_folder()
     {
-        if (!OperatingSystem.IsWindows()) return;   // only Windows RetroArch can't read other letters on its command line
         LaunchContext plain = Context(TennisFolder());
         string install = Path.Combine(_root, "José", "retroarch");
         LaunchContext ctx = new()
@@ -141,11 +139,36 @@ public sealed class OdysseyGameTests : IDisposable
         };
         FakeOdyemu(ctx);
         await OdysseyGame.PrepareAsync(ctx, null, default);
-        string args = EmulatorCatalog.RetroArch.BuildArguments(ctx);
+        string args;
+        try { args = EmulatorCatalog.RetroArch.BuildArguments(ctx); }
+        catch (InvalidOperationException ex)
+        {
+            // A drive with 8.3 names turned off gives the folder no plain-letter name: then the player is told plainly, which is all that can be done.
+            Assert.Contains("Move the app's data folder to a path with plain letters only.", ex.Message);
+            return;
+        }
         string game = args[(args.TrimEnd('"').LastIndexOf('"') + 1)..].TrimEnd('"');   // the last argument: the game
         Assert.True(AsciiLaunchPath.IsAscii(game), game);
         Assert.True(File.Exists(game));
         Assert.Equal("@ODYEMU GAME.MO1\r\n", File.ReadAllText(game));
+    }
+
+    [Fact]
+    public async Task A_zipped_game_is_asked_for_unzipped()
+    {
+        LaunchContext ctx = Context(Write("game/Tennis.zip", "zip"));
+        InvalidDataException ex = await Assert.ThrowsAsync<InvalidDataException>(() => OdysseyGame.PrepareAsync(ctx, null, default));
+        Assert.Equal("Tennis.zip is zipped. Store the game's .MO1 file, and its .BO1 overlay if it has one, unzipped in its folder in RomM.", ex.Message);
+    }
+
+    [Fact]
+    public async Task RetroArchs_prepare_step_leaves_other_platforms_alone()
+    {
+        string path = Write("snes/game.sfc", "rom");
+        LaunchContext ctx = Context(path, platform: "snes", core: "snes9x_libretro");
+        await EmulatorCatalog.RetroArch.PrepareRom!(ctx, null, default);
+        Assert.False(Directory.Exists(OdysseyGame.OdyemuDir(ctx)));   // nothing was fetched or built
+        Assert.Contains(Q(path), EmulatorCatalog.RetroArch.BuildArguments(ctx));
     }
 
     private static string Q(string path) => "\"" + path + "\"";

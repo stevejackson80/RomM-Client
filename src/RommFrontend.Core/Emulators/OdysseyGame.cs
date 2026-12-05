@@ -19,13 +19,13 @@ public static partial class OdysseyGame
     /// <summary>The platform's slug.</summary>
     public const string Platform = "odyssey";
 
-    /// <summary>The core Odyemu runs in.</summary>
-    public const string Core = "dosbox_pure_libretro";
+    /// <summary>The core Odyemu runs in: the platform's core in <see cref="PlatformCatalog"/>.</summary>
+    public static string Core => PlatformCatalog.DefaultCore(Platform)!;
 
     /// <summary>Odyemu's download, from the Pong-Story site that hosts it (linked from the emulator's own readme).</summary>
     public const string OdyemuUrl = "https://www.pong-story.com/zip/odyemu.zip";
 
-    /// <summary>The SHA-256 of the one release there is (1999), as downloaded in December 2026: a zip of any other content is refused.</summary>
+    /// <summary>The SHA-256 of the zip as served in December 2026 (Odyemu dates from 1999; some cartridge files in it are dated 2011): any other content is refused.</summary>
     public const string OdyemuSha256 = "e47181d8883c9ade693ed7b8d4392f938b6442750051733d057756716c701e07";
 
     /// <summary>The program's own files in the zip (under its "Odyemu" folder). KEYBOARD.DAT holds the default keys the pad mapping below uses.</summary>
@@ -39,11 +39,14 @@ public static partial class OdysseyGame
 
     private const long MaxDownloadBytes = 1024 * 1024;   // the zip is 32 KB; anything far bigger is not it
 
+    /// <summary>How long the whole download may take, body included (HttpClient's own timeout stops at the headers when the body is streamed).</summary>
+    private static readonly TimeSpan DownloadTimeLimit = TimeSpan.FromSeconds(60);
+
     private static readonly HttpClient Http = CreateHttp();
 
     private static HttpClient CreateHttp()
     {
-        HttpClient h = new() { Timeout = TimeSpan.FromSeconds(60) };
+        HttpClient h = new() { Timeout = DownloadTimeLimit };
         h.DefaultRequestHeaders.UserAgent.ParseAdd("RommFrontend/1.0");
         return h;
     }
@@ -118,11 +121,26 @@ public static partial class OdysseyGame
     /// <summary>Gets Odyemu (once) and builds the folder the game starts from. Throws a message for the player when something the game needs is missing.</summary>
     public static async Task PrepareAsync(LaunchContext ctx, IProgress<(string stage, double fraction)>? progress, CancellationToken ct)
     {
-        string cartridge = FindCartridge(ctx.RomPath)
-            ?? throw new InvalidDataException($"{Path.GetFileName(ctx.RomPath)} has no .MO1 cartridge file with it. Check the game's files in RomM.");
-            foreach (string overlay in Overlays(cartridge))
+        string? found = FindCartridge(ctx.RomPath);
+        if (found is null)
+        {
+            // The cache keeps a zipped game zipped (RetroArch cores read zips), but Odyemu needs the files themselves.
+            if (Path.GetExtension(ctx.RomPath).Equals(".zip", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"{Path.GetFileName(ctx.RomPath)} is zipped. Store the game's .MO1 file, and its .BO1 overlay if it has one, unzipped in its folder in RomM.");
+            throw new InvalidDataException($"{Path.GetFileName(ctx.RomPath)} has no .MO1 cartridge file with it. Check the game's files in RomM.");
+        }
+        string cartridge = found;
+        IReadOnlyList<string> overlays;
+        try { overlays = Overlays(cartridge); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException($"{cartridge} couldn't be read. Check the file isn't open in another program, then try again.");
+        }
+        foreach (string overlay in overlays)
+        {
             if (Beside(cartridge, overlay) is null)
                 throw new InvalidDataException($"{Path.GetFileName(cartridge)} needs the overlay {overlay}, which isn't with the game. Add it to the game's folder in RomM.");
+        }
         if (!HasOdyemu(OdyemuDir(ctx)))
         {
             progress?.Report(("Downloading Odyemu", double.NaN));
@@ -139,24 +157,10 @@ public static partial class OdysseyGame
         byte[] zip;
         try
         {
-            using (HttpResponseMessage resp = await http.GetAsync(OdyemuUrl, HttpCompletionOption.ResponseHeadersRead, ct))
+            using (CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(ct))
             {
-                resp.EnsureSuccessStatusCode();
-                if (resp.Content.Headers.ContentLength is > MaxDownloadBytes) throw new InvalidDataException(NotOdyemu);
-                using (MemoryStream buffer = new())
-                {
-                    using (Stream body = await resp.Content.ReadAsStreamAsync(ct))
-                    {
-                        byte[] chunk = new byte[16384];
-                        int read;
-                        while ((read = await body.ReadAsync(chunk, ct)) > 0)
-                        {
-                            buffer.Write(chunk, 0, read);
-                            if (buffer.Length > MaxDownloadBytes) throw new InvalidDataException(NotOdyemu);
-                        }
-                    }
-                    zip = buffer.ToArray();
-                }
+                limit.CancelAfter(DownloadTimeLimit);
+                zip = await ReadZipAsync(http, limit.Token);
             }
         }
         catch (Exception ex) when (ex is HttpRequestException || ex is IOException
@@ -167,13 +171,50 @@ public static partial class OdysseyGame
         InstallOdyemu(zip, dir);
     }
 
-    private const string NotOdyemu = "The Odyemu download from pong-story.com isn't the file the app expects, so it wasn't used. Odyssey games can't start until it is.";
+    /// <summary>The zip's bytes, refused as soon as it is far bigger than Odyemu.</summary>
+    private static async Task<byte[]> ReadZipAsync(HttpClient http, CancellationToken ct)
+    {
+        using (HttpResponseMessage resp = await http.GetAsync(OdyemuUrl, HttpCompletionOption.ResponseHeadersRead, ct))
+        {
+            resp.EnsureSuccessStatusCode();
+            if (resp.Content.Headers.ContentLength is > MaxDownloadBytes) throw new InvalidDataException(NotOdyemu);
+            using (MemoryStream buffer = new())
+            {
+                using (Stream body = await resp.Content.ReadAsStreamAsync(ct))
+                {
+                    byte[] chunk = new byte[16384];
+                    int read;
+                    while ((read = await body.ReadAsync(chunk, ct)) > 0)
+                    {
+                        buffer.Write(chunk, 0, read);
+                        if (buffer.Length > MaxDownloadBytes) throw new InvalidDataException(NotOdyemu);
+                    }
+                }
+                return buffer.ToArray();
+            }
+        }
+    }
+
+    private const string NotOdyemu = "The Odyemu download from pong-story.com isn't the file the app expects, so it wasn't used and Odyssey games can't start. Send a report from Report a problem on the main menu so the app can be updated.";
 
     /// <summary>Checks the zip's checksum, then writes the program files (and only those, by name) into <paramref name="dir"/>.</summary>
     internal static void InstallOdyemu(byte[] zip, string dir)
     {
         if (!Convert.ToHexString(SHA256.HashData(zip)).Equals(OdyemuSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException(NotOdyemu);
+        try
+        {
+            WriteProgramFiles(zip, dir);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException($"Odyemu couldn't be saved in {dir}. Check there's free space and the folder can be written to, then try again.");
+        }
+    }
+
+    /// <summary>Writes the program files, and only those, by name.</summary>
+    private static void WriteProgramFiles(byte[] zip, string dir)
+    {
         Directory.CreateDirectory(dir);
         using (MemoryStream stream = new(zip))
         {
