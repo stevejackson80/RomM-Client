@@ -116,6 +116,7 @@ public sealed class RetroArchCoreNameTests : IDisposable
     public void A_short_name_another_core_of_the_platform_could_have_had_is_left_alone()
     {
         LaunchContext ctx = Launch("snes9x_libretro");   // snes9x2010 is a SNES core too, whether installed or not
+        Assert.NotEqual("snes9x_libretro", ShortName(ctx));   // there was a short name to refuse
         (string oldSaves, string oldStates) = OldFolders(ctx, ShortName(ctx));
 
         EmulatorCatalog.RetroArch.Configure!(ctx);

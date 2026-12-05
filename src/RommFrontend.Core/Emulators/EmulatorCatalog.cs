@@ -75,7 +75,7 @@ public static class EmulatorCatalog
             try
             {
                 Directory.CreateDirectory(target);
-                foreach (string file in Directory.EnumerateFiles(old)) MoveKeepingNewer(file, Path.Combine(target, Path.GetFileName(file)));
+                foreach (string file in Directory.GetFiles(old)) MoveKeepingNewer(file, Path.Combine(target, Path.GetFileName(file)));
                 if (!Directory.EnumerateFileSystemEntries(old).Any()) Directory.Delete(old);
                 string coreDir = Path.GetDirectoryName(old)!;
                 if (!Directory.EnumerateFileSystemEntries(coreDir).Any()) Directory.Delete(coreDir);
