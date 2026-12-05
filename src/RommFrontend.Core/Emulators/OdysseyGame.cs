@@ -63,9 +63,8 @@ public static partial class OdysseyGame
 
     /// <summary>True when this launch is an Odyssey game in DOSBox Pure.</summary>
     public static bool Applies(LaunchContext ctx) =>
-        PlatformCatalog.Canonical(ctx.PlatformSlug) == Platform && ctx.CorePath is { } path
-        // The catalog's name first: the core's path is a short 8.3 name under a folder with an accented letter (AsciiLaunchPath).
-        && (ctx.CoreName ?? Path.GetFileNameWithoutExtension(path)).Equals(Core, StringComparison.OrdinalIgnoreCase);
+        PlatformCatalog.Canonical(ctx.PlatformSlug) == Platform
+        && string.Equals(EmulatorCatalog.CoreName(ctx), Core, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Where Odyemu's program files are kept, in RetroArch's folder.</summary>
     internal static string OdyemuDir(LaunchContext ctx) => Path.Combine(ctx.InstallDir, "odyemu");

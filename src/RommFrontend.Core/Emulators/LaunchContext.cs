@@ -11,9 +11,11 @@ public sealed class LaunchContext
     public required string InstallDir { get; init; }
     public required string ExePath { get; init; }
     public required string PlatformSlug { get; init; }
+    /// <summary>
+    /// The core's real path, never shortened, so its name gives the save folders, server identity and firmware folder. Only RetroArch's command
+    /// line gets the short 8.3 form (see <see cref="EmulatorCatalog.RetroArch"/>'s BuildArguments).
+    /// </summary>
     public string? CorePath { get; init; }
-    /// <summary>The RetroArch core's name as the catalog has it ("dosbox_pure_libretro"), when known: <see cref="CorePath"/> may be a short 8.3 name.</summary>
-    public string? CoreName { get; init; }
     /// <summary>The RomM id of the game being launched (0 when unknown); keeps each game's saves apart.</summary>
     public int RomId { get; init; }
     /// <summary>The game's name as RomM has it (its file name without the extension), when known: what a state is named after on the server.</summary>

@@ -440,8 +440,7 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
             InstallDir = Path.GetDirectoryName(exe)!,
             ExePath = exe,
             PlatformSlug = req.PlatformSlug,
-            CorePath = e.IsRetroArch && CorePath(e, req.Core) is { } core ? AsciiLaunchPath.Resolve(core) : CorePath(e, req.Core),
-            CoreName = req.Core,
+            CorePath = CorePath(e, req.Core),   // the real path: shortened only where RetroArch reads it (see EmulatorCatalog.RetroArch.BuildArguments)
             Host = Host,
             Gamepad = gamepad,
             Controls = Controllers.ControllerMap.For(settings, gamepad, req.PlatformSlug),
@@ -485,12 +484,17 @@ public sealed partial class EmulatorManager(AppPaths paths, AppSettings settings
         await e.PrepareRom(BuildContext(req, exe, romPath, biosFiles, romId), progress, ct);
     }
 
-    /// <summary>This game's save data on this computer (it need not exist yet). Empty when the emulator isn't covered.</summary>
+    /// <summary>
+    /// This game's save data on this computer (it need not exist yet). Empty when the emulator isn't covered. For RetroArch it first moves saves
+    /// and states an earlier version kept under the core's short 8.3 name to where they belong (see EmulatorCatalog.CarryOverShortNameSaves), so
+    /// the sync, the save menu and the warning before changing core all see this computer's progress before the game is next played.
+    /// </summary>
     public IReadOnlyList<Saves.SaveItem> SaveItemsFor(EmulatorRequirement req, string romPath, int romId, string? gameName = null)
     {
         EmulatorDefinition e = req.Emulator;
         if (e.SaveItems is null || FindExe(e) is not { } exe) return [];
         LaunchContext ctx = BuildContext(req, exe, romPath, [], romId, null, gameName);
+        if (e.IsRetroArch) EmulatorCatalog.CarryOverShortNameSaves(ctx);
         // With resume off, the saved state is neither downloaded nor sent: only the game's own saves are synced.
         return e.SaveItems(ctx).Where(i => i.Kind != Saves.SaveKind.State || ctx.ResumeEnabled).ToList();
     }
