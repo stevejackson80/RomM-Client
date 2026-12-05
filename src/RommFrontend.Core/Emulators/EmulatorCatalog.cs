@@ -66,7 +66,7 @@ public static class EmulatorCatalog
     {
         if (ctx.CorePath is null || AsciiLaunchPath.ShortPathOf(ctx.CorePath) is not { } shortPath) return;
         string shortName = Path.GetFileNameWithoutExtension(shortPath);
-        if (shortName.Equals(CoreName(ctx), StringComparison.OrdinalIgnoreCase) || !ShortNameIsOnlyThisCores(ctx.CorePath, shortName)) return;
+        if (shortName.Equals(CoreName(ctx), StringComparison.OrdinalIgnoreCase) || !ShortNameIsOnlyThisCores(ctx.CorePath, shortName, ctx.Paths.Root)) return;
         foreach ((string kind, string target) in new[] { ("saves", RetroArchSaveDir(ctx)), ("states", RetroArchStateDir(ctx)) })
         {
             string old = Path.Combine(ctx.Paths.Root, kind, "retroarch", shortName, ctx.RomId.ToString());
@@ -89,12 +89,14 @@ public static class EmulatorCatalog
     }
 
     /// <summary>
-    /// Whether a core's short 8.3 name ("SNES9X~1") can only ever have been this core's: Windows makes it from the first six letters of the long
-    /// name and a number given in the order the files were made, so when another installed core starts with the same six ("snes9x2010_libretro")
-    /// the two can swap after a reinstall. A short name not made from this core's own first letters (Windows hashes names once several collide)
-    /// counts as shared too.
+    /// Whether a core's short 8.3 name ("SNES9X~1") can only ever have been this core's. Windows makes it from the first six letters of the long
+    /// name and a number given in the order the files were made, so cores that share those letters ("snes9x2010_libretro") can swap short names
+    /// after a reinstall. It counts as shared when another installed core starts with the same letters, when another core that does has saves or
+    /// states of its own here (it was installed once, even if it's gone now), or when the short name isn't made from this core's own first letters
+    /// (Windows hashes names once several collide). A core that was installed, saved nothing under its own name and was removed can't be seen:
+    /// in that one case another core's old saves could still be taken for this one's.
     /// </summary>
-    internal static bool ShortNameIsOnlyThisCores(string corePath, string shortName)
+    internal static bool ShortNameIsOnlyThisCores(string corePath, string shortName, string dataRoot)
     {
         int tilde = shortName.IndexOf('~');
         if (tilde <= 0) return false;
@@ -103,8 +105,15 @@ public static class EmulatorCatalog
         if (!own.StartsWith(stem, StringComparison.OrdinalIgnoreCase)) return false;
         string? folder = Path.GetDirectoryName(corePath);
         if (folder is null || !Directory.Exists(folder)) return false;
-        return !Directory.EnumerateFiles(folder).Any(f => !Path.GetFileName(f).Equals(Path.GetFileName(corePath), StringComparison.OrdinalIgnoreCase)
-                                                        && Path.GetFileName(f).StartsWith(stem, StringComparison.OrdinalIgnoreCase));
+        bool Other(string name) => !name.Equals(own, StringComparison.OrdinalIgnoreCase) && !name.Equals(shortName, StringComparison.OrdinalIgnoreCase)
+                                   && name.StartsWith(stem, StringComparison.OrdinalIgnoreCase);
+        if (Directory.EnumerateFiles(folder).Any(f => Other(Path.GetFileNameWithoutExtension(f)))) return false;
+        foreach (string kind in new[] { "saves", "states" })
+        {
+            string saved = Path.Combine(dataRoot, kind, "retroarch");
+            if (Directory.Exists(saved) && Directory.EnumerateDirectories(saved).Any(d => Other(Path.GetFileName(d)))) return false;
+        }
+        return true;
     }
 
     /// <summary>
