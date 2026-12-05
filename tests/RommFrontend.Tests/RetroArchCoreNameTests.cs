@@ -79,29 +79,44 @@ public sealed class RetroArchCoreNameTests : IDisposable
     [ShortNamesFact]
     public void Saves_and_states_kept_under_the_short_name_by_earlier_versions_are_carried_over()
     {
-        LaunchContext ctx = Launch("snes9x_libretro");
+        LaunchContext ctx = Launch("bsnes_libretro");   // no other SNES core starts with "bsnes_"
         (string oldSaves, string oldStates) = OldFolders(ctx, ShortName(ctx));
-        string newSaves = Path.Combine(ctx.Paths.Root, "saves", "retroarch", "42");
+
+        EmulatorCatalog.RetroArch.Configure!(ctx);
+
+        Assert.Equal("progress", File.ReadAllText(Path.Combine(ctx.Paths.Root, "saves", "retroarch", "bsnes_libretro", "42", "game.srm")));
+        Assert.Equal("state", File.ReadAllText(Path.Combine(ctx.Paths.Root, "states", "retroarch", "bsnes_libretro", "42", "game.state.auto")));
+        Assert.False(Directory.Exists(oldSaves));    // emptied, so taken away
+        Assert.False(Directory.Exists(oldStates));
+    }
+
+    [ShortNamesFact]
+    public void When_a_save_is_in_both_places_the_newer_is_kept_and_the_older_set_beside_it()
+    {
+        LaunchContext ctx = Launch("bsnes_libretro");
+        (string oldSaves, _) = OldFolders(ctx, ShortName(ctx));
+        string newSaves = Path.Combine(ctx.Paths.Root, "saves", "retroarch", "bsnes_libretro", "42");
         Directory.CreateDirectory(newSaves);
-        File.WriteAllText(Path.Combine(newSaves, "other.srm"), "newer");   // something already in the right place is never replaced
-        File.WriteAllText(Path.Combine(oldSaves, "other.srm"), "older");
+        File.WriteAllText(Path.Combine(newSaves, "game.srm"), "from before");
+        File.SetLastWriteTimeUtc(Path.Combine(newSaves, "game.srm"), DateTime.UtcNow.AddDays(-30));   // the short-name copy is newer
+        File.WriteAllText(Path.Combine(newSaves, "other.srm"), "newer here");
+        File.WriteAllText(Path.Combine(oldSaves, "other.srm"), "older there");
+        File.SetLastWriteTimeUtc(Path.Combine(oldSaves, "other.srm"), DateTime.UtcNow.AddDays(-30));
 
         EmulatorCatalog.RetroArch.Configure!(ctx);
 
         Assert.Equal("progress", File.ReadAllText(Path.Combine(newSaves, "game.srm")));
-        Assert.Equal("newer", File.ReadAllText(Path.Combine(newSaves, "other.srm")));
-        Assert.Equal("state", File.ReadAllText(Path.Combine(ctx.Paths.Root, "states", "retroarch", "42", "game.state.auto")));
-        Assert.False(File.Exists(Path.Combine(oldSaves, "game.srm")));
-        Assert.False(Directory.Exists(oldStates));   // emptied, so taken away
+        Assert.Equal("from before", File.ReadAllText(Path.Combine(newSaves, "game.srm.old")));
+        Assert.Equal("newer here", File.ReadAllText(Path.Combine(newSaves, "other.srm")));
+        Assert.Equal("older there", File.ReadAllText(Path.Combine(newSaves, "other.srm.old")));
+        Assert.False(Directory.Exists(oldSaves));
     }
 
     [ShortNamesFact]
-    public void A_short_name_another_installed_core_could_have_had_is_left_alone()
+    public void A_short_name_another_core_of_the_platform_could_have_had_is_left_alone()
     {
-        LaunchContext ctx = Launch("snes9x_libretro");
-        string shortName = ShortName(ctx);
-        File.WriteAllText(Path.Combine(Path.GetDirectoryName(ctx.CorePath)!, "snes9x2010_libretro.dll"), "core");   // also "SNES9X~n"
-        (string oldSaves, string oldStates) = OldFolders(ctx, shortName);
+        LaunchContext ctx = Launch("snes9x_libretro");   // snes9x2010 is a SNES core too, whether installed or not
+        (string oldSaves, string oldStates) = OldFolders(ctx, ShortName(ctx));
 
         EmulatorCatalog.RetroArch.Configure!(ctx);
 
@@ -113,34 +128,24 @@ public sealed class RetroArchCoreNameTests : IDisposable
     [ShortNamesFact]
     public void Saves_are_carried_over_as_soon_as_the_games_saves_are_listed()
     {
-        LaunchContext ctx = Launch("snes9x_libretro");
+        LaunchContext ctx = Launch("bsnes_libretro");
         OldFolders(ctx, ShortName(ctx));
 
-        IReadOnlyList<SaveItem> items = _manager.SaveItemsFor(Snes("snes9x_libretro"), Path.Combine(_root, "game.sfc"), 42);
+        IReadOnlyList<SaveItem> items = _manager.SaveItemsFor(Snes("bsnes_libretro"), Path.Combine(_root, "game.sfc"), 42);
 
         Assert.True(items[0].Exists);   // so the sync, the save menu and the core-change warning see this computer's progress
         Assert.Equal("progress", File.ReadAllText(items[0].LocalPath));
     }
 
-    /// <summary>A cores folder holding these cores, and a data folder with save folders of these names; returns snes9x's core path.</summary>
-    private string NameCheckSetup(string[] cores, string[] saveFolders)
+    [Theory]   // runs everywhere: only names and the catalog
+    [InlineData("bsnes_libretro", "BSNES_~1", "snes", true)]
+    [InlineData("snes9x_libretro", "SNES9X~1", "snes", false)]       // snes9x2010 is a SNES core too
+    [InlineData("stella_libretro", "STELLA~1", "atari2600", false)]  // and stella2014 an Atari 2600 one
+    [InlineData("bsnes_libretro", "BS1A2B~1", "snes", false)]        // a hashed name
+    [InlineData("bsnes_libretro", "BSNES", "snes", false)]           // no short form at all
+    [InlineData("bsnes_libretro", "BSNES_~1", "not-a-platform", false)]
+    public void A_short_name_counts_as_this_cores_only_when_no_other_core_of_the_platform_could_have_had_it(string core, string shortName, string platform, bool only)
     {
-        string coresDir = Path.Combine(_root, "plain", "cores");
-        Directory.CreateDirectory(coresDir);
-        foreach (string core in cores) File.WriteAllText(Path.Combine(coresDir, core + ".dll"), "core");
-        foreach (string folder in saveFolders) Directory.CreateDirectory(Path.Combine(_root, "plain", "data", "saves", "retroarch", folder));
-        return Path.Combine(coresDir, "snes9x_libretro.dll");
-    }
-
-    [Theory]   // runs everywhere: only names and folders
-    [InlineData("SNES9X~1", new[] { "snes9x_libretro", "bsnes_libretro" }, new[] { "SNES9X~1", "bsnes_libretro", "snes9x_libretro" }, true)]
-    [InlineData("SNES9X~1", new[] { "snes9x_libretro", "snes9x2010_libretro" }, new string[0], false)]   // another core installed now
-    [InlineData("SNES9X~1", new[] { "snes9x_libretro" }, new[] { "snes9x2010_libretro" }, false)]          // another core that saved here once
-    [InlineData("SN1A2B~1", new[] { "snes9x_libretro" }, new string[0], false)]                             // a hashed name
-    [InlineData("SNES9X", new[] { "snes9x_libretro" }, new string[0], false)]                               // no short form at all
-    public void A_short_name_counts_as_this_cores_only_when_no_similar_core_could_have_had_it(string shortName, string[] cores, string[] saveFolders, bool only)
-    {
-        string corePath = NameCheckSetup(cores, saveFolders);
-        Assert.Equal(only, EmulatorCatalog.ShortNameIsOnlyThisCores(corePath, shortName, Path.Combine(_root, "plain", "data")));
+        Assert.Equal(only, EmulatorCatalog.ShortNameIsOnlyThisCores(core, shortName, platform));
     }
 }
