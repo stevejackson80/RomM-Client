@@ -219,6 +219,14 @@ public sealed class OdysseyGameTests : IDisposable
     }
 
     [Fact]
+    public async Task A_cartridge_far_too_big_to_be_one_is_not_read()
+    {
+        LaunchContext ctx = Context(Write("game/content/HUGE.MO1", new string('2', (int)OdysseyGame.MaxCartridgeBytes + 1)));
+        InvalidDataException ex = await Assert.ThrowsAsync<InvalidDataException>(() => OdysseyGame.PrepareAsync(ctx, null, default));
+        Assert.Equal("HUGE.MO1 is too big to be an Odyssey cartridge. Check the game's files in RomM.", ex.Message);
+    }
+
+    [Fact]
     public async Task A_zipped_game_is_asked_for_unzipped()
     {
         LaunchContext ctx = Context(Write("game/Tennis.zip", "zip"));

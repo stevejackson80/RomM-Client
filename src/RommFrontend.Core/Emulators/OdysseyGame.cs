@@ -34,6 +34,9 @@ public static partial class OdysseyGame
     /// <summary>What the cartridge is called inside DOS, so a server name that is not a DOS 8.3 name ("Tennis (World).mo1") still runs.</summary>
     internal const string CartridgeName = "GAME.MO1";
 
+    /// <summary>The largest cartridge read: a real .MO1 is a few short lines (Tennis is 60 bytes), so anything near this is not one.</summary>
+    internal const long MaxCartridgeBytes = 64 * 1024;
+
     private const long MaxDownloadBytes = 1024 * 1024;   // the zip is 32 KB; anything far bigger is not it
 
     /// <summary>How long the whole download may take, body included (HttpClient's own timeout stops at the headers when the body is streamed).</summary>
@@ -131,6 +134,8 @@ public static partial class OdysseyGame
             throw new InvalidDataException($"{Path.GetFileName(ctx.RomPath)} has no .MO1 cartridge file with it. Check the game's files in RomM.");
         }
         string cartridge = found;
+        if (new FileInfo(cartridge).Length > MaxCartridgeBytes)
+            throw new InvalidDataException($"{Path.GetFileName(cartridge)} is too big to be an Odyssey cartridge. Check the game's files in RomM.");
         IReadOnlyList<string> overlays;
         try { overlays = Overlays(cartridge); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
