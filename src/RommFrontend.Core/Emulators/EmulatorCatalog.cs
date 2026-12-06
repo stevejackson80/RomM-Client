@@ -205,6 +205,8 @@ public static class EmulatorCatalog
             if (!ctx.Host.IsLinux) cfg.Set("input_joypad_driver", RetroArchControls.JoypadDriver);
             cfg.Set("input_autodetect_enable", "true");
             cfg.Set("config_save_on_exit", "false");
+            // RetroArch's default, forced on: DOSBox Pure's keyboard is set in its core override (DosGames.ApplyKeyboard), which is only read with it.
+            cfg.Set("auto_overrides_enable", "true");
             cfg.Set("quit_press_twice", "false");
             cfg.Set("menu_driver", "ozone");
             cfg.Set("input_quit_gamepad_combo", "2"); // Start+Select exits
@@ -214,16 +216,17 @@ public static class EmulatorCatalog
             // and says why a core stopped when the app is told nothing else (see EmulatorFailure).
             cfg.Set("frontend_log_level", "2");
             cfg.Set("libretro_log_level", "2");
-            // RetroArch keeps some letter keys for itself (R rewinds, I is a netplay key: config.def.keybinds.h) and doesn't pass them on, so at
-            // the DOS prompt "dir" came out as "d". Game Focus passes the whole keyboard to the core; "2" turns it on when the core asks for the
-            // keyboard (RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, which DOSBox Pure does; menu_driver.c and runloop.c, RetroArch 1.22.2). It
-            // blocks only hotkeys and keys mapped to the pad, so the pad's Start+Select still quits (input_driver_button_combo reads the pad's
-            // own buttons; read in the source, not tried with a pad). Tried: the log says "Game Focus => ON" when a DOS game starts. Other
-            // cores keep RetroArch's default ("0"), set here because this file is shared by every core.
-            cfg.Set("input_auto_game_focus", DosGames.IsCore(CoreName(ctx)) ? "2" : "0");
+            // RetroArch's "config" folder, where it reads a core's overrides and options: DOSBox Pure's Game Focus below, the Odyssey's options
+            // (OdysseyGame) and Caprice32's (CpcCartridge). On Windows this is already its own folder. On Linux RetroArch took it from
+            // XDG_CONFIG_HOME, or else its HOME, which the launch sets to the AppImage's portable home (EmulatorManager.CreateStartInfo):
+            // "<that home>/.config/retroarch/config", or the player's own RetroArch folder when their session sets XDG_CONFIG_HOME. Either way
+            // the files the app writes were not read there (the CPC's likely never were); now they are, and core options or overrides a Linux
+            // player saved from RetroArch's menu before stay in the old folder, unread (untried on Linux).
+            cfg.Set("rgui_config_directory", Path.Combine(ctx.InstallDir, "config"));
             RetroArchControls.ApplyDevice(ctx, cfg);
             RetroArchControls.Apply(ctx, cfg);
             cfg.Save();
+            if (DosGames.IsCore(CoreName(ctx))) DosGames.ApplyKeyboard(ctx.InstallDir);
             // Caprice32 runs a CPC Plus cartridge only on the 6128+ model, in 24-bit colour (see CpcCartridge).
             if (CoreName(ctx) == "cap32_libretro") CpcCartridge.ApplyCoreOptions(ctx.InstallDir, CpcCartridge.IsCartridge(ctx.RomPath));
             CarryOverShortNameSaves(ctx);

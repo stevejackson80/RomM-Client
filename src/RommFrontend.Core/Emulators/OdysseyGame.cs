@@ -158,11 +158,12 @@ public static partial class OdysseyGame
     /// <summary>
     /// DOSBox Pure's options for Odyssey games only. RetroArch reads "config/&lt;core's library name&gt;/&lt;game's name&gt;.opt" in place of the
     /// core's shared options when it exists (runloop.c, runloop_init_core_options_path, with game_specific_options on, as it is by default).
-    /// DOSBox Pure's library name is "DOSBox-pure" (dosbox_pure_libretro.cpp, retro_get_system_info), and every Odyssey game is started as ODYSSEY.
-    /// The folder is RetroArch's own "config" in its install folder, as on Windows (tried there; the Amstrad CPC's options rely on the same); on Linux
-    /// RetroArch may look in its home config folder instead, which is untried. If it does, the core's default start menu still starts the game.
+    /// The library name is DosGames.LibraryName, and every Odyssey game is started as ODYSSEY.
+    /// The folder is RetroArch's own "config" in its install folder (tried on Windows; the Amstrad CPC's options rely on the same). retroarch.cfg
+    /// names it as RetroArch's config folder, so Linux should read it there too (untried). If it doesn't, the core's default start menu still
+    /// starts the game.
     /// </summary>
-    public static string OptionsFile(LaunchContext ctx) => Path.Combine(ctx.InstallDir, "config", "DOSBox-pure", SaveName + ".opt");
+    public static string OptionsFile(LaunchContext ctx) => Path.Combine(ctx.InstallDir, "config", DosGames.LibraryName, SaveName + ".opt");
 
     /// <summary>
     /// Keeps DOSBox Pure's start menu at its default for Odyssey games, whatever a DOS player chose: "99" starts ODYSSEY.BAT by itself and

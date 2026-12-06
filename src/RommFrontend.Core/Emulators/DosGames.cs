@@ -22,6 +22,31 @@ public static partial class DosGames
     /// <summary>The core DOS games are played in: the platform's core in <see cref="PlatformCatalog"/>.</summary>
     public static string Core => PlatformCatalog.DefaultCore(Platform)!;
 
+    /// <summary>
+    /// DOSBox Pure's library name, which RetroArch names its folder in "config" after (dosbox_pure_libretro.cpp, retro_get_system_info): its
+    /// core override (<see cref="OverrideFile"/>) and per-game options (OdysseyGame.OptionsFile) go there.
+    /// </summary>
+    internal const string LibraryName = "DOSBox-pure";
+
+    /// <summary>DOSBox Pure's core override, which RetroArch reads over retroarch.cfg whenever that core runs (tried: see <see cref="ApplyKeyboard"/>).</summary>
+    internal static string OverrideFile(string installDir) => Path.Combine(installDir, "config", LibraryName, LibraryName + ".cfg");
+
+    /// <summary>
+    /// Hands DOSBox Pure the whole keyboard (DOS games and the Magnavox Odyssey). RetroArch keeps some letter keys for itself (R rewinds, I is
+    /// a netplay key: config.def.keybinds.h) and doesn't pass them on, so at the DOS prompt "dir" came out as "d". Game Focus passes the whole
+    /// keyboard to the core; "2" turns it on when the core asks for the keyboard (RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, which DOSBox Pure
+    /// does; menu_driver.c and runloop.c, RetroArch 1.22.2). It blocks only hotkeys and keys mapped to the pad, so the pad's Start+Select still
+    /// quits (input_driver_button_combo reads the pad's own buttons; read in the source, not tried with a pad). It goes in DOSBox Pure's core
+    /// override, not retroarch.cfg, so every other core keeps whatever Game Focus the player chose; anything else in that file stays. Tried
+    /// in RetroArch 1.22.2 with Game Focus off in retroarch.cfg: the log says it found the override and "Game Focus => ON".
+    /// </summary>
+    internal static void ApplyKeyboard(string installDir)
+    {
+        FlatCfg coreOverride = new(OverrideFile(installDir));
+        coreOverride.Set("input_auto_game_focus", "2");
+        coreOverride.Save();
+    }
+
     /// <summary>The largest DOSBox setup file read: a real one is a few kilobytes (Dungeon Keeper's is 1.2 KB).</summary>
     internal const long MaxConfBytes = 64 * 1024;
 
@@ -32,41 +57,26 @@ public static partial class DosGames
     private const string StampName = ".unpacked-from";
 
     /// <summary>
-    /// Where a ZIP is unpacked: a folder beside it, which goes when the game is removed from the cache. A ZIP that the cache itself unpacked
-    /// from a folder download sits somewhere in the game's "content" folder; the cache picks the game to start by looking through all of
-    /// "content" (CacheService.ResolveLaunchFile), and would then pick a CD image from the unpacked game instead of the ZIP. So such a ZIP is
-    /// unpacked beside "content", in the game's own cache folder.
+    /// Where a ZIP is unpacked: "unpacked" in the game's own cache folder (CacheService.RomDirectoryOf), which goes when the game is removed
+    /// from the cache. Never inside its "content" folder, where the cache unpacks a game downloaded as a folder: the cache picks the game to
+    /// start by looking through all of "content" (CacheService.ResolveLaunchFile), and would then pick a CD image from the unpacked game
+    /// instead of the ZIP. The ZIP may be handed over in short 8.3 form, which RomDirectoryOf expands. A ZIP outside the cache is
+    /// unpacked beside itself.
     /// </summary>
-    internal static string UnpackedRoot(string zipPath)
-    {
-        string dir = Path.GetDirectoryName(zipPath)!;
-        for (string? up = dir; !string.IsNullOrEmpty(up); up = Path.GetDirectoryName(up))
-        {
-            if (IsCacheContent(up)) return Path.Combine(Path.GetDirectoryName(up)!, "unpacked");
-        }
-        return Path.Combine(dir, "unpacked");
-    }
-
-    /// <summary>
-    /// True for the cache's "content" folder, where it unpacks a game downloaded as a folder: "roms/&lt;platform&gt;/&lt;game&gt;/content"
-    /// (AppPaths.Roms), so a folder named "content" higher up the player's own path never counts.
-    /// </summary>
-    private static bool IsCacheContent(string dir)
-    {
-        if (!Path.GetFileName(dir).Equals("content", StringComparison.OrdinalIgnoreCase)) return false;
-        string? roms = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(dir)));
-        return roms is not null && Path.GetFileName(roms).Equals("roms", StringComparison.OrdinalIgnoreCase);
-    }
+    internal static string UnpackedRoot(string zipPath, string romsRoot) =>
+        Path.Combine(CacheService.RomDirectoryOf(zipPath, romsRoot) ?? Path.GetDirectoryName(zipPath)!, "unpacked");
 
     /// <summary>
     /// The game's folder: named after the ZIP, with ".dos" added. RetroArch names a game's saves and states by cutting its whole path at the
     /// last dot (RetroArch 1.22.2, runloop.c, runloop_path_set_basename: strrchr on the full path, "Truncate path to last dot"), so a
-    /// folder with no dot of its own would lose its name under a folder that has one ("~/.local" on Linux). With ".dos" the last dot is always the folder's own: saves keep the ZIP's name. DOSBox Pure mounts a path with an
-    /// extension it doesn't know as a folder (DBP_Mount, its last case) and names its own save the same way. Tried: under "dotted.parent",
-    /// RetroArch saved "Dungeon Keeper.state" and the game started. The Magnavox Odyssey gives DOSBox Pure a file in its folder instead
-    /// (OdysseyGame), which starts that file at once; a DOS game is given the folder so DOSBox Pure shows its start menu.
+    /// folder with no dot of its own would lose its name under a folder that has one ("~/.local" on Linux). With ".dos" the last dot is
+    /// always the folder's own: saves keep the ZIP's name. DOSBox Pure mounts a path with an extension it doesn't know as a folder
+    /// (DBP_Mount, its last case) and names its own save the same way. Tried: under "dotted.parent", RetroArch saved "Dungeon Keeper.state"
+    /// and the game started. The Magnavox Odyssey gives DOSBox Pure a file in its folder instead (OdysseyGame), which starts that file at
+    /// once; a DOS game is given the folder so DOSBox Pure shows its start menu.
     /// </summary>
-    internal static string GameFolder(string zipPath) => Path.Combine(UnpackedRoot(zipPath), Path.GetFileNameWithoutExtension(zipPath) + ".dos");
+    internal static string GameFolder(string zipPath, string romsRoot) =>
+        Path.Combine(UnpackedRoot(zipPath, romsRoot), Path.GetFileNameWithoutExtension(zipPath) + ".dos");
 
     private static bool IsZip(string path) => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
@@ -83,17 +93,17 @@ public static partial class DosGames
     /// What DOSBox Pure is given for a DOS game: the game's folder when its ZIP has been unpacked (see <see cref="PrepareAsync"/>) and not
     /// downloaded again since, otherwise the path unchanged.
     /// </summary>
-    public static string Resolve(string platformSlug, string? core, string romPath)
+    public static string Resolve(string platformSlug, string? core, string romPath, string romsRoot)
     {
         if (!IsDosBoxPure(platformSlug, core) || !IsZip(romPath) || !File.Exists(romPath)) return romPath;
-        string root = UnpackedRoot(romPath);
+        string root = UnpackedRoot(romPath, romsRoot);
         string stamp = Path.Combine(root, StampName);
         try
         {
             if (!File.Exists(stamp)) return romPath;
             // The stamp's first line is the download's, its second the folder's name. The folder is read from it rather than rebuilt with
-            // GameFolder(romPath): it was named after the path PrepareAsync was given, which for an accented name is AsciiLaunchPath's ASCII
-            // link, not the ZIP's own name. Both links share the stamp.
+            // GameFolder from the ZIP's path: it was named after the path PrepareAsync was given, which for an accented name is
+            // AsciiLaunchPath's ASCII link, not the ZIP's own name. Both links share the stamp.
             string[] lines = File.ReadAllLines(stamp);
             if (lines.Length < 2 || lines[0] != Stamp(romPath) || !IsPlainName(lines[1])) return romPath;
             string folder = Path.Combine(root, lines[1]);
@@ -193,7 +203,7 @@ public static partial class DosGames
         if (!IsZip(zip) || !File.Exists(zip)) return Task.CompletedTask;
         return Task.Run(() =>
         {
-            string root = UnpackedRoot(zip);
+            string root = UnpackedRoot(zip, ctx.Paths.Roms);
             string failed = root + ".failed";
             if (File.Exists(failed) && ReadOrNull(failed) == Stamp(zip)) return;   // this download failed to unpack before: start the ZIP
             if (GogFolder(zip, out long size) is not { } top) return;   // read here, off the caller's thread: a GOG ZIP can hold thousands of files
@@ -213,9 +223,9 @@ public static partial class DosGames
                 string unpacked = Path.Combine(partial, top);
                 if (!Directory.Exists(unpacked)) { Directory.Delete(partial, true); File.WriteAllText(failed, Stamp(zip)); return; }
                 Directory.CreateDirectory(root);
-                Directory.Move(unpacked, GameFolder(zip));
+                Directory.Move(unpacked, GameFolder(zip, ctx.Paths.Roms));
                 Directory.Delete(partial, true);
-                File.WriteAllLines(Path.Combine(root, StampName), [Stamp(zip), Path.GetFileName(GameFolder(zip))]);
+                File.WriteAllLines(Path.Combine(root, StampName), [Stamp(zip), Path.GetFileName(GameFolder(zip, ctx.Paths.Roms))]);
             }
             // A full disk, a file held open for a moment, or no access: the ZIP is started as it was before, rather than the game not
             // starting, and the next start tries again. With no stamp written, Resolve keeps handing DOSBox Pure the ZIP.
