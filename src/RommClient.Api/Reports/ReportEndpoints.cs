@@ -53,6 +53,8 @@ public static class ReportEndpoints
             }
         }
 
+        // Retried if the connection drops (ReportsDatabase). If it drops after the row is written but before PostgreSQL says so, the
+        // retry clashes with that row and the sender is told it failed: rare, and no worse than before retries, when any drop failed.
         db.Reports.Add(report);
         await db.SaveChangesAsync(ct);
         return Results.Json(new ReportReceipt(report.Id, report.IssueUrl, report.Reference), ReportJson.Default.ReportReceipt, statusCode: StatusCodes.Status201Created);

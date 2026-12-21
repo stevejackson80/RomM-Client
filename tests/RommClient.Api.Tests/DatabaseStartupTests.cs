@@ -79,6 +79,29 @@ public sealed class DatabaseStartupTests
         {
             IExecutionStrategy strategy = db.Database.CreateExecutionStrategy();
             Assert.True(strategy.RetriesOnFailure);
+            ExecutionStrategy retrying = Assert.IsAssignableFrom<ExecutionStrategy>(strategy);
+            Assert.Equal(ReportsDatabase.Retries, retrying.MaxRetryCount);
+            Assert.Equal(ReportsDatabase.LongestRetryWait, retrying.MaxRetryDelay);
+        }
+    }
+
+    [Fact]
+    public void The_retries_are_over_before_the_website_gives_up_on_a_report()
+    {
+        // The website waits 15 seconds for the API (the app 20), so every retry must have had its turn by then.
+        Assert.True(ReportsDatabase.Retries * ReportsDatabase.LongestRetryWait < TimeSpan.FromSeconds(15));
+    }
+
+    [Fact]
+    public async Task The_health_check_says_at_once_that_a_database_that_is_down_is_down()
+    {
+        DbContextOptionsBuilder<ReportsDb> options = new();
+        options.UseReportsDatabase("Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=5");
+        using (ReportsDb db = new(options.Options))
+        {
+            System.Diagnostics.Stopwatch took = System.Diagnostics.Stopwatch.StartNew();
+            await Assert.ThrowsAsync<NpgsqlException>(() => ReportsDatabase.AnswersAsync(db, default));
+            Assert.True(took.Elapsed < TimeSpan.FromSeconds(8), $"took {took.Elapsed}");   // one try; the retries alone would wait longer
         }
     }
 }

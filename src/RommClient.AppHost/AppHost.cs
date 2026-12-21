@@ -39,7 +39,8 @@ IResourceBuilder<ContainerResource> api = builder.AddDockerfile("api", "../..", 
     .WithHttpHealthCheck("/health")
     .WithReference(reportsDb)          // the connection string, as ConnectionStrings__reports
     .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Development")
-    .WithEnvironment("GitHub__Repository", builder.Configuration["GitHub:Repository"] ?? "stevejackson80/RomM-Client");
+    .WithEnvironment("GitHub__Repository", builder.Configuration["GitHub:Repository"] ?? "stevejackson80/RomM-Client")
+    .WithOtlpExporter();   // logs, traces and metrics to the dashboard (a container is only given its address when asked)
 
 if (builder.Configuration["GitHub:Token"] is { Length: > 0 } token)
     api.WithEnvironment("GitHub__Token", token);
@@ -50,6 +51,7 @@ IResourceBuilder<ContainerResource> web = builder.AddDockerfile("web", "../..", 
     .WithExternalHttpEndpoints()
     .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Development")
     .WithEnvironment("Api__BaseUrl", api.GetEndpoint("http"))   // container to container: Aspire fills in the API container's address
+    .WithOtlpExporter()
     .WaitFor(api);
 
 WithSeq(api, "seq-api-key-api");
