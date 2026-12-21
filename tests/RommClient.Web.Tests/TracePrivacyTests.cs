@@ -49,6 +49,7 @@ public sealed class TracePrivacyTests : IDisposable
         for (int i = 0; i < 100 && !_requests.Any(IsThisRequest); i++) await Task.Delay(50);
 
         Activity request = Assert.Single(_requests, IsThisRequest);
+        Assert.Equal("/privacy", request.GetTagItem("http.route"));   // OpenTelemetry's instrumentation did tag this request
         Assert.DoesNotContain(request.TagObjects, tag => Equals(tag.Value, Sender));
     }
 }

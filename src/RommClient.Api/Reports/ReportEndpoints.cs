@@ -1,4 +1,3 @@
-using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using RommClient.Api.Data;
 using RommClient.Api.GitHub;
@@ -77,7 +76,7 @@ public static class ReportEndpoints
             {
                 stored = await IsStoredAsync(db, report.Id, ct);
             }
-            catch (Exception ex) when (ex is DbException or InvalidOperationException)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 stored = false;   // the database is still away: the save's own failure is the one to report
             }

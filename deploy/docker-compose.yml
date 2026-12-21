@@ -26,6 +26,8 @@ services:
       # Logs and traces to Seq, when both are set (see .env.example).
       Seq__ServerUrl: ${SEQ_SERVER_URL:-}
       Seq__ApiKey: ${SEQ_API_KEY_API:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # so SEQ_SERVER_URL can name a Seq server on this machine (see .env.example)
     ports:
       - "127.0.0.1:5080:8080"
 
@@ -42,5 +44,7 @@ services:
       Web__TrustForwardedHeaders: "true"
       Seq__ServerUrl: ${SEQ_SERVER_URL:-}
       Seq__ApiKey: ${SEQ_API_KEY_WEB:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:5090:8080"

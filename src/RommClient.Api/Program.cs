@@ -76,6 +76,7 @@ if (builder.Configuration.GetValue<bool>($"{ReportOptions.Section}:{nameof(Repor
     app.UseForwardedHeaders();
 
 // Make sure the database is there and up to date before anything is accepted, waiting for it if PostgreSQL is still starting.
+bool databaseReady = true;
 using (IServiceScope scope = app.Services.CreateScope())
 {
     ReportsDb db = scope.ServiceProvider.GetRequiredService<ReportsDb>();
@@ -83,12 +84,15 @@ using (IServiceScope scope = app.Services.CreateScope())
     {
         ILogger startup = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DatabaseStartup));
         // No token: the host has not started, so ApplicationStopping would never fire, and a stop (SIGTERM) ends the process.
-        // On giving up, the scope goes before the services it came from (disposing it again on the way out does nothing).
-        if (!await DatabaseStartup.MigrateOrStopAsync(ct => ReportsDatabase.MigrateWhenAnsweringAsync(db, ct), Task.Delay, TimeProvider.System,
-                startup, async () => { scope.Dispose(); await app.DisposeAsync(); }, CancellationToken.None))
-            return 1;
+        databaseReady = await DatabaseStartup.MigrateOrGiveUpAsync(ct => ReportsDatabase.MigrateWhenAnsweringAsync(db, ct), Task.Delay,
+            TimeProvider.System, startup, CancellationToken.None);
     }
     else await db.Database.EnsureCreatedAsync();   // tests use an in-memory database with no migrations
+}
+if (!databaseReady)
+{
+    await app.DisposeAsync();   // flushes the reason, logged above, to Seq
+    return 1;
 }
 
 // A report is small: anything declared larger than the limit is refused before it is read (Kestrel enforces the same limit

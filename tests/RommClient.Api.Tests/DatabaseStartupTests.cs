@@ -65,32 +65,28 @@ public sealed class DatabaseStartupTests
     }
 
     [Fact]
-    public async Task On_giving_up_the_reason_is_logged_before_the_app_is_stopped_and_the_caller_is_told()
+    public async Task On_giving_up_the_reason_is_logged_as_critical_and_the_caller_is_told()
     {
         RecordingLogger logger = new();
-        List<string> order = new();
         PostgresException wrongPassword = new("password authentication failed", "FATAL", "FATAL", PostgresErrorCodes.InvalidPassword);
 
-        bool migrated = await DatabaseStartup.MigrateOrStopAsync(
-            _ => throw wrongPassword,
-            (_, _) => Task.CompletedTask, new FakeTimeProvider(), logger,
-            () => { order.Add($"stopped after {logger.Entries.Count(e => e.Level == LogLevel.Critical)} critical"); return ValueTask.CompletedTask; },
-            default);
+        bool migrated = await DatabaseStartup.MigrateOrGiveUpAsync(_ => throw wrongPassword, (_, _) => Task.CompletedTask,
+            new FakeTimeProvider(), logger, default);
 
         Assert.False(migrated);
-        Assert.Equal(["stopped after 1 critical"], order);
+        Assert.Single(logger.Entries, e => e.Level == LogLevel.Critical);
     }
 
     [Fact]
-    public async Task Once_the_database_answers_the_app_is_not_stopped()
+    public async Task Once_the_database_answers_nothing_critical_is_logged()
     {
-        bool stopped = false;
+        RecordingLogger logger = new();
 
-        bool migrated = await DatabaseStartup.MigrateOrStopAsync(_ => Task.CompletedTask, (_, _) => Task.CompletedTask, new FakeTimeProvider(),
-            new RecordingLogger(), () => { stopped = true; return ValueTask.CompletedTask; }, default);
+        bool migrated = await DatabaseStartup.MigrateOrGiveUpAsync(_ => Task.CompletedTask, (_, _) => Task.CompletedTask,
+            new FakeTimeProvider(), logger, default);
 
         Assert.True(migrated);
-        Assert.False(stopped);
+        Assert.DoesNotContain(logger.Entries, e => e.Level == LogLevel.Critical);
     }
 
     [Fact]
@@ -113,7 +109,7 @@ public sealed class DatabaseStartupTests
     {
         Assert.True(DatabaseStartup.IsTransient(ConnectionRefused()));
         Assert.True(DatabaseStartup.IsTransient(AdminShutdown()));
-        Assert.True(DatabaseStartup.IsTransient(new InvalidOperationException("An exception has been raised that is likely due to a transient failure.", AdminShutdown())));
+        Assert.True(DatabaseStartup.IsTransient(new RetryLimitExceededException("The maximum number of retries was exceeded.", AdminShutdown())));
     }
 
     [Fact]

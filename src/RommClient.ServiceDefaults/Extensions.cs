@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Logging;
 using OpenTelemetry;
 using OpenTelemetry.Exporter;
@@ -31,8 +32,10 @@ public static class Extensions
 
         builder.Services.ConfigureHttpClientDefaults(http =>
         {
-            // Turn on resilience by default
-            http.AddStandardResilienceHandler();
+            // Turn on resilience by default, retrying only requests that are safe to repeat. A POST is never sent twice: a second
+            // report after one whose answer was lost would be stored twice and open a second GitHub issue (the website's reports
+            // client, and the API's own GitHub client).
+            http.AddStandardResilienceHandler(o => o.Retry.DisableForUnsafeHttpMethods());
 
             // Turn on service discovery by default
             http.AddServiceDiscovery();
@@ -114,7 +117,8 @@ public static class Extensions
             // A wrong address must not stop the app: it runs without Seq and says so (there is no logger yet).
             if (!Uri.TryCreate(seqUrl.TrimEnd('/') + "/ingest/otlp/", UriKind.Absolute, out Uri? ingest) || ingest.Scheme is not ("http" or "https"))
             {
-                Console.Error.WriteLine($"Seq:ServerUrl is not a web address (\"{seqUrl}\"), so nothing is sent to Seq.");
+                // The value is not printed: a mistyped address may hold a password or a key.
+                Console.Error.WriteLine("Seq:ServerUrl is not an http or https address, so nothing is sent to Seq.");
                 return builder;
             }
             builder.Services.AddOpenTelemetry()
