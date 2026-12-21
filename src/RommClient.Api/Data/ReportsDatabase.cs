@@ -15,8 +15,10 @@ public static class ReportsDatabase
     /// <summary>
     /// PostgreSQL, with a failed command tried again when the failure is one that passes (the server restarting drops every open
     /// connection with "terminating connection due to administrator command", 57P01, and refuses new ones until it is up). Npgsql decides
-    /// which failures those are. The tries are kept short: whoever sent the report gives up after 15 to 20 seconds (the website and
-    /// the app), so a try after that helps no one.
+    /// which failures those are. The waits between tries are kept short, since whoever sent the report gives up after 15 to 20 seconds
+    /// (the website and the app): while the server refuses connections, as it does when restarting, the tries are over by then. (A
+    /// server that drops packets instead makes each try last the connection timeout, and then fewer tries fit.) EF Core logs each retry
+    /// in Microsoft.EntityFrameworkCore.Infrastructure, which appsettings.json keeps at Information so restarts show in the logs.
     /// </summary>
     public static DbContextOptionsBuilder UseReportsDatabase(this DbContextOptionsBuilder options, string? connection) =>
         options.UseNpgsql(connection, npgsql => npgsql.EnableRetryOnFailure(Retries, LongestRetryWait, errorCodesToAdd: null));

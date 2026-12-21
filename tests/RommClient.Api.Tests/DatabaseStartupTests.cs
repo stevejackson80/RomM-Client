@@ -86,9 +86,10 @@ public sealed class DatabaseStartupTests
     }
 
     [Fact]
-    public void The_retries_are_over_before_the_website_gives_up_on_a_report()
+    public void The_waits_between_retries_add_up_to_less_than_the_website_waits_for_a_report()
     {
-        // The website waits 15 seconds for the API (the app 20), so every retry must have had its turn by then.
+        // The website waits 15 seconds for the API (the app 20). With connections refused, as while PostgreSQL restarts, a try takes
+        // next to nothing, so every retry has had its turn by then.
         Assert.True(ReportsDatabase.Retries * ReportsDatabase.LongestRetryWait < TimeSpan.FromSeconds(15));
     }
 
@@ -101,7 +102,7 @@ public sealed class DatabaseStartupTests
         {
             System.Diagnostics.Stopwatch took = System.Diagnostics.Stopwatch.StartNew();
             await Assert.ThrowsAsync<NpgsqlException>(() => ReportsDatabase.AnswersAsync(db, default));
-            Assert.True(took.Elapsed < TimeSpan.FromSeconds(8), $"took {took.Elapsed}");   // one try; the retries alone would wait longer
+            Assert.True(took.Elapsed < TimeSpan.FromSeconds(5), $"took {took.Elapsed}");   // one try; the retries' waits alone come to over 7 seconds
         }
     }
 }

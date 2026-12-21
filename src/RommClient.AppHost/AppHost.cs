@@ -52,7 +52,7 @@ IResourceBuilder<ContainerResource> web = builder.AddDockerfile("web", "../..", 
     .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Development")
     .WithEnvironment("Api__BaseUrl", api.GetEndpoint("http"))   // container to container: Aspire fills in the API container's address
     .WithOtlpExporter()
-    .WaitFor(api);
+    .WaitForStart(api);   // not until healthy: the website only needs the API for the feedback form, and copes without it
 
 WithSeq(api, "seq-api-key-api");
 WithSeq(web, "seq-api-key-web");

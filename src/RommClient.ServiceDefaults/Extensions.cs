@@ -111,7 +111,12 @@ public static class Extensions
         string? seqApiKey = builder.Configuration["Seq:ApiKey"];
         if (!string.IsNullOrWhiteSpace(seqUrl) && !string.IsNullOrWhiteSpace(seqApiKey))
         {
-            Uri ingest = new(seqUrl.TrimEnd('/') + "/ingest/otlp/");
+            // A wrong address must not stop the app: it runs without Seq and says so (there is no logger yet).
+            if (!Uri.TryCreate(seqUrl.TrimEnd('/') + "/ingest/otlp/", UriKind.Absolute, out Uri? ingest) || ingest.Scheme is not ("http" or "https"))
+            {
+                Console.Error.WriteLine($"Seq:ServerUrl is not a web address (\"{seqUrl}\"), so nothing is sent to Seq.");
+                return builder;
+            }
             builder.Services.AddOpenTelemetry()
                 .WithLogging(logging => logging.AddOtlpExporter("seq-logs", options => ConfigureSeqExporter(options, new Uri(ingest, "v1/logs"), seqApiKey)))
                 .WithTracing(tracing => tracing.AddOtlpExporter("seq-traces", options => ConfigureSeqExporter(options, new Uri(ingest, "v1/traces"), seqApiKey)));
@@ -133,6 +138,9 @@ public static class Extensions
         options.Endpoint = endpoint;
         options.Protocol = OtlpExportProtocol.HttpProtobuf;
         options.Headers = $"X-Seq-ApiKey={apiKey}";
+        // A plain client of its own. Left to IHttpClientFactory, the exporter's client would get the standard resilience handler that
+        // ConfigureHttpClientDefaults gives every client, retrying on top of the exporter's own retries and timeout.
+        options.HttpClientFactory = () => new HttpClient { Timeout = TimeSpan.FromMilliseconds(options.TimeoutMilliseconds) };
     }
 
     /// <summary>
