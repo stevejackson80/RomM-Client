@@ -22,7 +22,7 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResol
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = ReportLimits.RequestBytes);
 
 string? connection = builder.Configuration.GetConnectionString("reports");
-builder.Services.AddDbContext<ReportsDb>(o => o.UseNpgsql(connection));
+builder.Services.AddDbContext<ReportsDb>(o => o.UseReportsDatabase(connection));
 builder.Services.AddHealthChecks().AddDbContextCheck<ReportsDb>("database");
 
 // GitHub: the token stays on the server. With none set, issue reports are stored and wait.
@@ -75,11 +75,15 @@ WebApplication app = builder.Build();
 if (builder.Configuration.GetValue<bool>($"{ReportOptions.Section}:{nameof(ReportOptions.TrustForwardedHeaders)}"))
     app.UseForwardedHeaders();
 
-// Make sure the database is there and up to date before anything is accepted.
+// Make sure the database is there and up to date before anything is accepted, waiting for it if PostgreSQL is still starting.
 using (IServiceScope scope = app.Services.CreateScope())
 {
     ReportsDb db = scope.ServiceProvider.GetRequiredService<ReportsDb>();
-    if (db.Database.IsNpgsql()) await db.Database.MigrateAsync();
+    if (db.Database.IsNpgsql())
+    {
+        ILogger startup = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DatabaseStartup));
+        await DatabaseStartup.MigrateWhenReadyAsync(ct => db.Database.MigrateAsync(ct), Task.Delay, startup, CancellationToken.None);
+    }
     else await db.Database.EnsureCreatedAsync();   // tests use an in-memory database with no migrations
 }
 
