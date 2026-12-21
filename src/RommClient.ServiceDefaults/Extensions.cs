@@ -35,13 +35,13 @@ public static class Extensions
             // Turn on resilience by default, retrying only requests that are safe to repeat. A POST is never sent twice: a second
             // report after one whose answer was lost would be stored twice and open a second GitHub issue (the website's reports
             // client, and the API's own GitHub client).
-            // Each try may run 20 seconds, longer than any client's own HttpClient.Timeout (15 s for reports, 20 s for GitHub), so the
+            // Each try may run 25 seconds, longer than any client's own HttpClient.Timeout (15 s for reports, 20 s for GitHub), so the
             // client's timeout is the one that ends a slow request. The circuit breaker must sample over at least twice a try.
             http.AddStandardResilienceHandler(o =>
             {
                 o.Retry.DisableForUnsafeHttpMethods();
-                o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(20);
-                o.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(40);
+                o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(25);
+                o.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(50);
             });
 
             // Turn on service discovery by default
@@ -122,7 +122,8 @@ public static class Extensions
         if (!string.IsNullOrWhiteSpace(seqUrl) && !string.IsNullOrWhiteSpace(seqApiKey))
         {
             // A wrong address must not stop the app: it runs without Seq and says so (there is no logger yet).
-            if (!Uri.TryCreate(seqUrl.TrimEnd('/') + "/ingest/otlp/", UriKind.Absolute, out Uri? ingest) || ingest.Scheme is not ("http" or "https"))
+            if (!Uri.TryCreate(seqUrl.TrimEnd('/') + "/ingest/otlp/", UriKind.Absolute, out Uri? ingest) || ingest.Scheme is not ("http" or "https")
+                || ingest.Query.Length > 0 || ingest.Fragment.Length > 0)
             {
                 // The value is not printed: a mistyped address may hold a password or a key.
                 Console.Error.WriteLine("Seq:ServerUrl is not an http or https address, so nothing is sent to Seq.");
