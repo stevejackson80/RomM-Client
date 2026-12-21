@@ -132,6 +132,7 @@ public static class Extensions
         return builder;
     }
 
+    /// <summary>Points an OTLP exporter at one of Seq's ingest endpoints, with the app's Seq API key.</summary>
     private static void ConfigureSeqExporter(OtlpExporterOptions options, Uri endpoint, string apiKey)
     {
         // Set in code, the endpoint is used as it is: the signal's path is not added to it.

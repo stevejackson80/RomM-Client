@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using RommClient.Api.Data;
 using RommClient.Api.GitHub;
@@ -71,7 +72,16 @@ public static class ReportEndpoints
         }
         catch (DbUpdateException)
         {
-            if (!await IsStoredAsync(db, report.Id, ct)) throw;
+            bool stored;
+            try
+            {
+                stored = await IsStoredAsync(db, report.Id, ct);
+            }
+            catch (Exception ex) when (ex is DbException or InvalidOperationException)
+            {
+                stored = false;   // the database is still away: the save's own failure is the one to report
+            }
+            if (!stored) throw;
             db.ChangeTracker.Clear();
         }
     }

@@ -84,8 +84,9 @@ using (IServiceScope scope = app.Services.CreateScope())
         ILogger startup = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DatabaseStartup));
         // No token: the host has not started, so ApplicationStopping would never fire, and a stop (SIGTERM) ends the process.
         // On giving up, the scope goes before the services it came from (disposing it again on the way out does nothing).
-        await DatabaseStartup.MigrateOrStopAsync(ct => db.Database.MigrateAsync(ct), Task.Delay, TimeProvider.System, startup,
-            async () => { scope.Dispose(); await app.DisposeAsync(); }, CancellationToken.None);
+        if (!await DatabaseStartup.MigrateOrStopAsync(ct => ReportsDatabase.MigrateWhenAnsweringAsync(db, ct), Task.Delay, TimeProvider.System,
+                startup, async () => { scope.Dispose(); await app.DisposeAsync(); }, CancellationToken.None))
+            return 1;
     }
     else await db.Database.EnsureCreatedAsync();   // tests use an in-memory database with no migrations
 }
@@ -107,6 +108,7 @@ app.MapDefaultEndpoints();
 app.MapReportEndpoints();
 
 app.Run();
+return 0;
 
 /// <summary>Lets the tests start the API.</summary>
 public partial class Program;

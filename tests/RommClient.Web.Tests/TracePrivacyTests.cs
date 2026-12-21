@@ -10,7 +10,10 @@ namespace RommClient.Web.Tests;
 /// </summary>
 public sealed class TracePrivacyTests : IDisposable
 {
-    private const string Sender = "203.0.113.9";   // a documentation address (RFC 5737), so no other test's request has it
+    private const string Sender = "203.0.113.9";   // a documentation address (RFC 5737)
+
+    /// <summary>The trace this test's request joins, so it is told apart from other tests' requests running at the same time.</summary>
+    private static readonly ActivityTraceId Trace = ActivityTraceId.CreateRandom();
 
     private readonly WebFactory _web = new(Samples.Releases);
     private readonly ConcurrentBag<Activity> _requests = new();
@@ -29,8 +32,7 @@ public sealed class TracePrivacyTests : IDisposable
 
     public void Dispose() { _listener.Dispose(); _web.Dispose(); }
 
-    private static bool IsThisRequest(Activity a) =>
-        a.GetTagItem("url.path") as string == "/privacy" && a.GetTagItem("http.request.method") as string == "GET";
+    private static bool IsThisRequest(Activity a) => a.TraceId == Trace && a.Kind == ActivityKind.Server;
 
     [Fact]
     public async Task A_request_trace_does_not_carry_the_senders_address()
@@ -40,6 +42,7 @@ public sealed class TracePrivacyTests : IDisposable
             context.Request.Method = "GET";
             context.Request.Path = "/privacy";
             context.Connection.RemoteIpAddress = IPAddress.Parse(Sender);
+            context.Request.Headers["traceparent"] = $"00-{Trace}-{ActivitySpanId.CreateRandom()}-01";
         });
 
         // The request's activity stops just after the test server hands back the response.

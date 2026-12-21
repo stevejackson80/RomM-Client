@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace RommClient.Api.Data;
 
@@ -33,5 +34,24 @@ public static class ReportsDatabase
         await connection.OpenAsync(ct);
         await connection.CloseAsync();
         return true;
+    }
+
+    /// <summary>
+    /// Brings the database up to date, first checking on a plain connection that the server answers. While it does not, EF Core is
+    /// not asked, so it writes no error of its own for each try: the startup wait's one-line warning says it. An answer that is
+    /// itself a refusal that waiting will not mend (no database yet, a wrong password) goes on to the migration, which creates the
+    /// database or reports the problem.
+    /// </summary>
+    public static async Task MigrateWhenAnsweringAsync(ReportsDb db, CancellationToken ct)
+    {
+        try
+        {
+            await AnswersAsync(db, ct);
+        }
+        catch (PostgresException ex) when (!ex.IsTransient)
+        {
+            // The server answered.
+        }
+        await db.Database.MigrateAsync(ct);
     }
 }

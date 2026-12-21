@@ -65,19 +65,19 @@ public sealed class DatabaseStartupTests
     }
 
     [Fact]
-    public async Task On_giving_up_the_reason_is_logged_before_the_app_is_stopped_and_the_failure_is_thrown()
+    public async Task On_giving_up_the_reason_is_logged_before_the_app_is_stopped_and_the_caller_is_told()
     {
         RecordingLogger logger = new();
         List<string> order = new();
         PostgresException wrongPassword = new("password authentication failed", "FATAL", "FATAL", PostgresErrorCodes.InvalidPassword);
 
-        PostgresException thrown = await Assert.ThrowsAsync<PostgresException>(() => DatabaseStartup.MigrateOrStopAsync(
+        bool migrated = await DatabaseStartup.MigrateOrStopAsync(
             _ => throw wrongPassword,
             (_, _) => Task.CompletedTask, new FakeTimeProvider(), logger,
             () => { order.Add($"stopped after {logger.Entries.Count(e => e.Level == LogLevel.Critical)} critical"); return ValueTask.CompletedTask; },
-            default));
+            default);
 
-        Assert.Same(wrongPassword, thrown);
+        Assert.False(migrated);
         Assert.Equal(["stopped after 1 critical"], order);
     }
 
@@ -86,10 +86,26 @@ public sealed class DatabaseStartupTests
     {
         bool stopped = false;
 
-        await DatabaseStartup.MigrateOrStopAsync(_ => Task.CompletedTask, (_, _) => Task.CompletedTask, new FakeTimeProvider(),
+        bool migrated = await DatabaseStartup.MigrateOrStopAsync(_ => Task.CompletedTask, (_, _) => Task.CompletedTask, new FakeTimeProvider(),
             new RecordingLogger(), () => { stopped = true; return ValueTask.CompletedTask; }, default);
 
+        Assert.True(migrated);
         Assert.False(stopped);
+    }
+
+    [Fact]
+    public async Task While_the_server_is_away_EF_Core_writes_no_error_of_its_own()
+    {
+        List<string> errors = new();
+        DbContextOptionsBuilder<ReportsDb> options = new();
+        options.UseReportsDatabase("Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=2")
+            .LogTo(errors.Add, LogLevel.Error);
+        using (ReportsDb db = new(options.Options))
+        {
+            NpgsqlException failure = await Assert.ThrowsAsync<NpgsqlException>(() => ReportsDatabase.MigrateWhenAnsweringAsync(db, default));
+            Assert.True(DatabaseStartup.IsTransient(failure));   // so the startup wait logs its one line and tries again
+        }
+        Assert.Empty(errors);
     }
 
     [Fact]
@@ -118,8 +134,8 @@ public sealed class DatabaseStartupTests
     [Fact]
     public void The_retry_settings_keep_the_waits_between_tries_under_the_websites_15_seconds()
     {
-        // The website waits 15 seconds for the API (the app 20). With connections refused, as while PostgreSQL restarts, a try takes
-        // next to nothing, so every retry has had its turn by then.
+        // Guards the two settings only, not EF Core's timing. The website waits 15 seconds for the API (the app 20). With connections
+        // refused, as while PostgreSQL restarts, a try takes next to nothing, so every retry has had its turn by then.
         Assert.True(ReportsDatabase.Retries * ReportsDatabase.LongestRetryWait < TimeSpan.FromSeconds(15));
     }
 

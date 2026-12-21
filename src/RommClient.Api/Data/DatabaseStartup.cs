@@ -45,20 +45,22 @@ public static class DatabaseStartup
     }
 
     /// <summary>
-    /// <see cref="MigrateWhenReadyAsync"/>, and if it gives up: says why as a critical entry, then runs <paramref name="stop"/> (which
-    /// disposes the app's services, so the entry is flushed to Seq before the process ends), then throws.
+    /// <see cref="MigrateWhenReadyAsync"/>, and whether it worked. If it gives up it says why as a critical entry and runs
+    /// <paramref name="stop"/> (which disposes the app's services, so the entry is flushed to Seq), and the caller ends the process with
+    /// an exit code rather than an unhandled exception (which aborts it on Linux and prints the stack trace a second time).
     /// </summary>
-    public static async Task MigrateOrStopAsync(Func<CancellationToken, Task> migrate, Func<TimeSpan, CancellationToken, Task> wait, TimeProvider clock, ILogger logger, Func<ValueTask> stop, CancellationToken ct)
+    public static async Task<bool> MigrateOrStopAsync(Func<CancellationToken, Task> migrate, Func<TimeSpan, CancellationToken, Task> wait, TimeProvider clock, ILogger logger, Func<ValueTask> stop, CancellationToken ct)
     {
         try
         {
             await MigrateWhenReadyAsync(migrate, wait, clock, logger, ct);
+            return true;
         }
         catch (Exception ex)
         {
             logger.LogCritical(ex, "The database could not be brought up to date, so the API is stopping.");
             await stop();
-            throw;
+            return false;
         }
     }
 
