@@ -82,7 +82,7 @@ using (IServiceScope scope = app.Services.CreateScope())
     if (db.Database.IsNpgsql())
     {
         ILogger startup = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DatabaseStartup));
-        await DatabaseStartup.MigrateWhenReadyAsync(ct => db.Database.MigrateAsync(ct), Task.Delay, startup, CancellationToken.None);
+        await DatabaseStartup.MigrateWhenReadyAsync(ct => db.Database.MigrateAsync(ct), Task.Delay, TimeProvider.System, startup, CancellationToken.None);
     }
     else await db.Database.EnsureCreatedAsync();   // tests use an in-memory database with no migrations
 }

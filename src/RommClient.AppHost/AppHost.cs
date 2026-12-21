@@ -20,8 +20,11 @@
 // a key sends nothing there):
 //
 //     dotnet user-secrets set "Seq:ServerUrl" "http://<seq server>:5341" --project src/RommClient.AppHost
-//     dotnet user-secrets set "Seq:ApiKeyApi" "<key>" --project src/RommClient.AppHost
-//     dotnet user-secrets set "Seq:ApiKeyWeb" "<key>" --project src/RommClient.AppHost
+//     dotnet user-secrets set "Parameters:seq-api-key-api" "<key>" --project src/RommClient.AppHost
+//     dotnet user-secrets set "Parameters:seq-api-key-web" "<key>" --project src/RommClient.AppHost
+//
+// The apps run in containers, so "localhost" is the container itself: give Seq's machine name or address, or
+// host.docker.internal for a Seq server on this machine.
 
 IDistributedApplicationBuilder builder = DistributedApplication.CreateBuilder(args);
 
@@ -49,14 +52,15 @@ IResourceBuilder<ContainerResource> web = builder.AddDockerfile("web", "../..", 
     .WithEnvironment("Api__BaseUrl", api.GetEndpoint("http"))   // container to container: Aspire fills in the API container's address
     .WaitFor(api);
 
-WithSeq(api, "Seq:ApiKeyApi");
-WithSeq(web, "Seq:ApiKeyWeb");
+WithSeq(api, "seq-api-key-api");
+WithSeq(web, "seq-api-key-web");
 
 builder.Build().Run();
 
-// Passes Seq's address and the app's own key to its container, when both are set.
-void WithSeq(IResourceBuilder<ContainerResource> resource, string keySetting)
+// Passes Seq's address and the app's own key to its container, when both are set. The key is a secret parameter, so the dashboard
+// masks it.
+void WithSeq(IResourceBuilder<ContainerResource> resource, string keyParameter)
 {
-    if (builder.Configuration["Seq:ServerUrl"] is not { Length: > 0 } seqUrl || builder.Configuration[keySetting] is not { Length: > 0 } key) return;
-    resource.WithEnvironment("Seq__ServerUrl", seqUrl).WithEnvironment("Seq__ApiKey", key);
+    if (builder.Configuration["Seq:ServerUrl"] is not { Length: > 0 } seqUrl || string.IsNullOrWhiteSpace(builder.Configuration[$"Parameters:{keyParameter}"])) return;
+    resource.WithEnvironment("Seq__ServerUrl", seqUrl).WithEnvironment("Seq__ApiKey", builder.AddParameter(keyParameter, secret: true));
 }

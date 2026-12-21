@@ -2,6 +2,7 @@ using System.Net.Sockets;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using RommClient.Api.Data;
 
@@ -22,11 +23,12 @@ public sealed class DatabaseStartupTests
     {
         int tries = 0;
         List<TimeSpan> waits = new();
+        FakeTimeProvider clock = new();
 
         await DatabaseStartup.MigrateWhenReadyAsync(
             _ => ++tries < 4 ? throw ConnectionRefused() : Task.CompletedTask,
-            (delay, _) => { waits.Add(delay); return Task.CompletedTask; },
-            NullLogger.Instance, default);
+            (delay, _) => { waits.Add(delay); clock.Advance(delay); return Task.CompletedTask; },
+            clock, NullLogger.Instance, default);
 
         Assert.Equal(4, tries);
         Assert.Equal([TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(8)], waits);
@@ -40,22 +42,24 @@ public sealed class DatabaseStartupTests
 
         await Assert.ThrowsAsync<PostgresException>(() => DatabaseStartup.MigrateWhenReadyAsync(
             _ => { tries++; throw wrongPassword; },
-            (_, _) => Task.CompletedTask, NullLogger.Instance, default));
+            (_, _) => Task.CompletedTask, new FakeTimeProvider(), NullLogger.Instance, default));
 
         Assert.Equal(1, tries);
     }
 
     [Fact]
-    public async Task Startup_gives_up_once_the_database_has_been_away_too_long()
+    public async Task Startup_gives_up_once_the_database_has_been_away_too_long_counting_the_time_each_try_takes()
     {
-        TimeSpan waited = TimeSpan.Zero;
+        FakeTimeProvider clock = new();
+        DateTimeOffset began = clock.GetUtcNow();
 
+        // Each try takes Npgsql's 15 second connect timeout, as when the server drops packets instead of refusing.
         await Assert.ThrowsAsync<NpgsqlException>(() => DatabaseStartup.MigrateWhenReadyAsync(
-            _ => throw ConnectionRefused(),
-            (delay, _) => { waited += delay; return Task.CompletedTask; },
-            NullLogger.Instance, default));
+            _ => { clock.Advance(TimeSpan.FromSeconds(15)); throw ConnectionRefused(); },
+            (delay, _) => { clock.Advance(delay); return Task.CompletedTask; },
+            clock, NullLogger.Instance, default));
 
-        Assert.InRange(waited, DatabaseStartup.GiveUpAfter, DatabaseStartup.GiveUpAfter + TimeSpan.FromSeconds(30));
+        Assert.InRange(clock.GetUtcNow() - began, DatabaseStartup.GiveUpAfter, DatabaseStartup.GiveUpAfter + TimeSpan.FromSeconds(45));
     }
 
     [Fact]

@@ -41,6 +41,6 @@ public sealed class SeqLoggingTests
         OtlpExporterOptions logs = SeqExporter("seq-logs", new() { ["Seq:ServerUrl"] = "http://seq.example:5341", ["Seq:ApiKey"] = "" });
 
         Assert.Null(logs.Headers);
-        Assert.NotEqual("seq.example", logs.Endpoint.Host);
+        Assert.Equal(new OtlpExporterOptions().Endpoint, logs.Endpoint);   // OpenTelemetry's own default, untouched
     }
 }

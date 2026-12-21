@@ -8,7 +8,7 @@ namespace RommClient.Api.Data;
 /// </summary>
 public static class DatabaseStartup
 {
-    /// <summary>How long the API waits for the database before it gives up and stops.</summary>
+    /// <summary>How long the API waits for the database, by the clock, before it gives up and stops.</summary>
     internal static readonly TimeSpan GiveUpAfter = TimeSpan.FromMinutes(10);
 
     private static readonly TimeSpan FirstWait = TimeSpan.FromSeconds(2);
@@ -16,26 +16,29 @@ public static class DatabaseStartup
 
     /// <summary>
     /// Runs <paramref name="migrate"/> until it works. A failure that passes (as Npgsql judges it) is logged in one line and tried
-    /// again after a wait that doubles up to 30 seconds; any other failure, or one still there after <see cref="GiveUpAfter"/>, is thrown.
+    /// again after a wait that doubles up to 30 seconds; any other failure, or one still there <see cref="GiveUpAfter"/> after the
+    /// first try began (counting the time the tries take, not only the waits), is thrown. A host name that cannot be found is waited
+    /// for too: on a Docker network the database's container may not have started yet, and the warning carries Npgsql's message.
     /// </summary>
-    public static async Task MigrateWhenReadyAsync(Func<CancellationToken, Task> migrate, Func<TimeSpan, CancellationToken, Task> wait, ILogger logger, CancellationToken ct)
+    public static async Task MigrateWhenReadyAsync(Func<CancellationToken, Task> migrate, Func<TimeSpan, CancellationToken, Task> wait, TimeProvider clock, ILogger logger, CancellationToken ct)
     {
+        long started = clock.GetTimestamp();
         TimeSpan delay = FirstWait;
-        TimeSpan waited = TimeSpan.Zero;
+        bool failed = false;
         while (true)
         {
             try
             {
                 await migrate(ct);
-                if (waited > TimeSpan.Zero) logger.LogInformation("The database answered after {Seconds} seconds.", (int)waited.TotalSeconds);
+                if (failed) logger.LogInformation("The database answered after {Seconds} seconds.", (int)clock.GetElapsedTime(started).TotalSeconds);
                 return;
             }
-            catch (Exception ex) when (IsTransient(ex) && waited < GiveUpAfter)
+            catch (Exception ex) when (IsTransient(ex) && clock.GetElapsedTime(started) < GiveUpAfter)
             {
+                failed = true;
                 logger.LogWarning("The database is not answering yet ({Message}). Trying again in {Seconds} seconds.", ex.Message, (int)delay.TotalSeconds);
             }
             await wait(delay, ct);
-            waited += delay;
             delay = delay * 2 < LongestWait ? delay * 2 : LongestWait;
         }
     }

@@ -42,6 +42,16 @@ dotnet user-secrets set "GitHub:Token" "<token>" --project src/RommClient.AppHos
 
 Without one, reports are stored and issues wait (they are opened later if a token is added).
 
+To also send the API's and the website's logs and traces to Seq, give the AppHost the server and a Seq API key for each app (an app
+without a key sends nothing there). The apps run in containers, so use Seq's machine name or address, or `host.docker.internal` for a
+Seq server on this machine, not `localhost`:
+
+```bash
+dotnet user-secrets set "Seq:ServerUrl" "http://<seq server>:5341" --project src/RommClient.AppHost
+dotnet user-secrets set "Parameters:seq-api-key-api" "<key>" --project src/RommClient.AppHost
+dotnet user-secrets set "Parameters:seq-api-key-web" "<key>" --project src/RommClient.AppHost
+```
+
 ## The pages, colours, icons and screenshots
 
 Pages: Home (about the app), Features, Platforms, Getting started (with a short FAQ), Download, Feedback and Privacy.
@@ -185,8 +195,8 @@ docker compose up -d --build
 
 This starts the API and the website (the database is the PostgreSQL server in `REPORTS_DB_CONNECTION`). If PostgreSQL is not answering
 yet, the API waits for it (up to ten minutes) before it starts, and a command cut off by the server restarting is tried again. To send
-both apps' logs and traces to Seq, set `SEQ_SERVER_URL` and a Seq API key for each (`SEQ_API_KEY_API`, `SEQ_API_KEY_WEB`) in `.env`. Both are published on `127.0.0.1`
-only (ports 5090 for the website and 5080 for the API): put your reverse proxy in front, with HTTPS. The site is
+both apps' logs and traces to Seq, set `SEQ_SERVER_URL` and a Seq API key for each (`SEQ_API_KEY_API`, `SEQ_API_KEY_WEB`) in `.env`.
+Both are published on `127.0.0.1` only (ports 5090 for the website and 5080 for the API): put your reverse proxy in front, with HTTPS. The site is
 `romm-client.ijacks.co.uk` and the API is `api-romm-client.ijacks.co.uk` (the app sends reports to the second; the website's feedback form
 reaches the API directly over the Docker network, not through the proxy). A minimal nginx example:
 
