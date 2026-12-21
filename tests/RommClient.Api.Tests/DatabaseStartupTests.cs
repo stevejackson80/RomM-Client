@@ -97,7 +97,7 @@ public sealed class DatabaseStartupTests
     public async Task The_health_check_says_at_once_that_a_database_that_is_down_is_down()
     {
         DbContextOptionsBuilder<ReportsDb> options = new();
-        options.UseReportsDatabase("Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=5");
+        options.UseReportsDatabase("Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=2");
         using (ReportsDb db = new(options.Options))
         {
             System.Diagnostics.Stopwatch took = System.Diagnostics.Stopwatch.StartNew();

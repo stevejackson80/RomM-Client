@@ -84,6 +84,7 @@ using (IServiceScope scope = app.Services.CreateScope())
         ILogger startup = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DatabaseStartup));
         try
         {
+            // No token: the host has not started, so ApplicationStopping would never fire, and a stop (SIGTERM) ends the process.
             await DatabaseStartup.MigrateWhenReadyAsync(ct => db.Database.MigrateAsync(ct), Task.Delay, TimeProvider.System, startup, CancellationToken.None);
         }
         catch (Exception ex)

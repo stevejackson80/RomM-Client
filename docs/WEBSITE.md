@@ -194,7 +194,8 @@ docker compose up -d --build
 ```
 
 This starts the API and the website (the database is the PostgreSQL server in `REPORTS_DB_CONNECTION`). If PostgreSQL is not answering
-yet, the API waits for it (up to ten minutes) before it starts, and a command cut off by the server restarting is tried again. To send
+yet, the API waits for it (up to ten minutes) before it starts, and a command cut off by the server restarting is tried again. While
+it waits, its port takes no connections, so the reverse proxy answers 502 for the API. To send
 both apps' logs and traces to Seq, set `SEQ_SERVER_URL` and a Seq API key for each (`SEQ_API_KEY_API`, `SEQ_API_KEY_WEB`) in `.env`.
 Both are published on `127.0.0.1` only (ports 5090 for the website and 5080 for the API): put your reverse proxy in front, with HTTPS. The site is
 `romm-client.ijacks.co.uk` and the API is `api-romm-client.ijacks.co.uk` (the app sends reports to the second; the website's feedback form

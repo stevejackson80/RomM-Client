@@ -43,4 +43,13 @@ public sealed class SeqLoggingTests
         Assert.Null(logs.Headers);
         Assert.Equal(new OtlpExporterOptions().Endpoint, logs.Endpoint);   // OpenTelemetry's own default, untouched
     }
+
+    [Fact]
+    public void An_address_that_is_not_a_web_address_leaves_Seq_out_without_stopping_the_app()
+    {
+        OtlpExporterOptions logs = SeqExporter("seq-logs", new() { ["Seq:ServerUrl"] = "seq.example:5341", ["Seq:ApiKey"] = "test-key" });
+
+        Assert.Null(logs.Headers);
+        Assert.Equal(new OtlpExporterOptions().Endpoint, logs.Endpoint);
+    }
 }
