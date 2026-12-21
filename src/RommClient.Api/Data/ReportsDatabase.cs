@@ -17,8 +17,10 @@ public static class ReportsDatabase
     /// PostgreSQL, with a failed command tried again when the failure is one that passes (the server restarting drops every open
     /// connection with "terminating connection due to administrator command", 57P01, and refuses new ones until it is up). Npgsql decides
     /// which failures those are. The waits between tries are kept short, since whoever sent the report gives up after 15 to 20 seconds
-    /// (the website and the app): while the server refuses connections, as it does when restarting, the tries are over by then. (A
-    /// server that drops packets instead makes each try last the connection timeout, and then fewer tries fit.) EF Core logs each retry
+    /// (the website and the app). That is not always enough: a report's checks, its GitHub wait (up to 8 seconds) and its save each
+    /// retry, so with the database away the sender can give up while the API goes on and stores it. Neither the website nor the app
+    /// sends it again by itself, so it is stored once. (A server that drops packets makes each try last the connection timeout, and
+    /// then fewer tries fit.) EF Core logs each retry
     /// in Microsoft.EntityFrameworkCore.Infrastructure, which appsettings.json keeps at Information so restarts show in the logs.
     /// </summary>
     public static DbContextOptionsBuilder UseReportsDatabase(this DbContextOptionsBuilder options, string? connection) =>

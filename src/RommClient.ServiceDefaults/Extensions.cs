@@ -35,7 +35,14 @@ public static class Extensions
             // Turn on resilience by default, retrying only requests that are safe to repeat. A POST is never sent twice: a second
             // report after one whose answer was lost would be stored twice and open a second GitHub issue (the website's reports
             // client, and the API's own GitHub client).
-            http.AddStandardResilienceHandler(o => o.Retry.DisableForUnsafeHttpMethods());
+            // Each try may run 20 seconds, longer than any client's own HttpClient.Timeout (15 s for reports, 20 s for GitHub), so the
+            // client's timeout is the one that ends a slow request. The circuit breaker must sample over at least twice a try.
+            http.AddStandardResilienceHandler(o =>
+            {
+                o.Retry.DisableForUnsafeHttpMethods();
+                o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(20);
+                o.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(40);
+            });
 
             // Turn on service discovery by default
             http.AddServiceDiscovery();
@@ -156,7 +163,7 @@ public static class Extensions
     {
         string? configured = builder.Configuration["Seq:ApplicationName"];
         string name = string.IsNullOrWhiteSpace(configured) ? builder.Environment.ApplicationName : configured.Trim();
-        string environment = builder.Environment.IsDevelopment() ? "dev" : builder.Environment.IsProduction() ? "prod" : builder.Environment.EnvironmentName;
+        string environment = builder.Environment.IsDevelopment() ? "dev" : builder.Environment.IsProduction() ? "prod" : builder.Environment.EnvironmentName.ToLowerInvariant();
         return $"{name} ({environment})";
     }
 
