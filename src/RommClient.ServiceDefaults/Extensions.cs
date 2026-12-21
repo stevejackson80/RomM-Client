@@ -4,7 +4,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
 using OpenTelemetry;
+using OpenTelemetry.Exporter;
+using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 
 namespace Microsoft.Extensions.Hosting;
@@ -52,7 +55,17 @@ public static class Extensions
             logging.IncludeScopes = true;
         });
 
+        // Every log, span and metric carries the application's name, e.g. "RomM Client API (prod)", as an "Application" attribute.
+        // It is also the service name, except under the AppHost: the Aspire dashboard matches telemetry to its resources by the
+        // service name it sets (OTEL_SERVICE_NAME), and telemetry under any other name shows up apart from the resource.
+        string applicationName = ApplicationName(builder);
+        bool serviceNameFromAspire = !string.IsNullOrWhiteSpace(builder.Configuration["OTEL_SERVICE_NAME"]);
         builder.Services.AddOpenTelemetry()
+            .ConfigureResource(resource =>
+            {
+                if (!serviceNameFromAspire) resource.AddService(applicationName);
+                resource.AddAttributes([new KeyValuePair<string, object>("Application", applicationName)]);
+            })
             .WithMetrics(metrics =>
             {
                 metrics.AddAspNetCoreInstrumentation()
@@ -80,11 +93,28 @@ public static class Extensions
 
     private static TBuilder AddOpenTelemetryExporters<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
-        bool useOtlpExporter = !string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]);
+        // Two destinations, so each signal gets its own exporters: UseOtlpExporter() sends to one place only, and cannot be
+        // combined with the per-signal AddOtlpExporter().
 
-        if (useOtlpExporter)
+        // The Aspire dashboard, when the AppHost runs the app: everything, set up from the OTEL_EXPORTER_OTLP_* variables it passes in.
+        if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
         {
-            builder.Services.AddOpenTelemetry().UseOtlpExporter();
+            builder.Services.AddOpenTelemetry()
+                .WithLogging(logging => logging.AddOtlpExporter())
+                .WithMetrics(metrics => metrics.AddOtlpExporter())
+                .WithTracing(tracing => tracing.AddOtlpExporter());
+        }
+
+        // Seq, when "Seq:ServerUrl" and "Seq:ApiKey" are both set: logs and traces (Seq does not store metrics), over OTLP/HTTP.
+        // The API key comes from the environment (Seq__ApiKey), never from the repository.
+        string? seqUrl = builder.Configuration["Seq:ServerUrl"];
+        string? seqApiKey = builder.Configuration["Seq:ApiKey"];
+        if (!string.IsNullOrWhiteSpace(seqUrl) && !string.IsNullOrWhiteSpace(seqApiKey))
+        {
+            Uri ingest = new(seqUrl.TrimEnd('/') + "/ingest/otlp/");
+            builder.Services.AddOpenTelemetry()
+                .WithLogging(logging => logging.AddOtlpExporter("seq-logs", options => ConfigureSeqExporter(options, new Uri(ingest, "v1/logs"), seqApiKey)))
+                .WithTracing(tracing => tracing.AddOtlpExporter("seq-traces", options => ConfigureSeqExporter(options, new Uri(ingest, "v1/traces"), seqApiKey)));
         }
 
         // Uncomment the following lines to enable the Azure Monitor exporter (requires the Azure.Monitor.OpenTelemetry.AspNetCore package)
@@ -95,6 +125,25 @@ public static class Extensions
         //}
 
         return builder;
+    }
+
+    private static void ConfigureSeqExporter(OtlpExporterOptions options, Uri endpoint, string apiKey)
+    {
+        // Set in code, the endpoint is used as it is: the signal's path is not added to it.
+        options.Endpoint = endpoint;
+        options.Protocol = OtlpExportProtocol.HttpProtobuf;
+        options.Headers = $"X-Seq-ApiKey={apiKey}";
+    }
+
+    /// <summary>
+    /// "Seq:ApplicationName" (or the assembly's name) with " (dev)" in the Development environment and " (prod)" otherwise, so a
+    /// local run's logs cannot be mistaken for the live site's.
+    /// </summary>
+    private static string ApplicationName(IHostApplicationBuilder builder)
+    {
+        string? configured = builder.Configuration["Seq:ApplicationName"];
+        string name = string.IsNullOrWhiteSpace(configured) ? builder.Environment.ApplicationName : configured.Trim();
+        return builder.Environment.IsDevelopment() ? $"{name} (dev)" : $"{name} (prod)";
     }
 
     public static TBuilder AddDefaultHealthChecks<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder

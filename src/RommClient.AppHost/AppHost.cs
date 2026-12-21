@@ -15,6 +15,13 @@
 //     dotnet user-secrets set "GitHub:Token" "<a token with Issues: read and write on the repository>" --project src/RommClient.AppHost
 //
 // Without a token the reports are stored and the issues wait.
+//
+// To also send the API's and the website's logs and traces to Seq, give it the server and a Seq API key for each (an app without
+// a key sends nothing there):
+//
+//     dotnet user-secrets set "Seq:ServerUrl" "http://<seq server>:5341" --project src/RommClient.AppHost
+//     dotnet user-secrets set "Seq:ApiKeyApi" "<key>" --project src/RommClient.AppHost
+//     dotnet user-secrets set "Seq:ApiKeyWeb" "<key>" --project src/RommClient.AppHost
 
 IDistributedApplicationBuilder builder = DistributedApplication.CreateBuilder(args);
 
@@ -34,7 +41,7 @@ IResourceBuilder<ContainerResource> api = builder.AddDockerfile("api", "../..", 
 if (builder.Configuration["GitHub:Token"] is { Length: > 0 } token)
     api.WithEnvironment("GitHub__Token", token);
 
-builder.AddDockerfile("web", "../..", "src/RommClient.Web/Dockerfile")
+IResourceBuilder<ContainerResource> web = builder.AddDockerfile("web", "../..", "src/RommClient.Web/Dockerfile")
     .WithHttpEndpoint(port: 5090, targetPort: 8080, name: "http")
     .WithHttpHealthCheck("/health")
     .WithExternalHttpEndpoints()
@@ -42,4 +49,14 @@ builder.AddDockerfile("web", "../..", "src/RommClient.Web/Dockerfile")
     .WithEnvironment("Api__BaseUrl", api.GetEndpoint("http"))   // container to container: Aspire fills in the API container's address
     .WaitFor(api);
 
+WithSeq(api, "Seq:ApiKeyApi");
+WithSeq(web, "Seq:ApiKeyWeb");
+
 builder.Build().Run();
+
+// Passes Seq's address and the app's own key to its container, when both are set.
+void WithSeq(IResourceBuilder<ContainerResource> resource, string keySetting)
+{
+    if (builder.Configuration["Seq:ServerUrl"] is not { Length: > 0 } seqUrl || builder.Configuration[keySetting] is not { Length: > 0 } key) return;
+    resource.WithEnvironment("Seq__ServerUrl", seqUrl).WithEnvironment("Seq__ApiKey", key);
+}
