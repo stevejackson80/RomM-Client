@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using Polly;
 
 namespace RommClient.Api.GitHub;
 
@@ -42,6 +43,8 @@ public sealed class GitHubIssueClient(HttpClient http, IOptions<GitHubOptions> o
             HttpResponseMessage response;
             try { response = await http.SendAsync(request, ct); }
             catch (HttpRequestException ex) { throw new GitHubException("Could not reach GitHub: " + ex.Message, retryable: true); }
+            // The shared resilience handler gave up (a try timed out, or its circuit breaker is open): try again later, as above.
+            catch (ExecutionRejectedException ex) { throw new GitHubException("GitHub did not answer: " + ex.Message, retryable: true); }
 
             using (response)
             {

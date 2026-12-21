@@ -53,8 +53,39 @@ public static class ReportEndpoints
             }
         }
 
-        db.Reports.Add(report);
-        await db.SaveChangesAsync(ct);
+        await SaveAsync(db, report, ct);
         return Results.Json(new ReportReceipt(report.Id, report.IssueUrl, report.Reference), ReportJson.Default.ReportReceipt, statusCode: StatusCodes.Status201Created);
     }
+
+    /// <summary>
+    /// Stores the report. The save is retried if the connection drops (ReportsDatabase); if it drops after the row was written but
+    /// before PostgreSQL said so, the retry clashes with that same row. The report is stored then, so that counts as saved, and the
+    /// sender is not told it failed (and does not send it again, opening a second GitHub issue).
+    /// </summary>
+    internal static async Task SaveAsync(ReportsDb db, Report report, CancellationToken ct)
+    {
+        db.Reports.Add(report);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            bool stored;
+            try
+            {
+                stored = await IsStoredAsync(db, report.Id, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                stored = false;   // the database is still away: the save's own failure is the one to report
+            }
+            if (!stored) throw;
+            db.ChangeTracker.Clear();
+        }
+    }
+
+    /// <summary>Whether a report with this id is in the database (asked of the database, not the context's own copy).</summary>
+    private static Task<bool> IsStoredAsync(ReportsDb db, Guid id, CancellationToken ct) =>
+        db.Reports.AsNoTracking().AnyAsync(r => r.Id == id, ct);
 }

@@ -22,8 +22,8 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResol
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = ReportLimits.RequestBytes);
 
 string? connection = builder.Configuration.GetConnectionString("reports");
-builder.Services.AddDbContext<ReportsDb>(o => o.UseNpgsql(connection));
-builder.Services.AddHealthChecks().AddDbContextCheck<ReportsDb>("database");
+builder.Services.AddDbContext<ReportsDb>(o => o.UseReportsDatabase(connection));
+builder.Services.AddHealthChecks().AddDbContextCheck<ReportsDb>("database", customTestQuery: ReportsDatabase.AnswersAsync);
 
 // GitHub: the token stays on the server. With none set, issue reports are stored and wait.
 builder.Services.AddHttpClient<GitHubIssueClient>((sp, http) =>
@@ -75,12 +75,24 @@ WebApplication app = builder.Build();
 if (builder.Configuration.GetValue<bool>($"{ReportOptions.Section}:{nameof(ReportOptions.TrustForwardedHeaders)}"))
     app.UseForwardedHeaders();
 
-// Make sure the database is there and up to date before anything is accepted.
+// Make sure the database is there and up to date before anything is accepted, waiting for it if PostgreSQL is still starting.
+bool databaseReady = true;
 using (IServiceScope scope = app.Services.CreateScope())
 {
     ReportsDb db = scope.ServiceProvider.GetRequiredService<ReportsDb>();
-    if (db.Database.IsNpgsql()) await db.Database.MigrateAsync();
+    if (db.Database.IsNpgsql())
+    {
+        ILogger startup = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DatabaseStartup));
+        // No token: the host has not started, so ApplicationStopping would never fire, and a stop (SIGTERM) ends the process.
+        databaseReady = await DatabaseStartup.MigrateOrGiveUpAsync(ct => ReportsDatabase.MigrateWhenAnsweringAsync(db, ct), Task.Delay,
+            TimeProvider.System, startup, CancellationToken.None);
+    }
     else await db.Database.EnsureCreatedAsync();   // tests use an in-memory database with no migrations
+}
+if (!databaseReady)
+{
+    await app.DisposeAsync();   // flushes the reason, logged above, to Seq
+    return 1;
 }
 
 // A report is small: anything declared larger than the limit is refused before it is read (Kestrel enforces the same limit
@@ -100,6 +112,7 @@ app.MapDefaultEndpoints();
 app.MapReportEndpoints();
 
 app.Run();
+return 0;
 
 /// <summary>Lets the tests start the API.</summary>
 public partial class Program;

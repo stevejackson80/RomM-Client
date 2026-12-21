@@ -23,6 +23,11 @@ services:
       Reports__RetentionDays: ${REPORT_RETENTION_DAYS:-90}
       # The reverse proxy tells the API who is really sending (used for the rate limit). Only the proxy can reach the API.
       Reports__TrustForwardedHeaders: "true"
+      # Logs and traces to Seq, when both are set (see .env.example).
+      Seq__ServerUrl: ${SEQ_SERVER_URL:-}
+      Seq__ApiKey: ${SEQ_API_KEY_API:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # so SEQ_SERVER_URL can name a Seq server on this machine (see .env.example)
     ports:
       - "127.0.0.1:5080:8080"
 
@@ -37,5 +42,9 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       Api__BaseUrl: http://api:8080
       Web__TrustForwardedHeaders: "true"
+      Seq__ServerUrl: ${SEQ_SERVER_URL:-}
+      Seq__ApiKey: ${SEQ_API_KEY_WEB:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:5090:8080"

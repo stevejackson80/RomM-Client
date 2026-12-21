@@ -1,4 +1,5 @@
 using System.Net;
+using Polly;
 using RommClient.Contracts;
 
 namespace RommClient.Web.Services;
@@ -17,14 +18,15 @@ public sealed class ReportsClient(HttpClient http) : IReportsClient
                     ReportReceipt? receipt = await response.Content.ReadFromJsonAsync(ReportJson.Default.ReportReceipt, ct);
                     return receipt is null ? SendResult.Failed("The server's answer could not be read.") : SendResult.Sent(receipt.ReferenceText);
                 }
-                if (response.StatusCode == HttpStatusCode.TooManyRequests) return SendResult.Failed("Too many messages were sent just now. Please try again in a few minutes.");
+                if (response.StatusCode == HttpStatusCode.TooManyRequests) return SendResult.Failed("Too many messages were sent just now. Try again in a few minutes.");
                 if (response.StatusCode == HttpStatusCode.BadRequest) return SendResult.Failed("The message could not be accepted. Check it and try again.");
-                return SendResult.Failed("Something went wrong on our side. Please try again later.");
+                return SendResult.Failed("Something went wrong on our side. Try again later.");
             }
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        // ExecutionRejectedException: the shared resilience handler gave up (a try timed out, or its circuit breaker is open).
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or ExecutionRejectedException)
         {
-            return SendResult.Failed("The feedback service can't be reached right now. Please try again later.");
+            return SendResult.Failed("The feedback service can't be reached right now. Try again later.");
         }
     }
 }

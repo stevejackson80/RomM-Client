@@ -15,6 +15,16 @@
 //     dotnet user-secrets set "GitHub:Token" "<a token with Issues: read and write on the repository>" --project src/RommClient.AppHost
 //
 // Without a token the reports are stored and the issues wait.
+//
+// To also send the API's and the website's logs and traces to Seq, give it the server and a Seq API key for each (an app without
+// a key sends nothing there):
+//
+//     dotnet user-secrets set "Seq:ServerUrl" "http://<seq server>:5341" --project src/RommClient.AppHost
+//     dotnet user-secrets set "Parameters:seq-api-key-api" "<key>" --project src/RommClient.AppHost
+//     dotnet user-secrets set "Parameters:seq-api-key-web" "<key>" --project src/RommClient.AppHost
+//
+// The apps run in containers, so "localhost" is the container itself: give Seq's machine name or address, or
+// host.docker.internal for a Seq server on this machine.
 
 IDistributedApplicationBuilder builder = DistributedApplication.CreateBuilder(args);
 
@@ -29,17 +39,30 @@ IResourceBuilder<ContainerResource> api = builder.AddDockerfile("api", "../..", 
     .WithHttpHealthCheck("/health")
     .WithReference(reportsDb)          // the connection string, as ConnectionStrings__reports
     .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Development")
-    .WithEnvironment("GitHub__Repository", builder.Configuration["GitHub:Repository"] ?? "stevejackson80/RomM-Client");
+    .WithEnvironment("GitHub__Repository", builder.Configuration["GitHub:Repository"] ?? "stevejackson80/RomM-Client")
+    .WithOtlpExporter();   // logs, traces and metrics to the dashboard (a container is only given its address when asked)
 
 if (builder.Configuration["GitHub:Token"] is { Length: > 0 } token)
     api.WithEnvironment("GitHub__Token", token);
 
-builder.AddDockerfile("web", "../..", "src/RommClient.Web/Dockerfile")
+IResourceBuilder<ContainerResource> web = builder.AddDockerfile("web", "../..", "src/RommClient.Web/Dockerfile")
     .WithHttpEndpoint(port: 5090, targetPort: 8080, name: "http")
     .WithHttpHealthCheck("/health")
     .WithExternalHttpEndpoints()
     .WithEnvironment("ASPNETCORE_ENVIRONMENT", "Development")
     .WithEnvironment("Api__BaseUrl", api.GetEndpoint("http"))   // container to container: Aspire fills in the API container's address
-    .WaitFor(api);
+    .WithOtlpExporter()
+    .WaitForStart(api);   // not until healthy: the website only needs the API for the feedback form, and copes without it
+
+WithSeq(api, "seq-api-key-api");
+WithSeq(web, "seq-api-key-web");
 
 builder.Build().Run();
+
+// Passes Seq's address and the app's own key to its container, when both are set. The key is a secret parameter, so the dashboard
+// masks it.
+void WithSeq(IResourceBuilder<ContainerResource> resource, string keyParameter)
+{
+    if (builder.Configuration["Seq:ServerUrl"] is not { Length: > 0 } seqUrl || string.IsNullOrWhiteSpace(builder.Configuration[$"Parameters:{keyParameter}"])) return;
+    resource.WithEnvironment("Seq__ServerUrl", seqUrl).WithEnvironment("Seq__ApiKey", builder.AddParameter(keyParameter, secret: true));
+}
