@@ -83,6 +83,28 @@ width as 100% for every horizontal figure and its height as 100% for every verti
 
 If you cannot fill a row from the picture, say so in the report instead of guessing it.
 
+### 3b-1. Trace the outline from the picture's pixels (strict, never by eye)
+
+The outer outline is the first thing anyone sees, and an outline placed by eye or from a few sampled points has been wrong every time
+(fat handles, missing dips, shoulders rounded off). So the outline is **traced from the picture's pixels** and checked with a number.
+Use the tools in `tests/RommFrontend.Desktop.Tests/ControllerPictureTools.cs`, which do nothing unless their variable is set:
+
+1. **Save the picture to a file** if it is only in the chat (the session keeps pictures under its `images` folder; use that path). Work in
+   the **file's own pixels**: coordinates read off a scaled-down view of it are wrong, and so is stretching it into a square canvas.
+2. **Trace it.** `ROMM_PICTURE_TRACE="picture|output file|scale|canvas cx|picture cx|canvas cy|picture cy|colour threshold|cuts|tolerance|step|smoothing|zones"`, then
+   `dotnet test tests/RommFrontend.Desktop.Tests --filter "FullyQualifiedName~ControllerPictureTools"`. A drawing unit is
+   `canvas cx + (picture x - picture cx) * scale` (the canvas is 520 x 340). Run once to read the silhouette's extent from the first line of the
+   output, then set the scale so it fills about 440 x 300 and the centre to the middle of its extent, and run again. The colour threshold is how
+   far from the background colour (the mean of the four corners) a pixel must be to count (40 is a start; 25 for a pale pad on white; look at
+   the result, because a shadow raises the edge and a too-high value eats a pale pad). **Cuts** (`x0,y0,x1,y1;...`) take a cable, a stand or a
+   reflection out of the silhouette. Tolerance is in picture pixels: about 0.1% of the silhouette's width (1 for a 1000-pixel picture, 2 to 4 for a 2000-pixel one). **Step** (optional, default 255 = off) lets the background spread across soft gradients but not crisp edges, which removes a soft shadow; it fails on blurred pictures (an enlarged photo), so check the result. **Smoothing** (optional, a radius in picture pixels, 0 = none; about 0.4% of the width) rubs out speckle and ragged edges where a shadow or reflection meets the pad. **Zones** (optional, `x0,y0,x1,y1,threshold;...`) use a different colour threshold inside a rectangle: a dark pad with pale triggers needs a high threshold for the body and a low one only where the triggers are, in rectangles a reflection cannot reach; step them in along a curved corner. Read a few rows of the picture's brightness (a throwaway test) when you cannot tell a pale part of the pad from the background: if there is no edge in the numbers, no setting will find one, so cut at the visible end of the part. A shadow or reflection that touches the pad cannot always be separated: cut it with rectangles that are clear of the pad, and say in the report where it remains.
+3. **Use the output as the outline**, as it is (`M x,y L x,y ... Z` goes into `MakeOutlined`). Do not thin it by hand, round it, or re-draw
+   it from a few of its points. Pieces that are separate parts of the real pad (a trigger behind the body, a bezel) are drawn as further
+   outlines; where they cannot be told apart in the silhouette, cut them out and trace them on their own with another run.
+4. **Score it** (3e). A traced outline scores above 0.99; below 0.985 means a cut or threshold is wrong, not that it is "close enough".
+
+Controls and plates inside the outline are still measured (3b) and checked in the overlay, but the outline itself is never measured.
+
 ### 3c. Choose shapes for what is there, not for what is easy
 
 - Today `Make` draws **rounded rectangles** (body and decor, with a corner radius), **circles** (`rings`) and the spots
@@ -107,7 +129,7 @@ If you cannot fill a row from the picture, say so in the report instead of guess
 
 ### 3c-2. When ControllerArt cannot draw it
 
-Work out which feature of the real pad is missing (a shape turned at an angle, a curved or tapering handle, a polygon or path for a
+(The silhouette itself always comes from 3b-1, never from a hand-written path.) Work out which feature of the real pad is missing (a shape turned at an angle, a curved or tapering handle, a polygon or path for a
 silhouette, an ellipse, a cross-shaped D-pad, a round plate set into the body), then add it, in this order:
 
 1. **Extend the model and the renderer.** The data is `Part`, `Art` and `Spot` (`src/RommFrontend.Desktop/Views/`) and `Make` in
@@ -135,6 +157,15 @@ The "every platform" ones pick it up from the catalog. Add the platform by hand 
 `ROMM_CONTROLLER_SCREENSHOT` (not `ROMM_SCREENSHOT_DIR`). Point it at the scratchpad, temporarily change its hard-coded platform list
 to yours, run it in the background, then **revert the list** (`git diff` shows no change to that file). Its "xemu doesn't use these
 choices" line is the helper's fixed argument, not your platform.
+
+**First the numbers, then the eyes.** Before you look at anything, score the outline:
+`ROMM_PICTURE_CHECK="platform|picture|scale|canvas cx|picture cx|canvas cy|picture cy|colour threshold|cuts|output folder"` (the same figures
+and cuts as the trace) writes `check-<platform>.txt` (the outline score: the share of the combined area that the drawing and the picture
+have in common, 1 is exact) and `check-<platform>.png` (white both, red only the drawing, blue only the picture; Read it). The score must be
+**0.985 or more** and no red or blue patch may be a visible feature (a handle, a dip, a corner); fix the trace and score again until it is.
+Then `ROMM_PICTURE_OVERLAY="platform|picture|scale|canvas cx|picture cx|canvas cy|picture cy|output folder"` draws the whole drawing over the
+picture (`overlay-<platform>.png`: outlines red, controls green, plates orange); Read it and check the controls against the picture too.
+Put the score and both pictures' paths in the report. Never tell the user a drawing matches without having run the score.
 
 View the render and the reference picture one after the other with Read, then go through the 3b table row by row and write a one-line
 verdict for each: silhouette, proportions, every control's position and size, counts and rows, what is missing. Then these checks:

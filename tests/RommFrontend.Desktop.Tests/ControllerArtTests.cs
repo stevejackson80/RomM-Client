@@ -29,23 +29,29 @@ public sealed class ControllerArtTests
     }
 
     [Fact]
-    public void A_pad_with_an_outline_draws_it_and_keeps_it_and_every_control_on_the_canvas()
+    public void A_pad_with_outlines_draws_them_and_keeps_them_and_every_control_on_the_canvas()
     {
         Headless.Run(() =>
         {
-            Art art = ControllerArt.For("n64")!;
-            Assert.NotEmpty(art.Outlines!);
-            foreach (string outline in art.Outlines!)
+            int drawn = 0;
+            foreach (string platform in Platforms())
             {
-                Avalonia.Rect bounds = Avalonia.Media.Geometry.Parse(outline).Bounds;
-                Assert.True(bounds.Left >= 0 && bounds.Top >= 0 && bounds.Right <= ControllerDiagram.DrawingWidth && bounds.Bottom <= ControllerDiagram.DrawingHeight, $"outline {bounds}");
+                if (ControllerArt.For(platform) is not { Outlines: { Count: > 0 } outlines } art) continue;
+                drawn++;
+                foreach (string outline in outlines)
+                {
+                    Avalonia.Rect bounds = Avalonia.Media.Geometry.Parse(outline).Bounds;
+                    Assert.True(bounds.Left >= 0 && bounds.Top >= 0 && bounds.Right <= ControllerDiagram.DrawingWidth && bounds.Bottom <= ControllerDiagram.DrawingHeight, $"{platform}: outline {bounds}");
+                }
+                // The outlines are the silhouette traced from the picture (the Wii Remote and its Nunchuk have one each, with the pointer between
+                // them); every control sits within the area they cover together.
+                Avalonia.Rect body = outlines.Select(o => Avalonia.Media.Geometry.Parse(o).Bounds).Aggregate((a, b) => a.Union(b));
+                foreach (Spot spot in art.Spots)
+                    Assert.True(body.Inflate(40).Contains(spot.Rect.Center), $"{platform}: {spot.Slot} is far outside the body");
+                ControllerDiagram diagram = new(art);
+                Assert.Contains(diagram.Children, c => c is Avalonia.Controls.Shapes.Path);
             }
-            // The last outline is the main body; every control sits within its bounds or on a shape behind it.
-            Avalonia.Rect body = Avalonia.Media.Geometry.Parse(art.Outlines![^1]).Bounds;
-            foreach (Spot spot in art.Spots)
-                Assert.True(body.Inflate(40).Contains(spot.Rect.Center), $"{spot.Slot} is far outside the body");
-            ControllerDiagram diagram = new(art);
-            Assert.Contains(diagram.Children, c => c is Avalonia.Controls.Shapes.Path);
+            Assert.True(drawn >= 10, "the pads with traced outlines are drawn");
         });
     }
 

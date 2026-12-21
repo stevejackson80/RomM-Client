@@ -200,8 +200,11 @@ public static class PlatformControllers
             [S("b", "A", PadControl.South), S("a", "B", PadControl.East), S("y", "X", PadControl.West), S("x", "Y", PadControl.North),
              S("l2", "L", PadControl.LeftTrigger), S("r2", "R", PadControl.RightTrigger), Start],
             Dpad(), LeftStick("Analog stick ")),
+        // Virtual Jaguar: A, B and C are RetroPad A, B and Y, Option is Start and Pause is Select. The Pro Controller's X, Y and Z are RetroPad X, L2 and R2
+        // (the app sets the core to the Pro Controller, see VirtualJaguarOptions); the keypad is not mapped.
         ["jaguar"] = Make("Atari Jaguar pad",
-            [S("a", "A", PadControl.East), S("b", "B", PadControl.South), S("y", "C", PadControl.West), S("select", "Option", PadControl.Back), S("start", "Pause", PadControl.Start)], Dpad()),
+            [S("a", "A", PadControl.East), S("b", "B", PadControl.South), S("y", "C", PadControl.West), S("x", "X", PadControl.North),
+             S("l2", "Y", PadControl.LeftTrigger), S("r2", "Z", PadControl.RightTrigger), S("select", "Pause", PadControl.Back), S("start", "Option", PadControl.Start)], Dpad()),
         ["nds"] = Make("Nintendo DS",
             [S("a", "A", PadControl.East), S("b", "B", PadControl.South), S("x", "X", PadControl.North), S("y", "Y", PadControl.West),
              S("l", "L", PadControl.LeftShoulder), S("r", "R", PadControl.RightShoulder), Select, Start], Dpad()),
