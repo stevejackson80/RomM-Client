@@ -37,9 +37,28 @@ public static class DatabaseStartup
             {
                 failed = true;
                 logger.LogWarning("The database is not answering yet ({Message}). Trying again in {Seconds} seconds.", ex.Message, (int)delay.TotalSeconds);
+                logger.LogDebug(ex, "The database's failure in full.");
             }
             await wait(delay, ct);
             delay = delay * 2 < LongestWait ? delay * 2 : LongestWait;
+        }
+    }
+
+    /// <summary>
+    /// <see cref="MigrateWhenReadyAsync"/>, and if it gives up: says why as a critical entry, then runs <paramref name="stop"/> (which
+    /// disposes the app's services, so the entry is flushed to Seq before the process ends), then throws.
+    /// </summary>
+    public static async Task MigrateOrStopAsync(Func<CancellationToken, Task> migrate, Func<TimeSpan, CancellationToken, Task> wait, TimeProvider clock, ILogger logger, Func<ValueTask> stop, CancellationToken ct)
+    {
+        try
+        {
+            await MigrateWhenReadyAsync(migrate, wait, clock, logger, ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogCritical(ex, "The database could not be brought up to date, so the API is stopping.");
+            await stop();
+            throw;
         }
     }
 

@@ -82,19 +82,10 @@ using (IServiceScope scope = app.Services.CreateScope())
     if (db.Database.IsNpgsql())
     {
         ILogger startup = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DatabaseStartup));
-        try
-        {
-            // No token: the host has not started, so ApplicationStopping would never fire, and a stop (SIGTERM) ends the process.
-            await DatabaseStartup.MigrateWhenReadyAsync(ct => db.Database.MigrateAsync(ct), Task.Delay, TimeProvider.System, startup, CancellationToken.None);
-        }
-        catch (Exception ex)
-        {
-            // Said here, and the services disposed, so the reason the API stopped reaches Seq before the process ends.
-            startup.LogCritical(ex, "The database could not be brought up to date, so the API is stopping.");
-            scope.Dispose();   // before the services it came from (disposing it again on the way out does nothing)
-            await app.DisposeAsync();
-            throw;
-        }
+        // No token: the host has not started, so ApplicationStopping would never fire, and a stop (SIGTERM) ends the process.
+        // On giving up, the scope goes before the services it came from (disposing it again on the way out does nothing).
+        await DatabaseStartup.MigrateOrStopAsync(ct => db.Database.MigrateAsync(ct), Task.Delay, TimeProvider.System, startup,
+            async () => { scope.Dispose(); await app.DisposeAsync(); }, CancellationToken.None);
     }
     else await db.Database.EnsureCreatedAsync();   // tests use an in-memory database with no migrations
 }

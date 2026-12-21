@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.Net.Sockets;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
@@ -63,6 +65,34 @@ public sealed class DatabaseStartupTests
     }
 
     [Fact]
+    public async Task On_giving_up_the_reason_is_logged_before_the_app_is_stopped_and_the_failure_is_thrown()
+    {
+        RecordingLogger logger = new();
+        List<string> order = new();
+        PostgresException wrongPassword = new("password authentication failed", "FATAL", "FATAL", PostgresErrorCodes.InvalidPassword);
+
+        PostgresException thrown = await Assert.ThrowsAsync<PostgresException>(() => DatabaseStartup.MigrateOrStopAsync(
+            _ => throw wrongPassword,
+            (_, _) => Task.CompletedTask, new FakeTimeProvider(), logger,
+            () => { order.Add($"stopped after {logger.Entries.Count(e => e.Level == LogLevel.Critical)} critical"); return ValueTask.CompletedTask; },
+            default));
+
+        Assert.Same(wrongPassword, thrown);
+        Assert.Equal(["stopped after 1 critical"], order);
+    }
+
+    [Fact]
+    public async Task Once_the_database_answers_the_app_is_not_stopped()
+    {
+        bool stopped = false;
+
+        await DatabaseStartup.MigrateOrStopAsync(_ => Task.CompletedTask, (_, _) => Task.CompletedTask, new FakeTimeProvider(),
+            new RecordingLogger(), () => { stopped = true; return ValueTask.CompletedTask; }, default);
+
+        Assert.False(stopped);
+    }
+
+    [Fact]
     public void A_restarting_server_counts_as_a_failure_that_passes_whether_or_not_EF_Core_wrapped_it()
     {
         Assert.True(DatabaseStartup.IsTransient(ConnectionRefused()));
@@ -86,7 +116,7 @@ public sealed class DatabaseStartupTests
     }
 
     [Fact]
-    public void The_waits_between_retries_add_up_to_less_than_the_website_waits_for_a_report()
+    public void The_retry_settings_keep_the_waits_between_tries_under_the_websites_15_seconds()
     {
         // The website waits 15 seconds for the API (the app 20). With connections refused, as while PostgreSQL restarts, a try takes
         // next to nothing, so every retry has had its turn by then.
@@ -100,7 +130,7 @@ public sealed class DatabaseStartupTests
         options.UseReportsDatabase("Host=127.0.0.1;Port=1;Database=x;Username=x;Password=x;Timeout=2");
         using (ReportsDb db = new(options.Options))
         {
-            System.Diagnostics.Stopwatch took = System.Diagnostics.Stopwatch.StartNew();
+            Stopwatch took = Stopwatch.StartNew();
             await Assert.ThrowsAsync<NpgsqlException>(() => ReportsDatabase.AnswersAsync(db, default));
             Assert.True(took.Elapsed < TimeSpan.FromSeconds(5), $"took {took.Elapsed}");   // one try; the retries' waits alone come to over 7 seconds
         }

@@ -144,14 +144,15 @@ public static class Extensions
     }
 
     /// <summary>
-    /// "Seq:ApplicationName" (or the assembly's name) with " (dev)" in the Development environment and " (prod)" otherwise, so a
-    /// local run's logs cannot be mistaken for the live site's.
+    /// "Seq:ApplicationName" (or the assembly's name) with " (dev)" in the Development environment, " (prod)" in Production and the
+    /// environment's own name in any other, so a local run's logs cannot be mistaken for the live site's.
     /// </summary>
     private static string ApplicationName(IHostApplicationBuilder builder)
     {
         string? configured = builder.Configuration["Seq:ApplicationName"];
         string name = string.IsNullOrWhiteSpace(configured) ? builder.Environment.ApplicationName : configured.Trim();
-        return builder.Environment.IsDevelopment() ? $"{name} (dev)" : $"{name} (prod)";
+        string environment = builder.Environment.IsDevelopment() ? "dev" : builder.Environment.IsProduction() ? "prod" : builder.Environment.EnvironmentName;
+        return $"{name} ({environment})";
     }
 
     public static TBuilder AddDefaultHealthChecks<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
